@@ -115,7 +115,13 @@ def get_models(task):
     models = glob.glob(str(ROOT /"cfg" / "models" / task / "**"), recursive=False)
     return [Path(m).name for m in models]
 
-
+def judge_pt_task(pt_model, task):
+        ckpt = torch.load(pt_model, map_location="cpu")
+        args = ckpt["train_args"]
+        if args["task"] != task:
+            QMessageBox.information(None, "提示", f"模型{pt_model}执行的任务{args["task"]}与当前任务{task}不符")
+            return args["task"], False
+        return args["task"], True
 
 def check_pt_task(model, task):
     """判断pt模型是否与任务匹配
@@ -123,15 +129,9 @@ def check_pt_task(model, task):
         model(str): pt模型路径
         task(str): 学习任务：detect、segment、v5detect、v5segment、obb、pose、classify
     """
-    def judge_pt_task(pt_model, task):
-        ckpt = torch.load(pt_model, map_location="cpu")
-        args = ckpt["train_args"]
-        if args["task"] != task:
-            QMessageBox.information(None, "提示", f"模型{model}执行的任务{args["task"]}与当前任务{task}不符")
-            return False
-        return True
+    
     if Path(model).exists() and Path(model).suffix == ".pt":
-        if judge_pt_task(model, task):
+        if judge_pt_task(model, task)[1]:
             return  True
     else:
         QMessageBox.information(None, "提示", f"模型{model}不可用，请选择一个可用的pt模型")
@@ -139,7 +139,7 @@ def check_pt_task(model, task):
     if len(items):
         model, ok = QInputDialog.getItem(None, "pt模型", "model:", items, 0, True)
         if ok and model != "":
-            if Path(model).exists() and Path(model).suffix == ".pt" and judge_pt_task(model, task):
+            if Path(model).exists() and Path(model).suffix == ".pt" and judge_pt_task(model, task)[1]:
                 return True
             else:
                 QMessageBox.information(None, "提示", f"模型错误{model}， 请确定模型路径存在或是否pt模型或模型任务是否正确")

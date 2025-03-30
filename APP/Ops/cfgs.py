@@ -9,7 +9,7 @@ from ultralytics.utils import yaml_load, yaml_save, LOGGER,ROOT, DEFAULT_CFG_DIC
 from ultralytics.cfg import get_cfg, cfg2dict, CFG_FLOAT_KEYS, CFG_BOOL_KEYS, CFG_FRACTION_KEYS, CFG_INT_KEYS, CFG_OTHER_KEYS
 from APP import APP_SETTINGS, EXPERIMENT_SETTINGS, PROJ_SETTINGS, APP_ROOT
 from APP.Utils import get_widget, getExistDirectory, getOpenFileName
-from APP.Utils import guess_dataset_task, get_models, check_pt_task
+from APP.Utils import guess_dataset_task, get_models, check_pt_task,judge_pt_task
 import glob
 
 class CfgsTreeWidget(QTreeWidget):
@@ -330,21 +330,35 @@ class CfgsTreeWidget(QTreeWidget):
         if isinstance(widget, QComboBox):
             self.args[name] = self.checkValue(name, widget.currentText())
             if name == "task":
-                task = self.args[name]
+                task = self.args["task"]
                 model = self.args["model"]
                 models = get_models(task)
-                if Path(model).suffix == ".pt":
-                    if not check_pt_task(model, task):  #pt模型并且pt任务与现在任务不匹配
-                        QMessageBox.information(self.parent(), "提示", f"模型{model}不兼容{task}, 已选择默认模型{models[0]}")
+                if Path(model).suffix in (".pt", ".pth"):
+                    if not check_pt_task(model, task):  #pt模型的任务与现在任务不匹配
+                        QMessageBox.information(self.parent(), "提示", f"模型{model}不兼容{task}, 自动选择默认模型{models[0]}")
                         self.setValue("model", models[0])
                 elif self.args["model"] not in models:
-                    QMessageBox.information(self.parent(), "提示", f"模型{model}可能不兼容{task}, 已选择默认模型{models[0]}")
+                    QMessageBox.information(self.parent(), "提示", f"模型{model}可能不兼容{task}, 自动选择默认模型{models[0]}")
                     self.setValue("model", models[0])
                 self.Task_Change_Signal.emit(self.args[name])
             elif name == "model":
-                pass
+                task = self.args["task"]
+                model = self.args["model"]
+                models = get_models(task)
+                if Path(model).suffix in (".pt", ".pth"):
+                    _task, result = judge_pt_task(model, task)
+                    if not result:  #pt模型的任务与现在任务不匹配
+                        QMessageBox.information(self.parent(), "提示", f"自动选择任务{_task}")
+                        self.setValue("task", _task)
+                        self.Task_Change_Signal.emit(_task)
+                elif self.args["model"] not in models:
+                    pass
             elif name == "dataset":
-                pass
+                tasks = guess_dataset_task(self.args["dataset"])
+                if self.args["task"] not in tasks:
+                    pass
+                    
+
         elif isinstance(widget, (QDoubleSpinBox, QSpinBox)):
             self.args[name] = self.checkValue(name, widget.value())
         elif isinstance(widget, QLineEdit):
@@ -353,6 +367,9 @@ class CfgsTreeWidget(QTreeWidget):
             self.args[name] = self.checkValue(name, str(widget.isChecked()))
         self.setTreeItemText(name, self.args[name])
         self.save()
+    
+    def adaptModelTask(self, model, task):
+        """适应模型和任务，模型"""
 
     def browsePbClicked(self, widget):
         name = self.getName(widget.objectName())
