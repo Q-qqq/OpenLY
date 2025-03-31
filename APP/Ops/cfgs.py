@@ -9,7 +9,7 @@ from ultralytics.utils import yaml_load, yaml_save, LOGGER,ROOT, DEFAULT_CFG_DIC
 from ultralytics.cfg import get_cfg, cfg2dict, CFG_FLOAT_KEYS, CFG_BOOL_KEYS, CFG_FRACTION_KEYS, CFG_INT_KEYS, CFG_OTHER_KEYS
 from APP import APP_SETTINGS, EXPERIMENT_SETTINGS, PROJ_SETTINGS, APP_ROOT
 from APP.Utils import get_widget, getExistDirectory, getOpenFileName
-from APP.Utils import guess_dataset_task, get_models, check_pt_task,judge_pt_task
+from APP.Utils import guess_dataset_task, get_models, guess_pt_task, guess_yaml_task
 import glob
 
 class CfgsTreeWidget(QTreeWidget):
@@ -328,37 +328,38 @@ class CfgsTreeWidget(QTreeWidget):
         """修改参数后将参数同步至self.args"""
         name = self.getName(widget.objectName())
         if isinstance(widget, QComboBox):
+            old_arg =  widget.currentText()
             self.args[name] = self.checkValue(name, widget.currentText())
             if name == "task":
-                task = self.args["task"]
+                task = old_arg
                 model = self.args["model"]
-                models = get_models(task)
-                if Path(model).suffix in (".pt", ".pth"):
-                    if not check_pt_task(model, task):  #pt模型的任务与现在任务不匹配
+                models = get_models(task)   #获取yaml模型
+                if Path(model).suffix in (".pt", ".pth") or self.args["model"] not in models:  #*.pt | *.yaml
+                    m_task = guess_pt_task(model) if Path(model).suffix in (".pt", ".pth") else guess_yaml_task(task)
+                    if m_task != task:  #pt模型的任务与现在任务不匹配
                         QMessageBox.information(self.parent(), "提示", f"模型{model}不兼容{task}, 自动选择默认模型{models[0]}")
                         self.setValue("model", models[0])
-                elif self.args["model"] not in models:
-                    QMessageBox.information(self.parent(), "提示", f"模型{model}可能不兼容{task}, 自动选择默认模型{models[0]}")
-                    self.setValue("model", models[0])
-                self.Task_Change_Signal.emit(self.args[name])
+                self.Task_Change_Signal.emit(task)
             elif name == "model":
                 task = self.args["task"]
-                model = self.args["model"]
+                model = old_arg
                 models = get_models(task)
-                if Path(model).suffix in (".pt", ".pth"):
-                    _task, result = judge_pt_task(model, task)
-                    if not result:  #pt模型的任务与现在任务不匹配
-                        QMessageBox.information(self.parent(), "提示", f"自动选择任务{_task}")
-                        self.setValue("task", _task)
-                        self.Task_Change_Signal.emit(_task)
-                elif self.args["model"] not in models:
-                    pass
+                if Path(model).suffix in (".pt", ".pth") or model not in models:
+                    m_task= guess_pt_task(model) if Path(model).suffix in (".pt", ".pth") else guess_yaml_task(model)
+                    if m_task != task:  #模型的任务与现在任务不匹配
+                        reply = QMessageBox.question(self.parent(), "提示", f"任务{task}不兼容模型{model}, 请确认是否更改任务为{m_task}")
+                        if reply == QMessageBox.StandardButton.Yes:
+                            self.setValue("task", m_task)
+                            self.Task_Change_Signal.emit(m_task)
+                        else:
+                            self.setValue("model", old_arg)
             elif name == "dataset":
-                tasks = guess_dataset_task(self.args["dataset"])
+                dataset = old_arg
+                tasks = guess_dataset_task(dataset)
                 if self.args["task"] not in tasks:
-                    pass
-                    
-
+                    QMessageBox.information(self.parent(), "提示", f"数据集{dataset}不兼容任务{task},请重新选择以下任务再重新选择该数据集\n" /
+                                            f"{str.join("\n", [t for t in tasks]).strip()}")
+                    self.setValue("dataset", old_arg)
         elif isinstance(widget, (QDoubleSpinBox, QSpinBox)):
             self.args[name] = self.checkValue(name, widget.value())
         elif isinstance(widget, QLineEdit):

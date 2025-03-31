@@ -34,7 +34,7 @@ from APP.Utils.scroll import ImageScroll
 from APP.Utils.plotting import PgPlotLossWidget
 from APP.Ops import SiftDataset, LabelOps, MenuTool, RunMes
 from APP.Utils.ultralytics_enginer import Yolo
-from APP.Utils import check_pt_task, guess_dataset_task, getExperimentPath, getOpenFileName, check_yaml_task, get_models
+from APP.Utils import guess_pt_task, guess_yaml_task, guess_dataset_task, getExperimentPath, getOpenFileName, get_models
 
 
 
@@ -161,16 +161,6 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
             self.cfgs_widget.save()
             model = self.cfgs_widget.args["model"]
             task = self.cfgs_widget.args["task"]
-            models = get_models(task)
-            if model not in models:   #模型必须与任务匹配
-                if Path(model).suffix in (".yaml", "yml"):
-                    if not check_yaml_task(model, task):
-                        return
-                elif Path(model).suffix == ".pt":
-                    if not check_pt_task(model, task):
-                        return
-                else:
-                    QMessageBox.information(self, "提示", f"模型{model}必须为pt模型或yaml网络模型")
             model = Yolo(model, task)
             results = Path(getExperimentPath()) / "results.csv"
             if results.exists():   #覆盖实验将删除前实验结果数据
@@ -201,37 +191,34 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         self.cfgs_widget.save()
         model = self.cfgs_widget.args["model"]
         task = self.cfgs_widget.args["task"]
-        if check_pt_task(model, task):
-            yolo = Yolo(model, task)
-            args = copy.deepcopy(self.cfgs_widget.args)
-            args["save_dir"] = getExperimentPath()
-            yolo.lyVal(**args)
+        yolo = Yolo(model, task)
+        args = copy.deepcopy(self.cfgs_widget.args)
+        args["save_dir"] = getExperimentPath()
+        yolo.lyVal(**args)
 
     def startPredict(self):
         self.cfgs_widget.save()
         model = self.cfgs_widget.args["model"]
         task = self.cfgs_widget.args["task"]
-        if check_pt_task(model, task):
-            if self.cfgs_widget.args["source"] == "选中图像":
-                source = self.images_label.getSelectedImgs()
-            else:
-                source = self.cfgs_widget.args["source"]
-            yolo = Yolo(model, task)
-            yolo.overrides = {**self.cfgs_widget.args, **yolo.overrides}
-            self.pred_labels = yolo.lyPredict(source=source, stream=True, save_dir=getExperimentPath(),conf=self.cfgs_widget.args["conf"])
-            if self.pred_labels is None:
-                self.pred_labels = {}
-            if self.img_label.im_file in self.pred_labels.keys():
-                self.img_label.loadPredLabel(self.pred_labels[self.img_label.im_file])
+        if self.cfgs_widget.args["source"] == "选中图像":
+            source = self.images_label.getSelectedImgs()
+        else:
+            source = self.cfgs_widget.args["source"]
+        yolo = Yolo(model, task)
+        yolo.overrides = {**self.cfgs_widget.args, **yolo.overrides}
+        self.pred_labels = yolo.lyPredict(source=source, stream=True, save_dir=getExperimentPath(),conf=self.cfgs_widget.args["conf"])
+        if self.pred_labels is None:
+            self.pred_labels = {}
+        if self.img_label.im_file in self.pred_labels.keys():
+            self.img_label.loadPredLabel(self.pred_labels[self.img_label.im_file])
 
     def startExport(self):
         self.cfgs_widget.save()
         model = self.cfgs_widget.args["model"]
         task = self.cfgs_widget.args["task"]
-        if check_pt_task(model, task):
-            yolo = Yolo(model, task)
-            yolo.overrides = {**self.cfgs_widget.args, **yolo.overrides}
-            yolo.lyExport()
+        yolo = Yolo(model, task)
+        yolo.overrides = {**self.cfgs_widget.args, **yolo.overrides}
+        yolo.lyExport()
 
     
 

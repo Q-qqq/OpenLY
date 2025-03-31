@@ -15,7 +15,7 @@ from APP.Data import readLabelFile
 from ultralytics.data.utils import check_det_dataset, img2label_paths
 from ultralytics.utils import ROOT, yaml_load
 from ultralytics.utils.checks import check_version
-from ultralytics.nn.tasks import guess_model_task
+from ultralytics.nn.tasks import guess_model_task, yaml_model_load, parse_model,attempt_load_one_weight
 
 def get_widget(parent:QFrame, name):
     """获取父控件中指定objectname的子控件"""
@@ -115,52 +115,29 @@ def get_models(task):
     models = glob.glob(str(ROOT /"cfg" / "models" / task / "**"), recursive=False)
     return [Path(m).name for m in models]
 
-def judge_pt_task(pt_model, task):
-        ckpt = torch.load(pt_model, map_location="cpu")
-        args = ckpt["train_args"]
-        if args["task"] != task:
-            QMessageBox.information(None, "提示", f"模型{pt_model}执行的任务{args["task"]}与当前任务{task}不符")
-            return args["task"], False
-        return args["task"], True
 
-def check_pt_task(model, task):
+def guess_pt_task(model):
     """判断pt模型是否与任务匹配
     Args:
         model(str): pt模型路径
         task(str): 学习任务：detect、segment、v5detect、v5segment、obb、pose、classify
     """
-    
-    if Path(model).exists() and Path(model).suffix == ".pt":
-        if judge_pt_task(model, task)[1]:
-            return  True
-    else:
-        QMessageBox.information(None, "提示", f"模型{model}不可用，请选择一个可用的pt模型")
-    items = glob.glob(str(Path(getExperimentPath()) / "**" / "*.pt"), recursive=True)
-    if len(items):
-        model, ok = QInputDialog.getItem(None, "pt模型", "model:", items, 0, True)
-        if ok and model != "":
-            if Path(model).exists() and Path(model).suffix == ".pt" and judge_pt_task(model, task)[1]:
-                return True
-            else:
-                QMessageBox.information(None, "提示", f"模型错误{model}， 请确定模型路径存在或是否pt模型或模型任务是否正确")
-    return False
+    assert Path(model).exists() and Path(model).suffix in (".pt", ".pth"), f"模型{model}不存在或不为pt模型，请选择一个可用的模型"
+    model, _ = attempt_load_one_weight(model, "cpu")
+    return model.task
 
-def check_yaml_task(model, task):
+def guess_yaml_task(model):
     """检查yaml模型是否与学习任务匹配
     Args:
         model(str): yaml模型路径
         task(str): 学习任务：detect、segment、v5detect、v5segment、obb、pose、classify
     """
-    if Path(model).exists() and Path(model).suffix in (".yaml", "yml"):
-        net = yaml_load(model)
-        net_task = guess_model_task(net) 
-        if net_task == task:
-            return True
-        else:
-            QMessageBox.information(None, "提示", f"模型任务{net_task}与目标任务{task}不符")
-    else:
-        QMessageBox.information(None, "提示", "请确定模型路径是否存在或模型是否未yaml网络模型")
-    return False
+    assert Path(model).exists() and Path(model).suffix in (".yaml", "yml"), f"模型{model}不存在或不为yaml文件，请选择一个可用的模型"
+    net = yaml_model_load(model)
+    model = parse_model(net)
+    net_task = guess_model_task(model) 
+    return net_task
+
 
 
 def getExperimentPath(name = ""):
