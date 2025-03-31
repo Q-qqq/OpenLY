@@ -22,6 +22,8 @@ class CfgsTreeWidget(QTreeWidget):
         item_color: 参数数子项颜色
         last_click_item: 上一次点击的子项
         last_click_color: 上一次点击的子项的颜色
+        last_value: 修改参数之前的参数（str）
+        changing: 改变参数中，避免重复进入changeEvent事件
         click_widget: 点击子项显示的控件
         roots: 参数树根列表
     """
@@ -31,6 +33,8 @@ class CfgsTreeWidget(QTreeWidget):
         self.item_color = (QColor(221, 255, 238, 255), QColor(239, 255, 247, 255))
         self.last_click_item = None
         self.last_click_color =None
+        self.last_value = ""
+        self.changing = False
         self.click_widget = False
         self.roots = []
         self.eventConnect()
@@ -323,50 +327,74 @@ class CfgsTreeWidget(QTreeWidget):
                 hl.addWidget(browse_bp)
         return widget
 
-
+    
     def changeEvents(self, widget):
         """修改参数后将参数同步至self.args"""
+        if self.changing:
+            return
         name = self.getName(widget.objectName())
+        value = None
         if isinstance(widget, QComboBox):
-            old_arg =  widget.currentText()
-            self.args[name] = self.checkValue(name, widget.currentText())
-            if name == "task":
-                task = old_arg
-                model = self.args["model"]
-                models = get_models(task)   #获取yaml模型
-                if Path(model).suffix in (".pt", ".pth") or self.args["model"] not in models:  #*.pt | *.yaml
-                    m_task = guess_pt_task(model) if Path(model).suffix in (".pt", ".pth") else guess_yaml_task(task)
-                    if m_task != task:  #pt模型的任务与现在任务不匹配
-                        QMessageBox.information(self.parent(), "提示", f"模型{model}不兼容{task}, 自动选择默认模型{models[0]}")
-                        self.setValue("model", models[0])
-                self.Task_Change_Signal.emit(task)
-            elif name == "model":
-                task = self.args["task"]
-                model = old_arg
-                models = get_models(task)
-                if Path(model).suffix in (".pt", ".pth") or model not in models:
-                    m_task= guess_pt_task(model) if Path(model).suffix in (".pt", ".pth") else guess_yaml_task(model)
-                    if m_task != task:  #模型的任务与现在任务不匹配
-                        reply = QMessageBox.question(self.parent(), "提示", f"任务{task}不兼容模型{model}, 请确认是否更改任务为{m_task}")
-                        if reply == QMessageBox.StandardButton.Yes:
-                            self.setValue("task", m_task)
-                            self.Task_Change_Signal.emit(m_task)
-                        else:
-                            self.setValue("model", old_arg)
-            elif name == "dataset":
-                dataset = old_arg
-                tasks = guess_dataset_task(dataset)
-                if self.args["task"] not in tasks:
-                    QMessageBox.information(self.parent(), "提示", f"数据集{dataset}不兼容任务{task},请重新选择以下任务再重新选择该数据集\n" /
-                                            f"{str.join("\n", [t for t in tasks]).strip()}")
-                    self.setValue("dataset", old_arg)
+            value = self.checkValue(name, widget.currentText())
+            
         elif isinstance(widget, (QDoubleSpinBox, QSpinBox)):
-            self.args[name] = self.checkValue(name, widget.value())
+            value = self.checkValue(name, widget.value())
         elif isinstance(widget, QLineEdit):
-            self.args[name] = self.checkValue(name, widget.text())
+            value = self.checkValue(name, widget.text())
         elif isinstance(widget, QCheckBox):
-            self.args[name] = self.checkValue(name, str(widget.isChecked()))
-        self.setTreeItemText(name, self.args[name])
+            value = self.checkValue(name, str(widget.isChecked()))
+        self.args[name] = value
+        self.setTreeItemText(name, value)
+
+        if name == "task":
+            task = value
+            model = self.args["model"]
+            models = get_models(task)   #获取yaml模型
+            if Path(model).suffix in (".pt", ".pth") or self.args["model"] not in models:  #*.pt | *.yaml
+                m_task = guess_pt_task(model) if Path(model).suffix in (".pt", ".pth") else guess_yaml_task(model)
+                if m_task != task:  #pt模型的任务与现在任务不匹配
+                    QMessageBox.information(self.parent(), "提示", f"模型{model}不兼容{task}, 自动选择默认模型{models[0]}")
+                    self.setValue("model", models[0])
+            self.Task_Change_Signal.emit(task)
+        elif name == "model":
+            task = self.args["task"]
+            model = value
+            models = get_models(task)
+            if Path(model).suffix in (".pt", ".pth") or model not in models:
+                m_task= guess_pt_task(model) if Path(model).suffix in (".pt", ".pth") else guess_yaml_task(model)
+                if m_task != task:  #模型的任务与现在任务不匹配
+                    reply = QMessageBox.question(self.parent(), "提示", f"任务{task}不兼容模型{model}, 请确认是否更改任务为{m_task}")
+                    if reply == QMessageBox.StandardButton.Yes:
+                        self.setValue("task", m_task)
+                        self.Task_Change_Signal.emit(m_task)
+                    else:
+                        self.changing = True
+                        v = self.checkValue(name, self.last_value)
+                        widget.setCurrentText(self.last_value)
+                        self.setValue(name, self.last_value)
+                        self.changing=False
+        elif name == "data":
+            dataset = value
+            tasks = guess_dataset_task(dataset)
+            if self.args["task"] not in tasks:
+                models = get_models(tasks[0])
+                reply = QMessageBox.question(self.parent(), "提示", f"数据集{dataset}不兼容任务{self.args["task"]},而是兼容：" +
+                                        f"{str.join(',', [t for t in tasks]).strip()}\n" + 
+                                        f"是否更改任务为{tasks[0]}和模型为{models[0]}并继续")
+                if reply == QMessageBox.StandardButton.Yes:
+                    self.setValue("task", tasks[0])
+                    self.setValue("model", models[0])
+                    self.Task_Change_Signal.emit(tasks[0])
+                    self.parent().parent().parent().buildDataset(dataset)
+                else:
+                    self.changing = True
+                    v = self.checkValue(name, self.last_value)
+                    widget.setText(v)
+                    self.setValue(name, v)
+                    self.changing = False
+            else:
+                self.parent().parent().parent().buildDataset(dataset)
+        
         self.save()
     
     def adaptModelTask(self, model, task):
@@ -421,6 +449,7 @@ class CfgsTreeWidget(QTreeWidget):
             else:
                 widget = self.createWidget(item.statusTip(0), item.text(1))
                 self.setItemWidget(item, 1, widget)
+                self.last_value = item.text(1)
                 item.setText(1, "")
 
 

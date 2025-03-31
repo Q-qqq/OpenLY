@@ -14,7 +14,7 @@ from APP import APP_ROOT, APP_SETTINGS, EXPERIMENT_SETTINGS, PROJ_SETTINGS, __ve
 from APP.Data import readLabelFile
 from ultralytics.data.utils import check_det_dataset, img2label_paths
 from ultralytics.utils import ROOT, yaml_load
-from ultralytics.utils.checks import check_version
+from ultralytics.utils.checks import check_version, check_file
 from ultralytics.nn.tasks import guess_model_task, yaml_model_load, parse_model,attempt_load_one_weight
 
 def get_widget(parent:QFrame, name):
@@ -87,7 +87,7 @@ def guess_dataset_task(dataset):
                 if len(label) == 0:  #ok样本
                     continue
                 else:
-                    label_len.append([len(l) for l in label])
+                    label_len += [len(l) for l in label]
         else:    #从验证集判断
             for img in sample(val_img, 10 if len(val_img)>10 else len(val_img)):
                 label_path = img2label_paths([img])[0]
@@ -95,7 +95,8 @@ def guess_dataset_task(dataset):
                 if len(label) == 0:
                     continue
                 else:
-                    label_len.append([len(l) for l in label])
+                    label_len += [len(l) for l in label]
+        label
         if len(label_len) == 0:
             return [ "detect", "v5detect", "segment", "v5segment", "obb", "pose"]
         elif label_len == [5]*len(label_len):
@@ -132,9 +133,10 @@ def guess_yaml_task(model):
         model(str): yaml模型路径
         task(str): 学习任务：detect、segment、v5detect、v5segment、obb、pose、classify
     """
+    model = check_file(model)
     assert Path(model).exists() and Path(model).suffix in (".yaml", "yml"), f"模型{model}不存在或不为yaml文件，请选择一个可用的模型"
     net = yaml_model_load(model)
-    model = parse_model(net)
+    model = parse_model(net, 3, False)[0]
     net_task = guess_model_task(model) 
     return net_task
 
