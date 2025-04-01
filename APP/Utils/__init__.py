@@ -63,7 +63,7 @@ def guess_dataset_task(dataset):
         (list): ["classify","detect", "v5detect", "segment", "v5segment", "obb", "pose"]
     """
     if dataset == "" or not Path(dataset).exists():
-        return ["classify","detect", "v5detect", "segment", "v5segment", "obb", "pose"]
+        return ["classify","detect", "v5detect", "segment", "v5segment", "obb", "pose", "rt-detr"]
     dataset = Path(dataset)
     if dataset.is_dir():
         return ["classify"]
@@ -77,7 +77,7 @@ def guess_dataset_task(dataset):
             val_img = f.read().strip().splitlines()
         #数据集为空，可自由决定任务类型
         if len(train_img) == 0 and len(val_img) == 0:
-            return [ "detect", "v5detect", "segment", "v5segment", "obb", "pose"]
+            return [ "detect", "v5detect", "segment", "v5segment", "obb", "pose", "rt-detr"]
         label_len = []
         if len(train_img) != 0:  #从训练集判断
             for img in sample(train_img, 10 if len(train_img)>10 else len(train_img)):
@@ -98,18 +98,17 @@ def guess_dataset_task(dataset):
                     label_len += [len(l) for l in label]
         label
         if len(label_len) == 0:
-            return [ "detect", "v5detect", "segment", "v5segment", "obb", "pose"]
+            return [ "detect", "v5detect", "segment", "v5segment", "obb", "pose", "rt-detr"]
         elif label_len == [5]*len(label_len):
-            return ["detect", "v5detect"]
+            return ["detect", "v5detect", "rt-detr"]
         elif label_len == [9]*len(label_len):
             return ["obb"]
         elif min(label_len) == max(label_len):
             return ["pose"]
         else:
-            return ["detect", "v5detect","segment","v5segment"]
+            return ["detect", "v5detect","segment","v5segment", "rt-detr"]
     else:
-        QMessageBox.critical(None, "提示", f"数据集{dataset}格式错误, 应为分类文件夹或者yaml数据集文件")
-        return []
+        raise SyntaxError(f"数据集{dataset}格式错误, 应为分类文件夹或者yaml数据集文件")
     
 def get_models(task):
     """根据任务类型获取可用的神经网络模型"""

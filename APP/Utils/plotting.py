@@ -131,11 +131,11 @@ class PgPlotLossWidget(pg.PlotWidget):
         train_loss_y /= len_t
         val_loss_y /= len_v
         if self.train_line is None:
-            self.train_line = self.plot(x, train_loss_y.tolist(),pen=pg.mkPen((255,0,0), width=2), symbol="s", symbolSize=2,name="train")
+            self.train_line = self.plot(x, train_loss_y.tolist(),pen=pg.mkPen((255,0,0), width=2),name="train")
         else:
             self.train_line.setData(x, train_loss_y.tolist())
         if self.val_line is None:
-            self.val_line = self.plot(x, val_loss_y.tolist(), pen=pg.mkPen((0,255,0), width=2), symbol="s", symbolSize=2, name="val")
+            self.val_line = self.plot(x, val_loss_y.tolist(), pen=pg.mkPen((0,255,0), width=2), name="val")
         else:
             self.val_line.setData(x, val_loss_y.tolist())
         #self.setXRange(1, x[-1]+2)

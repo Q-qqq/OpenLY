@@ -332,6 +332,7 @@ class CfgsTreeWidget(QTreeWidget):
         """修改参数后将参数同步至self.args"""
         if self.changing:
             return
+        self.changing = True
         name = self.getName(widget.objectName())
         value = None
         if isinstance(widget, QComboBox):
@@ -368,11 +369,9 @@ class CfgsTreeWidget(QTreeWidget):
                         self.setValue("task", m_task)
                         self.Task_Change_Signal.emit(m_task)
                     else:
-                        self.changing = True
                         v = self.checkValue(name, self.last_value)
                         widget.setCurrentText(self.last_value)
                         self.setValue(name, self.last_value)
-                        self.changing=False
         elif name == "data":
             dataset = value
             tasks = guess_dataset_task(dataset)
@@ -387,18 +386,14 @@ class CfgsTreeWidget(QTreeWidget):
                     self.Task_Change_Signal.emit(tasks[0])
                     self.parent().parent().parent().buildDataset(dataset)
                 else:
-                    self.changing = True
                     v = self.checkValue(name, self.last_value)
                     widget.setText(v)
                     self.setValue(name, v)
-                    self.changing = False
             else:
                 self.parent().parent().parent().buildDataset(dataset)
-        
         self.save()
+        self.changing=False
     
-    def adaptModelTask(self, model, task):
-        """适应模型和任务，模型"""
 
     def browsePbClicked(self, widget):
         name = self.getName(widget.objectName())

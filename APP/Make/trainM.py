@@ -33,7 +33,7 @@ from APP.Ops.classes_show import ClassesView
 from APP.Utils.scroll import ImageScroll
 from APP.Utils.plotting import PgPlotLossWidget
 from APP.Ops import SiftDataset, LabelOps, MenuTool, RunMes
-from APP.Utils.ultralytics_enginer import Yolo
+from APP.Utils.ultralytics_enginer import Yolo, Rtdetr
 from APP.Utils import guess_pt_task, guess_yaml_task, guess_dataset_task, getExperimentPath, getOpenFileName, get_models
 
 
@@ -141,8 +141,6 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
     def eventConnect(self):
         self.start_w.Start_Signal.connect(self.openExperiment)
         self.cfgs_widget.Task_Change_Signal.connect(self.changeTaskSlot)
-        
-
         self.Train_a.triggered.connect(self.startTrain)
         self.Val_a.triggered.connect(self.startVal)
         self.Predict_a.triggered.connect(self.startPredict)
@@ -153,22 +151,28 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         self.images_label.Click_Signal.connect(self.selectImageSlot)
 
 
+    def getModel(weight, task):
+        if task == "rt-detr":
+            model = Rtdetr(weight)
+        else:
+            model = Yolo(weight, task)
+        return model
 
     def startTrain(self):
         self.Progress_dw.raise_()
         if self.Train_a.text() == "训练":
             LOGGER.stop = False
             self.cfgs_widget.save()
-            model = self.cfgs_widget.args["model"]
+            weight = self.cfgs_widget.args["model"]
             task = self.cfgs_widget.args["task"]
-            model = Yolo(model, task)
+            model = self.getModel(weight, task)
             results = Path(getExperimentPath()) / "results.csv"
             if results.exists():   #覆盖实验将删除前实验结果数据
                 data = pd.read_csv(results)
                 x = data.values[:, 0]
                 if not model.ckpt or ( model.ckpt and model.ckpt["epoch"] != int(x[-1])-1):  #ckpt为空 或 不为空切epoch。。。
-                    req = QMessageBox.warning(self, "训练提示", "实验已存在训练结果，是否重新进行训练", QMessageBox.Yes, QMessageBox.No)
-                    if req == QMessageBox.Yes:
+                    req = QMessageBox.question(self, "训练提示", "实验已存在训练结果，是否重新进行训练")
+                    if req == QMessageBox.StandardButton.Yes:
                         os.remove(results)
                     else:
                         return
@@ -189,24 +193,24 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
     def startVal(self):
         self.Progress_dw.raise_()
         self.cfgs_widget.save()
-        model = self.cfgs_widget.args["model"]
+        weight = self.cfgs_widget.args["model"]
         task = self.cfgs_widget.args["task"]
-        yolo = Yolo(model, task)
+        model = self.getModel(weight, task)
         args = copy.deepcopy(self.cfgs_widget.args)
         args["save_dir"] = getExperimentPath()
-        yolo.lyVal(**args)
+        model.lyVal(**args)
 
     def startPredict(self):
         self.cfgs_widget.save()
-        model = self.cfgs_widget.args["model"]
+        weight = self.cfgs_widget.args["model"]
         task = self.cfgs_widget.args["task"]
         if self.cfgs_widget.args["source"] == "选中图像":
             source = self.images_label.getSelectedImgs()
         else:
             source = self.cfgs_widget.args["source"]
-        yolo = Yolo(model, task)
-        yolo.overrides = {**self.cfgs_widget.args, **yolo.overrides}
-        self.pred_labels = yolo.lyPredict(source=source, stream=True, save_dir=getExperimentPath(),conf=self.cfgs_widget.args["conf"])
+        model = self.getModel(weight, task)
+        model.overrides = {**self.cfgs_widget.args, **model.overrides}
+        self.pred_labels = model.lyPredict(source=source, stream=True, save_dir=getExperimentPath(),conf=self.cfgs_widget.args["conf"])
         if self.pred_labels is None:
             self.pred_labels = {}
         if self.img_label.im_file in self.pred_labels.keys():
@@ -214,17 +218,17 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
 
     def startExport(self):
         self.cfgs_widget.save()
-        model = self.cfgs_widget.args["model"]
+        weight = self.cfgs_widget.args["model"]
         task = self.cfgs_widget.args["task"]
-        yolo = Yolo(model, task)
-        yolo.overrides = {**self.cfgs_widget.args, **yolo.overrides}
-        yolo.lyExport()
+        model = self.getModel(weight, task)
+        model.overrides = {**self.cfgs_widget.args, **model.overrides}
+        model.lyExport()
 
     
 
     #SLOT 外部槽
     def changeTaskSlot(self, task):
-        if task in ["detect", "v5detect"]:
+        if task in ["detect", "v5detect", "rt-detr"]:
             transformerLabel = DetectTransformerLabel
         elif task in ["segment", "v5segment"]:
             transformerLabel = SegmentTransformerLabel

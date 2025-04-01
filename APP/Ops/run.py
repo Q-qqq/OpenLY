@@ -41,6 +41,15 @@ class RunMes(QObject):
         LOGGER.Show_Mes_Signal.connect(self.showMesSlot)
         LOGGER.Error_Signal.connect(self.errorShowSlot)
         LOGGER.interrupt_error_Signal.connect(self.interruptSlot)
+
+    def clean033Color(msg):
+        if "\033[0m" in msg: #end      \033[54m\033[1mmsg\0330m
+            msg = msg.replace("\033[0m", "")  #\033[54m\033[1mmsg
+            msg = msg.split("\033")[-1]      #[1mmsg
+            msg = msg.splot("m", 1)[-1]    #msg
+        return msg
+            
+
     
     def infoAppend(self,msg):
         append_formatted_text(self.tip_te, msg, 11)
@@ -52,6 +61,7 @@ class RunMes(QObject):
         append_formatted_text(self.tip_te, msg, 15, QColor(Qt.GlobalColor.red), True)
 
     def showMesSlot(self, level, msg):
+        msg = self.clean033Color(msg)
         if level == "info":
             self.infoAppend(msg)
         elif level == "warning":

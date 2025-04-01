@@ -1335,6 +1335,8 @@ def guess_model_task(model):
             return "v5detect"
         if m == "v5segment":
             return "v5segment"
+        if m == "RTDETRDecoder":
+            return "rt-detrr"
 
     # Guess from model cfg
     if isinstance(model, dict):
@@ -1363,6 +1365,8 @@ def guess_model_task(model):
                 return "v5detect"
             elif isinstance(m, v5Segment):
                 return "v5segment"
+            elif isinstance(m, RTDETRDecoder):
+                return "rt-detr"
 
     # Guess from model filename
     if isinstance(model, (str, Path)):
@@ -1375,12 +1379,15 @@ def guess_model_task(model):
             return "pose"
         elif "-obb" in model.stem or "obb" in model.parts:
             return "obb"
+        elif "rtdetr-" in model.stem or "rtdetr" in model.parts:
+            return  "rt-detr"
         elif "detect" in model.parts:
             return "detect"
         elif "v5detect" in model.parts:
             return "v5detect"
         elif "v5segment" in model.parts:
             return "v5segment"
+       
 
     # Unable to determine task from model
     LOGGER.warning(

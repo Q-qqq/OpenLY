@@ -1009,25 +1009,9 @@ def parse_model(d, ch, verbose=True):  # model_dict, input_channels(3)
         ...
 ```
 
-+ 修改guess_model_task函数，使其可以猜测yolov5任务
++ 修改guess_model_task函数，使其可以猜测yolov5任务, 并添加rt-detr任务的猜测
 
 ```python
-def guess_model_scale(model_path):
-    """
-    Extract the size character n, s, m, l, or x of the model's scale from the model path.
-
-    Args:
-        model_path (str | Path): The path to the YOLO model's YAML file.
-
-    Returns:
-        (str): The size character of the model's scale (n, s, m, l, or x).
-    """
-    try:
-        return re.search(r"yolo[v]?\d+([nslmx])", Path(model_path).stem).group(1)  # returns n, s, m, l, or x
-    except AttributeError:
-        return ""
-
-
 def guess_model_task(model):
     """
     Guess the task of a PyTorch model from its architecture or configuration.
@@ -1059,6 +1043,8 @@ def guess_model_task(model):
             return "v5detect"
         if m == "v5segment":
             return "v5segment"
+        if m == "RTDETRDecoder":
+            return "rt-detrr"
 
     # Guess from model cfg
     if isinstance(model, dict):
@@ -1087,6 +1073,8 @@ def guess_model_task(model):
                 return "v5detect"
             elif isinstance(m, v5Segment):
                 return "v5segment"
+            elif isinstance(m, RTDETRDecoder):
+                return "rt-detr"
 
     # Guess from model filename
     if isinstance(model, (str, Path)):
@@ -1099,12 +1087,15 @@ def guess_model_task(model):
             return "pose"
         elif "-obb" in model.stem or "obb" in model.parts:
             return "obb"
+        elif "rtdetr-" in model.stem or "rtdetr" in model.parts:
+            return  "rt-detr"
         elif "detect" in model.parts:
             return "detect"
         elif "v5detect" in model.parts:
             return "v5detect"
         elif "v5segment" in model.parts:
             return "v5segment"
+       
 
     # Unable to determine task from model
     LOGGER.warning(
