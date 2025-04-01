@@ -55,8 +55,11 @@ class InfiniteDataLoader(dataloader.DataLoader):
 
     def __iter__(self):
         """Create an iterator that yields indefinitely from the underlying iterator."""
-        for _ in range(len(self)):
-            yield next(self.iterator)
+        try:
+            for _ in range(len(self)):
+                yield next(self.iterator)
+        except GeneratorExit:
+            pass
 
     def __del__(self):
         """Ensure that workers are properly terminated when the dataloader is deleted."""

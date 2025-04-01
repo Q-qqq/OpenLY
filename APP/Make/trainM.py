@@ -151,7 +151,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         self.images_label.Click_Signal.connect(self.selectImageSlot)
 
 
-    def getModel(weight, task):
+    def getModel(self, weight, task):
         if task == "rt-detr":
             model = Rtdetr(weight)
         else:

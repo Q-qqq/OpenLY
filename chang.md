@@ -760,6 +760,7 @@ with ThreadPool(NUM_THREADS) as pool:
     pbar = TQDM(enumerate(results), desc=desc, total=len(self.samples))
     for i, sample, nf_f, nc_f, msg,_ in pbar:  #<---
 ```
+
 ## 修改十： 检测det数据集默认父路径修改
 
 ### ultralytics.data.utils
@@ -2217,3 +2218,62 @@ class YOLODataset(BaseDataset):
         super().__init__(*args, **kwargs)
 ```
 
+## 修改十三： 训练中断不报错
+
+### ultralytics.data.build
+
++ 修改InfiniteDataLoader类中的__iter__函数，捕抓GeneratorExit错误并跳过
+
+```python
+class InfiniteDataLoader(dataloader.DataLoader):
+    """
+    Dataloader that reuses workers.
+
+    This dataloader extends the PyTorch DataLoader to provide infinite recycling of workers, which improves efficiency
+    for training loops that need to iterate through the dataset multiple times.
+
+    Attributes:
+        batch_sampler (_RepeatSampler): A sampler that repeats indefinitely.
+        iterator (Iterator): The iterator from the parent DataLoader.
+
+    Methods:
+        __len__: Returns the length of the batch sampler's sampler.
+        __iter__: Creates a sampler that repeats indefinitely.
+        __del__: Ensures workers are properly terminated.
+        reset: Resets the iterator, useful when modifying dataset settings during training.
+    """
+
+    def __init__(self, *args, **kwargs):
+        """Initialize the InfiniteDataLoader with the same arguments as DataLoader."""
+        super().__init__(*args, **kwargs)
+        object.__setattr__(self, "batch_sampler", _RepeatSampler(self.batch_sampler))
+        self.iterator = super().__iter__()
+
+    def __len__(self):
+        """Return the length of the batch sampler's sampler."""
+        return len(self.batch_sampler.sampler)
+
+    def __iter__(self):
+        """Create an iterator that yields indefinitely from the underlying iterator."""
+        try:
+            for _ in range(len(self)):
+                yield next(self.iterator)
+        except GeneratorExit:
+            pass
+
+    def __del__(self):
+        """Ensure that workers are properly terminated when the dataloader is deleted."""
+        try:
+            if not hasattr(self.iterator, "_workers"):
+                return
+            for w in self.iterator._workers:  # force terminate
+                if w.is_alive():
+                    w.terminate()
+            self.iterator._shutdown_workers()  # cleanup
+        except Exception:
+            pass
+
+    def reset(self):
+        """Reset the iterator to allow modifications to the dataset during training."""
+        self.iterator = self._get_iterator()
+```
