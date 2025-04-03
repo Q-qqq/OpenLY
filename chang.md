@@ -893,7 +893,7 @@ class v5Detect(nn.Module):
                     y = torch.cat((xy, wh, conf), 4)
                 z.append(y.view(bs, self.na * nx * ny, self.no))
 
-        return x if self.training else (torch.cat(z, 1),) if self.export else (torch.cat(z, 1), x) #train x; val z,x; export z   x原始数据 z目标信息 
+        return x if self.training else torch.cat(z, 1) if self.export else (torch.cat(z, 1), x) #train x; val z,x; export z   x原始数据 z目标信息 
 
     def _make_grid(self, nx=20, ny=20, i=0, torch_1_10=check_version(torch.__version__, "1.10.0")):
         """Generates a mesh grid for anchor boxes with optional compatibility for torch versions < 1.10."""
@@ -2187,6 +2187,33 @@ def task_map(self):
             "predictor": yolo.v5segment.V5SegmentationPredictor,
         },
     }
+```
+
+### 导出onnx兼容v5模型
+
+1. utralytics.engine.exporter
+
++ 在exporter类的export_onnx函数中添加对v5模型输出的兼容
+
+```python
+ @try_export
+    def export_onnx(self, prefix=colorstr("ONNX:")):
+        ...
+        ...
+        f = str(self.file.with_suffix(".onnx"))
+        output_names = ["output0", "output1"] if isinstance(self.model, (SegmentationModel, V5SegmentationModel)) else ["output0"]
+        dynamic = self.args.dynamic
+        if dynamic:
+            dynamic = {"images": {0: "batch", 2: "height", 3: "width"}}  # shape(1,3,640,640)
+            if isinstance(self.model, (SegmentationModel, V5SegmentationModel)):
+                dynamic["output0"] = {0: "batch", 2: "anchors"}  # shape(1, 116, 8400)
+                dynamic["output1"] = {0: "batch", 2: "mask_height", 3: "mask_width"}  # shape(1,32,160,160)
+            elif isinstance(self.model, (DetectionModel, V5DetectionModel)):
+                dynamic["output0"] = {0: "batch", 2: "anchors"}  # shape(1, 84, 8400)
+            if self.args.nms:  # only batch size is dynamic with NMS
+                dynamic["output0"].pop(2)
+        ...
+        ...
 ```
 
 ### 数据集适应yolov5
