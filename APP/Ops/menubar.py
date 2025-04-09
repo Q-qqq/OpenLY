@@ -59,16 +59,16 @@ class MenuTool(QObject):
             if len(sub_files):
                 QMessageBox.warning(self.parent(), "提示","文件夹内已存在文件，请重新选择一个空白文件夹")
                 return
-            self.parent().start_w.addNewProject(proj)
-            self.parent().LabelOps.painter_tool.initTool()
+            self.parent().start_w.createProject(proj)
+            self.parent().label_ops.painter_tool.initTool()
 
     def file_openProject(self):
         """打开项目"""
         proj = getExistDirectory(self.parent(), "项目文件")
         if proj != "":
-            self.parent().start_w.addOldProject(proj)
+            self.parent().start_w.addProject(proj)
             self.parent().img_label.init()
-            self.parent().LabelOps.painter_tool.initTool()
+            self.parent().label_ops.painter_tool.initTool()
 
 
     def file_newExperiment(self):

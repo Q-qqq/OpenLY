@@ -966,7 +966,7 @@ class QFastSelectLabel(QTransformerLabel):
         self.fast_seed_searching = False
         self.seed = None
         self.update()
-        self.Fast_Sel_Cop_Signal.emit()
+        self.Fast_Sel_Cop_Signal.emit(self.seed)
 
 
     def drawLabel(self, painter, label, pred=False):

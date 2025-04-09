@@ -132,7 +132,7 @@ class Ui_MainWindow(object):
 
         self.Tool_pencil_pb = QPushButton(self.Painter_tool_f)
         self.Tool_pencil_pb.setObjectName(u"Tool_pencil_pb")
-        self.Tool_pencil_pb.setMinimumSize(QSize(0, 0))
+        self.Tool_pencil_pb.setMinimumSize(QSize(50, 0))
         self.Tool_pencil_pb.setMaximumSize(QSize(50, 16777215))
         self.Tool_pencil_pb.setFont(font)
         self.Tool_pencil_pb.setStyleSheet(u"")
@@ -141,7 +141,7 @@ class Ui_MainWindow(object):
 
         self.Tool_pen_pb = QPushButton(self.Painter_tool_f)
         self.Tool_pen_pb.setObjectName(u"Tool_pen_pb")
-        self.Tool_pen_pb.setMinimumSize(QSize(0, 0))
+        self.Tool_pen_pb.setMinimumSize(QSize(50, 0))
         self.Tool_pen_pb.setMaximumSize(QSize(50, 16777215))
         self.Tool_pen_pb.setFont(font)
         self.Tool_pen_pb.setStyleSheet(u"")
@@ -158,7 +158,7 @@ class Ui_MainWindow(object):
 
         self.Tool_fast_select_pb = QPushButton(self.Painter_tool_f)
         self.Tool_fast_select_pb.setObjectName(u"Tool_fast_select_pb")
-        self.Tool_fast_select_pb.setMinimumSize(QSize(0, 0))
+        self.Tool_fast_select_pb.setMinimumSize(QSize(75, 0))
         self.Tool_fast_select_pb.setMaximumSize(QSize(80, 16777215))
         self.Tool_fast_select_pb.setFont(font)
         self.Tool_fast_select_pb.setStyleSheet(u"")
@@ -167,7 +167,7 @@ class Ui_MainWindow(object):
 
         self.Tool_levels_augment_pb = QPushButton(self.Painter_tool_f)
         self.Tool_levels_augment_pb.setObjectName(u"Tool_levels_augment_pb")
-        self.Tool_levels_augment_pb.setMinimumSize(QSize(0, 0))
+        self.Tool_levels_augment_pb.setMinimumSize(QSize(50, 0))
         self.Tool_levels_augment_pb.setMaximumSize(QSize(50, 16777215))
         self.Tool_levels_augment_pb.setFont(font)
         self.Tool_levels_augment_pb.setStyleSheet(u"")
@@ -185,7 +185,7 @@ class Ui_MainWindow(object):
 
         self.Tool_show_pred_pb = QPushButton(self.Painter_tool_f)
         self.Tool_show_pred_pb.setObjectName(u"Tool_show_pred_pb")
-        self.Tool_show_pred_pb.setMinimumSize(QSize(0, 0))
+        self.Tool_show_pred_pb.setMinimumSize(QSize(30, 0))
         self.Tool_show_pred_pb.setMaximumSize(QSize(30, 16777215))
         self.Tool_show_pred_pb.setFont(font)
         self.Tool_show_pred_pb.setStyleSheet(u"")
@@ -194,7 +194,7 @@ class Ui_MainWindow(object):
 
         self.Tool_show_true_pb = QPushButton(self.Painter_tool_f)
         self.Tool_show_true_pb.setObjectName(u"Tool_show_true_pb")
-        self.Tool_show_true_pb.setMinimumSize(QSize(0, 0))
+        self.Tool_show_true_pb.setMinimumSize(QSize(30, 0))
         self.Tool_show_true_pb.setMaximumSize(QSize(30, 16777215))
         self.Tool_show_true_pb.setFont(font)
         self.Tool_show_true_pb.setStyleSheet(u"")
@@ -203,7 +203,7 @@ class Ui_MainWindow(object):
 
         self.Tool_pred_to_true_pb = QPushButton(self.Painter_tool_f)
         self.Tool_pred_to_true_pb.setObjectName(u"Tool_pred_to_true_pb")
-        self.Tool_pred_to_true_pb.setMinimumSize(QSize(0, 0))
+        self.Tool_pred_to_true_pb.setMinimumSize(QSize(50, 0))
         self.Tool_pred_to_true_pb.setMaximumSize(QSize(50, 16777215))
         self.Tool_pred_to_true_pb.setFont(font)
         self.Tool_pred_to_true_pb.setStyleSheet(u"")
@@ -473,7 +473,7 @@ class Ui_MainWindow(object):
         self.scrollArea.setWidgetResizable(True)
         self.scrollAreaWidgetContents = QWidget()
         self.scrollAreaWidgetContents.setObjectName(u"scrollAreaWidgetContents")
-        self.scrollAreaWidgetContents.setGeometry(QRect(0, 0, 299, 197))
+        self.scrollAreaWidgetContents.setGeometry(QRect(0, 0, 283, 229))
         self.gridLayout_3 = QGridLayout(self.scrollAreaWidgetContents)
         self.gridLayout_3.setSpacing(2)
         self.gridLayout_3.setObjectName(u"gridLayout_3")

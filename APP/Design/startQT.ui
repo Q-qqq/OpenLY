@@ -9,7 +9,7 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>943</width>
+    <width>998</width>
     <height>555</height>
    </rect>
   </property>
@@ -20,12 +20,30 @@
    <string notr="true"/>
   </property>
   <layout class="QGridLayout" name="gridLayout_3">
+   <property name="leftMargin">
+    <number>0</number>
+   </property>
+   <property name="topMargin">
+    <number>0</number>
+   </property>
+   <property name="rightMargin">
+    <number>0</number>
+   </property>
+   <property name="bottomMargin">
+    <number>0</number>
+   </property>
    <item row="0" column="0">
-    <widget class="QSplitter" name="splitter">
+    <widget class="QSplitter" name="spliter">
      <property name="orientation">
       <enum>Qt::Orientation::Horizontal</enum>
      </property>
      <widget class="QListWidget" name="Projs_lw">
+      <property name="minimumSize">
+       <size>
+        <width>400</width>
+        <height>0</height>
+       </size>
+      </property>
       <property name="font">
        <font>
         <family>宋体</family>
@@ -60,7 +78,7 @@
         <number>20</number>
        </property>
        <item row="0" column="0">
-        <widget class="QLabel" name="label_2">
+        <widget class="QLabel" name="OpenLY_l">
          <property name="font">
           <font>
            <family>黑体</family>
@@ -91,7 +109,7 @@
           <number>0</number>
          </property>
          <item>
-          <widget class="QLabel" name="label_3">
+          <widget class="QLabel" name="Plain_proj_dir_l">
            <property name="maximumSize">
             <size>
              <width>16777215</width>
@@ -101,7 +119,7 @@
            <property name="font">
             <font>
              <family>宋体</family>
-             <pointsize>12</pointsize>
+             <pointsize>10</pointsize>
             </font>
            </property>
            <property name="text">
@@ -152,11 +170,11 @@
           <number>0</number>
          </property>
          <item>
-          <widget class="QLabel" name="label">
+          <widget class="QLabel" name="Plain_proj_name_l">
            <property name="font">
             <font>
              <family>宋体</family>
-             <pointsize>12</pointsize>
+             <pointsize>10</pointsize>
             </font>
            </property>
            <property name="text">
@@ -207,6 +225,12 @@
        </item>
        <item row="5" column="1">
         <widget class="QPushButton" name="Create_proj_pb">
+         <property name="minimumSize">
+          <size>
+           <width>70</width>
+           <height>30</height>
+          </size>
+         </property>
          <property name="maximumSize">
           <size>
            <width>600</width>
@@ -229,6 +253,12 @@
        </item>
        <item row="5" column="2">
         <widget class="QPushButton" name="Add_proj_pb">
+         <property name="minimumSize">
+          <size>
+           <width>70</width>
+           <height>30</height>
+          </size>
+         </property>
          <property name="maximumSize">
           <size>
            <width>600</width>
