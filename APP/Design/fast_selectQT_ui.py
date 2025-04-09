@@ -15,8 +15,8 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QFont, QFontDatabase, QGradient, QIcon,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout,
-    QHBoxLayout, QLabel, QPushButton, QRadioButton,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame,
+    QGridLayout, QHBoxLayout, QLabel, QPushButton,
     QSizePolicy, QSlider, QSpacerItem, QSpinBox,
     QTabWidget, QWidget)
 
@@ -24,7 +24,7 @@ class Ui_Form(object):
     def setupUi(self, Form):
         if not Form.objectName():
             Form.setObjectName(u"Form")
-        Form.resize(539, 231)
+        Form.resize(532, 228)
         Form.setWindowOpacity(1.000000000000000)
         Form.setStyleSheet(u"")
         self.gridLayout_6 = QGridLayout(Form)
@@ -36,25 +36,16 @@ class Ui_Form(object):
         self.frame.setFrameShape(QFrame.Shape.StyledPanel)
         self.frame.setFrameShadow(QFrame.Shadow.Raised)
         self.gridLayout_5 = QGridLayout(self.frame)
-        self.gridLayout_5.setSpacing(2)
         self.gridLayout_5.setObjectName(u"gridLayout_5")
+        self.gridLayout_5.setHorizontalSpacing(12)
+        self.gridLayout_5.setVerticalSpacing(2)
         self.gridLayout_5.setContentsMargins(0, 0, 0, 0)
-        self.horizontalSpacer_11 = QSpacerItem(450, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.gridLayout_5.addItem(self.horizontalSpacer_11, 3, 0, 1, 1)
-
-        self.Cancel_pb = QPushButton(self.frame)
-        self.Cancel_pb.setObjectName(u"Cancel_pb")
-        self.Cancel_pb.setMaximumSize(QSize(40, 20))
-        font = QFont()
-        font.setFamilies([u"Arial"])
-        font.setPointSize(9)
-        self.Cancel_pb.setFont(font)
-
-        self.gridLayout_5.addWidget(self.Cancel_pb, 3, 2, 1, 1)
-
-        self.Fast_sel_methods_tw = QTabWidget(self.frame)
+        self.Window_head_w = QWidget(self.frame)
+        self.Window_head_w.setObjectName(u"Window_head_w")
+        self.Window_head_w.setMinimumSize(QSize(0, 30))
+        self.Fast_sel_methods_tw = QTabWidget(self.Window_head_w)
         self.Fast_sel_methods_tw.setObjectName(u"Fast_sel_methods_tw")
+        self.Fast_sel_methods_tw.setGeometry(QRect(-10, 40, 534, 220))
         self.threshold_tab = QWidget()
         self.threshold_tab.setObjectName(u"threshold_tab")
         self.gridLayout_2 = QGridLayout(self.threshold_tab)
@@ -108,10 +99,10 @@ class Ui_Form(object):
 
         self.Thre_cre_sel_pb = QPushButton(self.threshold_tab)
         self.Thre_cre_sel_pb.setObjectName(u"Thre_cre_sel_pb")
-        font1 = QFont()
-        font1.setFamilies([u"Arial"])
-        font1.setPointSize(10)
-        self.Thre_cre_sel_pb.setFont(font1)
+        font = QFont()
+        font.setFamilies([u"Arial"])
+        font.setPointSize(10)
+        self.Thre_cre_sel_pb.setFont(font)
 
         self.gridLayout_2.addWidget(self.Thre_cre_sel_pb, 2, 2, 1, 1)
 
@@ -128,79 +119,37 @@ class Ui_Form(object):
         self.Fast_sel_methods_tw.addTab(self.threshold_tab, "")
         self.grabout_tab = QWidget()
         self.grabout_tab.setObjectName(u"grabout_tab")
-        self.gridLayout_3 = QGridLayout(self.grabout_tab)
-        self.gridLayout_3.setObjectName(u"gridLayout_3")
-        self.gridLayout_3.setVerticalSpacing(15)
-        self.widget = QWidget(self.grabout_tab)
-        self.widget.setObjectName(u"widget")
-        self.gridLayout = QGridLayout(self.widget)
+        self.gridLayout = QGridLayout(self.grabout_tab)
         self.gridLayout.setObjectName(u"gridLayout")
-        self.GC_posi_fore_g_rb = QRadioButton(self.widget)
-        self.GC_posi_fore_g_rb.setObjectName(u"GC_posi_fore_g_rb")
-        self.GC_posi_fore_g_rb.setStyleSheet(u"")
+        self.gridLayout.setHorizontalSpacing(20)
+        self.horizontalSpacer_9 = QSpacerItem(110, 17, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
-        self.gridLayout.addWidget(self.GC_posi_fore_g_rb, 0, 3, 1, 1)
+        self.gridLayout.addItem(self.horizontalSpacer_9, 0, 0, 1, 3)
 
-        self.GC_fore_g_rb = QRadioButton(self.widget)
-        self.GC_fore_g_rb.setObjectName(u"GC_fore_g_rb")
-        self.GC_fore_g_rb.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
-        self.GC_fore_g_rb.setStyleSheet(u"")
+        self.GC_invert_cb = QCheckBox(self.grabout_tab)
+        self.GC_invert_cb.setObjectName(u"GC_invert_cb")
 
-        self.gridLayout.addWidget(self.GC_fore_g_rb, 0, 1, 1, 1)
-
-        self.GC_posi_back_g_rb = QRadioButton(self.widget)
-        self.GC_posi_back_g_rb.setObjectName(u"GC_posi_back_g_rb")
-        self.GC_posi_back_g_rb.setStyleSheet(u"")
-
-        self.gridLayout.addWidget(self.GC_posi_back_g_rb, 1, 3, 1, 1)
-
-        self.horizontalSpacer_14 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.gridLayout.addItem(self.horizontalSpacer_14, 0, 4, 1, 1)
-
-        self.horizontalSpacer_13 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.gridLayout.addItem(self.horizontalSpacer_13, 0, 0, 1, 1)
-
-        self.GC_back_g_rb = QRadioButton(self.widget)
-        self.GC_back_g_rb.setObjectName(u"GC_back_g_rb")
-        self.GC_back_g_rb.setStyleSheet(u"")
-
-        self.gridLayout.addWidget(self.GC_back_g_rb, 1, 1, 1, 1)
-
-        self.horizontalSpacer_15 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.gridLayout.addItem(self.horizontalSpacer_15, 0, 2, 1, 1)
-
-
-        self.gridLayout_3.addWidget(self.widget, 0, 0, 1, 5)
-
-        self.horizontalSpacer_7 = QSpacerItem(110, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.gridLayout_3.addItem(self.horizontalSpacer_7, 1, 0, 1, 1)
+        self.gridLayout.addWidget(self.GC_invert_cb, 0, 3, 1, 1)
 
         self.GC_cre_sel_pb = QPushButton(self.grabout_tab)
         self.GC_cre_sel_pb.setObjectName(u"GC_cre_sel_pb")
 
-        self.gridLayout_3.addWidget(self.GC_cre_sel_pb, 1, 1, 1, 1)
-
-        self.horizontalSpacer_9 = QSpacerItem(110, 17, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.gridLayout_3.addItem(self.horizontalSpacer_9, 1, 2, 1, 1)
+        self.gridLayout.addWidget(self.GC_cre_sel_pb, 1, 0, 1, 1)
 
         self.GC_cre_mask_pb = QPushButton(self.grabout_tab)
         self.GC_cre_mask_pb.setObjectName(u"GC_cre_mask_pb")
 
-        self.gridLayout_3.addWidget(self.GC_cre_mask_pb, 1, 3, 1, 1)
+        self.gridLayout.addWidget(self.GC_cre_mask_pb, 1, 1, 1, 1)
 
         self.horizontalSpacer_8 = QSpacerItem(110, 17, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
-        self.gridLayout_3.addItem(self.horizontalSpacer_8, 1, 4, 1, 1)
+        self.gridLayout.addItem(self.horizontalSpacer_8, 1, 2, 1, 2)
 
         self.verticalSpacer_3 = QSpacerItem(403, 7, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
 
-        self.gridLayout_3.addItem(self.verticalSpacer_3, 2, 0, 1, 5)
+        self.gridLayout.addItem(self.verticalSpacer_3, 2, 0, 1, 4)
 
+        self.gridLayout.setColumnStretch(2, 1)
         self.Fast_sel_methods_tw.addTab(self.grabout_tab, "")
         self.floodfill_tab = QWidget()
         self.floodfill_tab.setObjectName(u"floodfill_tab")
@@ -223,10 +172,10 @@ class Ui_Form(object):
         self.FF_color_ch_cbb.addItem("")
         self.FF_color_ch_cbb.addItem("")
         self.FF_color_ch_cbb.setObjectName(u"FF_color_ch_cbb")
-        font2 = QFont()
-        font2.setFamilies([u"Arial"])
-        font2.setPointSize(8)
-        self.FF_color_ch_cbb.setFont(font2)
+        font1 = QFont()
+        font1.setFamilies([u"Arial"])
+        font1.setPointSize(8)
+        self.FF_color_ch_cbb.setFont(font1)
 
         self.gridLayout_4.addWidget(self.FF_color_ch_cbb, 0, 5, 1, 1)
 
@@ -246,7 +195,7 @@ class Ui_Form(object):
 
         self.FF_cre_sel_pb = QPushButton(self.floodfill_tab)
         self.FF_cre_sel_pb.setObjectName(u"FF_cre_sel_pb")
-        self.FF_cre_sel_pb.setFont(font1)
+        self.FF_cre_sel_pb.setFont(font)
 
         self.gridLayout_4.addWidget(self.FF_cre_sel_pb, 3, 1, 1, 1)
 
@@ -280,7 +229,7 @@ class Ui_Form(object):
 
         self.FF_sel_seed_pb = QPushButton(self.floodfill_tab)
         self.FF_sel_seed_pb.setObjectName(u"FF_sel_seed_pb")
-        self.FF_sel_seed_pb.setFont(font1)
+        self.FF_sel_seed_pb.setFont(font)
 
         self.gridLayout_4.addWidget(self.FF_sel_seed_pb, 3, 3, 1, 1)
 
@@ -297,20 +246,28 @@ class Ui_Form(object):
         self.gridLayout_4.setColumnStretch(3, 1)
         self.Fast_sel_methods_tw.addTab(self.floodfill_tab, "")
 
-        self.gridLayout_5.addWidget(self.Fast_sel_methods_tw, 1, 0, 1, 3)
+        self.gridLayout_5.addWidget(self.Window_head_w, 0, 0, 1, 3)
 
         self.Finish_pb = QPushButton(self.frame)
         self.Finish_pb.setObjectName(u"Finish_pb")
         self.Finish_pb.setMaximumSize(QSize(40, 20))
-        self.Finish_pb.setFont(font)
+        font2 = QFont()
+        font2.setFamilies([u"Arial"])
+        font2.setPointSize(9)
+        self.Finish_pb.setFont(font2)
 
-        self.gridLayout_5.addWidget(self.Finish_pb, 3, 1, 1, 1)
+        self.gridLayout_5.addWidget(self.Finish_pb, 2, 1, 1, 1)
 
-        self.Window_head_w = QWidget(self.frame)
-        self.Window_head_w.setObjectName(u"Window_head_w")
-        self.Window_head_w.setMinimumSize(QSize(0, 30))
+        self.Cancel_pb = QPushButton(self.frame)
+        self.Cancel_pb.setObjectName(u"Cancel_pb")
+        self.Cancel_pb.setMaximumSize(QSize(40, 20))
+        self.Cancel_pb.setFont(font2)
 
-        self.gridLayout_5.addWidget(self.Window_head_w, 0, 0, 1, 3)
+        self.gridLayout_5.addWidget(self.Cancel_pb, 2, 2, 1, 1)
+
+        self.horizontalSpacer_11 = QSpacerItem(450, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.gridLayout_5.addItem(self.horizontalSpacer_11, 2, 0, 1, 1)
 
 
         self.gridLayout_6.addWidget(self.frame, 0, 0, 1, 1)
@@ -344,7 +301,7 @@ class Ui_Form(object):
         self.Thre_up_th_sb.valueChanged.connect(self.Thre_up_th_hs.setValue)
         self.Thre_lo_th_sb.valueChanged.connect(self.Thre_lo_th_hs.setValue)
 
-        self.Fast_sel_methods_tw.setCurrentIndex(1)
+        self.Fast_sel_methods_tw.setCurrentIndex(0)
 
 
         QMetaObject.connectSlotsByName(Form)
@@ -352,15 +309,11 @@ class Ui_Form(object):
 
     def retranslateUi(self, Form):
         Form.setWindowTitle(QCoreApplication.translate("Form", u"\u5feb\u901f\u9009\u62e9", None))
-        self.Cancel_pb.setText(QCoreApplication.translate("Form", u"\u53d6\u6d88", None))
         self.label_3.setText(QCoreApplication.translate("Form", u"\u9608\u503c\u4e0b\u9650\uff1a", None))
         self.label_4.setText(QCoreApplication.translate("Form", u"\u9608\u503c\u4e0a\u9650\uff1a", None))
         self.Thre_cre_sel_pb.setText(QCoreApplication.translate("Form", u"\u521b\u5efa\u9009\u533a", None))
         self.Fast_sel_methods_tw.setTabText(self.Fast_sel_methods_tw.indexOf(self.threshold_tab), QCoreApplication.translate("Form", u"threshold", None))
-        self.GC_posi_fore_g_rb.setText(QCoreApplication.translate("Form", u"\u53ef\u80fd\u7684\u524d\u666f", None))
-        self.GC_fore_g_rb.setText(QCoreApplication.translate("Form", u"\u524d\u666f", None))
-        self.GC_posi_back_g_rb.setText(QCoreApplication.translate("Form", u"\u53ef\u80fd\u7684\u80cc\u666f", None))
-        self.GC_back_g_rb.setText(QCoreApplication.translate("Form", u"\u80cc\u666f", None))
+        self.GC_invert_cb.setText(QCoreApplication.translate("Form", u"\u53cd\u8f6c", None))
         self.GC_cre_sel_pb.setText(QCoreApplication.translate("Form", u"\u521b\u5efa\u9009\u533a", None))
         self.GC_cre_mask_pb.setText(QCoreApplication.translate("Form", u"\u521b\u5efa\u63a9\u819c", None))
         self.Fast_sel_methods_tw.setTabText(self.Fast_sel_methods_tw.indexOf(self.grabout_tab), QCoreApplication.translate("Form", u"grabout", None))
@@ -375,5 +328,6 @@ class Ui_Form(object):
         self.FF_sel_seed_pb.setText(QCoreApplication.translate("Form", u"\u9009\u53d6\u79cd\u5b50\u70b9", None))
         self.Fast_sel_methods_tw.setTabText(self.Fast_sel_methods_tw.indexOf(self.floodfill_tab), QCoreApplication.translate("Form", u"floodfill", None))
         self.Finish_pb.setText(QCoreApplication.translate("Form", u"\u5b8c\u6210", None))
+        self.Cancel_pb.setText(QCoreApplication.translate("Form", u"\u53d6\u6d88", None))
     # retranslateUi
 

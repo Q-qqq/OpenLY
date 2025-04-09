@@ -9,7 +9,7 @@ import glob
 
 from ultralytics.utils.files import increment_path
 
-from APP  import  APP_SETTINGS, PROJ_SETTINGS, EXPERIMENT_SETTINGS
+from APP  import  APP_SETTINGS, PROJ_SETTINGS, EXPERIMENT_SETTINGS, APP_ROOT
 from APP.Utils import getExistDirectory, checkProject
 
 
@@ -25,20 +25,23 @@ class Start(QWidget, startQT_ui.Ui_Form):
 
     def eventConnect(self):
         self.Projs_lw.doubleClicked.connect(self.projsLwDoubleClicked)
-        self.Create_new_pro_pb.clicked.connect(lambda :self.addNewProject(self.New_pro_dir_le.text() + "\\" + self.New_pro_name_le.text()))
-        self.Add_exist_project_pb.clicked.connect(lambda :self.addOldProject(self.Exist_pro_path_le.text()))
-        self.Browse_new_project_dir_pb.clicked.connect(self.browseNewDir)
-        self.Browse_exist_project_dir_pb.clicked.connect(self.browseExistDir)
+        self.Create_proj_pb.clicked.connect(lambda :self.createProject(self.Proj_dir_le.text()))
+        self.Add_proj_pb.clicked.connect(lambda :self.addProject(self.Proj_dir_le.text()))
+        self.Browse_proj_dir_pb.clicked.connect(self.browseNewDir)
 
     def browseNewDir(self):
-        project_p = getExistDirectory(self,"新项目存储文件夹")
+        project_p = getExistDirectory(self,"项目文件夹")
         if project_p != "":
-            self.New_pro_dir_le.setText(project_p)
+            self.Proj_dir_le.setText(project_p)
+            self.Proj_name_le.setText(Path(project_p).name)
+    
+    def changeProjName(self,text):
+        if self.Proj_dir_le.text() == "":
+            self.Proj_dir_le.setText(str(APP_ROOT.parent() / text))
+        elif text != Path(self.Proj_dir_le.text()).name:
+            self.Proj_dir_le.setText(str(Path(self.Proj_dir_le.text()).parent / text))
 
-    def browseExistDir(self):
-        project_p = getExistDirectory(self, "项目文件夹")
-        if project_p != "":
-            self.Exist_pro_path_le.setText(project_p)
+
 
     def projsLwDoubleClicked(self, selected_r):
         item = self.Projs_lw.item(selected_r.row())
@@ -61,15 +64,16 @@ class Start(QWidget, startQT_ui.Ui_Form):
             self.Projs_lw.addItem(project)
 
 
-    def addNewProject(self, project):
-        if Path(project).exists():
-            QMessageBox.warning(self, "警告", f"{project}已存在，请重新命名")
+    def createProject(self, project):
+        sub_file = glob.glob(f"{project}\\*")
+        if len(sub_file):
+            QMessageBox.warning(self, "警告", f"{project}路径下存在其他文件，请重新选择一个空白的文件夹路径")
             return
         self.createProject(project)
         self.addItem(project)
         self.openProject(project)
 
-    def addOldProject(self, project):
+    def addProject(self, project):
         self.openProject(project)
 
     def createProject(self, project):
@@ -77,7 +81,6 @@ class Start(QWidget, startQT_ui.Ui_Form):
         task, ok = QInputDialog.getItem(self, "选择任务", "选择项目任务", ["detect","v5detect", "obb","segment", "v5segment", "classify", "keypoint"], 0, False)
         if not ok:
             return
-        
         project_path.mkdir(parents=True, exist_ok=True)
         APP_SETTINGS.updateProject(str(project_path))  # 添加新项目至系统列表
         PROJ_SETTINGS.load(str(project_path))

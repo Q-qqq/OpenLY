@@ -40,6 +40,8 @@ class LabelOps(QObject):
         self.val_path = ""
         self.task = ""
 
+
+
     def updateDataset(self, train_set, val_set, train_path, val_path):
         self.train_set = train_set
         self.val_set = val_set
@@ -392,6 +394,29 @@ class PainterTool(QObject):
         self.pen_pb.clicked.connect(self.penClicked)
         self.pencil_pb.clicked.connect(self.pencilClicked)
         self.paint_pb.clicked.connect(self.paintClicked)
+
+    def initTool(self):
+        """初始化标注工具"""
+        #取消标注
+        self.label_ops.img_label.paint = False
+        self.paint_pb.setStyleSheet(self.white_color)
+        #取消快速选择
+        self.label_ops.img_label.fast_select = False
+        try:
+            self.fast_select.close()
+        except:
+            pass
+        #取消色阶增强显示
+        self.label_ops.img_label.levels_img = None
+        try:
+            self.levels_augment.close()
+        except:
+            pass
+        #取消预测值显示
+        self.label_ops.img_label.show_pred = False
+        self.show_pred_pb.setStyleSheet(self.white_color)
+        
+
 
 
     def paintClicked(self):
