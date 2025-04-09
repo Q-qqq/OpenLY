@@ -57,6 +57,7 @@ class FastSelect(QWidget, fast_selectQT_ui.Ui_Form):
 
         self.Thre_lo_th_hs.valueChanged.connect(lambda: self.compute(self.img_label.seed))
         self.Thre_up_th_hs.valueChanged.connect(lambda: self.compute(self.img_label.seed))
+        self.GC_invert_cb.checkStateChanged.connect(lambda: self.compute(self.img_label.seed))
 
     def show(self):
         self.img_label.Fast_Sel_Cop_Signal.connect(self.compute)
@@ -213,6 +214,8 @@ class FastSelect(QWidget, fast_selectQT_ui.Ui_Form):
             img = self.img_label.levels_img.copy()
         else:
             img = self.img_label.img.copy()
+        if self.GC_invert_cb.isChecked():
+            img = 255 - img
         h, w = img.shape[:2]
 
         rect, area = self.rectOpt(self.img_label.fast_rect, h-1, w-1)  #grabcut不能输出图像大小的rect
