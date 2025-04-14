@@ -58,6 +58,7 @@ from .block import (
     ResNetLayer,
     SCDown,
     TorchVision,
+    SahiSlice,
 )
 from .conv import (
     CBAM,

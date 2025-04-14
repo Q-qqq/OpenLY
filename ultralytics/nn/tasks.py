@@ -66,6 +66,7 @@ from ultralytics.nn.modules import (
     v10Detect,
     v5Detect,
     v5Segment,
+    SahiSlice,
 )
 from ultralytics.utils import DEFAULT_CFG_DICT, DEFAULT_CFG_KEYS, LOGGER, autoanchor, colorstr, emojis, yaml_load
 from ultralytics.utils.checks import check_requirements, check_suffix, check_yaml
@@ -1159,6 +1160,7 @@ def parse_model(d, ch, verbose=True):  # model_dict, input_channels(3)
             SCDown,
             C2fCIB,
             A2C2f,
+            SahiSlice,
         }
     )
     repeat_modules = frozenset(  # modules with 'repeat' arguments
