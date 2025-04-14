@@ -9,6 +9,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from ultralytics.utils.torch_utils import fuse_conv_and_bn
+from ultralytics.utils.ops import make_divisible
 
 from .conv import Conv, DWConv, GhostConv, LightConv, RepConv, autopad
 from .transformer import TransformerBlock
@@ -1865,40 +1866,38 @@ class A2C2f(nn.Module):
         return y
 
 class SahiSlice(nn.Module):
-    def __intt__(self, c1, c2, k, s, w, h):
+    def __init__(self, c1, c2, k, s, bn=4, r=0.1):
         super().__init__()
-        assert c2 % c1 == 0
-        self.w = w
-        self.h = h
         self.c1 = c1
         self.c2 = c2
-        self.cv = Conv(c2, c2, k, s, g=int(c2/c1))
+        self.r = r
+        self.bn = bn
+        self.cv1 = Conv(c1, 1, k, 1)
+        self.cv2 = Conv(bn, c2, k, s, g=bn)
 
-    def calc_nbox(self, c1, c2, ori_w, ori_h, w, h):
-        box_num = int(c2/c1)
-        box_nx = math.ceil(box_num * ori_w/(ori_w + ori_h))
-        box_ny = math.ceil(box_num * ori_h/(ori_w + ori_h))
-        if box_nx + box_ny > box_num:
-            dx = w * box_nx - ori_w
-            dy = h * box_ny - ori_h
-            if dx > dy:
-                box_nx = box_num - box_ny
-            else:
-                box_ny = box_num - box_ny
-            if box_nx*w  < ori_w:
-                w = int(ori_w/box_nx) * 6/5  #重叠比例1/5
-            if box_ny*h < ori_h:
-                h = int(ori_h/box_ny) * 6/5   #重叠比例1/5
-        overlap_x = math.ceil((w * box_nx - ori_w)/ box_nx * w)
-        overlap_y = math.ceil((h * box_ny - ori_h)/ box_ny * h)
+    def calc_nbox(self, bn, ori_w, ori_h, ratio=0.1):
+        if ori_w > 320 and ori_h > 320:
+            box_nx = box_ny = int(math.sqrt(bn))
+            w = make_divisible(int(ori_w/box_nx * (1 + ratio)), 32)  #重叠比例1/10
+            h = make_divisible(int(ori_h/box_ny * (1 + ratio)), 32)   #重叠比例1/10
+            overlap_x = int((box_nx * w - ori_w) / box_nx)
+            overlap_y = int((box_ny * h - ori_h) / box_ny)
+        else:
+            box_nx = bn
+            box_ny = 1
+            w = ori_w
+            h = ori_h
+            overlap_x = ori_w
+            overlap_y = ori_h
         return box_nx, box_ny, w, h, overlap_x, overlap_y
 
     
     def forward(self, x):
+        x = self.cv1(x)
         ori_w, ori_h = x.shape[2:4]
-        box_nx, box_ny, w, h, overlap_x, overlap_y = self.calc_nbox(ori_w, ori_h, self.w, self.h, self.c1, self.c2)
+        box_nx, box_ny, w, h, overlap_x, overlap_y = self.calc_nbox(self.bn, ori_w, ori_h)
         # 计算每个box的坐标
-        y = torch.zeros((x.shape[0], self.c2, h, w), device=x.device)
+        y = torch.zeros((x.shape[0], self.bn, h, w), device=x.device)
         sc = 0 #通道索引
         for img_i in range(x.shape[0]):
             y_min = y_max = 0
@@ -1912,10 +1911,10 @@ class SahiSlice(nn.Module):
                         ymax = min(ori_h, y_max)
                         xmin = max(0, xmax - w)
                         ymin = max(0, ymax - h)
-                        y[img_i, sc:sc+x.shape[-2], :, :] = x[img_i, :, ymin:ymax, xmin:xmax]
+                        y[img_i, sc:sc+1, :, :] = x[img_i, :, ymin:ymax, xmin:xmax]
                     else:
-                        y[img_i, sc:sc+x.shape[-2], :, :] = x[img_i, :, y_min:y_max, x_min:x_max]
+                        y[img_i, sc:sc+1, :, :] = x[img_i, :, y_min:y_max, x_min:x_max]
                     x_min = x_max - overlap_x
-                    sc += x.shape[-2]
+                    sc += 1
                 y_min = y_max - overlap_y
-        return self.cv(y)
+        return self.cv2(y)

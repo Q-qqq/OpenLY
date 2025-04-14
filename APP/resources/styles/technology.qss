@@ -664,7 +664,7 @@ QTreeWidget::item:hover {
     background: qlineargradient(        /* 量子隧穿效应 */
         x1:0, y1:0.5,
         x2:1, y2:0.5,
-        stop:0 #3d7afe11,
+        stop:0 #3d5c5c5c,
         stop:1 #8a2be211 
     );
     border-left: 4px solid #00f3e6;    /* 能级跃迁指示器 */
@@ -838,11 +838,7 @@ QComboBox:on {  /* 下拉展开时 */
     );
 }
  
-@keyframes event-horizon {
-    0% { border-color: #3d7afe; }
-    50% { border-color: #00f3e6; }
-    100% { border-color: #8a2be2; }
-}
+
 
 QComboBox:hover {
     background: #0a0e17;
@@ -893,7 +889,7 @@ QComboBox QScrollBar::handle:vertical {
 }
 
 
- QListView#Classes_lv {
+QListView#Classes_lv {
     background: #0a0e17dd;              /* 暗能量凝聚态（密度8.5×10⁻²⁷ kg/m³） */
     border: 2px solid qlineargradient( /* 时空曲率护盾 */
         x1:0, y1:0.5, 
@@ -908,7 +904,8 @@ QComboBox QScrollBar::handle:vertical {
     padding: 5px;
     outline: none;
 }
- QListView {
+
+QListView {
     background: #0a0e17dd;              /* 暗能量凝聚态（密度8.5×10⁻²⁷ kg/m³） */
     border: 2px solid qlineargradient( /* 时空曲率护盾 */
         x1:0, y1:0.5, 
@@ -952,5 +949,5 @@ QListView::item:selected {
         stop:1 transparent 
     );
     border-left: 4px solid #00f3e6;   /* 能层跃迁指示器 */
-    color: #ffffff; 
+    color: #ffffff;
 }

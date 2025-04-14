@@ -1197,7 +1197,7 @@ def parse_model(d, ch, verbose=True):  # model_dict, input_channels(3)
         n = n_ = max(round(n * depth), 1) if n > 1 else n  # depth gain
         if m in base_modules:
             c1, c2 = ch[f], args[0]
-            if c2 != nc and c2 != no:  # if c2 not equal to number of classes (i.e. for Classify() output) and c2 no equal to no for yolov5 output to detect head
+            if c2 != nc and c2 != no and m is not SahiSlice:  # if c2 not equal to number of classes (i.e. for Classify() output) and c2 no equal to no for yolov5 output to detect head
                 c2 = make_divisible(min(c2, max_channels) * width, 8)
             if m is C2fAttn:  # set 1) embed channels and 2) num heads
                 args[1] = make_divisible(min(args[1], max_channels // 2) * width, 8)

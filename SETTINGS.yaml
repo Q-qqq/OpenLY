@@ -1,8 +1,8 @@
 version: 洛业LY:2.2.0
 projects:
-- D:\Code\Project\python\p8
-- D:\Code\Project\python\p6
-current_project: D:\Code\Project\python\p6
-default_dir: D:/Code/Project/python/p6
-default_file: D:\Code\Project\python\p8\data
+- D:\yolo_projeect\p6
+- D:\yolo_projeect\pcb_ly
+current_project: D:\yolo_projeect\pcb_ly
+default_dir: D:/yolo_projeect/p6
+default_file: D:\yolo_projeect\PCB_YOLO
 style: technology

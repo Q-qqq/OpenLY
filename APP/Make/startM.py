@@ -25,7 +25,7 @@ class Start(QWidget, startQT_ui.Ui_Form):
 
     def eventConnect(self):
         self.Projs_lw.doubleClicked.connect(self.projsLwDoubleClicked)
-        self.Create_proj_pb.clicked.connect(lambda :self.createProject(self.Proj_dir_le.text()))
+        self.Create_proj_pb.clicked.connect(lambda :self.createNewProject(self.Proj_dir_le.text()))
         self.Add_proj_pb.clicked.connect(lambda :self.addProject(self.Proj_dir_le.text()))
         self.Browse_proj_dir_pb.clicked.connect(self.browseNewDir)
 
@@ -64,7 +64,7 @@ class Start(QWidget, startQT_ui.Ui_Form):
             self.Projs_lw.addItem(project)
 
 
-    def createProject(self, project):
+    def createNewProject(self, project):
         sub_file = glob.glob(f"{project}\\*")
         if len(sub_file):
             QMessageBox.warning(self, "警告", f"{project}路径下存在其他文件，请重新选择一个空白的文件夹路径")
