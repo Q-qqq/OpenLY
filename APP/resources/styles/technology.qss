@@ -1,7 +1,5 @@
 /* 基础配色方案 */
 * {
-    font-family: "Segoe UI Light", "Arial Narrow", sans-serif;
-    font-size: 14px;
     color: #00ffff; /* 科技蓝荧光色 */
     background-color: #0a192f; /* 深空背景色 */
 }
@@ -16,8 +14,6 @@ QMainWindow {
  
 QDockWidget {
     border: 2px solid #00ffff;
-    titlebar-close-icon: url(close_cyber.png); 
-    titlebar-normal-icon: url(maximize_cyber.png); 
 }
  
 QDockWidget::title {
@@ -38,7 +34,7 @@ QTabBar::tab {
     border: 1px solid #00ffff;
     min-width: 90px;
     padding: 8px 20px;
-    font-family: "Roboto Mono";
+    /*font-family: "Roboto Mono";*/
 }
  
 QTabBar::tab:selected {
@@ -742,7 +738,7 @@ QSpinBox[alert="critical"], QDoubleSpinBox[alert="critical"] {
 QLineEdit {
     background: #0a0e17ee;              /* 高密度暗物质（1.5×10²⁷ kg/m³） */
     color: #00f3e6;                    /* 切伦科夫辐射色 */
-    font: 12pt "Quantum Sans";         /* 超弦谐振字体 */
+    /*font: 12pt "Quantum Sans";         /* 超弦谐振字体 */
     border: 1px solid qlineargradient( /* 事件视界边界 */
         x1:0, y1:0.5,
         x2:1, y2:0.5,
@@ -892,8 +888,7 @@ QComboBox QScrollBar::handle:vertical {
     min-height: 30px;
 }
 
-
- QListView#Classes_lv {
+QListView#Classes_lv {
     background: #0a0e17dd;              /* 暗能量凝聚态（密度8.5×10⁻²⁷ kg/m³） */
     border: 2px solid qlineargradient( /* 时空曲率护盾 */
         x1:0, y1:0.5, 
@@ -908,7 +903,7 @@ QComboBox QScrollBar::handle:vertical {
     padding: 5px;
     outline: none;
 }
- QListView {
+QListView {
     background: #0a0e17dd;              /* 暗能量凝聚态（密度8.5×10⁻²⁷ kg/m³） */
     border: 2px solid qlineargradient( /* 时空曲率护盾 */
         x1:0, y1:0.5, 
@@ -954,3 +949,4 @@ QListView::item:selected {
     border-left: 4px solid #00f3e6;   /* 能层跃迁指示器 */
     color: #ffffff; 
 }
+ 
