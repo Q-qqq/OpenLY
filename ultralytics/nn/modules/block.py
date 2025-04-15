@@ -1872,8 +1872,7 @@ class SahiSlice(nn.Module):
         self.c2 = c2
         self.r = r
         self.bn = bn
-        self.cv1 = Conv(c1, 1, k, 1)
-        self.cv2 = Conv(bn, c2, k, s, g=bn)
+        self.cv2 = Conv(bn*3, c2, k, s, g=bn)
 
     def calc_nbox(self, bn, ori_w, ori_h, ratio=0.1):
         if ori_w > 320 and ori_h > 320:
@@ -1893,14 +1892,14 @@ class SahiSlice(nn.Module):
 
     
     def forward(self, x):
-        x = self.cv1(x)
-        ori_w, ori_h = x.shape[2:4]
+        ori_h, ori_w = x.shape[2:4]
         box_nx, box_ny, w, h, overlap_x, overlap_y = self.calc_nbox(self.bn, ori_w, ori_h)
         # 计算每个box的坐标
-        y = torch.zeros((x.shape[0], self.bn, h, w), device=x.device)
-        sc = 0 #通道索引
+        y = torch.zeros((x.shape[0], self.bn*3, h, w), device=x.device)
+        y = y.float() if x.type() == "torch.FloatTensor" else y.half()
         for img_i in range(x.shape[0]):
             y_min = y_max = 0
+            sc = 0 #通道索引
             for box_yi in range(box_ny):
                 x_min = x_max = 0
                 y_max = y_min + h
@@ -1911,10 +1910,10 @@ class SahiSlice(nn.Module):
                         ymax = min(ori_h, y_max)
                         xmin = max(0, xmax - w)
                         ymin = max(0, ymax - h)
-                        y[img_i, sc:sc+1, :, :] = x[img_i, :, ymin:ymax, xmin:xmax]
+                        y[img_i, sc:sc+3, :, :] = x[img_i, :, ymin:ymax, xmin:xmax]
                     else:
-                        y[img_i, sc:sc+1, :, :] = x[img_i, :, y_min:y_max, x_min:x_max]
+                        y[img_i, sc:sc+3, :, :] = x[img_i, :, y_min:y_max, x_min:x_max]
                     x_min = x_max - overlap_x
-                    sc += 1
+                    sc += 3
                 y_min = y_max - overlap_y
         return self.cv2(y)
