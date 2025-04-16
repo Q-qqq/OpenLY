@@ -13,7 +13,57 @@ from ultralytics.utils import threaded
 
 from APP.Design import fast_selectQT_ui
 from APP.Utils import debounce
+from APP import APP_ROOT
 
+# theme window(qt-material library themes)
+class FastSelect(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.is_moving = None
+        self.start_point = None
+        self.window_point = None
+
+        self.ui = Ui_FastSelect(self)
+
+        self.init_window()
+        self.init_menu()
+
+    def init_window(self):
+        self.ui.logo_l.setMinimumSize(QSize(24, 24))
+        self.ui.logo_l.setMaximumSize(QSize(24, 24))
+        self.ui.logo_l.setPixmap(QPixmap(APP_ROOT / "APP" / "resources" / "images"/ "logo.png").scaled(QSize(24,24)))
+        self.ui.logo_l.setScaledContents(True)
+        self.ui.logo_l.setText('')
+        self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
+
+    def init_menu(self):
+        self.ui.Close_pb.setText('Χ')
+        self.ui.Close_pb.clicked.connect(self.on_exit)
+
+
+    def on_exit(self):
+        self.ui.close()
+        self.close()
+    
+    def show(self):
+        self.ui.show()
+        return super().show()
+
+    # process mouse event when dragging the window
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.is_moving = True
+            self.start_point = e.globalPosition().toPoint()
+            self.window_point = self.frameGeometry().topLeft()
+
+    def mouseMoveEvent(self, e:QMouseEvent):
+        if self.is_moving and e.buttons() == Qt.MouseButton.LeftButton:
+            pos = e.globalPosition().toPoint() - self.start_point
+            self.move(self.window_point + pos)
+
+    def mouseReleaseEvent(self, e):
+        self.is_moving = False
+    
 
 
 def clip(n, min, max):
@@ -24,11 +74,10 @@ def clip(n, min, max):
     else:
         return n
 
-class FastSelect(QWidget, fast_selectQT_ui.Ui_Form):
-    def __init__( self, parent, img_label, f=Qt.Tool):
-        super().__init__(parent, f)
-        self.setupUi(self)
-        self.img_label = img_label
+class Ui_FastSelect(fast_selectQT_ui.Ui_Dialog):
+    def __init__( self, parent):
+        self.setupUi(parent)
+        self.img_label = None
         self.Finish_pb.setVisible(False)
         self.Cancel_pb.setVisible(False)
         #初始化FF参数
@@ -59,13 +108,16 @@ class FastSelect(QWidget, fast_selectQT_ui.Ui_Form):
         self.Thre_up_th_hs.valueChanged.connect(lambda: self.compute(self.img_label.seed))
         self.GC_invert_cb.checkStateChanged.connect(lambda: self.compute(self.img_label.seed))
 
+    def setImgLabel(self, img_label):
+        self.img_label = img_label
+
     def show(self):
         self.img_label.Fast_Sel_Cop_Signal.connect(self.compute)
-        super().show()
-
-    def closeEvent(self, event):
+    
+    def close(self):
         self.cancel()
-        return super().closeEvent(event)
+
+    
 
     def methodSelectedSlot(self):
         if self.Fast_sel_methods_tw.tabText(self.Fast_sel_methods_tw.currentIndex()) == "floodfill":

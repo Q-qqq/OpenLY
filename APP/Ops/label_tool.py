@@ -374,9 +374,9 @@ class PainterTool(QObject):
         self.paint_pb = get_widget(self.parent().parent(), "Tool_paint_pb")
         self.white_color = u"background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,stop:0 #C8A2C8, stop:1 #B19CD9);"
         self.blue_color = u"background-color: rgb(20, 46, 214);"
-        self.levels_augment = LevelsAugment(self.parent().parent(), self.label_ops.img_label)
-        self.fast_select = FastSelect(self.parent().parent(), self.label_ops.img_label)
-        self.pencil_set = PencilSet(self.parent().parent(), self.label_ops.img_label)
+        self.levels_augment = LevelsAugment(self.parent().parent())
+        self.fast_select = FastSelect(self.parent().parent())
+        self.pencil_set = PencilSet(self.parent().parent())
         self.pen_pb.setStyleSheet(self.blue_color)
         self.eventConnect()
 
@@ -461,7 +461,7 @@ class PainterTool(QObject):
 
     def levelsAugmentClicked(self):
         if self.label_ops.img_label.im_file:
-            self.levels_augment.img_label = self.label_ops.img_label
+            self.levels_augment.ui.setImgLabel(self.label_ops.img_label)
             self.levels_augment.show()
 
     def fastSelectClicked(self):
@@ -474,7 +474,7 @@ class PainterTool(QObject):
         if self.label_ops.img_label.im_file:
             if self.label_ops.img_label.painting:
                 self.label_ops.img_label.cancelPaint()
-            self.fast_select.img_label = self.label_ops.img_label
+            self.fast_select.ui.setImgLabel(self.label_ops.img_label)
             self.fast_select.show()
 
     def pencilClicked(self):
@@ -488,7 +488,7 @@ class PainterTool(QObject):
             self.label_ops.img_label.openPencil()
             self.pencil_pb.setStyleSheet(self.blue_color)
             self.pen_pb.setStyleSheet(self.white_color)
-        self.pencil_set.img_label = self.label_ops.img_label
+        self.pencil_set.ui.setImageLabel(self.label_ops.img_label)
         self.pencil_set.show()
 
     def penClicked(self):

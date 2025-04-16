@@ -15,20 +15,62 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QFont, QFontDatabase, QGradient, QIcon,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox,
-    QFrame, QGridLayout, QGroupBox, QLabel,
-    QPushButton, QSizePolicy, QSlider, QSpacerItem,
-    QSpinBox, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog,
+    QDoubleSpinBox, QFrame, QGridLayout, QGroupBox,
+    QHBoxLayout, QLabel, QLayout, QPushButton,
+    QSizePolicy, QSlider, QSpacerItem, QSpinBox,
+    QVBoxLayout, QWidget)
 
-class Ui_Form(object):
-    def setupUi(self, Form):
-        if not Form.objectName():
-            Form.setObjectName(u"Form")
-        Form.resize(333, 507)
-        Form.setStyleSheet(u"")
-        self.gridLayout_3 = QGridLayout(Form)
+class Ui_Dialog(object):
+    def setupUi(self, Dialog):
+        if not Dialog.objectName():
+            Dialog.setObjectName(u"Dialog")
+        Dialog.resize(313, 492)
+        self.gridLayout_4 = QGridLayout(Dialog)
+        self.gridLayout_4.setSpacing(0)
+        self.gridLayout_4.setObjectName(u"gridLayout_4")
+        self.gridLayout_4.setContentsMargins(0, 0, 0, 0)
+        self.widget = QWidget(Dialog)
+        self.widget.setObjectName(u"widget")
+        self.gridLayout_3 = QGridLayout(self.widget)
         self.gridLayout_3.setObjectName(u"gridLayout_3")
-        self.label = QLabel(Form)
+        self.gridLayout_3.setHorizontalSpacing(0)
+        self.gridLayout_3.setVerticalSpacing(3)
+        self.gridLayout_3.setContentsMargins(0, 0, 0, 0)
+        self.layout_head = QHBoxLayout()
+        self.layout_head.setSpacing(0)
+        self.layout_head.setObjectName(u"layout_head")
+        self.layout_head.setSizeConstraint(QLayout.SizeConstraint.SetDefaultConstraint)
+        self.logo_l = QLabel(self.widget)
+        self.logo_l.setObjectName(u"logo_l")
+        self.logo_l.setEnabled(True)
+        self.logo_l.setMinimumSize(QSize(32, 32))
+        self.logo_l.setMaximumSize(QSize(32, 32))
+
+        self.layout_head.addWidget(self.logo_l)
+
+        self.Title_l = QLabel(self.widget)
+        self.Title_l.setObjectName(u"Title_l")
+        self.Title_l.setMinimumSize(QSize(0, 0))
+        self.Title_l.setMaximumSize(QSize(16777215, 32))
+
+        self.layout_head.addWidget(self.Title_l)
+
+        self.horizontalSpacer_7 = QSpacerItem(80, 32, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.layout_head.addItem(self.horizontalSpacer_7)
+
+        self.Close_pb = QPushButton(self.widget)
+        self.Close_pb.setObjectName(u"Close_pb")
+        self.Close_pb.setMinimumSize(QSize(32, 32))
+        self.Close_pb.setMaximumSize(QSize(32, 32))
+
+        self.layout_head.addWidget(self.Close_pb)
+
+
+        self.gridLayout_3.addLayout(self.layout_head, 0, 0, 1, 4)
+
+        self.label = QLabel(self.widget)
         self.label.setObjectName(u"label")
         font = QFont()
         font.setFamilies([u"Arial"])
@@ -36,19 +78,19 @@ class Ui_Form(object):
         font.setBold(True)
         self.label.setFont(font)
 
-        self.gridLayout_3.addWidget(self.label, 0, 0, 1, 1)
+        self.gridLayout_3.addWidget(self.label, 1, 0, 1, 1)
 
-        self.Channels_cbb = QComboBox(Form)
+        self.Channels_cbb = QComboBox(self.widget)
         self.Channels_cbb.addItem("")
         self.Channels_cbb.addItem("")
         self.Channels_cbb.addItem("")
         self.Channels_cbb.addItem("")
         self.Channels_cbb.setObjectName(u"Channels_cbb")
-        self.Channels_cbb.setStyleSheet(u"background-color: rgb(255, 255, 255);")
+        self.Channels_cbb.setStyleSheet(u"")
 
-        self.gridLayout_3.addWidget(self.Channels_cbb, 0, 1, 1, 1)
+        self.gridLayout_3.addWidget(self.Channels_cbb, 1, 1, 1, 1)
 
-        self.Init_pb = QPushButton(Form)
+        self.Init_pb = QPushButton(self.widget)
         self.Init_pb.setObjectName(u"Init_pb")
         self.Init_pb.setMaximumSize(QSize(50, 16777215))
         font1 = QFont()
@@ -57,14 +99,14 @@ class Ui_Form(object):
         font1.setBold(False)
         self.Init_pb.setFont(font1)
 
-        self.gridLayout_3.addWidget(self.Init_pb, 0, 2, 1, 1)
+        self.gridLayout_3.addWidget(self.Init_pb, 1, 2, 1, 1)
 
-        self.Hide_augment_cb = QCheckBox(Form)
+        self.Hide_augment_cb = QCheckBox(self.widget)
         self.Hide_augment_cb.setObjectName(u"Hide_augment_cb")
 
-        self.gridLayout_3.addWidget(self.Hide_augment_cb, 0, 3, 1, 1)
+        self.gridLayout_3.addWidget(self.Hide_augment_cb, 1, 3, 1, 1)
 
-        self.groupBox = QGroupBox(Form)
+        self.groupBox = QGroupBox(self.widget)
         self.groupBox.setObjectName(u"groupBox")
         self.groupBox.setFont(font)
         self.gridLayout = QGridLayout(self.groupBox)
@@ -74,10 +116,7 @@ class Ui_Form(object):
         self.gridLayout.setContentsMargins(5, 2, 5, 2)
         self.In_shadow_sb = QSpinBox(self.groupBox)
         self.In_shadow_sb.setObjectName(u"In_shadow_sb")
-        font2 = QFont()
-        font2.setFamilies([u"Arial"])
-        font2.setPointSize(10)
-        self.In_shadow_sb.setFont(font2)
+        self.In_shadow_sb.setFont(font)
         self.In_shadow_sb.setMaximum(255)
 
         self.gridLayout.addWidget(self.In_shadow_sb, 3, 1, 1, 1)
@@ -95,45 +134,45 @@ class Ui_Form(object):
 
         self.gridLayout.addWidget(self.In_gray_dsb, 3, 3, 1, 1)
 
-        self.widget = QWidget(self.groupBox)
-        self.widget.setObjectName(u"widget")
-        self.verticalLayout = QVBoxLayout(self.widget)
+        self.widget_2 = QWidget(self.groupBox)
+        self.widget_2.setObjectName(u"widget_2")
+        self.verticalLayout = QVBoxLayout(self.widget_2)
         self.verticalLayout.setSpacing(1)
         self.verticalLayout.setObjectName(u"verticalLayout")
         self.verticalLayout.setContentsMargins(1, 1, 1, 1)
-        self.In_shadow_hs = QSlider(self.widget)
+        self.In_shadow_hs = QSlider(self.widget_2)
         self.In_shadow_hs.setObjectName(u"In_shadow_hs")
         self.In_shadow_hs.setStyleSheet(u"")
         self.In_shadow_hs.setMaximum(255)
-        self.In_shadow_hs.setOrientation(Qt.Horizontal)
+        self.In_shadow_hs.setOrientation(Qt.Orientation.Horizontal)
 
         self.verticalLayout.addWidget(self.In_shadow_hs)
 
-        self.In_gray_hs = QSlider(self.widget)
+        self.In_gray_hs = QSlider(self.widget_2)
         self.In_gray_hs.setObjectName(u"In_gray_hs")
         self.In_gray_hs.setStyleSheet(u"")
         self.In_gray_hs.setMinimum(1)
         self.In_gray_hs.setMaximum(999)
         self.In_gray_hs.setValue(128)
-        self.In_gray_hs.setOrientation(Qt.Horizontal)
+        self.In_gray_hs.setOrientation(Qt.Orientation.Horizontal)
 
         self.verticalLayout.addWidget(self.In_gray_hs)
 
-        self.In_light_hs = QSlider(self.widget)
+        self.In_light_hs = QSlider(self.widget_2)
         self.In_light_hs.setObjectName(u"In_light_hs")
         self.In_light_hs.setStyleSheet(u"")
         self.In_light_hs.setMaximum(255)
         self.In_light_hs.setValue(255)
-        self.In_light_hs.setOrientation(Qt.Horizontal)
+        self.In_light_hs.setOrientation(Qt.Orientation.Horizontal)
 
         self.verticalLayout.addWidget(self.In_light_hs)
 
 
-        self.gridLayout.addWidget(self.widget, 2, 0, 1, 7)
+        self.gridLayout.addWidget(self.widget_2, 2, 0, 1, 7)
 
         self.In_light_sb = QSpinBox(self.groupBox)
         self.In_light_sb.setObjectName(u"In_light_sb")
-        self.In_light_sb.setFont(font2)
+        self.In_light_sb.setFont(font)
         self.In_light_sb.setMaximum(255)
         self.In_light_sb.setValue(255)
 
@@ -143,8 +182,8 @@ class Ui_Form(object):
         self.Hist_show_F.setObjectName(u"Hist_show_F")
         self.Hist_show_F.setMinimumSize(QSize(0, 150))
         self.Hist_show_F.setBaseSize(QSize(0, 0))
-        self.Hist_show_F.setFrameShape(QFrame.StyledPanel)
-        self.Hist_show_F.setFrameShadow(QFrame.Plain)
+        self.Hist_show_F.setFrameShape(QFrame.Shape.StyledPanel)
+        self.Hist_show_F.setFrameShadow(QFrame.Shadow.Plain)
 
         self.gridLayout.addWidget(self.Hist_show_F, 0, 0, 1, 7)
 
@@ -160,43 +199,43 @@ class Ui_Form(object):
         self.gridLayout.addItem(self.horizontalSpacer_2, 3, 4, 1, 1)
 
 
-        self.gridLayout_3.addWidget(self.groupBox, 1, 0, 1, 4)
+        self.gridLayout_3.addWidget(self.groupBox, 2, 0, 1, 4)
 
-        self.groupBox_2 = QGroupBox(Form)
+        self.groupBox_2 = QGroupBox(self.widget)
         self.groupBox_2.setObjectName(u"groupBox_2")
         self.groupBox_2.setFont(font)
         self.gridLayout_2 = QGridLayout(self.groupBox_2)
         self.gridLayout_2.setSpacing(1)
         self.gridLayout_2.setObjectName(u"gridLayout_2")
         self.gridLayout_2.setContentsMargins(5, 2, 5, 2)
-        self.widget_2 = QWidget(self.groupBox_2)
-        self.widget_2.setObjectName(u"widget_2")
-        self.verticalLayout_2 = QVBoxLayout(self.widget_2)
+        self.widget_3 = QWidget(self.groupBox_2)
+        self.widget_3.setObjectName(u"widget_3")
+        self.verticalLayout_2 = QVBoxLayout(self.widget_3)
         self.verticalLayout_2.setSpacing(2)
         self.verticalLayout_2.setObjectName(u"verticalLayout_2")
-        self.Out_shadow_hs = QSlider(self.widget_2)
+        self.Out_shadow_hs = QSlider(self.widget_3)
         self.Out_shadow_hs.setObjectName(u"Out_shadow_hs")
         self.Out_shadow_hs.setStyleSheet(u"")
         self.Out_shadow_hs.setMaximum(255)
-        self.Out_shadow_hs.setOrientation(Qt.Horizontal)
+        self.Out_shadow_hs.setOrientation(Qt.Orientation.Horizontal)
 
         self.verticalLayout_2.addWidget(self.Out_shadow_hs)
 
-        self.Out_light_hs = QSlider(self.widget_2)
+        self.Out_light_hs = QSlider(self.widget_3)
         self.Out_light_hs.setObjectName(u"Out_light_hs")
         self.Out_light_hs.setStyleSheet(u"")
         self.Out_light_hs.setMaximum(255)
         self.Out_light_hs.setValue(255)
-        self.Out_light_hs.setOrientation(Qt.Horizontal)
+        self.Out_light_hs.setOrientation(Qt.Orientation.Horizontal)
 
         self.verticalLayout_2.addWidget(self.Out_light_hs)
 
 
-        self.gridLayout_2.addWidget(self.widget_2, 1, 0, 1, 5)
+        self.gridLayout_2.addWidget(self.widget_3, 1, 0, 1, 5)
 
         self.Out_light_sb = QSpinBox(self.groupBox_2)
         self.Out_light_sb.setObjectName(u"Out_light_sb")
-        self.Out_light_sb.setFont(font2)
+        self.Out_light_sb.setFont(font)
         self.Out_light_sb.setMaximum(255)
         self.Out_light_sb.setValue(255)
 
@@ -215,64 +254,69 @@ class Ui_Form(object):
 
         self.Out_shadow_sb = QSpinBox(self.groupBox_2)
         self.Out_shadow_sb.setObjectName(u"Out_shadow_sb")
-        self.Out_shadow_sb.setFont(font2)
+        self.Out_shadow_sb.setFont(font)
         self.Out_shadow_sb.setMaximum(255)
 
         self.gridLayout_2.addWidget(self.Out_shadow_sb, 2, 1, 1, 1)
 
 
-        self.gridLayout_3.addWidget(self.groupBox_2, 2, 0, 1, 4)
+        self.gridLayout_3.addWidget(self.groupBox_2, 3, 0, 1, 4)
 
-        self.verticalSpacer = QSpacerItem(20, 9, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+        self.verticalSpacer = QSpacerItem(60, 1, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
 
-        self.gridLayout_3.addItem(self.verticalSpacer, 3, 0, 1, 1)
+        self.gridLayout_3.addItem(self.verticalSpacer, 4, 0, 1, 1)
 
-        self.gridLayout_3.setColumnStretch(1, 4)
 
-        self.retranslateUi(Form)
+        self.gridLayout_4.addWidget(self.widget, 0, 0, 1, 1)
 
-        QMetaObject.connectSlotsByName(Form)
+
+        self.retranslateUi(Dialog)
+
+        QMetaObject.connectSlotsByName(Dialog)
     # setupUi
 
-    def retranslateUi(self, Form):
-        Form.setWindowTitle(QCoreApplication.translate("Form", u"Form", None))
-        self.label.setText(QCoreApplication.translate("Form", u"Channels:", None))
-        self.Channels_cbb.setItemText(0, QCoreApplication.translate("Form", u"RGB", None))
-        self.Channels_cbb.setItemText(1, QCoreApplication.translate("Form", u"R", None))
-        self.Channels_cbb.setItemText(2, QCoreApplication.translate("Form", u"G", None))
-        self.Channels_cbb.setItemText(3, QCoreApplication.translate("Form", u"B", None))
+    def retranslateUi(self, Dialog):
+        Dialog.setWindowTitle(QCoreApplication.translate("Dialog", u"Dialog", None))
+        self.logo_l.setText("")
+        self.Title_l.setText(QCoreApplication.translate("Dialog", u"\u8272\u9636", None))
+        self.Close_pb.setText("")
+        self.label.setText(QCoreApplication.translate("Dialog", u"Channels:", None))
+        self.Channels_cbb.setItemText(0, QCoreApplication.translate("Dialog", u"RGB", None))
+        self.Channels_cbb.setItemText(1, QCoreApplication.translate("Dialog", u"R", None))
+        self.Channels_cbb.setItemText(2, QCoreApplication.translate("Dialog", u"G", None))
+        self.Channels_cbb.setItemText(3, QCoreApplication.translate("Dialog", u"B", None))
 
 #if QT_CONFIG(tooltip)
-        self.Channels_cbb.setToolTip(QCoreApplication.translate("Form", u"\u56fe\u50cf\u989c\u8272\u901a\u9053", None))
+        self.Channels_cbb.setToolTip(QCoreApplication.translate("Dialog", u"\u56fe\u50cf\u989c\u8272\u901a\u9053", None))
 #endif // QT_CONFIG(tooltip)
 #if QT_CONFIG(tooltip)
-        self.Init_pb.setToolTip(QCoreApplication.translate("Form", u"\u521d\u59cb\u5316", None))
+        self.Init_pb.setToolTip(QCoreApplication.translate("Dialog", u"\u521d\u59cb\u5316", None))
 #endif // QT_CONFIG(tooltip)
-        self.Init_pb.setText(QCoreApplication.translate("Form", u"\u521d\u59cb\u5316", None))
+        self.Init_pb.setText(QCoreApplication.translate("Dialog", u"\u521d\u59cb\u5316", None))
 #if QT_CONFIG(tooltip)
-        self.Hide_augment_cb.setToolTip(QCoreApplication.translate("Form", u"\u9690\u85cf\u589e\u5f3a\u5c0f\u59d1\u54e6", None))
+        self.Hide_augment_cb.setToolTip(QCoreApplication.translate("Dialog", u"\u9690\u85cf\u589e\u5f3a\u5c0f\u59d1\u54e6", None))
 #endif // QT_CONFIG(tooltip)
-        self.Hide_augment_cb.setText(QCoreApplication.translate("Form", u"\u9690\u85cf", None))
-        self.groupBox.setTitle(QCoreApplication.translate("Form", u"Input Levels", None))
+        self.Hide_augment_cb.setText(QCoreApplication.translate("Dialog", u"\u9690\u85cf", None))
+        self.groupBox.setTitle(QCoreApplication.translate("Dialog", u"Input Levels", None))
 #if QT_CONFIG(tooltip)
-        self.In_shadow_hs.setToolTip(QCoreApplication.translate("Form", u"\u8f93\u5165\u9ed1\u573a\u9608\u503c\uff1a\u9ed1\u7684\u66f4\u9ed1", None))
-#endif // QT_CONFIG(tooltip)
-#if QT_CONFIG(tooltip)
-        self.In_gray_hs.setToolTip(QCoreApplication.translate("Form", u"\u8f93\u5165\u7070\u573a\u503c\uff1a\u7070\u7684\u53d8\u4eae\u6216\u53d8\u6697", None))
+        self.In_shadow_hs.setToolTip(QCoreApplication.translate("Dialog", u"\u8f93\u5165\u9ed1\u573a\u9608\u503c\uff1a\u9ed1\u7684\u66f4\u9ed1", None))
 #endif // QT_CONFIG(tooltip)
 #if QT_CONFIG(tooltip)
-        self.In_light_hs.setToolTip(QCoreApplication.translate("Form", u"\u8f93\u5165\u767d\u573a\u9608\u503c\uff1a\u767d\u7684\u66f4\u767d", None))
+        self.In_gray_hs.setToolTip(QCoreApplication.translate("Dialog", u"\u8f93\u5165\u7070\u573a\u503c\uff1a\u7070\u7684\u53d8\u4eae\u6216\u53d8\u6697", None))
 #endif // QT_CONFIG(tooltip)
 #if QT_CONFIG(tooltip)
-        self.Hist_show_F.setToolTip(QCoreApplication.translate("Form", u"\u56fe\u50cf\u7070\u9636\u56fe", None))
+        self.In_light_hs.setToolTip(QCoreApplication.translate("Dialog", u"\u8f93\u5165\u767d\u573a\u9608\u503c\uff1a\u767d\u7684\u66f4\u767d", None))
+#endif // QT_CONFIG(tooltip)
+#if QT_CONFIG(tooltip)
+        self.Hist_show_F.setToolTip(QCoreApplication.translate("Dialog", u"\u56fe\u50cf\u7070\u9636\u56fe", None))
 #endif // QT_CONFIG(tooltip)
         self.label_5.setText("")
-        self.groupBox_2.setTitle(QCoreApplication.translate("Form", u"Output Levels", None))
+        self.groupBox_2.setTitle(QCoreApplication.translate("Dialog", u"Output Levels", None))
 #if QT_CONFIG(tooltip)
-        self.Out_shadow_hs.setToolTip(QCoreApplication.translate("Form", u"\u8f93\u51fa\u9ed1\u573a\u9608\u503c\uff1a\u9ed1\u7684\u53d8\u767d", None))
+        self.Out_shadow_hs.setToolTip(QCoreApplication.translate("Dialog", u"\u8f93\u51fa\u9ed1\u573a\u9608\u503c\uff1a\u9ed1\u7684\u53d8\u767d", None))
 #endif // QT_CONFIG(tooltip)
 #if QT_CONFIG(tooltip)
-        self.Out_light_hs.setToolTip(QCoreApplication.translate("Form", u"\u8f93\u51fa\u767d\u573a\u9608\u503c\uff1a\u767d\u7684\u53d8\u9ed1", None))
+        self.Out_light_hs.setToolTip(QCoreApplication.translate("Dialog", u"\u8f93\u51fa\u767d\u573a\u9608\u503c\uff1a\u767d\u7684\u53d8\u9ed1", None))
 #endif // QT_CONFIG(tooltip)
         self.label_2.setText("")
     # retranslateUi

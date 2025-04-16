@@ -11,15 +11,64 @@ from ultralytics.data.utils import cv2_readimg
 
 from APP.Design import levels_augmentQT_ui
 from APP.Utils.plotting import HistFigure
+from APP import APP_ROOT
+
+# theme window(qt-material library themes)
+class LevelsAugment(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
+        self.is_moving = None
+        self.start_point = None
+        self.window_point = None
+
+        self.ui = Ui_LevelsAugment(self)
+
+        self.init_window()
+        self.init_menu()
+
+    def init_window(self):
+        self.ui.logo_l.setMinimumSize(QSize(24, 24))
+        self.ui.logo_l.setMaximumSize(QSize(24, 24))
+        self.ui.logo_l.setPixmap(QPixmap(APP_ROOT / "APP" / "resources" / "images"/ "logo.png").scaled(QSize(24,24)))
+        self.ui.logo_l.setScaledContents(True)
+        self.ui.logo_l.setText('')
+        self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
+
+    def init_menu(self):
+        self.ui.Close_pb.setText('Χ')
+        self.ui.Close_pb.clicked.connect(self.on_exit)
 
 
+    def on_exit(self):
+        self.ui.close()
+        self.close()
+    
+    def show(self):
+        self.ui.show()
+        return super().show()
 
-class LevelsAugment(QWidget, levels_augmentQT_ui.Ui_Form):
-    def __init__(self, parent,img_label, f = Qt.Tool):
-        super().__init__(parent, f)
-        self.setupUi(self)
+    # process mouse event when dragging the window
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.is_moving = True
+            self.start_point = e.globalPosition().toPoint()
+            self.window_point = self.frameGeometry().topLeft()
+
+    def mouseMoveEvent(self, e:QMouseEvent):
+        if self.is_moving and e.buttons() == Qt.MouseButton.LeftButton:
+            pos = e.globalPosition().toPoint() - self.start_point
+            self.move(self.window_point + pos)
+
+    def mouseReleaseEvent(self, e):
+        self.is_moving = False
+
+
+class Ui_LevelsAugment(levels_augmentQT_ui.Ui_Dialog):
+    def __init__(self, parent):
+        self.setupUi(parent)
         self.initUi()
-        self.img_label = img_label
+        self.img_label = None
         self.rgb_levels = [0, 1.0, 255, 0, 255] #输入黑场阈值，输入灰场值，输入白场阈值，输出黑场阈值，输出白场阈值，
         self.r_levels = [0, 1.0, 255, 0, 255]
         self.g_levels = [0, 1.0, 255, 0, 255]
@@ -52,10 +101,12 @@ class LevelsAugment(QWidget, levels_augmentQT_ui.Ui_Form):
         self.Hide_augment_cb.stateChanged.connect(self.hideAugmentSlot)
         self.Init_pb.clicked.connect(self.initClicked)
 
+    def setImgLabel(self, img_label):
+        self.img_label = img_label
+
     def show(self) -> None:
         self.setHSLevels(self.rgb_levels)
         self.hist_figure.plot(self.img_label.img, self.channel)
-        super().show()
 
     def getLevels(self, channel):
         levels = [0, 1.0, 255, 0, 255]
@@ -184,7 +235,6 @@ class LevelsAugment(QWidget, levels_augmentQT_ui.Ui_Form):
             self.img_label.update()
 
 
-    def closeEvent(self, event:QCloseEvent) -> None:
+    def close(self) -> None:
         self.img_label.levels_img = None
         self.img_label.update()
-        super().closeEvent(event)

@@ -139,7 +139,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
 
 
     def eventConnect(self):
-        self.start_w.Start_Signal.connect(self.openExperiment)
+        self.start_w.ui.Start_Signal.connect(self.openExperiment)
         self.cfgs_widget.Task_Change_Signal.connect(self.changeTaskSlot)
         self.Train_a.triggered.connect(self.startTrain)
         self.Val_a.triggered.connect(self.startVal)
@@ -261,6 +261,8 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
             self.img_label.pred_label = None
         self.Image_num_le.setText(str(self.images_label.show_files.index(im_file) + 1))
         self.label_ops.painter_tool.setTrainVal()
+        if isinstance(self.img_label, SegmentTransformerLabel):
+            self.label_ops.painter_tool.pencil_set.ui.setMaxSize()
 
     def showStatusMessage(self, str):
         self.statusBar().showMessage(str)

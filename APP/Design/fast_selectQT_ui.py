@@ -15,37 +15,62 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QFont, QFontDatabase, QGradient, QIcon,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame,
-    QGridLayout, QHBoxLayout, QLabel, QPushButton,
-    QSizePolicy, QSlider, QSpacerItem, QSpinBox,
-    QTabWidget, QWidget)
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog,
+    QGridLayout, QHBoxLayout, QLabel, QLayout,
+    QPushButton, QSizePolicy, QSlider, QSpacerItem,
+    QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 
-class Ui_Form(object):
-    def setupUi(self, Form):
-        if not Form.objectName():
-            Form.setObjectName(u"Form")
-        Form.resize(532, 228)
-        Form.setWindowOpacity(1.000000000000000)
-        Form.setStyleSheet(u"")
-        self.gridLayout_6 = QGridLayout(Form)
-        self.gridLayout_6.setSpacing(0)
-        self.gridLayout_6.setObjectName(u"gridLayout_6")
-        self.gridLayout_6.setContentsMargins(0, 0, 0, 0)
-        self.frame = QFrame(Form)
-        self.frame.setObjectName(u"frame")
-        self.frame.setFrameShape(QFrame.Shape.StyledPanel)
-        self.frame.setFrameShadow(QFrame.Shadow.Raised)
-        self.gridLayout_5 = QGridLayout(self.frame)
-        self.gridLayout_5.setObjectName(u"gridLayout_5")
-        self.gridLayout_5.setHorizontalSpacing(12)
-        self.gridLayout_5.setVerticalSpacing(2)
-        self.gridLayout_5.setContentsMargins(0, 0, 0, 0)
-        self.Window_head_w = QWidget(self.frame)
+class Ui_Dialog(object):
+    def setupUi(self, Dialog):
+        if not Dialog.objectName():
+            Dialog.setObjectName(u"Dialog")
+        Dialog.resize(622, 257)
+        self.gridLayout_3 = QGridLayout(Dialog)
+        self.gridLayout_3.setSpacing(0)
+        self.gridLayout_3.setObjectName(u"gridLayout_3")
+        self.gridLayout_3.setContentsMargins(0, 0, 0, 0)
+        self.Window_head_w = QWidget(Dialog)
         self.Window_head_w.setObjectName(u"Window_head_w")
         self.Window_head_w.setMinimumSize(QSize(0, 30))
+        self.verticalLayout = QVBoxLayout(self.Window_head_w)
+        self.verticalLayout.setSpacing(0)
+        self.verticalLayout.setObjectName(u"verticalLayout")
+        self.verticalLayout.setContentsMargins(0, 0, 0, 0)
+        self.layout_head = QHBoxLayout()
+        self.layout_head.setSpacing(0)
+        self.layout_head.setObjectName(u"layout_head")
+        self.layout_head.setSizeConstraint(QLayout.SizeConstraint.SetDefaultConstraint)
+        self.logo_l = QLabel(self.Window_head_w)
+        self.logo_l.setObjectName(u"logo_l")
+        self.logo_l.setEnabled(True)
+        self.logo_l.setMinimumSize(QSize(32, 32))
+        self.logo_l.setMaximumSize(QSize(32, 32))
+
+        self.layout_head.addWidget(self.logo_l)
+
+        self.Title_l = QLabel(self.Window_head_w)
+        self.Title_l.setObjectName(u"Title_l")
+        self.Title_l.setMinimumSize(QSize(0, 0))
+        self.Title_l.setMaximumSize(QSize(16777215, 32))
+
+        self.layout_head.addWidget(self.Title_l)
+
+        self.horizontalSpacer_7 = QSpacerItem(80, 32, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.layout_head.addItem(self.horizontalSpacer_7)
+
+        self.Close_pb = QPushButton(self.Window_head_w)
+        self.Close_pb.setObjectName(u"Close_pb")
+        self.Close_pb.setMinimumSize(QSize(32, 32))
+        self.Close_pb.setMaximumSize(QSize(32, 32))
+
+        self.layout_head.addWidget(self.Close_pb)
+
+
+        self.verticalLayout.addLayout(self.layout_head)
+
         self.Fast_sel_methods_tw = QTabWidget(self.Window_head_w)
         self.Fast_sel_methods_tw.setObjectName(u"Fast_sel_methods_tw")
-        self.Fast_sel_methods_tw.setGeometry(QRect(-10, 40, 534, 220))
         self.threshold_tab = QWidget()
         self.threshold_tab.setObjectName(u"threshold_tab")
         self.gridLayout_2 = QGridLayout(self.threshold_tab)
@@ -246,88 +271,82 @@ class Ui_Form(object):
         self.gridLayout_4.setColumnStretch(3, 1)
         self.Fast_sel_methods_tw.addTab(self.floodfill_tab, "")
 
-        self.gridLayout_5.addWidget(self.Window_head_w, 0, 0, 1, 3)
+        self.verticalLayout.addWidget(self.Fast_sel_methods_tw)
 
-        self.Finish_pb = QPushButton(self.frame)
+        self.horizontalLayout = QHBoxLayout()
+        self.horizontalLayout.setSpacing(20)
+        self.horizontalLayout.setObjectName(u"horizontalLayout")
+        self.horizontalLayout.setContentsMargins(9, 9, 9, 9)
+        self.horizontalSpacer_11 = QSpacerItem(450, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.horizontalLayout.addItem(self.horizontalSpacer_11)
+
+        self.Finish_pb = QPushButton(self.Window_head_w)
         self.Finish_pb.setObjectName(u"Finish_pb")
-        self.Finish_pb.setMaximumSize(QSize(40, 20))
+        self.Finish_pb.setMinimumSize(QSize(45, 25))
+        self.Finish_pb.setMaximumSize(QSize(123123, 13212312))
         font2 = QFont()
         font2.setFamilies([u"Arial"])
         font2.setPointSize(9)
         self.Finish_pb.setFont(font2)
 
-        self.gridLayout_5.addWidget(self.Finish_pb, 2, 1, 1, 1)
+        self.horizontalLayout.addWidget(self.Finish_pb)
 
-        self.Cancel_pb = QPushButton(self.frame)
+        self.Cancel_pb = QPushButton(self.Window_head_w)
         self.Cancel_pb.setObjectName(u"Cancel_pb")
-        self.Cancel_pb.setMaximumSize(QSize(40, 20))
+        self.Cancel_pb.setMinimumSize(QSize(45, 25))
+        self.Cancel_pb.setMaximumSize(QSize(1231231, 16777215))
         self.Cancel_pb.setFont(font2)
 
-        self.gridLayout_5.addWidget(self.Cancel_pb, 2, 2, 1, 1)
-
-        self.horizontalSpacer_11 = QSpacerItem(450, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.gridLayout_5.addItem(self.horizontalSpacer_11, 2, 0, 1, 1)
+        self.horizontalLayout.addWidget(self.Cancel_pb)
 
 
-        self.gridLayout_6.addWidget(self.frame, 0, 0, 1, 1)
-
-        self.widget_2 = QWidget(Form)
-        self.widget_2.setObjectName(u"widget_2")
-        self.horizontalLayout = QHBoxLayout(self.widget_2)
-        self.horizontalLayout.setSpacing(3)
-        self.horizontalLayout.setObjectName(u"horizontalLayout")
-        self.horizontalLayout.setContentsMargins(0, 0, 0, 0)
-
-        self.gridLayout_6.addWidget(self.widget_2, 0, 1, 1, 1)
-
-        self.widget_5 = QWidget(Form)
-        self.widget_5.setObjectName(u"widget_5")
-        self.horizontalLayout_4 = QHBoxLayout(self.widget_5)
-        self.horizontalLayout_4.setSpacing(3)
-        self.horizontalLayout_4.setObjectName(u"horizontalLayout_4")
-        self.horizontalLayout_4.setContentsMargins(0, 0, 0, 0)
-
-        self.gridLayout_6.addWidget(self.widget_5, 0, 2, 1, 1)
+        self.verticalLayout.addLayout(self.horizontalLayout)
 
 
-        self.retranslateUi(Form)
+        self.gridLayout_3.addWidget(self.Window_head_w, 0, 0, 1, 1)
+
+
+        self.retranslateUi(Dialog)
         self.FF_lo_diff_hs.valueChanged.connect(self.FF_lo_diff_sb.setValue)
-        self.FF_up_diff_hs.valueChanged.connect(self.FF_up_diff_sb.setValue)
         self.FF_lo_diff_sb.valueChanged.connect(self.FF_lo_diff_hs.setValue)
-        self.FF_up_diff_sb.valueChanged.connect(self.FF_up_diff_hs.setValue)
-        self.Thre_lo_th_hs.valueChanged.connect(self.Thre_lo_th_sb.setValue)
+        self.Thre_lo_th_sb.valueChanged.connect(self.Thre_lo_th_hs.setValue)
         self.Thre_up_th_hs.valueChanged.connect(self.Thre_up_th_sb.setValue)
         self.Thre_up_th_sb.valueChanged.connect(self.Thre_up_th_hs.setValue)
-        self.Thre_lo_th_sb.valueChanged.connect(self.Thre_lo_th_hs.setValue)
+        self.Thre_lo_th_hs.valueChanged.connect(self.Thre_lo_th_sb.setValue)
+        self.FF_up_diff_sb.valueChanged.connect(self.FF_up_diff_hs.setValue)
+        self.FF_up_diff_hs.valueChanged.connect(self.FF_up_diff_sb.setValue)
 
-        self.Fast_sel_methods_tw.setCurrentIndex(0)
+        self.Fast_sel_methods_tw.setCurrentIndex(2)
 
 
-        QMetaObject.connectSlotsByName(Form)
+        QMetaObject.connectSlotsByName(Dialog)
     # setupUi
 
-    def retranslateUi(self, Form):
-        Form.setWindowTitle(QCoreApplication.translate("Form", u"\u5feb\u901f\u9009\u62e9", None))
-        self.label_3.setText(QCoreApplication.translate("Form", u"\u9608\u503c\u4e0b\u9650\uff1a", None))
-        self.label_4.setText(QCoreApplication.translate("Form", u"\u9608\u503c\u4e0a\u9650\uff1a", None))
-        self.Thre_cre_sel_pb.setText(QCoreApplication.translate("Form", u"\u521b\u5efa\u9009\u533a", None))
-        self.Fast_sel_methods_tw.setTabText(self.Fast_sel_methods_tw.indexOf(self.threshold_tab), QCoreApplication.translate("Form", u"threshold", None))
-        self.GC_invert_cb.setText(QCoreApplication.translate("Form", u"\u53cd\u8f6c", None))
-        self.GC_cre_sel_pb.setText(QCoreApplication.translate("Form", u"\u521b\u5efa\u9009\u533a", None))
-        self.GC_cre_mask_pb.setText(QCoreApplication.translate("Form", u"\u521b\u5efa\u63a9\u819c", None))
-        self.Fast_sel_methods_tw.setTabText(self.Fast_sel_methods_tw.indexOf(self.grabout_tab), QCoreApplication.translate("Form", u"grabout", None))
-        self.label.setText(QCoreApplication.translate("Form", u"\u989c\u8272\u5bb9\u5dee\u4e0b\u9650\uff1a", None))
-        self.label_2.setText(QCoreApplication.translate("Form", u"\u989c\u8272\u5bb9\u5dee\u4e0a\u9650\uff1a", None))
-        self.FF_color_ch_cbb.setItemText(0, QCoreApplication.translate("Form", u"RGB", None))
-        self.FF_color_ch_cbb.setItemText(1, QCoreApplication.translate("Form", u"R", None))
-        self.FF_color_ch_cbb.setItemText(2, QCoreApplication.translate("Form", u"G", None))
-        self.FF_color_ch_cbb.setItemText(3, QCoreApplication.translate("Form", u"B", None))
+    def retranslateUi(self, Dialog):
+        Dialog.setWindowTitle(QCoreApplication.translate("Dialog", u"Dialog", None))
+        self.logo_l.setText("")
+        self.Title_l.setText(QCoreApplication.translate("Dialog", u"\u5feb\u901f\u9009\u62e9", None))
+        self.Close_pb.setText("")
+        self.label_3.setText(QCoreApplication.translate("Dialog", u"\u9608\u503c\u4e0b\u9650\uff1a", None))
+        self.label_4.setText(QCoreApplication.translate("Dialog", u"\u9608\u503c\u4e0a\u9650\uff1a", None))
+        self.Thre_cre_sel_pb.setText(QCoreApplication.translate("Dialog", u"\u521b\u5efa\u9009\u533a", None))
+        self.Fast_sel_methods_tw.setTabText(self.Fast_sel_methods_tw.indexOf(self.threshold_tab), QCoreApplication.translate("Dialog", u"threshold", None))
+        self.GC_invert_cb.setText(QCoreApplication.translate("Dialog", u"\u53cd\u8f6c", None))
+        self.GC_cre_sel_pb.setText(QCoreApplication.translate("Dialog", u"\u521b\u5efa\u9009\u533a", None))
+        self.GC_cre_mask_pb.setText(QCoreApplication.translate("Dialog", u"\u521b\u5efa\u63a9\u819c", None))
+        self.Fast_sel_methods_tw.setTabText(self.Fast_sel_methods_tw.indexOf(self.grabout_tab), QCoreApplication.translate("Dialog", u"grabout", None))
+        self.label.setText(QCoreApplication.translate("Dialog", u"\u989c\u8272\u5bb9\u5dee\u4e0b\u9650\uff1a", None))
+        self.label_2.setText(QCoreApplication.translate("Dialog", u"\u989c\u8272\u5bb9\u5dee\u4e0a\u9650\uff1a", None))
+        self.FF_color_ch_cbb.setItemText(0, QCoreApplication.translate("Dialog", u"RGB", None))
+        self.FF_color_ch_cbb.setItemText(1, QCoreApplication.translate("Dialog", u"R", None))
+        self.FF_color_ch_cbb.setItemText(2, QCoreApplication.translate("Dialog", u"G", None))
+        self.FF_color_ch_cbb.setItemText(3, QCoreApplication.translate("Dialog", u"B", None))
 
-        self.FF_cre_sel_pb.setText(QCoreApplication.translate("Form", u"\u521b\u5efa\u9009\u533a", None))
-        self.FF_sel_seed_pb.setText(QCoreApplication.translate("Form", u"\u9009\u53d6\u79cd\u5b50\u70b9", None))
-        self.Fast_sel_methods_tw.setTabText(self.Fast_sel_methods_tw.indexOf(self.floodfill_tab), QCoreApplication.translate("Form", u"floodfill", None))
-        self.Finish_pb.setText(QCoreApplication.translate("Form", u"\u5b8c\u6210", None))
-        self.Cancel_pb.setText(QCoreApplication.translate("Form", u"\u53d6\u6d88", None))
+        self.FF_cre_sel_pb.setText(QCoreApplication.translate("Dialog", u"\u521b\u5efa\u9009\u533a", None))
+        self.FF_sel_seed_pb.setText(QCoreApplication.translate("Dialog", u"\u9009\u53d6\u79cd\u5b50\u70b9", None))
+        self.Fast_sel_methods_tw.setTabText(self.Fast_sel_methods_tw.indexOf(self.floodfill_tab), QCoreApplication.translate("Dialog", u"floodfill", None))
+        self.Finish_pb.setText(QCoreApplication.translate("Dialog", u"\u5b8c\u6210", None))
+        self.Cancel_pb.setText(QCoreApplication.translate("Dialog", u"\u53d6\u6d88", None))
     # retranslateUi
 

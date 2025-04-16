@@ -236,10 +236,7 @@ QFrame[state="critical"] {             /* 临界态容器 */
 
  
 /*===== 动态响应 =====*/
-QPushButton:hover, QToolButton:hover {
-    background-color:rgb(115, 119, 121);
-    border-color: #00ff9d;
-}
+
  
 QTabBar::tab:hover {
     background-color: #1a485f;
@@ -252,13 +249,26 @@ QPushButton {
         stop:0rgb(39, 41, 44), stop:1 #12283d); /* 渐变背景 */
     border: 1px solid #00ffff;
     /*min-width: 30px;*/
-    padding: 2px;
+    padding: 4px;
 }
 
 QPushButton:hover {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
         stop:0 #245b78, stop:1 #1a485f); /* 悬停渐变 */
     border-color: #00ff9d; /* 悬停霓虹色 */
+}
+
+QPushButton[objectName^="Close_"] {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0rgb(39, 41, 44), stop:1 #12283d); /* 渐变背景 */
+    font: bold 13pt "Orbitron";
+    border: 0px;
+    padding: 2px;
+}
+
+QPushButton:hover[objectName^="Close_"] {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #a55741, stop:1 #bd2b2b); /* 悬停渐变 */
 }
 
 /* 输入控件 */
