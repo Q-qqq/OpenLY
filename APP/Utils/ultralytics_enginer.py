@@ -67,7 +67,6 @@ class Yolo(YOLO):
         LOGGER.info("开始验证")
         self.val(validator, **kwargs)
     
-    @threaded
     @TryExcept(msg="YOLO Predict Error", verbose=True)
     def lyPredict(self, source=None, stream=True, predictor=None, **kwargs):
         try:
@@ -98,7 +97,6 @@ class Rtdetr(RTDETR):
         LOGGER.info("开始验证")
         self.val(validator, **kwargs)
 
-    @threaded
     @TryExcept(msg="RTDETR Predict Error", verbose=True)
     def lyPredict(self, source=None, stream=True, predictor=None, **kwargs):
         try:
