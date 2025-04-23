@@ -41,7 +41,7 @@ def readLabelFile(label_file):
     return lb
 
 def writeLabelFile(label_file, lb):
-    """将list(np.array(1,m))格式的数据保存为标签文件txt"""
+    """将list(np.array(1,m))或shape（n,k,m,）格式的数据保存为标签文件txt"""
     texts = []
     for line in lb:
         line = (line.view(-1) if isinstance(line, torch.Tensor) else line.reshape(-1)).tolist()
