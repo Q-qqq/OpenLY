@@ -18,7 +18,7 @@ import pandas as pd
 from ultralytics.utils import yaml_load, yaml_save, DEFAULT_CFG_DICT, DEFAULT_CFG, LOGGER
 
 
-from APP  import  PROJ_SETTINGS, EXPERIMENT_SETTINGS, APP_ROOT
+from APP  import  APP_SETTINGS, PROJ_SETTINGS, EXPERIMENT_SETTINGS, APP_ROOT
 from APP.Make.startM import Start
 from APP.Make.extraargsM import ExtraArgs
 from APP.Label.base import QInstances, QTransformerLabel
@@ -160,7 +160,6 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         return model
 
     def startTrain(self):
-        
         if self.Train_a.text() == "训练":
             if Path(getExperimentPath()).parent.name == "expcache":
                 QMessageBox.information(self, "提示", "检测到实验位于缓存区，请将实验保存至实验区再进行训练")
@@ -168,13 +167,19 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
                     return
 
             self.Progress_dw.raise_()
-            dataset, slice_model = ExtraArgs(self).exec()
-
+            slice_dataset = ""
+            slice_model = ""
+            slice_size = None
+            if not self.cfgs_widget.args["resume"]:
+                ok, slice_dataset, slice_model, slice_size = ExtraArgs(self).exec()
+                if not ok:
+                    return
             LOGGER.stop = False
             self.cfgs_widget.save()
             weight = self.cfgs_widget.args["model"]
             task = self.cfgs_widget.args["task"]
             model = self.getModel(weight, task)
+
             results = Path(getExperimentPath()) / "results.csv"
             if results.exists():   #覆盖实验将删除前实验结果数据
                 data = pd.read_csv(results)
@@ -189,10 +194,23 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
             DEFAULT_CFG.save_dir = getExperimentPath()
             if isinstance(self.cfgs_widget.args["pretrained"], str):
                 model.load(self.cfgs_widget.args["pretrained"])   #加载预训练模型
+            if self.cfgs_widget.args["resume"]:
+                #继承切图数据集
+                sd = Path(APP_SETTINGS["current_project"]) /"data" / "slice_data"/ "dataset.yaml"
+                slice_args = yaml_load(sd.parent / "slice.yaml")
+                if slice_args["use"]:
+                    slice_dataset = str(sd)
+                    slice_size = int(slice_args["slice_size"].split("*")[0])
+                #继承指定scale模型
+                sm = Path(getExperimentPath()) / "cfgs" / "scalemodel.yaml"
+                if sm.exists():
+                    slice_model = str(sm)
+                    
             kwargs = {
                 "exist_ok": True,
-                "data": self.cfgs_widget.args["data"] if dataset == "" else dataset,
-                "model": self.cfgs_widget.args["model"] if slice_model == "" else slice_model,
+                "data": slice_dataset or self.cfgs_widget.args["data"],
+                "model": slice_model or self.cfgs_widget.args["model"],
+                "imgsz": slice_size or self.cfgs_widget.args["imgsz"],
             }
             self.cfgs_widget.args["exist_ok"] = True  #覆盖当前实验
             model.lyTrain(cfg=self.cfg_path, **kwargs)
@@ -358,6 +376,12 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         return False
 
     def closeEvent(self, event: QCloseEvent):
+        if self.Train_a.text() == "停止":
+            ans = QMessageBox.information(self, "提示", "实验正训练中，请确认是否退出", QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
+            if ans == QMessageBox.Yes:
+                event.accept()
+            else:
+                event.ignore()
         self.saveExperiment()
         if Path(getExperimentPath()).parent.name == "expcache":
             ans = QMessageBox.information(self, "提示", "实验未保存，请问是否保存实验", QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)

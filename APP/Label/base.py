@@ -244,6 +244,23 @@ class QInstances(Instances):
             self.keypoints[...,0] = self.keypoints[..., 0].clip(0,w)
             self.keypoints[...,1] = self.keypoints[..., 1].clip(0,h)
 
+    def clipMinMax(self, wmin, wmax, hmin, hmax):
+        """限制数据集坐标在图像范围内"""
+        ori_format = self._bboxes.format
+        self.convert_bbox(format="xyxy")
+        self.bboxes[:,[0,2]] = self.bboxes[:,[0,2]].clip(wmin,wmax)
+        self.bboxes[:,[1,3]] = self.bboxes[:,[1,3]].clip(hmin,hmax)
+        if ori_format != "xyxy":
+            self.convert_bbox(format=ori_format)
+        if self.segments is not None:
+            for i in range(len(self.segments)):
+                for j in range(len(self.segments[i])):
+                        self.segments[i][j, 0] = self.clip_num(self.segments[i][j][0] , wmin, wmax)
+                        self.segments[i][j, 1] = self.clip_num(self.segments[i][j][1] , hmin, hmax)
+        if self.keypoints is not None:
+            self.keypoints[...,0] = self.keypoints[..., 0].clip(wmin,wmax)
+            self.keypoints[...,1] = self.keypoints[..., 1].clip(wmin,wmax)
+
     def remove_zero_area_boxes(self):
         """移除面积为0的标签"""
         self.getBoundingRect()

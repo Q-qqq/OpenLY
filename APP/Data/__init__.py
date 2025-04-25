@@ -45,11 +45,11 @@ def writeLabelFile(label_file, lb):
     texts = []
     for line in lb:
         line = (line.view(-1) if isinstance(line, torch.Tensor) else line.reshape(-1)).tolist()
-        line[0] = int[line[0]]
+        line[0] = int(line[0])
         texts.append(("%g " * len(line)).rstrip() % tuple(line))
     if not Path(label_file).parent.exists():
         Path(label_file).parent.mkdir(parents=True, exist_ok=True)
-    with open(label_file, "W") as f:
+    with open(label_file, "w") as f:
         f.writelines(text + "\n" for text in texts)
 
 

@@ -1,16 +1,21 @@
+from itertools import repeat
+from multiprocessing.pool import ThreadPool
 import torch
 import numpy as np
 import cv2
 import glob
 from pathlib import Path
+import copy
+import asyncio
 
-from ultralytics.utils import yaml_save, PROGRESS_BAR
+from ultralytics.utils import NUM_THREADS, yaml_save, PROGRESS_BAR
 from ultralytics.utils.ops import segments2boxes
 from ultralytics.data.utils import cv2_readimg
 from ultralytics.engine.results import Results
 
 from APP.Data.datasets import DetectDataset
 from APP.Data import writeLabelFile
+from APP.Label.base import QInstances
 
 
 def get_sahi_slicees(ori_w, ori_h, slice_w, slice_h, overlap_w_r, overlap_h_r):
@@ -49,72 +54,8 @@ def get_sahi_slicees(ori_w, ori_h, slice_w, slice_h, overlap_w_r, overlap_h_r):
     return slices
 
 
-def slice_apply_boxes(boxes, classes, slices):
-    """
-    将标签boxes随同slices切割
-    Args:
-        boxes (torch.Tensor): 标签框列表, (x, y, w, h) shape(n, 4)
-        slices (List): 切割小图在原图上的坐标列表， (xmin, ymin, xmax, ymax) shape(n,4)
-    Returns:
-        sliced_boxes (List): 各切割小图对应的标签boxes列表"""
-    if not isinstance(classes, torch.Tensor):
-        classes = torch.tensor(classes)
-    sliced_boxes = []
-    for slice in slices:
-        _box = torch.zeros_like(boxes)
-        if len(boxes):
-            _box[:, [0, 2]] = boxes[:, [0, 2]].clip(slice[0], slice[2])
-            _box[:, [1, 3]] = boxes[:, [1, 3]].clip(slice[1], slice[3])
-            idx = remove_zero_area_labels(boxes=_box)
-            _box = _box[idx]
-            _classes = classes[idx]
-            if len(_box):
-                _box[:, [0, 2]] -= slice[0]
-                _box[:, [1, 3]] -= slice[1]
-                _box = torch.cat((_classes, _box), dim=1)
-        sliced_boxes.append(_box)
-    return sliced_boxes
-
-def slice_apply_segments(segments, classes, slices):
-    """
-    将标签segments随同slices切割
-    Args:
-        segments (torch.Tensor): 分割标签 ((x1,y1), (x2,y2)...) shape(n,m,2) 
-        slices (List): 切割小图在原图上的坐标列表， (xmin, ymin, xmax, ymax) shape(n,4)
-    Returns:
-        sliced_segments (List): 各切割小图对应的标签segments列表"""
-    if not isinstance(classes, torch.Tensor):
-        classes = torch.tensor(classes)
-    sliced_segments = []
-    for slice in slices:
-        _seg = torch.zeros_like(segments)
-        if len(segments):
-            _seg[:, :, 0] = segments[:, :, 0].clip(slice[0], slice[2])
-            _seg[:, :, 1] = segments[:, :, 1].clip(slice[1], slice[3])
-            idx = remove_zero_area_labels(segments=_seg)
-            _seg = _seg[idx]
-            _classes = classes[idx]
-            if len(_seg):
-                _seg[:, :, 0] -= slice[0]
-                _seg[:, :, 1] -= slice[1]
-                _seg = torch.cat((_classes, _seg), dim=1)
-        sliced_segments.append(_seg)
-    return sliced_segments
 
 
-def remove_zero_area_labels(boxes=None, segments=None):
-    """
-    Remove zero-area boxes, i.e. after clipping some boxes may have zero width or height.
-
-    Returns:
-        (np.ndarray): Boolean array indicating which boxes were kept.
-    """
-    assert boxes is not None or segments is not None, "sahi.remove_zero_zre_labels的boxes和segmeents最少输入一个"
-    if segments is not None:
-        boxes = segments2boxes(boxes)
-    bbox_areas = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
-    good = bbox_areas > 0
-    return good
 
 
 def predicts2OriPredicts(predicts : list[Results], slices, ori_w, ori_h):
@@ -226,46 +167,90 @@ def overlapSegments(segments, mask_w, mask_h):
     segments = cv2.findContours(masks, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0][0]
     return segments
 
-def sliceImage(im, im_name, slices, slice_imgs_dir, overlap_w_r, overlap_h_r):
+def slice_apply_image(im, slices, im_name, slice_imgs_dir, overlap_w_r, overlap_h_r):
     """
     对图像进行切片操作并保存到指定路径"""
     slice_imgs = []
     for i, slice in enumerate(slices):
         slice_im = im[slice[1]:slice[3], slice[0]:slice[2]]
         slice_name = im_name.split(".")[0] + f"_{overlap_w_r}_{overlap_h_r}_{i}.{im_name.split(".")[1]}"
-        slice_path = slice_imgs_dir / slice_name
+        slice_path = Path(slice_imgs_dir) / slice_name
         cv2.imwrite(str(slice_path), slice_im)
         slice_imgs.append(slice_path)
     return slice_imgs
 
-def sliceLabels(im_name, slices, slice_labels_dir, overlap_w_r, overlap_h_r, classes, boxes=None, segments=None):
+
+def slice_apply_label(instances:QInstances, ori_w, ori_h, classes, slices, im_name, slice_labels_dir, overlap_w_r, overlap_h_r):
     """
-    对标签进行切片操作并保存到指定路径"""
-    if segments:
-        labels = slice_apply_segments(segments, classes)
-    else:
-        labels = slice_apply_boxes(boxes, slices)
+    将标签boxes随同slices切割
+    Args:
+        boxes (torch.Tensor): 标签框列表, (x, y, w, h) shape(n, 4)
+        slices (List): 切割小图在原图上的坐标列表， (xmin, ymin, xmax, ymax) shape(n,4)
+    Returns:
+        sliced_boxes (List): 各切割小图对应的标签boxes列表"""
+    if not isinstance(classes, torch.Tensor):
+        classes = torch.tensor(classes)
+    instances.denormalize(ori_w, ori_h)
+    instances.convert_bbox("xyxy")
 
     slice_labels = []
-    for i, label in enumerate(labels):
-        slice_name = im_name.split(".")[0] + f"_{overlap_w_r}_{overlap_h_r}_{i}.txt"
-        slice_path = slice_labels_dir / slice_name
-        writeLabelFile(slice_path, label)
-        slice_labels.append(slice_path)
+    for i, slice in enumerate(slices):
+        instance = copy.deepcopy(instances)
+        _classes = copy.deepcopy(classes)
+        slice_w = slice[2] - slice[0]
+        slice_h = slice[3] - slice[1]
+        if len(instance):
+            instance.clipMinMax(slice[0], slice[2], slice[1], slice[3])
+            good = instance.remove_zero_area_boxes()
+            if good is not None:
+                _classes = _classes[good]
+                instance.add_padding(-slice[0], -slice[1])
+                instance.normalize(slice_w, slice_h)
+        label_path  = im_name.split(".")[0] + f"_{overlap_w_r}_{overlap_h_r}_{i}.txt"
+        label_path = Path(slice_labels_dir) / label_path
+        instance.save(label_path, _classes, slice_w, slice_h)
+        slice_labels.append(label_path)
     return slice_labels
+
         
 
     
-def deleteExtraFiles(ori_dir, files):
+async def deleteExtraFiles(ori_dir, files):
     """删除指定文件夹内非指定的的文件
     Args:
         ori_dir (str): 原始文件夹路径
         files (List): 指定的文件列表"""
+    async def deleteFile(f, files):
+        if f not in files:
+            Path(f).unlink()
+    tasks = []
     all_files = glob.glob(str(ori_dir / "*"), recursive=True)
     all_files = [Path(f) for f in all_files]
     for f in all_files:
-        if f not in files:
-            Path(f).unlink()
+        tasks.append(deleteFile(f, files))
+    asyncio.gather(*tasks)
+
+def oneImageSlice(args):
+    im_file, dataset, slice_imgs_dir, slice_labels_dir, slice_w, slice_h, overlap_w_r, overlap_h_r = args
+    im = cv2_readimg(im_file)
+    im_h, im_w = im.shape[:2]
+    label = dataset.getLabel(im_file)
+    slices = get_sahi_slicees(im_w, im_h, slice_w, slice_h, overlap_w_r, overlap_h_r)
+    slice_img = slice_apply_image(im, slices, 
+                                    Path(im_file).name, 
+                                    slice_imgs_dir, 
+                                    overlap_w_r, 
+                                    overlap_h_r)
+    slice_label = slice_apply_label(label["instances"], 
+                                        im_w, 
+                                        im_h, 
+                                        label["cls"], 
+                                        slices, 
+                                        Path(im_file).name, 
+                                        slice_labels_dir, 
+                                        overlap_w_r, 
+                                        overlap_h_r)
+    return im_file, slices, slice_img, slice_label
 
 
 def saveToDataset(dataset: DetectDataset, slice_w, slice_h, overlap_w_r, overlap_h_r, slice_dir, train_val):
@@ -289,23 +274,33 @@ def saveToDataset(dataset: DetectDataset, slice_w, slice_h, overlap_w_r, overlap
     PROGRESS_BAR.start(f"切图：{train_val}", "Start...", range=[0, len(dataset)], permit_stop=True)
     slice_imgs = []
     slice_labels = []
-    for i in range(len(dataset)):
-        im_file = dataset.im_files[i]
-        label = dataset.getLabel(im_file)
-        im = cv2_readimg(im_file)
-        im_h, im_w = im.shape[:2]
-        slices = get_sahi_slicees(im_w, im_h, slice_w, slice_h, overlap_w_r, overlap_h_r)
-        slice_imgs += sliceImage(im, Path(im_file).name, slices, overlap_w_r, overlap_h_r, slice_imgs_dir)
-        slice_labels += sliceLabels(Path(im_file).name, slices, overlap_w_r, overlap_h_r, classes=label["cls"], boxes=label["bboxes"], segments=label["segments"])
-        PROGRESS_BAR.setValue(i + 1, f"{im_file}:切图数量{len(slices)}")
-        if PROGRESS_BAR.isStop():
-            PROGRESS_BAR.stop()
-            PROGRESS_BAR.close()
-            raise ProcessLookupError("Interrupt: 中断切图操作")
-    
+    im_files= copy.copy(dataset.im_files)
+    with ThreadPool(NUM_THREADS) as pool:
+        results = pool.imap(
+            func=oneImageSlice,
+            iterable=zip(
+                im_files,
+                repeat(dataset),
+                repeat(slice_imgs_dir),
+                repeat(slice_labels_dir),
+                repeat(slice_w),
+                repeat(slice_h),
+                repeat(overlap_w_r),
+                repeat(overlap_h_r),
+            ),
+        )
+        for i,(im_file, slices, slice_img, slice_label) in enumerate(results):
+            slice_imgs += slice_img
+            slice_labels += slice_label
+            PROGRESS_BAR.setValue(i + 1, f"{im_file}:切图数量{len(slices)}")
+            if PROGRESS_BAR.isStop():
+                PROGRESS_BAR.stop()
+                PROGRESS_BAR.close()
+                raise ProcessLookupError("Interrupt: 中断切图操作")
+    PROGRESS_BAR.setValue(i + 1, f"删除多余数据。。。")
     #删除多余数据
-    deleteExtraFiles(slice_imgs_dir, slice_imgs)
-    deleteExtraFiles(slice_labels_dir, slice_labels)
+    asyncio.run(deleteExtraFiles(slice_imgs_dir, slice_imgs))
+    asyncio.run(deleteExtraFiles(slice_labels_dir, slice_labels))
     #生成数据集总路径
     p = Path(slice_dir) / f"{train_val}.txt"
     imgs_dir = [str(img_dir).replace(str(Path(slice_dir)), ".").replace("\\", "/") for img_dir in slice_imgs]
@@ -335,4 +330,4 @@ def createSliceDataset(train_dataset:DetectDataset, val_daaset:DetectDataset, sl
         "train": "train.txt",
         "val": "val.txt"
     }
-    yaml_save(dataset, Path(slice_dir) / "dataset.yaml")
+    yaml_save( Path(slice_dir) / "dataset.yaml", dataset)
