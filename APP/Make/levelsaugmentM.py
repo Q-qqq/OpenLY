@@ -12,57 +12,22 @@ from ultralytics.data.utils import cv2_readimg
 from APP.Design import levels_augmentQT_ui
 from APP.Utils.plotting import HistFigure
 from APP import APP_ROOT
+from APP.Frameless import FramelessDialog
 
 # theme window(qt-material library themes)
-class LevelsAugment(QDialog):
+class LevelsAugment(FramelessDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-
-        self.is_moving = None
-        self.start_point = None
-        self.window_point = None
-
         self.ui = Ui_LevelsAugment(self)
+        self.init_ui()
 
-        self.init_window()
-        self.init_menu()
-
-    def init_window(self):
-        self.ui.logo_l.setMinimumSize(QSize(24, 24))
-        self.ui.logo_l.setMaximumSize(QSize(24, 24))
-        self.ui.logo_l.setPixmap(QPixmap(APP_ROOT / "APP" / "resources" / "images"/ "logo.png").scaled(QSize(24,24)))
-        self.ui.logo_l.setScaledContents(True)
-        self.ui.logo_l.setText('')
-        self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
-
-    def init_menu(self):
-        self.ui.Close_pb.setText('Χ')
-        self.ui.Close_pb.clicked.connect(self.on_exit)
-
-
-    def on_exit(self):
-        self.ui.close()
-        self.close()
-    
-    def show(self):
+    def showEvent(self, arg__1):
         self.ui.show()
-        return super().show()
-
-    # process mouse event when dragging the window
-    def mousePressEvent(self, e):
-        if e.button() == Qt.LeftButton:
-            self.is_moving = True
-            self.start_point = e.globalPosition().toPoint()
-            self.window_point = self.frameGeometry().topLeft()
-
-    def mouseMoveEvent(self, e:QMouseEvent):
-        if self.is_moving and e.buttons() == Qt.MouseButton.LeftButton:
-            pos = e.globalPosition().toPoint() - self.start_point
-            self.move(self.window_point + pos)
-
-    def mouseReleaseEvent(self, e):
-        self.is_moving = False
-
+        return super().showEvent(arg__1)
+    
+    def closeEvent(self, arg__1):
+        self.ui.close()
+        return super().closeEvent(arg__1)
 
 class Ui_LevelsAugment(levels_augmentQT_ui.Ui_Dialog):
     def __init__(self, parent):

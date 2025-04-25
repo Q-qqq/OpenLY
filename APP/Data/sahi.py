@@ -286,7 +286,7 @@ def saveToDataset(dataset: DetectDataset, slice_w, slice_h, overlap_w_r, overlap
     slice_labels_dir.mkdir(parents=True, exist_ok=True)
     
     #生成slice数据集
-    PROGRESS_BAR.start(f"切图：{train_val}", range=[0, len(dataset)], permit_stop=True)
+    PROGRESS_BAR.start(f"切图：{train_val}", "Start...", range=[0, len(dataset)], permit_stop=True)
     slice_imgs = []
     slice_labels = []
     for i in range(len(dataset)):

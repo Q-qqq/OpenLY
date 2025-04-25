@@ -20,6 +20,7 @@ from ultralytics.utils import yaml_load, yaml_save, DEFAULT_CFG_DICT, DEFAULT_CF
 
 from APP  import  PROJ_SETTINGS, EXPERIMENT_SETTINGS, APP_ROOT
 from APP.Make.startM import Start
+from APP.Make.extraargsM import ExtraArgs
 from APP.Label.base import QInstances, QTransformerLabel
 from APP.Label.labels import (DetectTransformerLabel,
                              SegmentTransformerLabel,
@@ -159,8 +160,16 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         return model
 
     def startTrain(self):
-        self.Progress_dw.raise_()
+        
         if self.Train_a.text() == "训练":
+            if Path(getExperimentPath()).parent.name == "expcache":
+                QMessageBox.information(self, "提示", "检测到实验位于缓存区，请将实验保存至实验区再进行训练")
+                if not self.saveAsExperiment(True, True):
+                    return
+
+            self.Progress_dw.raise_()
+            dataset, slice_model = ExtraArgs(self).exec()
+
             LOGGER.stop = False
             self.cfgs_widget.save()
             weight = self.cfgs_widget.args["model"]
@@ -180,8 +189,13 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
             DEFAULT_CFG.save_dir = getExperimentPath()
             if isinstance(self.cfgs_widget.args["pretrained"], str):
                 model.load(self.cfgs_widget.args["pretrained"])   #加载预训练模型
+            kwargs = {
+                "exist_ok": True,
+                "data": self.cfgs_widget.args["data"] if dataset == "" else dataset,
+                "model": self.cfgs_widget.args["model"] if slice_model == "" else slice_model,
+            }
             self.cfgs_widget.args["exist_ok"] = True  #覆盖当前实验
-            model.lyTrain(cfg=self.cfg_path, data=self.cfgs_widget.args["data"])
+            model.lyTrain(cfg=self.cfg_path, **kwargs)
             self.Train_a.setText("停止")
             self.Train_a.setEnabled(False)
         else:
@@ -314,26 +328,48 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
 
     def keyPressEvent(self, event):
         self.img_label.keyPressEvent(event)
+    
+    def saveExperiment(self):
+        self.cfgs_widget.save()
+    
+    def saveAsExperiment(self, open=True, delete=False):
+        """实验另存为
+        Args:
+            open: 是否打开新实验
+            delete:是否删除旧实验
+        Returns:
+            (bool): 另存为成功返回True, 否则返回False"""
+        name, ok = QInputDialog.getText(self, "实验另存为", "实验名称：", text=Path(getExperimentPath()).name+"_1")
+        if ok and name != "":
+            exp_p = Path(getExperimentPath(name))
+            if exp_p.exists():
+                QMessageBox.information(self, "提示", "实验已存在，请重新命名")
+                return self.saveAsExperiment()
+            self.saveExperiment()
+            shutil.copytree(getExperimentPath(), str(exp_p))
+            if delete:
+                shutil.rmtree(getExperimentPath())
+            PROJ_SETTINGS.update({"current_experiment":name})
+            if open: 
+                self.openExperiment(name)
+            return True
+        elif ok and name == "":
+            QMessageBox.information(self, "提示", "保存失败，实验名称不能为空")
+        return False
 
     def closeEvent(self, event: QCloseEvent):
+        self.saveExperiment()
         if Path(getExperimentPath()).parent.name == "expcache":
-            ans = QMessageBox.information(self, "关闭提示", "实验未保存，请问是否保存实验", QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
+            ans = QMessageBox.information(self, "提示", "实验未保存，请问是否保存实验", QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
             if ans == QMessageBox.Yes:
-                name, ok = QInputDialog.getText(self, "保存实验", "实验名称：",text=Path(getExperimentPath()).name)
-                if ok and name != "":
-                    shutil.copytree(getExperimentPath(), getExperimentPath(name))
-                    shutil.rmtree(getExperimentPath())
-                    PROJ_SETTINGS.update({"current_experiment":name})
-                elif ok and name == "":
-                    QMessageBox.information(self, "提示", "实验名称不能为空")
-                    event.ignore()
-                else:
+                if not self.saveAsExperiment(False, True):
                     event.ignore()
             elif ans == QMessageBox.Cancel:
                 event.ignore()
             else:
                 shutil.rmtree(getExperimentPath())
                 event.accept()
+
         
 
 

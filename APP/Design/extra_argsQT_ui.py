@@ -23,7 +23,7 @@ class Ui_Dialog(object):
     def setupUi(self, Dialog):
         if not Dialog.objectName():
             Dialog.setObjectName(u"Dialog")
-        Dialog.resize(355, 226)
+        Dialog.resize(352, 223)
         self.gridLayout = QGridLayout(Dialog)
         self.gridLayout.setObjectName(u"gridLayout")
         self.widget = QWidget(Dialog)
@@ -108,24 +108,24 @@ class Ui_Dialog(object):
 
         self.gridLayout_3.addWidget(self.Slice_gb, 1, 0, 1, 2)
 
-        self.groupBox_2 = QGroupBox(self.widget)
-        self.groupBox_2.setObjectName(u"groupBox_2")
-        self.groupBox_2.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.horizontalLayout = QHBoxLayout(self.groupBox_2)
+        self.Scale_gb = QGroupBox(self.widget)
+        self.Scale_gb.setObjectName(u"Scale_gb")
+        self.Scale_gb.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.horizontalLayout = QHBoxLayout(self.Scale_gb)
         self.horizontalLayout.setObjectName(u"horizontalLayout")
-        self.label = QLabel(self.groupBox_2)
+        self.label = QLabel(self.Scale_gb)
         self.label.setObjectName(u"label")
 
         self.horizontalLayout.addWidget(self.label)
 
-        self.Model_scale_cbb = QComboBox(self.groupBox_2)
-        self.Model_scale_cbb.setObjectName(u"Model_scale_cbb")
+        self.Scales_cbb = QComboBox(self.Scale_gb)
+        self.Scales_cbb.setObjectName(u"Scales_cbb")
 
-        self.horizontalLayout.addWidget(self.Model_scale_cbb)
+        self.horizontalLayout.addWidget(self.Scales_cbb)
 
         self.horizontalLayout.setStretch(1, 1)
 
-        self.gridLayout_3.addWidget(self.groupBox_2, 2, 0, 1, 2)
+        self.gridLayout_3.addWidget(self.Scale_gb, 2, 0, 1, 2)
 
         self.verticalSpacer = QSpacerItem(20, 2, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
 
@@ -175,7 +175,7 @@ class Ui_Dialog(object):
         self.Overlap_cbb.setItemText(3, QCoreApplication.translate("Dialog", u"0.75*0.75", None))
 
         self.Overlap_cbb.setCurrentText(QCoreApplication.translate("Dialog", u"0.25*0.25", None))
-        self.groupBox_2.setTitle(QCoreApplication.translate("Dialog", u"\u6a21\u578b\u53c2\u6570", None))
+        self.Scale_gb.setTitle(QCoreApplication.translate("Dialog", u"\u6a21\u578b\u53c2\u6570", None))
         self.label.setText(QCoreApplication.translate("Dialog", u"\u6a21\u578b\u5927\u5c0f\uff1a", None))
         self.OK_pb.setText(QCoreApplication.translate("Dialog", u"\u786e\u5b9a", None))
     # retranslateUi

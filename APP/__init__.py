@@ -16,7 +16,7 @@ import math
 import numpy as np
 import glob
 
-__version__ = "洛业LY:2.2.0"
+__version__ = "洛业LY:2.2.3"
 
 FILE = Path(__file__).resolve()
 APP_ROOT = FILE.parents[1]  # APP根目录

@@ -95,34 +95,15 @@ class MenuTool(QObject):
 
     def file_save(self):
         """保存实验"""
-        self.parent().cfgs_widget.save()
+        self.parent().saveExperiment()
         if Path(getExperimentPath()).parent.name == "expcache":   #实验未命名，存储于缓存区
-            name, ok = QInputDialog.getText(self.parent(), "保存实验", "实验名称：", text=EXPERIMENT_SETTINGS["name"]+"_1")
-            if ok and name != "":
-                exp_p = Path(getExperimentPath(name))
-                if exp_p.exists():
-                    QMessageBox.information(self.parent(), "提示", "实验已存在，请重新命名")
-                    self.file_save()
-                    return
-                shutil.copytree(getExperimentPath(), str(exp_p))
-                shutil.rmtree(getExperimentPath())
-                self.parent().openExperiment(name)
-            elif ok and name == "":
-                QMessageBox.information(self.parent(), "提示", "保存失败，实验名称不能为空")
+            QMessageBox.information(self.parent(), "提示", "检测到实验为缓存实验，请另存实验到实验区")
+            self.parent().saveAsExperiment(True, True)
 
 
     def file_saveAs(self):
         """实验另存为"""
-        name, ok = QInputDialog.getText(self.parent(), "实验另存为", "实验名称：", text="")
-        if ok and name != "":
-            new_experiment_path = getExperimentPath(name)
-            if Path(new_experiment_path).exists():
-                QMessageBox.warning(self.parent(), "提示", "实验已存在，请重新命名")
-                return
-            shutil.copytree(getExperimentPath(), new_experiment_path)
-            self.parent().openExperoment(name)
-        elif ok and name == "":
-            QMessageBox.warning(self.parent(), "提示", "实验名称不能为空, 另存为失败")
+        self.parent().saveAsExperiment(True, False)
 
     def file_exit(self):
         """退出"""
