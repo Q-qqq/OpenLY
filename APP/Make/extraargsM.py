@@ -10,7 +10,7 @@ from ultralytics.nn.tasks import yaml_model_load
 from APP.Design import extra_argsQT_ui
 from APP.Data.sahi import createSliceDataset
 from APP.Frameless import FramelessDialog
-from APP import APP_SETTINGS
+from APP import APP_SETTINGS, PROJ_SETTINGS
 from APP.Utils import getExperimentPath
 
 
@@ -32,7 +32,7 @@ class ExtraArgs(FramelessDialog):
 
     def exec(self):
         super().exec()
-        return self.state, self.ui.slice_dataset, self.ui.slice__model, self.ui.slice_size
+        return self.state, self.ui.slice_dataset, self.ui.slice_model, self.ui.slice_size
 
     
 
@@ -68,7 +68,6 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
     
     def currentSliceArgs(self):
         return {
-                "use": self.Slice_gb.isChecked(),
                 "slice_size": self.Slice_size_cbb.currentText(),
                 "overlap": self.Overlap_cbb.currentText(),
             }
@@ -79,13 +78,14 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
             slice_cfg = self.currentSliceArgs()
         else:
             slice_cfg = yaml_load(self.slice_cfg_p)
-            self.Slice_gb.setChecked(slice_cfg["use"])
+            self.Slice_gb.setChecked(PROJ_SETTINGS["slice_use"])
             self.Slice_size_cbb.setCurrentText(slice_cfg["slice_size"])
             self.Overlap_cbb.setCurrentText(slice_cfg["overlap"])
 
 
     def sliceDataset(self):    
         yaml_save(self.slice_cfg_p, self.currentSliceArgs())
+        PROJ_SETTINGS.update({"slice_use": self.Slice_gb.isChecked()})
         if self.Slice_gb.isChecked():
             self.slice_dataset = str(Path(APP_SETTINGS["current_project"]) /"data" / "slice_data"/ "dataset.yaml")
             train_dataset = self.parent().parent().sift_dataset.train_set

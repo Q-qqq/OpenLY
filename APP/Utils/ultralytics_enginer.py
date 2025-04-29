@@ -10,7 +10,9 @@ from APP.Label.base import QInstances
 def results2labels(results, source):
     """将预测的结果转换为可显示的label"""
     labels = {}
+    
     for i, result in enumerate(results):
+
         if i==0:
             PROGRESS_BAR.start("Infrence", "Start...", [0, len(source) if isinstance(source, (list,tuple)) else 0], True)
         boxes = result.boxes.xywhn if result.boxes is not None else None
@@ -71,6 +73,7 @@ class Yolo(YOLO):
     def lyPredict(self, source=None, stream=True, predictor=None, **kwargs):
         try:
             PROGRESS_BAR.start("Wait infrence", "Wait...", [0, 0], False)
+            
             results = self.predict(source, stream, predictor, **kwargs)
             labels = results2labels(results, source)
         except Exception as e:

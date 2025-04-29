@@ -23,7 +23,7 @@ class Ui_Dialog(object):
     def setupUi(self, Dialog):
         if not Dialog.objectName():
             Dialog.setObjectName(u"Dialog")
-        Dialog.resize(352, 244)
+        Dialog.resize(348, 277)
         self.gridLayout = QGridLayout(Dialog)
         self.gridLayout.setSpacing(12)
         self.gridLayout.setObjectName(u"gridLayout")
@@ -74,16 +74,6 @@ class Ui_Dialog(object):
         self.Slice_gb.setCheckable(True)
         self.gridLayout_2 = QGridLayout(self.Slice_gb)
         self.gridLayout_2.setObjectName(u"gridLayout_2")
-        self.label_2 = QLabel(self.Slice_gb)
-        self.label_2.setObjectName(u"label_2")
-
-        self.gridLayout_2.addWidget(self.label_2, 0, 0, 1, 1)
-
-        self.label_4 = QLabel(self.Slice_gb)
-        self.label_4.setObjectName(u"label_4")
-
-        self.gridLayout_2.addWidget(self.label_4, 1, 0, 1, 2)
-
         self.Slice_size_cbb = QComboBox(self.Slice_gb)
         self.Slice_size_cbb.addItem("")
         self.Slice_size_cbb.addItem("")
@@ -97,6 +87,11 @@ class Ui_Dialog(object):
 
         self.gridLayout_2.addWidget(self.Slice_size_cbb, 0, 2, 1, 1)
 
+        self.label_2 = QLabel(self.Slice_gb)
+        self.label_2.setObjectName(u"label_2")
+
+        self.gridLayout_2.addWidget(self.label_2, 0, 0, 1, 1)
+
         self.Overlap_cbb = QComboBox(self.Slice_gb)
         self.Overlap_cbb.addItem("")
         self.Overlap_cbb.addItem("")
@@ -106,6 +101,31 @@ class Ui_Dialog(object):
         self.Overlap_cbb.setEditable(True)
 
         self.gridLayout_2.addWidget(self.Overlap_cbb, 1, 2, 1, 1)
+
+        self.label_3 = QLabel(self.Slice_gb)
+        self.label_3.setObjectName(u"label_3")
+
+        self.gridLayout_2.addWidget(self.label_3, 2, 0, 1, 1)
+
+        self.Slice_bg_scale_cbb = QComboBox(self.Slice_gb)
+        self.Slice_bg_scale_cbb.addItem("")
+        self.Slice_bg_scale_cbb.addItem("")
+        self.Slice_bg_scale_cbb.addItem("")
+        self.Slice_bg_scale_cbb.addItem("")
+        self.Slice_bg_scale_cbb.addItem("")
+        self.Slice_bg_scale_cbb.addItem("")
+        self.Slice_bg_scale_cbb.addItem("")
+        self.Slice_bg_scale_cbb.addItem("")
+        self.Slice_bg_scale_cbb.addItem("")
+        self.Slice_bg_scale_cbb.setObjectName(u"Slice_bg_scale_cbb")
+        self.Slice_bg_scale_cbb.setEditable(True)
+
+        self.gridLayout_2.addWidget(self.Slice_bg_scale_cbb, 2, 2, 1, 1)
+
+        self.label_4 = QLabel(self.Slice_gb)
+        self.label_4.setObjectName(u"label_4")
+
+        self.gridLayout_2.addWidget(self.label_4, 1, 0, 1, 1)
 
         self.gridLayout_2.setColumnStretch(2, 1)
 
@@ -151,6 +171,7 @@ class Ui_Dialog(object):
 
         self.Slice_size_cbb.setCurrentIndex(4)
         self.Overlap_cbb.setCurrentIndex(1)
+        self.Slice_bg_scale_cbb.setCurrentIndex(4)
 
 
         QMetaObject.connectSlotsByName(Dialog)
@@ -162,8 +183,6 @@ class Ui_Dialog(object):
         self.Title_l.setText(QCoreApplication.translate("Dialog", u"\u989d\u5916\u53c2\u6570", None))
         self.Close_pb.setText("")
         self.Slice_gb.setTitle(QCoreApplication.translate("Dialog", u"\u5207\u56fe", None))
-        self.label_2.setText(QCoreApplication.translate("Dialog", u"\u5207\u56fe\u5927\u5c0f\uff1a", None))
-        self.label_4.setText(QCoreApplication.translate("Dialog", u"\u91cd\u53e0\u6bd4\u4f8b\uff1a", None))
         self.Slice_size_cbb.setItemText(0, QCoreApplication.translate("Dialog", u"64*64", None))
         self.Slice_size_cbb.setItemText(1, QCoreApplication.translate("Dialog", u"128*128", None))
         self.Slice_size_cbb.setItemText(2, QCoreApplication.translate("Dialog", u"256*256", None))
@@ -172,13 +191,38 @@ class Ui_Dialog(object):
         self.Slice_size_cbb.setItemText(5, QCoreApplication.translate("Dialog", u"768*768", None))
         self.Slice_size_cbb.setItemText(6, QCoreApplication.translate("Dialog", u"1024*1024", None))
 
+#if QT_CONFIG(whatsthis)
+        self.label_2.setWhatsThis(QCoreApplication.translate("Dialog", u"<html><head/><body><p>\u5207\u56fe\u5b50\u56fe\u5927\u5c0f</p></body></html>", None))
+#endif // QT_CONFIG(whatsthis)
+        self.label_2.setText(QCoreApplication.translate("Dialog", u"\u5207\u56fe\u5927\u5c0f\uff1a", None))
         self.Overlap_cbb.setItemText(0, QCoreApplication.translate("Dialog", u"0.1*0.1", None))
         self.Overlap_cbb.setItemText(1, QCoreApplication.translate("Dialog", u"0.25*0.25", None))
         self.Overlap_cbb.setItemText(2, QCoreApplication.translate("Dialog", u"0.5*0.5", None))
         self.Overlap_cbb.setItemText(3, QCoreApplication.translate("Dialog", u"0.75*0.75", None))
 
         self.Overlap_cbb.setCurrentText(QCoreApplication.translate("Dialog", u"0.25*0.25", None))
+#if QT_CONFIG(whatsthis)
+        self.label_3.setWhatsThis(QCoreApplication.translate("Dialog", u"<html><head/><body><p>\u5728\u5207\u56fe\u8fc7\u7a0b\u4e2d\uff0c\u5b58\u5728\u8bb8\u591a\u65e0\u6807\u7b7e\u7684\u80cc\u666f\u56fe\u50cf\uff0c\u968f\u673a\u9009\u53d6\u6700\u591a\u6307\u5b9a\u6bd4\u4f8b\u7684\u80cc\u666f\u6570\u91cf\u5230\u8bad\u7ec3\u96c6\uff0c\u8be5\u6bd4\u4f8b\u4e3a\u6709\u6807\u7b7e\u56fe\u50cf\u6570\u91cf\u7684\u6bd4\u4f8b</p></body></html>", None))
+#endif // QT_CONFIG(whatsthis)
+        self.label_3.setText(QCoreApplication.translate("Dialog", u"\u80cc\u666f\u6bd4\u4f8b\uff1a", None))
+        self.Slice_bg_scale_cbb.setItemText(0, QCoreApplication.translate("Dialog", u"0.01", None))
+        self.Slice_bg_scale_cbb.setItemText(1, QCoreApplication.translate("Dialog", u"0.05", None))
+        self.Slice_bg_scale_cbb.setItemText(2, QCoreApplication.translate("Dialog", u"0.1", None))
+        self.Slice_bg_scale_cbb.setItemText(3, QCoreApplication.translate("Dialog", u"0.2", None))
+        self.Slice_bg_scale_cbb.setItemText(4, QCoreApplication.translate("Dialog", u"0.5", None))
+        self.Slice_bg_scale_cbb.setItemText(5, QCoreApplication.translate("Dialog", u"0.7", None))
+        self.Slice_bg_scale_cbb.setItemText(6, QCoreApplication.translate("Dialog", u"1", None))
+        self.Slice_bg_scale_cbb.setItemText(7, QCoreApplication.translate("Dialog", u"2", None))
+        self.Slice_bg_scale_cbb.setItemText(8, QCoreApplication.translate("Dialog", u"all", None))
+
+#if QT_CONFIG(whatsthis)
+        self.label_4.setWhatsThis(QCoreApplication.translate("Dialog", u"<html><head/><body><p>\u5207\u56fe\u65f6\uff0c\u76f8\u90bb\u4e24\u4e2a\u5b50\u56fe\u7684\u76f8\u4e92\u91cd\u53e0\u6bd4\u4f8b</p></body></html>", None))
+#endif // QT_CONFIG(whatsthis)
+        self.label_4.setText(QCoreApplication.translate("Dialog", u"\u91cd\u53e0\u6bd4\u4f8b\uff1a", None))
         self.Scale_gb.setTitle(QCoreApplication.translate("Dialog", u"\u6a21\u578b\u53c2\u6570", None))
+#if QT_CONFIG(whatsthis)
+        self.label.setWhatsThis(QCoreApplication.translate("Dialog", u"<html><head/><body><p>\u8bad\u7ec3\u6a21\u578b\u5c3a\u5bf8\u5927\u5c0f\uff1ansmlx</p></body></html>", None))
+#endif // QT_CONFIG(whatsthis)
         self.label.setText(QCoreApplication.translate("Dialog", u"\u6a21\u578b\u5927\u5c0f\uff1a", None))
         self.OK_pb.setText(QCoreApplication.translate("Dialog", u"\u786e\u5b9a", None))
     # retranslateUi

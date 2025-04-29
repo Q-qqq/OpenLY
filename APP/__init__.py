@@ -112,6 +112,7 @@ class ProjectSetting(Setting):
             "save_time": time.strftime('%Y-%m-%d %H:%M:%S', time.localtime()),
             "current_experiment": "",
             "task": "detect",
+            "slice_use": False,
         }
         super().__init__(copy.deepcopy(self.defaults))
 

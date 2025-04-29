@@ -46,6 +46,7 @@ class MenuTool(QObject):
         self.parent().Style_cute_a.triggered.connect(self.file_loadCuteStyle)
         self.parent().Style_technology_a.triggered.connect(self.file_loadTechnologyStyle)
         self.parent().Add_no_labels_a.triggered.connect(self.edit_addNolabels)
+        self.parent().Slice_use_a.triggered.connect(self.edit_sliceUse)
 
     def file_showStart(self):
         """显示开始界面"""
@@ -143,6 +144,9 @@ class MenuTool(QObject):
             QMessageBox.information(self.parent(), "提示",
                                      f"添加成功，添加数量：{len(files) - len(exist_names)}\n" + 
                                      f"识别到同名文件数量{len(exist_names)}，如下，已剔除\n{_names}" * (exist_names != []))
+    
+    def edit_sliceUse(self):
+        PROJ_SETTINGS.update({"slice_use": self.parent().Slice_use_a.isChecked()})
 
     def edit_showClasses(self):
         if not self.parent().sift_dataset:

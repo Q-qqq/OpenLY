@@ -4,5 +4,5 @@ projects:
 - D:\yolo_projeect\pcb_ly
 current_project: D:\yolo_projeect\pcb_ly
 default_dir: D:/yolo_projeect/p8
-default_file: D:\Code\Project\python\p8\data
+default_file: D:\yolo_projeect\pcb_ly\data\slice_data\images\val
 style: technology
