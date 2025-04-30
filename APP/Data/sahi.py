@@ -335,9 +335,9 @@ def saveToDataset(dataset: DetectDataset, slice_w, slice_h, overlap_w_r, overlap
     
     im_files = dataset.im_files
     if train_val == "train" or augment_num > 1:
-        dataset.update_transforms(hyp)
+        dataset. build_transforms(hyp)
     else:
-        dataset.update_transforms()  #无增强
+        dataset.build_transforms()  #无增强
     for n in augment_num:
         slice_img_ps = []
         slice_label_ps = []

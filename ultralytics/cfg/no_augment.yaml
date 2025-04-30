@@ -1,3 +1,6 @@
+# Segmentation
+overlap_mask: True # (bool) merge object masks into a single image mask during training (segment train only)
+mask_ratio: 4 # (int) mask downsample ratio (segment train only)
 # Hyperparameters ------------------------------------------------------------------------------------------------------
 hsv_h: 0.0 # (float) image HSV-Hue augmentation (fraction)
 hsv_s: 0.0 # (float) image HSV-Saturation augmentation (fraction)

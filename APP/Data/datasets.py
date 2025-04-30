@@ -23,6 +23,7 @@ from ultralytics.utils import ROOT
 
 from APP.Label.base import QInstances
 from APP.Data import format_im_files,readLabelFile,writeLabelFile
+from ultralytics.utils.ops import resample_segments
 
 
 def get_im_files(img_pathes):
@@ -158,6 +159,8 @@ class DetectDataset(YOLODataset):
         """获取图像对应的标签"""
         ind = self.im_files.index(str(Path(im_file)))
         label = self.__getitem__(ind)
+        if not self.use_segments:
+            label["instances"].segments = None
         label["names"] = self.data["names"]
         label["cls"] = label["cls"].reshape(-1).tolist()
         return label
@@ -169,13 +172,20 @@ class DetectDataset(YOLODataset):
     def update_labels_info(self, label):
         "label : 单个图像标签"
         bboxes = label.pop("bboxes")
-        segments = label.pop("segments", None)
+        segments = label.pop("segments", [])
         keypoints = label.pop("keypoints", None)
         bbox_format = label.pop("bbox_format")
         normalized = label.pop("normalized")
-
-        if len(segments) == 0 and bboxes is not None:  #不存在分割数据集但存在目标检测数据集，取消segments
-            segments = None
+        # NOTE: do NOT resample oriented boxes
+        segment_resamples = 100 if self.use_obb else 1000
+        if len(segments) > 0:
+            # make sure segments interpolate correctly if original length is greater than segment_resamples
+            max_len = max(len(s) for s in segments)
+            segment_resamples = (max_len + 1) if segment_resamples < max_len else segment_resamples
+            # list[np.array(segment_resamples, 2)] * num_samples
+            segments = np.stack(resample_segments(segments, n=segment_resamples), axis=0)
+        else:
+            segments = np.zeros((0, segment_resamples, 2), dtype=np.float32)
         label["instances"] = QInstances(bboxes, segments, keypoints, bbox_format=bbox_format, normalized=normalized)
         return label
 
@@ -329,28 +339,13 @@ class DetectDataset(YOLODataset):
         Returns:
             (Compose): Composed transforms.
         """
+        if hyp is None:
+            hyp = get_cfg(ROOT / "cfg" / "no_augment.yaml")
         hyp.mosaic = hyp.mosaic if self.augment and not self.rect else 0.0
         hyp.mixup = hyp.mixup if self.augment and not self.rect else 0.0
         transforms = v8_transforms(self, self.imgsz, hyp, True)
-        transforms.append(
-            Format(
-                bbox_format="xywh",
-                normalize=True,
-                return_mask=self.use_segments,
-                return_keypoint=self.use_keypoints,
-                return_obb=self.use_obb,
-                batch_idx=True,
-                mask_ratio=hyp.mask_ratio,
-                mask_overlap=hyp.overlap_mask,
-                bgr=hyp.bgr if self.augment else 0.0,  # only affect training.
-            )
-        )
         return transforms
     
-    def update_transforms(self, hyp=None):
-        if hyp is None:
-            hyp = get_cfg(ROOT / "cfg" / "no_augment.yaml")
-        self.transforms = self.build_transforms(hyp)
 
     def load_image(self, i, rect_mode=True):
         """

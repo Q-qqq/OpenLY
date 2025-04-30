@@ -1,3 +1,4 @@
+import copy
 from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
@@ -116,8 +117,8 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
         PROJ_SETTINGS.update({"slice_use": self.Slice_gb.isChecked()})
         if self.Slice_gb.isChecked():
             slice_dataset = str(Path(APP_SETTINGS["current_project"]) /"data" / "slice_data"/ "dataset.yaml")
-            train_dataset = self.parent().parent().sift_dataset.train_set
-            val_dataset = self.parent().parent().sift_dataset.val_set
+            train_dataset = copy.deecopy(self.parent().parent().sift_dataset.train_set)
+            val_dataset = copy.deepcopy(self.parent().parent().sift_dataset.val_set)
             slice_w, slice_h = [int(s) for s in self.Slice_size_cbb.currentText().split("*")]
             overlap_w_r, overlap_h_r = [float(s) for s in self.Overlap_cbb.currentText().split("*")]
             createSliceDataset(train_dataset, val_dataset, slice_w, slice_h, overlap_w_r, overlap_h_r, Path(slice_dataset).parent)
