@@ -107,7 +107,7 @@
   导出格式: format：导出模型的格式，详情可见https://docs.ultralytics.com/modes/export/#export-formats$widgetType~cbb$type~str$default~ONNX$edit~False$items~Pytorch,TorchScript,ONNX,OpenVINO,TensorRT,CoreML,TensorFlow SaveModel,TensorFlow GraphDef,TensorFlow Lite,TensorFlow Edge TPU,TensorFlow.js,PaddlePaddle
   keras: keras：$widgetType~cbb$type~bool$default~False$edit~False
   optimize: optimize：optimize for mobile$widgetType~cb$type~bool$default~False
-  'int8:': int8：Core ML/TF INT8 quantization$widgetType~cb$type~bool$default~False
+  int8: int8：Core ML/TF INT8 quantization$widgetType~cb$type~bool$default~False
   dynamic: dynamic：(ONNX/TF/TensorRT)dynamic axes$widgetType~cb$type~bool$default~False
   simplify: simplify：(ONNX)simplify model$widgetType~cb$type~bool$default~False
   opset: opset：(ONNX)opset version$widgetType~sb$type~int,optional$default~10$min~1$max~20

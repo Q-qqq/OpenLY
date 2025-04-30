@@ -17,7 +17,8 @@ from ultralytics.data.utils import cv2_readimg, get_hash, img2label_paths,IMG_FO
 from ultralytics.data.dataset import DATASET_CACHE_VERSION, YOLODataset, ClassificationDataset
 from ultralytics.utils import DEFAULT_CFG, LOCAL_RANK, PROGRESS_BAR, TQDM, yaml_save, yaml_load,NUM_THREADS, LOGGER
 from ultralytics.data.augment import Compose, Format, classify_transforms, v8_transforms
-
+from ultralytics.cfg import get_cfg
+from ultralytics.utils import ROOT
 
 
 from APP.Label.base import QInstances
@@ -156,7 +157,7 @@ class DetectDataset(YOLODataset):
     def getLabel(self, im_file):
         """获取图像对应的标签"""
         ind = self.im_files.index(str(Path(im_file)))
-        label = self.get_image_and_label(ind)
+        label = self.__getitem__(ind)
         label["names"] = self.data["names"]
         label["cls"] = label["cls"].reshape(-1).tolist()
         return label
@@ -346,7 +347,9 @@ class DetectDataset(YOLODataset):
         )
         return transforms
     
-    def update_transforms(self, hyp):
+    def update_transforms(self, hyp=None):
+        if hyp is None:
+            hyp = get_cfg(ROOT / "cfg" / "no_augment.yaml")
         self.transforms = self.build_transforms(hyp)
 
     def load_image(self, i, rect_mode=True):
@@ -401,7 +404,7 @@ class DetectDataset(YOLODataset):
 
         return self.ims[i], self.im_hw0[i], self.im_hw[i]
 
-
+    
 
 
 
