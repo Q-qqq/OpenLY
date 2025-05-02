@@ -74,7 +74,7 @@ def buildDetectDataset(img_path,task, args, data):
         imgsz=100,
         batch_size=1,
         augment=False,
-        hyp=args,
+        hyp=None,
         rect=False,
         cache=False,
         single_cls=False,

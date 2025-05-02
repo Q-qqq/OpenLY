@@ -167,11 +167,9 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
                     return
 
             self.Progress_dw.raise_()
-            slice_dataset = ""
-            slice_model = ""
-            slice_size = None
+            args_k = {}
             if not self.cfgs_widget.args["resume"]:
-                ok, slice_dataset, slice_model, slice_size = ExtraArgs(self).exec()
+                ok, args_k = ExtraArgs(self).exec()
                 if not ok:
                     return
             LOGGER.stop = False
@@ -194,25 +192,27 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
             DEFAULT_CFG.save_dir = getExperimentPath()
             if isinstance(self.cfgs_widget.args["pretrained"], str):
                 model.load(self.cfgs_widget.args["pretrained"])   #加载预训练模型
-            if self.cfgs_widget.args["resume"]:
+            if self.cfgs_widget.args["resume"]:  #恢复训练时恢复切图参数
                 #继承切图数据集
                 sd = Path(APP_SETTINGS["current_project"]) /"data" / "slice_data"/ "dataset.yaml"
                 slice_args = yaml_load(sd.parent / "slice.yaml")
-                if slice_args["use"]:
-                    slice_dataset = str(sd)
-                    slice_size = int(slice_args["slice_size"].split("*")[0])
+                if PROJ_SETTINGS["slice_use"]:
+                    args_k.update({"dataset", str(sd)})
+                    args_k.update({"imgsz": int(slice_args["slice_size"].split("*")[0])})
                 #继承指定scale模型
                 sm = Path(getExperimentPath()) / "cfgs" / "scalemodel.yaml"
                 if sm.exists():
-                    slice_model = str(sm)
+                    args_k.update({"model": str(sm)})
                     
+            for arg in ("imgsz", "batch", "epochs"):
+                if args_k.get(arg, None):
+                    self.cfgs_widget.setValue(arg, args_k.pop(arg))
+
             kwargs = {
-                "exist_ok": True,
-                "data": slice_dataset or self.cfgs_widget.args["data"],
-                "model": slice_model or self.cfgs_widget.args["model"],
-                "imgsz": slice_size or self.cfgs_widget.args["imgsz"],
+                "exist_ok": True,  #覆盖实验
+                **args_k
             }
-            self.cfgs_widget.args["exist_ok"] = True  #覆盖当前实验
+            
             model.lyTrain(cfg=self.cfg_path, **kwargs)
             self.Train_a.setText("停止")
             self.Train_a.setEnabled(False)
