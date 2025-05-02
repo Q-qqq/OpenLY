@@ -162,6 +162,15 @@ class DetectDataset(YOLODataset):
     def getImShapes(self):
         return dict((im_file, list(reversed(label["shape"])))  for im_file, label in zip(self.im_files, self.labels))
 
+    def instance2Qinstance(self, label):
+        instances = label.pop("instances")
+        bboxes = instances.bboxes
+        segments = instances.segments if self.use_segments else None
+        keypoints = instances.keypoints
+        bbox_format = instances._bboxes.format
+        normalized = instances.normalized
+        label["instances"] = QInstances(bboxes, segments, keypoints, bbox_format=bbox_format, normalized=normalized)
+
 
     def update_labels_info(self, label):
         "label : 单个图像标签"

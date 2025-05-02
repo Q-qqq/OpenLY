@@ -1,7 +1,5 @@
 version: 洛业LY:2.2.0
-projects:
-- D:\yolo_projeect\p8
-- D:\yolo_projeect\pcb_ly
+projects: []
 current_project: D:\yolo_projeect\pcb_ly
 default_dir: D:/yolo_projeect/p8
 default_file: D:\Code\Project\python\p8\data
