@@ -1,3 +1,4 @@
+from copy import deepcopy
 import glob
 from itertools import repeat
 import math
@@ -155,12 +156,35 @@ class DetectDataset(YOLODataset):
         return x
     
 
-    def getLabel(self, im_file):
+    def getLabel(self, im_file,transform=False):
         """获取图像对应的标签"""
         ind = self.im_files.index(str(Path(im_file)))
-        label = self.__getitem__(ind)
-        if not self.use_segments:
-            label["instances"].segments = None
+        label = deepcopy(self.labels[ind])  # requires deepcopy() https://github.com/ultralytics/ultralytics/pull/1948
+        label.pop("shape", None)  # shape is for rect, remove it
+        label["img"], label["ori_shape"], label["resized_shape"] = self.load_image(ind)
+        label["ratio_pad"] = (
+            label["resized_shape"][0] / label["ori_shape"][0],
+            label["resized_shape"][1] / label["ori_shape"][1],
+        )  # for evaluation
+        if self.rect:
+            label["rect_shape"] = self.batch_shapes[self.batch[ind]]
+        if transform and self.transforms is not None:
+            label = self.transforms(self.update_labels_info(label))
+            instances = label.pop("instances")
+            bboxes = instances.bboxes
+            segments = instances.segments
+            keypoints = instances.keypoints
+            bbox_format = instances._bboxes.format
+            normalized = instances.normalized
+        else:
+            bboxes = label.pop("bboxes")
+            segments = label.pop("segments", None)
+            keypoints = label.pop("keypoints", None)
+            bbox_format = label.pop("bbox_format")
+            normalized = label.pop("normalized")
+        if segments is not None and len(segments) == 0:
+            segments = None
+        label["instances"] = QInstances(bboxes, segments, keypoints, bbox_format=bbox_format, normalized=normalized)
         label["names"] = self.data["names"]
         label["cls"] = label["cls"].reshape(-1).tolist()
         return label
@@ -176,27 +200,8 @@ class DetectDataset(YOLODataset):
         bbox_format = instances._bboxes.format
         normalized = instances.normalized
         label["instances"] = QInstances(bboxes, segments, keypoints, bbox_format=bbox_format, normalized=normalized)
-
-
-    def update_labels_info(self, label):
-        "label : 单个图像标签"
-        bboxes = label.pop("bboxes")
-        segments = label.pop("segments", [])
-        keypoints = label.pop("keypoints", None)
-        bbox_format = label.pop("bbox_format")
-        normalized = label.pop("normalized")
-        # NOTE: do NOT resample oriented boxes
-        segment_resamples = 100 if self.use_obb else 1000
-        if len(segments) > 0:
-            # make sure segments interpolate correctly if original length is greater than segment_resamples
-            max_len = max(len(s) for s in segments)
-            segment_resamples = (max_len + 1) if segment_resamples < max_len else segment_resamples
-            # list[np.array(segment_resamples, 2)] * num_samples
-            segments = np.stack(resample_segments(segments, n=segment_resamples), axis=0)
-        else:
-            segments = np.zeros((0, segment_resamples, 2), dtype=np.float32)
-        label["instances"] = QInstances(bboxes, segments, keypoints, bbox_format=bbox_format, normalized=normalized)
         return label
+
 
 
 

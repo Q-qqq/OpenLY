@@ -195,19 +195,19 @@ def checkProject(project_path):
 
     #检测存在
     if not project_path.exists() or not pro_set_p.exists():
-        QMessageBox.show(None, "提示", "项目不存在")
+        QMessageBox.information(None, "提示", "项目不存在")
         return False
 
     #检测是否项目路径
     proj_set = yaml_load(pro_set_p)
     if not proj_set.get("current_experiment", None): #不存在关键参数
-        QMessageBox.show(None, "提示", "项目参数缺失，该项目可能不是OpenLY项目")
+        QMessageBox.information(None, "提示", "项目参数缺失，该项目可能不是OpenLY项目")
         return False
     
     #检测版本
     version = proj_set.get("version", None)
     if not version or version.split(":")[0] != __version__.split(":")[0]:
-        QMessageBox.show(None, "提示", "软件版本错误")
+        QMessageBox.information(None, "提示", "软件版本错误")
         return False
 
     return True

@@ -311,7 +311,7 @@ def oneImageSlice(args):
     return im_file, slices, slice_img_ps, slice_label_ps, bg_img_ps, bg_label_ps, bg_imgs
 
 
-def saveToDataset(dataset: DetectDataset, slice_w, slice_h, overlap_w_r, overlap_h_r, slice_dir,train_val, only_label, bg_scale, hyp, augment_num):
+def saveToDataset(dataset: DetectDataset, slice_w, slice_h, overlap_w_r, overlap_h_r, slice_dir,train_val, bg_scale, hyp, augment_num):
     """
     对数据集进行切割操作，并保存到指定数据集中
     Args:
@@ -338,7 +338,7 @@ def saveToDataset(dataset: DetectDataset, slice_w, slice_h, overlap_w_r, overlap
         dataset. build_transforms(hyp)
     else:
         dataset.build_transforms()  #无增强
-    for n in augment_num:
+    for n in range(augment_num):
         slice_img_ps = []
         slice_label_ps = []
         bg_img_ps = []
@@ -373,8 +373,8 @@ def saveToDataset(dataset: DetectDataset, slice_w, slice_h, overlap_w_r, overlap
         
         all_img_ps += slice_img_ps
         all_label_ps += slice_label_ps
-        bg_num = int(bg_scale * len(slice_img_ps))
-        for img_p in sample(bg_img_ps, bg_num if len(bg_img_ps) > bg_num else len(bg_num)):
+        bg_num = int(bg_scale * len(slice_img_ps)) if bg_scale != -1 else len(bg_img_ps)
+        for img_p in sample(bg_img_ps, bg_num if len(bg_img_ps) > bg_num else len(bg_img_ps)):
             idx = bg_imgs.index(img_p)
             label_p = bg_label_ps[idx]
             im = bg_imgs[str(img_p)]
@@ -396,7 +396,7 @@ def saveToDataset(dataset: DetectDataset, slice_w, slice_h, overlap_w_r, overlap
     
 
 
-def createSliceDataset(train_dataset:DetectDataset, val_daaset:DetectDataset, slice_w, slice_h, overlap_w_r, overlap_h_r, slice_dir, only_label):
+def createSliceDataset(train_dataset:DetectDataset, val_dataset:DetectDataset, slice_w, slice_h, overlap_w_r, overlap_h_r, slice_dir, bg_scale, hyp, aug_num):
     """
     创建切分图像数据集
     Args:
@@ -407,10 +407,10 @@ def createSliceDataset(train_dataset:DetectDataset, val_daaset:DetectDataset, sl
         overlap_w_r (float): 切割小图像在宽度上的的重叠比例
         overlap_h_r (float): 切割小图像在高度上的的重叠比例
         slice_dir (str): 切割后数据集存储路径
-        only_label (bool): 训练集是否只保留带有标签图像
+        bg_scale (float): 切割子图无标签背景数据占有标签数据比例
     """
-    saveToDataset(train_dataset, slice_w, slice_h, overlap_w_r, overlap_h_r, slice_dir, "train", only_label)
-    saveToDataset(val_daaset, slice_w, slice_h, overlap_w_r, overlap_h_r, slice_dir, "val", False)
+    saveToDataset(train_dataset, slice_w, slice_h, overlap_w_r, overlap_h_r, slice_dir, "train", bg_scale, hyp, aug_num)
+    saveToDataset(val_dataset, slice_w, slice_h, overlap_w_r, overlap_h_r, slice_dir, "val", -1, None, 1)
 
     #生成数据集参数
     dataset = {

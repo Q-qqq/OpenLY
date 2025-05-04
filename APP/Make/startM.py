@@ -48,7 +48,7 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
         self.Browse_proj_dir_pb.clicked.connect(self.browseNewDir)
 
     def browseNewDir(self):
-        project_p = getExistDirectory(self,"项目文件夹")
+        project_p = getExistDirectory(self.parent(),"项目文件夹")
         if project_p != "":
             self.Proj_dir_le.setText(project_p)
             self.Proj_name_le.setText(Path(project_p).name)
