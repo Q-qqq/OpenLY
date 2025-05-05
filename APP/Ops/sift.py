@@ -12,7 +12,7 @@ import numpy as np
 from multiprocessing.pool import ThreadPool
 from itertools import repeat
 
-from ultralytics.data.utils import img2label_paths,IMG_FORMATS, verify_image
+from ultralytics.data.utils import img2label_paths,IMG_FORMATS
 from ultralytics.utils import PROGRESS_BAR, ThreadingLocked, TryExcept, threaded, yaml_load, NUM_THREADS, LOGGER
 
 
@@ -20,7 +20,7 @@ from ultralytics.utils import PROGRESS_BAR, ThreadingLocked, TryExcept, threaded
 
 from APP  import PROJ_SETTINGS,EXPERIMENT_SETTINGS
 from APP.Data.build import check_cls_dataset, check_detect_dataset
-from APP.Data import getNoLabelPath, readLabelFile
+from APP.Data import getNoLabelPath, readLabelFile, verify_image
 from APP.Utils import get_widget, debounce, getExperimentPath
 from APP.Utils.filters import CbbFilter
 

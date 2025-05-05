@@ -62,7 +62,7 @@ def check_cls_dataset(root, args):
         args = IterableSimpleNamespace(**args)
     train_path, train_names = check_cls_train_dataset(root)
     train_dataset = ClassifyDataset(root=train_path, names=train_names, args=args)
-    val_path, _ = check_cls_val_dataset(root)
+    val_path, _ = check_cls_val_dataset(root, train_names)
     val_dataset = ClassifyDataset(root=val_path, names=train_names, args=args) #使用训练集种类
     return root, train_dataset, val_dataset, train_path, val_path
 

@@ -16,7 +16,6 @@ import threading
 from multiprocessing.pool import ThreadPool
 
 from ultralytics.utils import threaded, yaml_load,NUM_THREADS, PROGRESS_BAR, LOGGER
-from ultralytics.data.utils import verify_image
 
 from APP  import  FILL_RULE
 from APP.Utils import debounce, getcat
@@ -1079,6 +1078,7 @@ class ClassifyTransformerLabel(QTransformerLabel):
         if self.paint:
             if ev.text() == "\r":
                 self.label["cls"] = self.cls
+                self.Change_Label_Signal.emit()
             elif ev.key() == Qt.Key.Key_Escape:
                 self.label["cls"] = -1
             self.update()
@@ -1471,16 +1471,10 @@ class ShowLabel(QLabel):
         for im_file, new_im_file in zip(im_files, new_im_files):
             new_im_file = str(new_im_file)
             all_ind = self.im_files.index(im_file)
-            #(new_im_file, cls), nd, nc, msg, shape = verify_image(((new_im_file, 0), ""))
-            #if msg != "":
-            #    LOGGER.warning(f"更新{new_im_file}图像信息失败：{msg}")
-            #    continue
             self.im_files[all_ind] = new_im_file
             if im_file in self.show_files:
                 show_ind = self.show_files.index(im_file)
                 self.show_files[show_ind] = new_im_file
-            #self.ori_shapes[all_ind] = list(reversed(shape))   # h, w
-            #self.widths[all_ind] = self.height() * (shape[1] / shape[0])
         self.label_ops.painter_tool.setTrainVal()
         self.update()
 

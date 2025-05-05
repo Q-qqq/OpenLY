@@ -663,7 +663,7 @@ class ClassificationDataset:
             with ThreadPool(NUM_THREADS) as pool:
                 results = pool.imap(func=verify_image, iterable=zip(self.samples, repeat(self.prefix)))
                 pbar = TQDM(enumerate(results), desc=desc, total=len(self.samples))
-                for i, sample, nf_f, nc_f, msg,_ in pbar:
+                for i, sample, nf_f, nc_f, msg in pbar:
                     if nf_f:
                         samples.append(sample)
                     if msg:

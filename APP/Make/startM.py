@@ -43,7 +43,7 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
 
     def eventConnect(self):
         self.Projs_lw.doubleClicked.connect(self.projsLwDoubleClicked)
-        self.Create_proj_pb.clicked.connect(lambda :self.createProject(self.Proj_dir_le.text()))
+        self.Create_proj_pb.clicked.connect(lambda :self.newProject(self.Proj_dir_le.text()))
         self.Add_proj_pb.clicked.connect(lambda :self.addProject(self.Proj_dir_le.text()))
         self.Browse_proj_dir_pb.clicked.connect(self.browseNewDir)
 
@@ -65,7 +65,7 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
         item = self.Projs_lw.item(selected_r.row())
         proj =item.text()
         if not checkProject(proj):
-            ans = QMessageBox.information(self, "提示", f"{proj}不是一个完整的项目，请问是否将其从列表中删移除？",
+            ans = QMessageBox.information(self.parent(), "提示", f"{proj}不是一个完整的项目，请问是否将其从列表中删移除？",
                                           QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
             if ans is QMessageBox.Yes:
                 self.delectProject(item)
@@ -82,10 +82,10 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
             self.Projs_lw.addItem(project)
 
 
-    def createProject(self, project):
+    def newProject(self, project):
         sub_file = glob.glob(f"{project}\\*")
         if len(sub_file):
-            QMessageBox.warning(self, "警告", f"{project}路径下存在其他文件，请重新选择一个空白的文件夹路径")
+            QMessageBox.warning(self.parent(), "警告", f"{project}路径下存在其他文件，请重新选择一个空白的文件夹路径")
             return
         self.createProject(project)
         self.addItem(project)
@@ -96,7 +96,7 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
 
     def createProject(self, project):
         project_path = Path(project)
-        task, ok = QInputDialog.getItem(self, "选择任务", "选择项目任务", ["detect","v5detect", "obb","segment", "v5segment", "classify", "keypoint"], 0, False)
+        task, ok = QInputDialog.getItem(self.parent(), "选择任务", "选择项目任务", ["detect","v5detect", "obb","segment", "v5segment", "classify", "keypoint"], 0, False)
         if not ok:
             return
         project_path.mkdir(parents=True, exist_ok=True)

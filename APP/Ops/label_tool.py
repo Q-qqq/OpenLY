@@ -132,7 +132,7 @@ class LabelOps(QObject):
             train_val = "no_label" if Path(self.img_label.im_file).parent.name == "no_label" else "results"
         return train_val
     
-    @debounce(300)
+    @debounce(50)
     @threaded
     def save(self):
         """保存标签"""
@@ -141,12 +141,9 @@ class LabelOps(QObject):
         im_file = self.img_label.im_file
         pix_img = self.img_label.pix
         label = self.img_label.label
-        instance = copy.deepcopy(label.get("instances"))
-        if len(label["instances"]):
-            good = label["instances"].remove_zero_area_boxes()
-            clss = np.array(label["cls"], dtype=np.int32)
-            label["cls"] = clss[good].tolist()
         cls = label.get("cls")
+        if cls == -1:
+            return
         if self.painter_tool.results_rb.isChecked():  #结果集
             return
         elif self.painter_tool.train_rb.isChecked() or self.painter_tool.no_label_rb.isChecked():
@@ -155,18 +152,26 @@ class LabelOps(QObject):
             set = self.val_set
 
         if label:
-            if self.painter_tool.no_label_rb.isChecked():  #未标注图像 默认添加到训练集
+            if self.painter_tool.no_label_rb.isChecked() or Path(im_file).parent.name == "no_label":  #未标注图像 默认添加到训练集
                 new_im_file = self.nolabel2Train(im_file)[0]
                 self.img_label.label["dataset"] = "train"
                 self.parent().sift_dataset.sift_tool.images_label.updateImagesFile(im_file, new_im_file)
                 im_file = new_im_file
-            if self.task == "classify":
-                new_im_files = set.changeData(im_file, cls)  #转移至对应种类的文件夹
-                self.img_label.im_file = new_im_files[0]
+            if self.img_label.task == "classify":
+                new_im_file = set.changeData(im_file, cls)[0]
+                self.parent().sift_dataset.sift_tool.images_label.updateImagesFile(im_file, new_im_file)
             else:
+                instance = copy.deepcopy(label.get("instances"))
+                if len(label["instances"]):
+                    good = label["instances"].remove_zero_area_boxes()
+                    clss = np.array(label["cls"], dtype=np.int32)
+                    label["cls"] = clss[good].tolist()
+                cls = label.get("cls")
                 label_file = img2label_paths([im_file])[0]
                 instance.save(label_file, cls, pix_img.width(), pix_img.height())
                 set.changeData(im_file)
+            
+                
 
     @TryExcept(msg="删除/转移样本出错")
     def deleteSamples(self, im_files=None, no_label_path=""):
@@ -221,8 +226,7 @@ class LabelOps(QObject):
             if Path(im_file).parent.name != "no_label":
                 continue
             if self.task == "classify":
-                label = self.getLabel(im_file)
-                new_im_file = self.train_set.addData(im_file, label["cls"])[0]
+                new_im_file = self.train_set.addData(im_file, 0)[0]
             else:
                 new_im_file = self.train_set.addData(im_file, self.train_path)[0]
             new_im_files[i] = new_im_file

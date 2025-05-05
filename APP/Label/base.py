@@ -729,8 +729,9 @@ class QTransformerLabel(QSizeLabel):
                 n, nkpt, ndim = self.label["instances"].keypoints.shape
                 self.label["nkpt"] = nkpt
                 self.label["ndim"] = ndim
-            self.label["instances"].denormalize(self.label["ori_shape"][1], self.label["ori_shape"][0])
-            self.label["cls"] = [int(c) for c in self.label["cls"]]
+            if self.task != "classify":
+                self.label["instances"].denormalize(self.label["ori_shape"][1], self.label["ori_shape"][0])
+            self.label["cls"] = [int(c) for c in self.label["cls"]] if isinstance(self.label["cls"], (list, tuple)) else int(self.label["cls"])
             self.generateColors()
             self.index = -1
             self.point_ind1 = -1

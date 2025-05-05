@@ -325,7 +325,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
             else:  #新建默认参数
                 cfg = copy.deepcopy(DEFAULT_CFG_DICT)
                 cfg["task"] = PROJ_SETTINGS["task"]
-                yaml_save(cfg_path, DEFAULT_CFG_DICT)
+                yaml_save(cfg_path, cfg)
         else:
             cfg = yaml_load(cfg_path)
             models = guess_dataset_task(cfg["data"])
@@ -333,7 +333,6 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
                 QMessageBox.information(self, "提示", f"实验任务{cfg['task']}与数据集{cfg["data"]}不兼容，已自动更改实验任务为{models[0]}")
                 cfg["task"] = models[0]
                 yaml_save(cfg_path, cfg)
-
         
         EXPERIMENT_SETTINGS.load(experiment)
         self.cfg_path = cfg_path

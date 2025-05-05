@@ -77,7 +77,7 @@ def guess_dataset_task(dataset):
             val_img = f.read().strip().splitlines()
         #数据集为空，可自由决定任务类型
         if len(train_img) == 0 and len(val_img) == 0:
-            return [ "detect", "v5detect", "segment", "v5segment", "obb", "pose", "rt-detr"]
+            return [ "classify", "detect", "v5detect", "segment", "v5segment", "obb", "pose", "rt-detr"]
         label_len = []
         if len(train_img) != 0:  #从训练集判断
             for img in sample(train_img, 10 if len(train_img)>10 else len(train_img)):
@@ -145,6 +145,9 @@ def getExperimentPath(name = ""):
     """获取实验路径""" 
     project = PROJ_SETTINGS["name"]
     experiment = name if name != "" else EXPERIMENT_SETTINGS["name"]
+    if experiment == "expcache":
+        experiment += "//untitled"
+    
     return str(Path(project) / "experiments" / experiment)
 
 def getExistDirectory(*args, **kwargs):
@@ -200,7 +203,7 @@ def checkProject(project_path):
 
     #检测是否项目路径
     proj_set = yaml_load(pro_set_p)
-    if not proj_set.get("current_experiment", None): #不存在关键参数
+    if proj_set.get("current_experiment", None) is None: #不存在关键参数
         QMessageBox.information(None, "提示", "项目参数缺失，该项目可能不是OpenLY项目")
         return False
     

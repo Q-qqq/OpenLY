@@ -14,17 +14,18 @@ from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 
-from ultralytics.data.utils import cv2_readimg, get_hash, img2label_paths,IMG_FORMATS, load_dataset_cache_file, save_dataset_cache_file, verify_image, verify_image_label
+from ultralytics.data.utils import cv2_readimg, get_hash, img2label_paths,IMG_FORMATS, load_dataset_cache_file, save_dataset_cache_file, verify_image_label
 from ultralytics.data.dataset import DATASET_CACHE_VERSION, YOLODataset, ClassificationDataset
-from ultralytics.utils import DEFAULT_CFG, LOCAL_RANK, PROGRESS_BAR, TQDM, yaml_save, yaml_load,NUM_THREADS, LOGGER
-from ultralytics.data.augment import Compose, Format, classify_transforms, v8_transforms
+from ultralytics.utils import DEFAULT_CFG, LOCAL_RANK, PROGRESS_BAR, TQDM, colorstr, yaml_save, yaml_load,NUM_THREADS, LOGGER
+from ultralytics.data.augment import Compose, Format, classify_augmentations, classify_transforms, v8_transforms
 from ultralytics.cfg import get_cfg
 from ultralytics.utils import ROOT
 
 
 from APP.Label.base import QInstances
-from APP.Data import format_im_files,readLabelFile,writeLabelFile
+from APP.Data import format_im_files,readLabelFile,writeLabelFile, verify_image
 from ultralytics.utils.ops import resample_segments
+from ultralytics.utils.torch_utils import TORCHVISION_0_18
 
 
 def get_im_files(img_pathes):
@@ -191,16 +192,6 @@ class DetectDataset(YOLODataset):
 
     def getImShapes(self):
         return dict((im_file, list(reversed(label["shape"])))  for im_file, label in zip(self.im_files, self.labels))
-
-    def instance2Qinstance(self, label):
-        instances = label.pop("instances")
-        bboxes = instances.bboxes
-        segments = instances.segments if self.use_segments else None
-        keypoints = instances.keypoints
-        bbox_format = instances._bboxes.format
-        normalized = instances.normalized
-        label["instances"] = QInstances(bboxes, segments, keypoints, bbox_format=bbox_format, normalized=normalized)
-        return label
 
 
 
@@ -417,67 +408,107 @@ class DetectDataset(YOLODataset):
 
 
 
-class ClassifyDataset(ClassificationDataset):
-    def __init__(self, root,names, args=DEFAULT_CFG, augment=False, cache=False, prefix=""):
+class ClassifyDataset:
+    def __init__(self, root, names, args=DEFAULT_CFG, augment=False, cache=False, prefix=""):
         self.prefix = f"{prefix}: " if prefix else ""
         self.cache_ram = cache is True or cache == "ram"
         self.cache_disk = cache == "disk"
         self.args = args
-        if names:
-            super().__init__(root, args)  # 通过所给分类数据集路径，获取图像，图像路径，标签，分类类别名称等数据
+        if len(glob.glob(str(Path(root) / "**//*.*"), recursive=True)):
+            self.newInit(root, augment, args, prefix)  # 通过所给分类数据集路径，获取图像，图像路径，标签，分类类别名称等数据
         else:
             self.root = root
             self.samples = []
             self.torch_transforms = classify_transforms(size=args.imgsz, crop_fraction=args.crop_fraction)
+            self.shapes = []
         self.labels = {}
         self.im_files = [str(Path(x[0])) for x in self.samples]
         self.names = names
     
-    def verify_images(self, im_cls, progress=True):
+    def newInit(self,root,  augment, args, prefix):
+        import torchvision  # scope for faster 'import ultralytics'
+
+        # Base class assigned as attribute rather than used as base class to allow for scoping slow torchvision import
+        if TORCHVISION_0_18:  # 'allow_empty' argument first introduced in torchvision 0.18
+            self.base = torchvision.datasets.ImageFolder(root=root, allow_empty=True)
+        else:
+            self.base = torchvision.datasets.ImageFolder(root=root)
+        self.samples = self.base.samples
+        self.root = self.base.root
+
+        # Initialize attributes
+        if augment and args.fraction < 1.0:  # reduce training fraction
+            self.samples = self.samples[: round(len(self.samples) * args.fraction)]
+        self.prefix = colorstr(f"{prefix}: ") if prefix else ""
+        self.cache_ram = args.cache is True or str(args.cache).lower() == "ram"  # cache images into RAM
+        if self.cache_ram:
+            LOGGER.warning(
+                "WARNING ⚠️ Classification `cache_ram` training has known memory leak in "
+                "https://github.com/ultralytics/ultralytics/issues/9824, setting `cache_ram=False`."
+            )
+            self.cache_ram = False
+        self.cache_disk = str(args.cache).lower() == "disk"  # cache images on hard drive as uncompressed *.npy files
+        self.samples, self.shapes = self._verify_images(self.samples, True)  # filter out bad images
+        self.samples = [list(x) + [Path(x[0]).with_suffix(".npy"), None] for x in self.samples]  # file, index, npy, im
+        scale = (1.0 - args.scale, 1.0)  # (0.08, 1.0)
+        self.torch_transforms = (
+            classify_augmentations(
+                size=args.imgsz,
+                scale=scale,
+                hflip=args.fliplr,
+                vflip=args.flipud,
+                erasing=args.erasing,
+                auto_augment=args.auto_augment,
+                hsv_h=args.hsv_h,
+                hsv_s=args.hsv_s,
+                hsv_v=args.hsv_v,
+            )
+            if augment
+            else classify_transforms(size=args.imgsz, crop_fraction=args.crop_fraction)
+        )
+    
+    def __len__(self):
+        return len(self.samples)
+
+    def getItem(self, i):
+        f, j, fn, im = self.samples[i]  # filename, index, filename.with_suffix('.npy'), image
+        if self.cache_ram:
+            if im is None:  # Warning: two separate if statements required here, do not combine this with previous line
+                im = self.samples[i][3] = cv2_readimg(f)
+        elif self.cache_disk:
+            if not fn.exists():  # load npy
+                np.save(fn.as_posix(), cv2_readimg(f), allow_pickle=False)
+            im = np.load(fn)
+        else:  # read image
+            im = cv2_readimg(f)  # BGR
+        return {"img": im, "cls": j, "ori_shape": self.shapes[i]}
+    
+    def _verify_images(self, im_cls, progress=True):
         """Verify all images in dataset."""
         desc = f"{self.prefix}Scanning {self.root}..."
         path = Path(self.root).with_suffix(".cache")  # *.cache file path
 
-        try:
-            cache = load_dataset_cache_file(path)  # attempt to load a *.cache file
-            assert cache["version"] == DATASET_CACHE_VERSION  # matches current version
-            assert cache["hash"] == get_hash([x[0] for x in self.samples])  # identical hash
-            nf, nc, n, samples = cache.pop("results")  # found, missing, empty, corrupt, total
-            if LOCAL_RANK in {-1, 0}:
-                d = f"{desc} {nf} images, {nc} corrupt"
-                TQDM(None, desc=d, total=n, initial=n)
-                if cache["msgs"]:
-                    LOGGER.info("\n".join(cache["msgs"]))  # display warnings
-            return samples
-
-        except (FileNotFoundError, AssertionError, AttributeError):
-            # Run scan if *.cache retrieval failed
-            nf, nc, msgs, samples, x = 0, 0, [], [], {}
-            if progress:
-                PROGRESS_BAR.start("Classify dataset Load", "Start", [0,len(im_cls)], False)
-            with ThreadPool(NUM_THREADS) as pool:
-                results = pool.imap(func=verify_image, iterable=zip(self.samples, repeat(self.prefix)))
-                pbar = TQDM(enumerate(results), desc=desc, total=len(im_cls))
-                for i, sample, nf_f, nc_f, msg in pbar:
-                    if nf_f:
-                        samples.append(sample)
-                    if msg:
-                        msgs.append(msg)
-                    nf += nf_f
-                    nc += nc_f
-                    pbar.desc = f"{desc} {nf} images, {nc} corrupt"
-                    if progress:
-                        PROGRESS_BAR.setValue(i+1, f"数据集加载中...{sample[0]}, {sample[1]}")
-                pbar.close()
-            if msgs:
-                LOGGER.info("\n".join(msgs))
-            if progress:
-                PROGRESS_BAR.close()
-            x["hash"] = get_hash([x[0] for x in self.samples])
-            x["results"] = nf, nc, len(samples), samples
-            x["msgs"] = msgs  # warnings
-            save_dataset_cache_file(self.prefix, path, x, DATASET_CACHE_VERSION)
-            return samples
+        # Run scan if *.cache retrieval failed
+        nf, nc, msgs, samples, shapes = 0, 0, [], [], []
+        if progress:
+            PROGRESS_BAR.start("Classify dataset Load", "Start", [0,len(im_cls)], False)
+        with ThreadPool(NUM_THREADS) as pool:
+            results = pool.imap(func=verify_image, iterable=zip(im_cls, repeat(self.prefix)))
+            for i, (sample, nf_f, nc_f, msg, shape) in enumerate(results):
+                if nf_f:
+                    samples.append(sample)
+                    shapes.append(shape)
+                if msg:
+                    msgs.append(msg)
+                nf += nf_f
+                nc += nc_f
+                if progress:
+                    PROGRESS_BAR.setValue(i+1, f"数据集加载中...{sample[0]}, {sample[1]}")
+        if msgs:
+            LOGGER.info("\n".join(msgs))
+        if progress:
+            PROGRESS_BAR.close()
+        return samples, shapes
 
     def addData(self, im_files, classes):
         """
@@ -498,7 +529,7 @@ class ClassifyDataset(ClassificationDataset):
             im_cls.append((str(new_im_file), cls))
             new_im_files.append(str(new_im_file))
         #验证图像
-        samples, shapes = self.verify_images(im_cls,False)
+        samples, shapes = self._verify_images(im_cls, False)
         for sample in samples:
             self.samples.append([sample[0], sample[1], Path(sample[0]).with_suffix(".npy"), None])
         self.im_files = [str(Path(x[0])) for x in self.samples]
@@ -510,6 +541,7 @@ class ClassifyDataset(ClassificationDataset):
         im_files = format_im_files(im_files)
         classes = classes if isinstance(classes, list) else [classes]
         new_im_files = []
+
         for im_file, cls in zip(im_files, classes):
             new_im_file = Path(self.root) / self.names[cls] / Path(im_file).name
             new_im_files.append(new_im_file)
@@ -518,7 +550,12 @@ class ClassifyDataset(ClassificationDataset):
                 if not new_im_file.parent.exists():
                     new_im_file.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(im_file, new_im_file.parent)    #移动图像至新种类文件夹
-                self.samples[ind][1] = cls   #改变样本种类  file, cls, cache, img
+                im_cls = [(str(new_im_file), cls)]
+                sample, shape = self._verify_images(im_cls, False)
+                self.samples[ind] = [sample[0][0], sample[0][1], Path(sample[0][0]).with_suffix(".npy"), None]
+                self.im_files[ind] = sample[0][0]
+                self.shapes[ind] = shape[0]
+
         return new_im_files
 
     def removeData(self, im_files, no_label_path=""):
@@ -547,12 +584,13 @@ class ClassifyDataset(ClassificationDataset):
             im_file(str|Path):图像文件路径 """
         im_file = str(Path(im_file))
         ind = self.im_files.index(im_file)
-        item = self.__getitem__(ind)
+        item = self.getItem(ind)
         label = {}
         label["img"] = item["img"]
-        label["im_file"] = item["im_file"]
+        label["im_file"] = im_file
         label["cls"] = item["cls"]
         label["names"] = self.names
+        label["ori_shapes"] = item["ori_shape"]
         return label
 
     def deleteClass(self, cls, no_label_path):
@@ -586,3 +624,6 @@ class ClassifyDataset(ClassificationDataset):
             cls_name(str):重命名的种类名称"""
         os.rename(Path(self.root) / self.names[cls], Path(self.root) / cls_name)
         self.names[cls] = cls_name
+    
+    def getImShapes(self):
+        return dict((im_file, list(reversed(shape)))  for im_file, shape in zip(self.im_files, self.shapes))
