@@ -145,9 +145,6 @@ def getExperimentPath(name = ""):
     """获取实验路径""" 
     project = PROJ_SETTINGS["name"]
     experiment = name if name != "" else EXPERIMENT_SETTINGS["name"]
-    if experiment == "expcache":
-        experiment += "//untitled"
-    
     return str(Path(project) / "experiments" / experiment)
 
 def getExistDirectory(*args, **kwargs):

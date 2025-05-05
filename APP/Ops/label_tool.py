@@ -157,8 +157,10 @@ class LabelOps(QObject):
                 self.img_label.label["dataset"] = "train"
                 self.parent().sift_dataset.sift_tool.images_label.updateImagesFile(im_file, new_im_file)
                 im_file = new_im_file
+                self.img_label.im_file = new_im_file
             if self.img_label.task == "classify":
                 new_im_file = set.changeData(im_file, cls)[0]
+                self.img_label.im_file = new_im_file
                 self.parent().sift_dataset.sift_tool.images_label.updateImagesFile(im_file, new_im_file)
             else:
                 instance = copy.deepcopy(label.get("instances"))

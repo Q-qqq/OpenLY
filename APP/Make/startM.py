@@ -114,14 +114,17 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
         experiment = PROJ_SETTINGS["current_experiment"]   #实验名称
         exp_cache_p = f"{project}\\experiments\\expcache"
         experiments = [Path(f).name for f in glob.glob(f"{project}\\experiments\\**", recursive=False)]
-        cache_experiments= [Path(f).name for f in glob.glob(f"{project}\\experiments\\expcache\\**")]
+        if "expcache" in experiments:
+            experiments.remove("expcache")
+        cache_experiments= ["expcache\\" + Path(f).name for f in glob.glob(f"{project}\\experiments\\expcache\\**")]
         if experiment not in experiments and experiment not in cache_experiments:  # current实验不存在， 新建默认实验
-            if not experiments:  #不存在其他实验
+            if not experiments:  #不存在已保存实验
                 experiment_path = increment_path(f"{exp_cache_p}\\untitled", mkdir=True)
-                experiment = ".\\expcache\\" +  Path(experiment_path).name
+                experiment = "expcache\\" +  Path(experiment_path).name
                 EXPERIMENT_SETTINGS.load(experiment)
             else:  #存在其他实验
                 experiment = experiments[0]
+            
         no_label_path = Path(project) / "data" / "no_label"
         if not no_label_path.exists():
             no_label_path.mkdir(parents=True, exist_ok=True)
