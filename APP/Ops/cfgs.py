@@ -223,6 +223,8 @@ class CfgsTreeWidget(QTreeWidget):
         self.setTreeItemText(name, value)
         self.args[name] = self.checkValue(name,value)
 
+    def getValue(self, name):
+        return self.args[name]
 
     def removeInvalidKey(self, args):
         invalid_keys = ["tracker", "save_dir", "cfg", "mode"]
