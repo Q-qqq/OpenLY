@@ -1,8 +1,7 @@
 version: 洛业LY:2.2.0
 projects:
-- D:\Code\Project\python\try_classify
-- D:\Code\Project\python\try_cache
-current_project: D:\Code\Project\python\try_cache
-default_dir: D:/Code/Project/python/try_cache
-default_file: D:\Code\Project\python\p8\data\images\train
+- D:\TK\高效3\密封圈\classify
+current_project: D:\TK\高效3\密封圈\classify
+default_dir: D:/TK/高效3/密封圈/classify
+default_file: D:\TK\高效3\密封圈\classify\experiments\untitled_1\weights
 style: technology

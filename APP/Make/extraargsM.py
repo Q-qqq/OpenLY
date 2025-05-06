@@ -47,22 +47,24 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
         self.model = None
         self.slice_cfg_p = Path(APP_SETTINGS["current_project"]) / "data" / "slice_data" / "slice.yaml"
         self.args_k = {}
+        self.cfg = parent.parent().cfgs_widget
         self.init_ui()
         self.eventConnect()
 
     def init_ui(self):
         self.setScalesUi()
         self.setSliceUi()
+        self.Epochs_cbb.setCurrentText(str(self.cfg.getValue("epochs")))
+        self.Batch_cbb.setCurrentText(str(self.cfg.getValue("batch")))
 
     def setScalesUi(self):
-        args = self.parent().parent().cfgs_widget.args
-        model = args["model"]
-        if model.endswith(".pt") or model.endswith(".pth") or args["resume"]:
+        model = self.cfg.getValue("model")
+        if model.endswith(".pt") or model.endswith(".pth") or self.cfg.getValue("resume"):
             self.Scale_gb.setEnabled(False)
             return
         self.model = yaml_model_load(model)
         scales = self.model.get("scales", None)
-        assert scales is not None, f"模型{args["model"]}没有设置scales参数"
+        assert scales is not None, f"模型{self.cfg.getValue("model")}没有设置scales参数"
         scales = list(scales.keys())
         self.Scales_cbb.addItems(scales)
         scale = self.model["scale"] or "n"
@@ -83,10 +85,6 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
             self.Slice_size_cbb.setCurrentText(slice_cfg["slice_size"])
             self.Overlap_cbb.setCurrentText(slice_cfg["overlap"])
 
-    def setTrainUi(self):
-        args = self.parent().parent().cfgs_widget.args
-        self.Batch_cbb.setCurrentText(str(args["batch"]))
-        self.Epochs_cbb.setCurrentText(str(args["epochs"]))
 
     def eventConnect(self):
         self.OK_pb.clicked.connect(self.ok_clicked)
@@ -95,11 +93,10 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
         try:
             self.sliceDataset()
             self.getScaleModel()
-            slice_size = int(self.Slice_size_cbb.currentText().split("*")[0])
+            
             slice_batch = int(self.Batch_cbb.currentText())
             slice_epochs = int(self.Epochs_cbb.currentText())
-            self.args_k.update({"imgsz": slice_size,
-                                "batch": slice_batch,
+            self.args_k.update({"batch": slice_batch,
                                 "epochs":slice_epochs})
             self.OK_Signal.emit()
         except ProcessLookupError as e:
@@ -136,14 +133,14 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
                                hyp,
                                aug_num,
                                )
-            self.args_k.update({"dataset": slice_dataset})
+            slice_size = max(slice_w, slice_h)
+            self.args_k.update({"dataset": slice_dataset, "imgsz": slice_size})
     
    
     
     def getScaleModel(self):
         if self.model:
-            self.model["scale"] = self.Scales_cbb.currentText()
-            slice_model = str(Path(getExperimentPath()) / "cfgs" / "scalemodel.yaml")
+            slice_model = str(Path(getExperimentPath()) / "cfgs" / f"yolo0{self.Scales_cbb.currentText()}.yaml")
             yaml_save(slice_model, self.model)
             self.args_k.update({"model": slice_model})
 

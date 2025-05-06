@@ -100,6 +100,7 @@ class _RepeatSampler:
             yield from iterator
 
 
+
 def seed_worker(worker_id):  # noqa
     """Set dataloader worker seed for reproducibility across worker processes."""
     worker_seed = torch.initial_seed() % 2**32

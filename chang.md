@@ -2,6 +2,35 @@
 
 ## 修改一：验证时混淆矩阵输出验证结果正反例对应的文件路径  
 
+### ultralytics.data.dataset.ClassificationDataset
++ 分类获取样本时添加图像路径
+```python
+def __getitem__(self, i):
+    """
+    Returns subset of data and targets corresponding to given indices.
+
+    Args:
+        i (int): Index of the sample to retrieve.
+
+    Returns:
+        (dict): Dictionary containing the image and its class index.
+    """
+    f, j, fn, im = self.samples[i]  # filename, index, filename.with_suffix('.npy'), image
+    if self.cache_ram:
+        if im is None:  # Warning: two separate if statements required here, do not combine this with previous line
+            im = self.samples[i][3] = cv2_readimg(f)
+    elif self.cache_disk:
+        if not fn.exists():  # load npy
+            np.save(fn.as_posix(), cv2_readimg(f), allow_pickle=False)
+        im = np.load(fn)
+    else:  # read image
+        im = cv2_readimg(f)  # BGR
+    # Convert NumPy array to PIL image
+    im = Image.fromarray(cv2.cvtColor(im, cv2.COLOR_BGR2RGB))
+    sample = self.torch_transforms(im)
+    return {"img": sample, "cls": j, "im_file": f}
+```
+
 ### ultralytics.utils.metrics.ConfusionMatrix  
 
 + 初始化添加文件存储参数self.im_files
@@ -36,6 +65,7 @@ def addImFile(self, pred_cls, gt_cls, im_file):
 def process_cls_preds(self, preds, targets, im_files):
     ...
     ...
+    im_files = [f for fs in im_files for f in fs]
     for p, t, im_file in zip(preds.cpu().numpy(), targets.cpu().numpy(), im_files):
         self.matrix[p][t] += 1
         self.addImFile(p, t, im_file)  #add
@@ -86,6 +116,8 @@ def plot(self, normalize=True, save_dir="", names=(), on_plot=None):
     ...
     ...
     ticklabels = [str(i) for i in range(nn + 1)] if labels else "auto" #only class number
+    if self.task == "classify":
+            ticklabels.pop(-1)
     #ticklabels = (list(names) + ["background"]) if labels else "auto"
     ...
     ...
@@ -736,7 +768,7 @@ def _do_train(self, world_size=1):
         ...
 ```
 
-## 修改九：验证图像增加输出shape
+## 修改九：验证图像增加输出shape(取消)
 
 ### ultralytics.data.utils
 
@@ -1713,12 +1745,17 @@ def _setup_train(self, world_size):
     ...
     # Dataloaders
     batch_size = self.batch_size // max(world_size, 1)
-    self.train_loader, dataset = self.get_dataloader(self.trainset, batch_size=batch_size, rank=LOCAL_RANK, mode="train")
-    if RANK in {-1, 0}:
-        # Note: When training DOTA dataset, double batch size could get OOM on images with >2000 objects.
-        self.test_loader = self.get_dataloader(
-            self.testset, batch_size=batch_size if self.args.task == "obb" else batch_size * 2, rank=-1, mode="val"
-        )[0]
+    train_data = self.get_dataloader(self.trainset, batch_size=batch_size, rank=LOCAL_RANK, mode="train")
+        if isinstance(train_data, (tuple, list)):
+            self.train_loader, dataset = train_data
+        else:
+            self.train_loader = train_data
+        if RANK in {-1, 0}:
+            # Note: When training DOTA dataset, double batch size could get OOM on images with >2000 objects.
+            val_data = self.get_dataloader(
+                self.testset, batch_size=batch_size if self.args.task == "obb" else batch_size * 2, rank=-1, mode="val"
+            )
+            self.test_loader = val_data[0] if isinstance(val_data, (tuple, list)) else val_data
         ...
         ...
 

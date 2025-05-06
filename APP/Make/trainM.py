@@ -174,7 +174,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
                     return
             LOGGER.stop = False
             self.cfgs_widget.save()
-            weight = self.cfgs_widget.args["model"]
+            weight = args_k.get("model", None) or self.cfgs_widget.args["model"]
             task = self.cfgs_widget.args["task"]
             model = self.getModel(weight, task)
 
