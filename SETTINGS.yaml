@@ -3,5 +3,5 @@ projects:
 - D:\TK\高效3\密封圈\classify
 current_project: D:\TK\高效3\密封圈\classify
 default_dir: D:/TK/高效3/密封圈/classify
-default_file: D:\TK\高效3\密封圈\crop_image
+default_file: D:\TK\高效3\密封圈\classify\experiments\untitled_1\weights
 style: technology

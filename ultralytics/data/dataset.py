@@ -5,6 +5,7 @@ from collections import defaultdict
 from itertools import repeat
 from multiprocessing.pool import ThreadPool
 from pathlib import Path
+import time
 
 import cv2
 import numpy as np
@@ -25,6 +26,7 @@ from .augment import (
     classify_augmentations,
     classify_transforms,
     v8_transforms,
+    ClassifyLetterBox,
 )
 from .base import BaseDataset
 from .utils import (
@@ -589,6 +591,7 @@ class ClassificationDataset:
         self.samples = self.verify_images()  # filter out bad images
         self.samples = [list(x) + [Path(x[0]).with_suffix(".npy"), None] for x in self.samples]  # file, index, npy, im
         scale = (1.0 - args.scale, 1.0)  # (0.08, 1.0)
+        self.letterbox = ClassifyLetterBox(args.imgsz)
         self.torch_transforms = (
             classify_augmentations(
                 size=args.imgsz,
@@ -625,10 +628,11 @@ class ClassificationDataset:
             im = np.load(fn)
         else:  # read image
             im = cv2_readimg(f)  # BGR
+        im = self.letterbox(im)
         # Convert NumPy array to PIL image
         im = Image.fromarray(cv2.cvtColor(im, cv2.COLOR_BGR2RGB))
         sample = self.torch_transforms(im)
-        return {"img": sample, "cls": j}
+        return {"img": sample, "cls": j, "im_file": f}
 
     def __len__(self) -> int:
         """Return the total number of samples in the dataset."""
@@ -663,7 +667,7 @@ class ClassificationDataset:
             with ThreadPool(NUM_THREADS) as pool:
                 results = pool.imap(func=verify_image, iterable=zip(self.samples, repeat(self.prefix)))
                 pbar = TQDM(enumerate(results), desc=desc, total=len(self.samples))
-                for i, sample, nf_f, nc_f, msg in pbar:
+                for i, (sample, nf_f, nc_f, msg) in pbar:
                     if nf_f:
                         samples.append(sample)
                     if msg:
@@ -672,6 +676,7 @@ class ClassificationDataset:
                     nc += nc_f
                     pbar.desc = f"{desc} {nf} images, {nc} corrupt"
                     PROGRESS_BAR.setValue(i+1, f"数据集加载中...{sample[0]}, {sample[1]}")
+                    time.sleep(0.001)
                 pbar.close()
             if msgs:
                 LOGGER.info("\n".join(msgs))

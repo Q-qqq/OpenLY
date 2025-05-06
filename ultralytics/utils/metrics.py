@@ -345,6 +345,7 @@ class ConfusionMatrix:
             im_files (List(str)): Store all image file, length=N
         """
         preds, targets = torch.cat(preds)[:, 0], torch.cat(targets)
+        im_files = [f for fs in im_files for f in fs]
         for p, t, im_file in zip(preds.cpu().numpy(), targets.cpu().numpy(), im_files):
             self.matrix[p][t] += 1
             self.addImFile(p, t, im_file)
@@ -451,6 +452,8 @@ class ConfusionMatrix:
         seaborn.set_theme(font_scale=0.6 if nc < 50 else 0.3)  # for label size
         labels = (0 < nn < 99) and (nn == nc)  # apply names to ticklabels
         ticklabels = [str(i) for i in range(nn + 1)] if labels else "auto" #only class number
+        if self.task == "classify":
+            ticklabels.pop(-1)
         #ticklabels = (list(names) + ["background"]) if labels else "auto"
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")  # suppress empty matrix RuntimeWarning: All-NaN slice encountered

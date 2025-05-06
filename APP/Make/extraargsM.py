@@ -95,11 +95,10 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
         try:
             self.sliceDataset()
             self.getScaleModel()
-            slice_size = int(self.Slice_size_cbb.currentText().split("*")[0])
+            
             slice_batch = int(self.Batch_cbb.currentText())
             slice_epochs = int(self.Epochs_cbb.currentText())
-            self.args_k.update({"imgsz": slice_size,
-                                "batch": slice_batch,
+            self.args_k.update({"batch": slice_batch,
                                 "epochs":slice_epochs})
             self.OK_Signal.emit()
         except ProcessLookupError as e:
@@ -136,7 +135,8 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
                                hyp,
                                aug_num,
                                )
-            self.args_k.update({"dataset": slice_dataset})
+            slice_size = max(slice_w, slice_h)
+            self.args_k.update({"dataset": slice_dataset, "imgsz": slice_size})
     
    
     
