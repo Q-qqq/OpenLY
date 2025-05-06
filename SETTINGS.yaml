@@ -1,6 +1,5 @@
 version: 洛业LY:2.2.0
-projects:
-- D:\TK\高效3\密封圈\classify
+projects: []
 current_project: D:\TK\高效3\密封圈\classify
 default_dir: D:/TK/高效3/密封圈/classify
 default_file: D:\TK\高效3\密封圈\classify\experiments\untitled_1\weights
