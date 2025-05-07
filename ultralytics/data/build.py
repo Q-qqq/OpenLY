@@ -96,8 +96,7 @@ class _RepeatSampler:
     def __iter__(self):
         """Iterate over the sampler indefinitely, yielding its contents."""
         while True:
-            iterator = iter(self.sampler)
-            yield from iterator
+            yield from iter(self.sampler)
 
 
 

@@ -747,7 +747,7 @@ class QTransformerLabel(QSizeLabel):
 
     def loadPredLabel(self, pred_label):
         """加载预测标签"""
-        pred_label["cls"] = [int(c) for c in pred_label["cls"]]
+        pred_label["cls"] = [int(c) for c in pred_label["cls"]] if isinstance(pred_label["cls"], (list, tuple)) else int(pred_label["cls"])
         self.pred_label = pred_label
 
     def getLabelSizeInstance(self, instance: Instances):

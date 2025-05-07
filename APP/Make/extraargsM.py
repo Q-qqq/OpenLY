@@ -1,4 +1,5 @@
 import copy
+import glob
 from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
@@ -12,7 +13,7 @@ from ultralytics.cfg import get_cfg
 from APP.Design import extra_argsQT_ui
 from APP.Data.sahi import createSliceDataset
 from APP.Frameless import FramelessDialog
-from APP import APP_SETTINGS, PROJ_SETTINGS
+from APP import APP_SETTINGS, PROJ_SETTINGS, EXPERIMENT_SETTINGS
 from APP.Utils import getExperimentPath
 
 
@@ -67,11 +68,11 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
         assert scales is not None, f"模型{self.cfg.getValue("model")}没有设置scales参数"
         scales = list(scales.keys())
         self.Scales_cbb.addItems(scales)
-        scale = self.model["scale"] or "n"
-        slice_model = Path(getExperimentPath()) / "cfgs" / "scalemodel.yaml"
-        if slice_model.exists():
-            m = yaml_load(slice_model)
-            scale = m.get("scale", "n")
+        scale = EXPERIMENT_SETTINGS["scale"]
+        scale_model = glob.glob(str(Path(getExperimentPath()) / "cfgs" / "yolo0*.yaml"))
+        exist_scales = [Path(s).stem.replace("yolo0", "") for s in scale_model]
+        scale = scale if scale in exist_scales else "n"
+
         self.Scales_cbb.setCurrentText(scale)
         self.Scale_gb.setEnabled(True)
     
@@ -143,6 +144,7 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
             slice_model = str(Path(getExperimentPath()) / "cfgs" / f"yolo0{self.Scales_cbb.currentText()}.yaml")
             yaml_save(slice_model, self.model)
             self.args_k.update({"model": slice_model})
+            EXPERIMENT_SETTINGS.update({"scale": self.Scales_cbb.currentText()})
 
 
         

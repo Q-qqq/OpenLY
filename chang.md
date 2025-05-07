@@ -2341,3 +2341,47 @@ class InfiniteDataLoader(dataloader.DataLoader):
         """Reset the iterator to allow modifications to the dataset during training."""
         self.iterator = self._get_iterator()
 ```
+
+## 修改十四： 分类数据集填充图像
+
+### utralytics.data.dataset.Class
+
++ 对分类图像进行letterbox自适应图像大小
+
+``` python
+class ClassificationDataset:
+    ...
+
+    def __init__(self, root, args, augment=False, prefix=""):
+        ...
+        self.samples = [list(x) + [Path(x[0]).with_suffix(".npy"), None] for x in self.samples]  # file, index, npy, im
+        scale = (1.0 - args.scale, 1.0)  # (0.08, 1.0)
+        self.letterbox = ClassifyLetterBox(args.imgsz)  #定义letterbox
+        ...
+
+    def __getitem__(self, i):
+        """
+        Returns subset of data and targets corresponding to given indices.
+
+        Args:
+            i (int): Index of the sample to retrieve.
+
+        Returns:
+            (dict): Dictionary containing the image and its class index.
+        """
+        f, j, fn, im = self.samples[i]  # filename, index, filename.with_suffix('.npy'), image
+        if self.cache_ram:
+            if im is None:  # Warning: two separate if statements required here, do not combine this with previous line
+                im = self.samples[i][3] = cv2_readimg(f)
+        elif self.cache_disk:
+            if not fn.exists():  # load npy
+                np.save(fn.as_posix(), cv2_readimg(f), allow_pickle=False)
+            im = np.load(fn)
+        else:  # read image
+            im = cv2_readimg(f)  # BGR
+        im = self.letterbox(im)   #自适应图像大小 填充
+        # Convert NumPy array to PIL image
+        im = Image.fromarray(cv2.cvtColor(im, cv2.COLOR_BGR2RGB))
+        sample = self.torch_transforms(im)
+        return {"img": sample, "cls": j, "im_file": f}
+```

@@ -1,3 +1,4 @@
+from typing import Any
 import numpy as np
 import torch
 from pathlib import Path
@@ -58,16 +59,33 @@ def results2labels(results, source):
     return labels
 
 class Yolo(YOLO):
+
+    
+    
     @threaded
     @TryExcept(msg="YOLO Train error", verbose=True)
     def lyTrain(self, trainer=None,  **kwargs):
         self.train(trainer, **kwargs)
 
+    def _val(
+        self,
+        validator=None,
+        **kwargs: Any,
+    ):
+        """修复函数退出时销毁数据集时_RepeatSampler.__iter__报错"""
+        custom = {"rect": True}  # method defaults
+        args = {**self.overrides, **custom, **kwargs, "mode": "val"}  # highest priority args on the right
+
+        self.validator = (validator or self._smart_load("validator"))(args=args, _callbacks=self.callbacks)
+        self.validator(model=self.model)
+        self.metrics = self.validator.metrics
+        return self.validator.metrics
+    
     @threaded
     @TryExcept(msg="YOLO Val error", verbose=True)
     def lyVal(self, validator=None, **kwargs):
         LOGGER.info("开始验证")
-        self.val(validator, **kwargs)
+        self._val(validator, **kwargs)
     
     @TryExcept(msg="YOLO Predict Error", verbose=True)
     def lyPredict(self, source=None, stream=True, predictor=None, **kwargs):
@@ -94,11 +112,25 @@ class Rtdetr(RTDETR):
     def lyTrain(self, trainer=None,  **kwargs):
         self.train(trainer, **kwargs)
 
+    def _val(
+        self,
+        validator=None,
+        **kwargs: Any,
+    ):
+        """修复函数退出时销毁数据集时_RepeatSampler.__iter__报错"""
+        custom = {"rect": True}  # method defaults
+        args = {**self.overrides, **custom, **kwargs, "mode": "val"}  # highest priority args on the right
+
+        self.validator = (validator or self._smart_load("validator"))(args=args, _callbacks=self.callbacks)
+        self.validator(model=self.model)
+        self.metrics = self.validator.metrics
+        return self.validator.metrics
+    
     @threaded
     @TryExcept(msg="RTDETR Val error", verbose=True)
     def lyVal(self, validator=None, **kwargs):
         LOGGER.info("开始验证")
-        self.val(validator, **kwargs)
+        self._val(validator, **kwargs)
 
     @TryExcept(msg="RTDETR Predict Error", verbose=True)
     def lyPredict(self, source=None, stream=True, predictor=None, **kwargs):

@@ -1069,7 +1069,7 @@ class ClassifyTransformerLabel(QTransformerLabel):
         painter.setPen(QPen(Qt.GlobalColor.green if not pred else self.red, 5, Qt.PenStyle.SolidLine))
         painter.setFont(QFont("宋体", min(self.width(),self.height())/20))
         ty = self.image_rect.y()+min(self.width(),self.height())/20
-        painter.drawText(QPoint(self.image_rect.x(), ty if not pred else ty+min(self.width(),self.height())/20), f"{cls}:{name}")
+        painter.drawText(QPoint(self.image_rect.x(), ty if not pred else ty+min(self.width(),self.height())/20), f"{cls}:{name}" +f"  {label.get('conf', 0.00):3.2f}"*pred )
 
     def keyPressEvent(self, ev:QKeyEvent):
         super().keyPressEvent(ev)

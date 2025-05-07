@@ -230,6 +230,7 @@ class BaseValidator:
                 self.plot_predictions(batch, preds, batch_i)
 
             self.run_callbacks("on_val_batch_end")
+            
             if not self.training:
                 PROGRESS_BAR.setValue(batch_i+1, str(len(batch["img"])))
                 if PROGRESS_BAR.isStop():

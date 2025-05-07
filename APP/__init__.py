@@ -136,6 +136,7 @@ class ExperimentSetting(Setting):
             "version": __version__,
             "time": time.strftime('%Y-%m-%d %H:%M:%S', time.localtime()),
             "save_time": time.strftime('%Y-%m-%d %H:%M:%S', time.localtime()),
+            "scale": "n",
         }
         super().__init__(copy.deepcopy(self.defaults))
 
