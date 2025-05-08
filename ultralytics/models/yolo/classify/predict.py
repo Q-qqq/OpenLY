@@ -7,6 +7,7 @@ from PIL import Image
 from ultralytics.engine.predictor import BasePredictor
 from ultralytics.engine.results import Results
 from ultralytics.utils import DEFAULT_CFG, ops
+from ultralytics.data.augment import ClassifyLetterBox
 
 
 class ClassificationPredictor(BasePredictor):
@@ -44,6 +45,8 @@ class ClassificationPredictor(BasePredictor):
     def preprocess(self, img):
         """Convert input images to model-compatible tensor format with appropriate normalization."""
         if not isinstance(img, torch.Tensor):
+            letterbox = ClassifyLetterBox(self.args.imgsz)
+            img = [letterbox(im) for im in img]
             is_legacy_transform = any(
                 self._legacy_transform_name in str(transform) for transform in self.transforms.transforms
             )

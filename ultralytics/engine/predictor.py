@@ -343,6 +343,7 @@ class BasePredictor:
                     if self.args.verbose or self.args.save or self.args.save_txt or self.args.show:
                         s[i] += self.write_results(i, Path(paths[i]), im, s)
 
+
                 # Print batch results
                 if self.args.verbose:
                     LOGGER.info("\n".join(s))
@@ -440,7 +441,7 @@ class BasePredictor:
         if self.args.save:
             self.save_predicted_images(str(self.save_dir / p.name), frame)
 
-        return string
+        return string + f" {p}"
 
     def save_predicted_images(self, save_path="", frame=0):
         """

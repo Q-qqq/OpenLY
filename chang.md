@@ -2346,7 +2346,7 @@ class InfiniteDataLoader(dataloader.DataLoader):
 
 ### utralytics.data.dataset.Class
 
-+ 对分类图像进行letterbox自适应图像大小
++ 对分类数据集图像进行letterbox自适应图像大小
 
 ``` python
 class ClassificationDataset:
@@ -2384,4 +2384,41 @@ class ClassificationDataset:
         im = Image.fromarray(cv2.cvtColor(im, cv2.COLOR_BGR2RGB))
         sample = self.torch_transforms(im)
         return {"img": sample, "cls": j, "im_file": f}
+```
+
+### ultralytics.models.yolo.classify.predict
+
++ 对预测输入图像letterbox自适应图像大小
+
+``` python
+class ClassificationPredictor(BasePredictor):
+    def preprocess(self, img):
+            """Convert input images to model-compatible tensor format with appropriate normalization."""
+            if not isinstance(img, torch.Tensor):
+                letterbox = ClassifyLetterBox(self.args.imgsz)
+                img = [letterbox(im) for im in img]
+                is_legacy_transform = any(
+                    self._legacy_transform_name in str(transform) for transform in self.transforms.transforms
+                )
+                if is_legacy_transform:  # to handle legacy transforms
+                    img = torch.stack([self.transforms(im) for im in img], dim=0)
+                else:
+                    img = torch.stack(
+                        [self.transforms(Image.fromarray(cv2.cvtColor(im, cv2.COLOR_BGR2RGB))) for im in img], dim=0
+                    )
+            img = (img if isinstance(img, torch.Tensor) else torch.from_numpy(img)).to(self.model.device)
+            return img.half() if self.model.fp16 else img.float()  # uint8 to fp16/32
+```
+
+## 修改十五： 预测输出图像路径
+
+### ultralytics.engine.predictor
+
++ 修改BasePredictor.write_results函数输出，添加路径显示
+
+```python
+def write_results(self, i, p, im, s):
+    ...
+    ...
+    return string + f" {p}"
 ```
