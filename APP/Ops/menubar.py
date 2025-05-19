@@ -146,7 +146,7 @@ class MenuTool(QObject):
                                      f"识别到同名文件数量{len(exist_names)}，如下，已剔除\n{_names}" * (exist_names != []))
     
     def edit_sliceUse(self):
-        PROJ_SETTINGS.update({"slice_use": self.parent().Slice_use_a.isChecked()})
+        PROJ_SETTINGS.update({"slice": self.parent().Slice_use_a.isChecked()})
 
     def edit_showClasses(self):
         if not self.parent().sift_dataset:

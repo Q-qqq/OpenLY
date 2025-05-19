@@ -46,7 +46,6 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
         super().__init__(parent)
         self.setupUi(parent)
         self.model = None
-        self.slice_cfg_p = Path(APP_SETTINGS["current_project"]) / "data" / "slice_data" / "slice.yaml"
         self.args_k = {}
         self.cfg = parent.parent().cfgs_widget
         self.init_ui()
@@ -77,14 +76,9 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
         self.Scale_gb.setEnabled(True)
     
     def setSliceUi(self):
-        if not self.slice_cfg_p.exists():
-            self.slice_cfg_p.parent.mkdir(parents=True, exist_ok=True)
-            slice_cfg = self.currentSliceArgs()
-        else:
-            slice_cfg = yaml_load(self.slice_cfg_p)
-            self.Slice_gb.setChecked(PROJ_SETTINGS["slice_use"])
-            self.Slice_size_cbb.setCurrentText(slice_cfg["slice_size"])
-            self.Overlap_cbb.setCurrentText(slice_cfg["overlap"])
+        self.Slice_gb.setChecked(PROJ_SETTINGS["slice"])
+        self.Slice_size_cbb.setCurrentText(PROJ_SETTINGS["slice_size"])
+        self.Overlap_cbb.setCurrentText(PROJ_SETTINGS["slice_overlap"])
 
 
     def eventConnect(self):
@@ -107,13 +101,13 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
     def currentSliceArgs(self):
         return {
                 "slice_size": self.Slice_size_cbb.currentText(),
-                "overlap": self.Overlap_cbb.currentText(),
+                "slice_overlap": self.Overlap_cbb.currentText(),
             }
     
     
     def sliceDataset(self):    
         yaml_save(self.slice_cfg_p, self.currentSliceArgs())
-        PROJ_SETTINGS.update({"slice_use": self.Slice_gb.isChecked()})
+        PROJ_SETTINGS.update({"slice": self.Slice_gb.isChecked(), **self.currentSliceArgs()})
         if self.Slice_gb.isChecked():
             slice_dataset = str(Path(APP_SETTINGS["current_project"]) /"data" / "slice_data"/ "dataset.yaml")
             train_dataset = copy.deepcopy(self.parent().parent().sift_dataset.train_set)

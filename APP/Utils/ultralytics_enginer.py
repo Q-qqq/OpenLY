@@ -1,19 +1,87 @@
+import copy
 from typing import Any
 import numpy as np
 import torch
+from torchvision.ops import nms
 from pathlib import Path
 from ultralytics import YOLO, RTDETR
-from ultralytics.utils import ThreadingLocked, threaded, LOGGER, TryExcept, PROGRESS_BAR
+from ultralytics.utils import ThreadingLocked, threaded, LOGGER, TryExcept, PROGRESS_BAR, yaml_load
 from ultralytics.data.dataset import YOLODataset
+from ultralytics.utils.ops import xywh2xyxy
+from ultralytics.data.utils import cv2_readimg
 
+from APP import PROJ_SETTINGS, APP_SETTINGS
 from APP.Label.base import QInstances
+from APP.Data.sahi import get_sahi_slices
+
+
+class SliceResults:
+    def __init__(self, bboxes=None, segments=None, conf=None, cls=None, slice_box=None):
+        """
+        bboxes(torch.Tensor | np.ndarray): 预测结果框 xywh
+        segments(torch.Tensor |np.adarray): 预测结果分割 xyxyxy
+        conf(torch.Tensor | np.ndarray): 置信度
+        cls(torch.Tensor | np.ndarray): 种类
+        slice_box(torch.Tensor | np.ndarray): 切片框 x1, y1, x2, y2
+        """
+        self._bboxes = bboxes
+        self._segments = segments
+        self.conf = conf
+        self.cls = cls
+        self.slice_box = slice_box
+    
+    @property
+    def bboxes(self):
+        boxes = copy.deepcopy(self._bboxes)
+        if self.slice_box is not None:
+            boxes[:, 0] = boxes[:, 0] + self.slice_box[0]
+            boxes[:, 1] = boxes[:, 1] + self.slice_box[1]
+        return boxes
+    
+    @property
+    def segments(self):
+        segs = copy.deepcopy(self._segments)
+        if self.slice_box is not None:
+            segs[..., 0] = segs[..., 0] + self.slice_box[0]
+            segs[..., 1] = segs[..., 1] + self.slice_box[1]
+        return segs
+    
+    @staticmethod
+    def concate(slice_results, iou_thres):
+        bboxes = []
+        segs = []
+        conf = []
+        cls = []
+        for result in slice_results:
+            if result.bboxes is not None:
+                bboxes.append(result.bboxes)
+            if result.segments is not None:
+                segs.append(result.segments)
+            if result.conf is not None:
+                conf.append(result.conf)
+            if result.cls is not None:
+                cls.append(result.cls)
+        bboxes = torch.cat(bboxes, 0) if len(bboxes) > 0 else None
+        segs = torch.cat(segs, 0) if len(segs) > 0 else None
+        conf = torch.cat(conf, 0) if len(conf) > 0 else None
+        cls = torch.cat(cls, 0) if len(cls) > 0 else None
+        if len(bboxes):
+            _bboxes = xywh2xyxy(bboxes) + cls * 7680
+            i = nms(_bboxes, conf, iou_thres)
+            bboxes = bboxes[i]
+            segs = segs[i] if len(segs) else None
+            conf = conf[i]
+            cls = cls[i]
+        return SliceResults(bboxes, segs, conf, cls)
+        
+        
+
 
 def results2labels(results, source):
     """将预测的结果转换为可显示的label"""
     labels = {}
     
     for i, result in enumerate(results):
-
         if i==0:
             PROGRESS_BAR.start("Infrence", "Start...", [0, len(source) if isinstance(source, (list,tuple)) else 0], True)
         boxes = result.boxes.xywhn if result.boxes is not None else None
@@ -39,8 +107,7 @@ def results2labels(results, source):
             nkpt, ndim = keypoints.shape[1:]
             visiable = result.keypoints.conf  # 可见性
             if result.keypoints.has_visible:
-                keypoints = torch.cat([keypoints, visiable], -1) if isinstance(keypoints,
-                                                                                torch.Tensor) else np.concatenate(
+                keypoints = torch.cat([keypoints, visiable], -1) if isinstance(keypoints, torch.Tensor) else np.concatenate(
                     [keypoints, visiable], -1)
 
         instances = QInstances(boxes, segments or obbs, keypoints, "xywh", normalized=True)
@@ -53,15 +120,47 @@ def results2labels(results, source):
         labels[str(Path(result.path))] = label
         PROGRESS_BAR.setValue(i+1, f"{result.path}: {result.speed['inference']:.1f}ms")
         if PROGRESS_BAR.isStop():
-            PROGRESS_BAR.close()
-            return labels
+            break
     PROGRESS_BAR.close()
     return labels
 
-class Yolo(YOLO):
+def sahiPredict(model, source, slice_w, slice_h, overlap_w_r, overlap_h_r, **kwargs):
+    PROGRESS_BAR.start("Inference", "Start...", [0, len(source) if isinstance(source, (list,tuple)) else 0], True)
+    labels = []
+    for i,img_p in enumerate(source):
+        img = cv2_readimg(img_p)
+        ori_h, ori_w = img.shape[:2]
+        slices = get_sahi_slices(ori_w, ori_h, slice_w, slice_h, overlap_w_r, overlap_h_r)
+        slice_results = []
+        speed = 0
+        for slice in slices:
+            slice_img = img[slice[1]:slice[3], slice[0]:slice[2]]
+            result = model.predict(slice_img, stream=False, predictor=None, **kwargs)
+            boxes = result.boxes.xywh if result.boxes is not None else None
+            segments = result.masks.xy if result.masks is not None else None
+            conf = result.boxes.conf
+            cls = result.boxes.cls
+            slice_results.append(SliceResults(boxes, segments, conf, cls, slice))
+            sppend += result.speed["inference"]
+        results = SliceResults.concate(slice_results, kwargs["iou"])
+        instance = QInstances(results.bboxes, results.segments, None, "xywh", False)
+        label = {
+            "names": result.names,
+            "cls": results.cls,
+            "conf": results.conf,
+            "instances": instance,
+        }
+        labels.append(label)
+        PROGRESS_BAR.setValue(i+1, f"{img_p}: {speed:.1f}ms")
+        if PROGRESS_BAR.isStop():
+            break
+    PROGRESS_BAR.close()
+    return labels
 
-    
-    
+
+
+
+class Yolo(YOLO):
     @threaded
     @TryExcept(msg="YOLO Train error", verbose=True)
     def lyTrain(self, trainer=None,  **kwargs):
@@ -91,7 +190,14 @@ class Yolo(YOLO):
     def lyPredict(self, source=None, stream=True, predictor=None, **kwargs):
         try:
             PROGRESS_BAR.start("Wait infrence", "Wait...", [0, 0], False)
-            
+            if PROJ_SETTINGS["slice"]:
+                slice_cfg_p = Path(APP_SETTINGS["current_project"]) / "data" / "slice_data" / "slice.yaml"
+                slice_cfg = yaml_load(slice_cfg_p)
+                slice_w, slice_h = (int(s) for s in slice_cfg["slice_size"].split("*"))
+                overlap_w_r, overlap_h_r = (float(s) for s in slice_cfg["overlap"].split("*"))
+                
+                
+                labels = sahiPredict(self, source, )
             results = self.predict(source, stream, predictor, **kwargs)
             labels = results2labels(results, source)
         except Exception as e:

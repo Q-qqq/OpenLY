@@ -489,17 +489,20 @@ class LoadPilAndNumpy:
     
     def checkImgs(self, ims):
         imgs = []
-        PROGRESS_BAR.start("预测图像集加载", "开始加载", [0, len(ims)], True)
+        if len(ims) > 10:
+            PROGRESS_BAR.start("预测图像集加载", "开始加载", [0, len(ims)], True)
         with ThreadPool(NUM_THREADS) as pool:
             results = pool.imap(func=self._single_check,
                                 iterable=ims)
             for i, im in enumerate(results):
                 imgs.append(im)
-                PROGRESS_BAR.setValue(i+1, self.paths[i])
-                if PROGRESS_BAR.isStop():
-                    PROGRESS_BAR.close()
-                    raise ProcessLookupError("Interrupt：Load img of predict interrupt success")
-        PROGRESS_BAR.close()
+                if len(ims) > 10:
+                    PROGRESS_BAR.setValue(i+1, self.paths[i])
+                    if PROGRESS_BAR.isStop():
+                        PROGRESS_BAR.close()
+                        raise ProcessLookupError("Interrupt：Load img of predict interrupt success")
+        if len(ims) > 10:
+            PROGRESS_BAR.close()
         return imgs
 
     @staticmethod

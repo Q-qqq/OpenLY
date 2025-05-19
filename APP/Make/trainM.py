@@ -157,7 +157,17 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
             model = Rtdetr(weight)
         else:
             model = Yolo(weight, task)
+        
         return model
+    
+    def checkPtModel(self, model):
+        """检查模型是否pt模型"""
+        try:
+            model._check_is_pytorch_model()
+        except:
+            QMessageBox.information(self, "提示", "模型错误，请检查模型是否为pt模型")
+            return False
+        return True
 
     def startTrain(self):
         if self.Train_a.text() == "训练":
@@ -188,7 +198,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
                         os.remove(results)
                     else:
                         return
-
+            
             DEFAULT_CFG.save_dir = getExperimentPath()
             if isinstance(self.cfgs_widget.args["pretrained"], str):
                 model.load(self.cfgs_widget.args["pretrained"])   #加载预训练模型
@@ -228,6 +238,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         weight = self.cfgs_widget.args["model"]
         task = self.cfgs_widget.args["task"]
         model = self.getModel(weight, task)
+        if not self.checkPtModel(model): return
         args = copy.deepcopy(self.cfgs_widget.args)
         args["save_dir"] = getExperimentPath()
         model.lyVal(**args)
@@ -241,8 +252,9 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         else:
             source = self.cfgs_widget.args["source"]
         model = self.getModel(weight, task)
+        if not self.checkPtModel(model): return
         model.overrides = {**self.cfgs_widget.args, **model.overrides}
-        self.pred_labels = model.lyPredict(source=source, stream=True, save_dir=getExperimentPath(),conf=self.cfgs_widget.args["conf"])
+        self.pred_labels = model.lyPredict(source=source, stream=True, save_dir=getExperimentPath(),conf=self.cfgs_widget.args["conf"], iou=self.cfgs_widget.args["iou"])
         if self.pred_labels is None:
             self.pred_labels = {}
         if self.img_label.im_file in self.pred_labels.keys():
@@ -253,6 +265,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         weight = self.cfgs_widget.args["model"]
         task = self.cfgs_widget.args["task"]
         model = self.getModel(weight, task)
+        if not self.checkPtModel(model): return
         model.overrides = {**self.cfgs_widget.args, **model.overrides}
         model.lyExport()
 

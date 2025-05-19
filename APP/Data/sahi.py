@@ -19,7 +19,7 @@ from APP.Data import writeLabelFile
 from APP.Label.base import QInstances
 
 
-def get_sahi_slicees(ori_w, ori_h, slice_w, slice_h, overlap_w_r, overlap_h_r):
+def get_sahi_slices(ori_w, ori_h, slice_w, slice_h, overlap_w_r, overlap_h_r):
     """
     根据输入原图尺寸、切割小图尺寸和切割小图数量，计算切割小图在原图上的坐标（xmin, ymin, xmax, ymax）
     Args:
@@ -186,18 +186,7 @@ def compare_ori_clip_instances(instances_ori:QInstances, instances_clip:QInstanc
     return QInstances.concatenate(instances), good
 
 
-def slice_apply_image(im, slices, im_name, slice_imgs_dir, overlap_w_r, overlap_h_r, aug_n):
-    """
-    对图像进行切片操作并保存到指定路径
-    """
-    slice_imgs = []
-    for i, slice in enumerate(slices):
-        slice_im = im[slice[1]:slice[3], slice[0]:slice[2]]
-        slice_name = im_name.split(".")[0] + f"_{overlap_w_r}_{overlap_h_r}_{aug_n}_{i}.{im_name.split(".")[1]}"
-        slice_path = Path(slice_imgs_dir) / slice_name
-        cv2.imwrite(str(slice_path), slice_im)
-        slice_imgs.append(slice_path)
-    return slice_imgs
+
 
 
 def slice_apply_label(instances:QInstances, 
@@ -295,7 +284,7 @@ def oneImageSlice(args):
     label = dataset.getLabel(im_file)
     im = label["img"]
     im_h, im_w = label["ori_shape"]
-    slices = get_sahi_slicees(im_w, im_h, slice_w, slice_h, overlap_w_r, overlap_h_r)
+    slices = get_sahi_slices(im_w, im_h, slice_w, slice_h, overlap_w_r, overlap_h_r)
     slice_img_ps, slice_label_ps, bg_img_ps, bg_label_ps, bg_imgs = slice_apply_label(label["instances"], 
                                                                                         im,
                                                                                         im_w,
@@ -420,4 +409,15 @@ def createSliceDataset(train_dataset:DetectDataset, val_dataset:DetectDataset, s
         "val": "val.txt"
     }
     yaml_save( Path(slice_dir) / "dataset.yaml", dataset)
+
+
+def slice_image(im, slices):
+    """
+    对图像进行切片操作并返回切好的图像
+    """
+    slice_imgs = []
+    for i, slice in enumerate(slices):
+        slice_img = im[slice[1]:slice[3], slice[0]:slice[2]]
+        slice_imgs.append(slice_img)
+    return slice_imgs
 
