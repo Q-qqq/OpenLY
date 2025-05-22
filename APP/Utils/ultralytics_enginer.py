@@ -189,17 +189,14 @@ class Yolo(YOLO):
     @TryExcept(msg="YOLO Predict Error", verbose=True)
     def lyPredict(self, source=None, stream=True, predictor=None, **kwargs):
         try:
-            PROGRESS_BAR.start("Wait infrence", "Wait...", [0, 0], False)
+            PROGRESS_BAR.start("Wait inference", "Wait...", [0, 0], False)
             if PROJ_SETTINGS["slice"]:
-                slice_cfg_p = Path(APP_SETTINGS["current_project"]) / "data" / "slice_data" / "slice.yaml"
-                slice_cfg = yaml_load(slice_cfg_p)
-                slice_w, slice_h = (int(s) for s in slice_cfg["slice_size"].split("*"))
-                overlap_w_r, overlap_h_r = (float(s) for s in slice_cfg["overlap"].split("*"))
-                
-                
-                labels = sahiPredict(self, source, )
-            results = self.predict(source, stream, predictor, **kwargs)
-            labels = results2labels(results, source)
+                slice_w, slice_h = (int(s) for s in PROJ_SETTINGS["slice_size"].split("*"))
+                overlap_w_r, overlap_h_r = (float(s) for s in PROJ_SETTINGS["overlap"].split("*"))
+                labels = sahiPredict(self, source, slice_w,slice_h, overlap_w_r, overlap_h_r, **kwargs)
+            else:
+                results = self.predict(source, stream, predictor, **kwargs)
+                labels = results2labels(results, source)
         except Exception as e:
             LOGGER.error("Predict error:" + str(e))
             PROGRESS_BAR.stop()

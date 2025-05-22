@@ -170,22 +170,57 @@ QGroupBox:hover {
     background-color: #0a0e1744;
 }
  
-QGroupBox:disabled {
-    border-color: #3d7afe33;
-    background-color: #0a0e1777;
+/* 选中状态 */
+QGroupBox:checked {
+    border: 2px solid qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #00f2fe, stop:1 #4facfe);
+    border-radius: 6px;
+    margin-top: 1.2em;
 }
- 
-/*===== 亚原子粒子特效 =====*/
+
+/* 未选中状态 */
+QGroupBox:!checked {
+    border: 2px solid #2a3138;
+    border-radius: 6px;
+    margin-top: 1.2em;
+}
+
+/* 自定义复选框指示器 */
 QGroupBox::indicator {
     width: 18px;
     height: 18px;
-    background: qradialgradient(
-        cx:0.5, cy:0.5,
-        radius: 0.5,
-        stop:0 #00f3e6,
-        stop:0.5 #3d7afe,
-        stop:1 transparent 
-    );
+    background-color: transparent;
+    border: 2px solid #4facfe;
+    border-radius: 3px;
+}
+
+QGroupBox::indicator:checked {
+    background-color: qradialgradient(cx:0.5, cy:0.5, radius:0.4,
+        fx:0.5, fy:0.5, stop:0 #4facfe, stop:1 #00f2fe);
+    image: none;
+}
+
+QGroupBox::indicator:hover {
+    border-color: #00f2fe;
+    background-color: rgba(79, 172, 254, 30);
+}
+
+/******************** 禁用状态 ********************/
+QGroupBox:disabled {
+    border: 2px solid #2a3138;
+    color: #5a626d;
+}
+
+QGroupBox:disabled::title {
+    color: #5a626d;
+}
+
+QGroupBox:disabled::indicator {
+    border-color: #5a626d;
+}
+
+QGroupBox:disabled::indicator:checked {
+    background-color: #5a626d;
 }
  
 /*===== 基础时空容器 =====*/

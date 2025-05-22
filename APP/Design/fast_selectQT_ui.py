@@ -317,7 +317,7 @@ class Ui_Dialog(object):
         self.FF_up_diff_sb.valueChanged.connect(self.FF_up_diff_hs.setValue)
         self.FF_up_diff_hs.valueChanged.connect(self.FF_up_diff_sb.setValue)
 
-        self.Fast_sel_methods_tw.setCurrentIndex(2)
+        self.Fast_sel_methods_tw.setCurrentIndex(0)
 
 
         QMetaObject.connectSlotsByName(Dialog)
