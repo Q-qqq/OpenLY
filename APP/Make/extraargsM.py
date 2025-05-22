@@ -106,7 +106,6 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
     
     
     def sliceDataset(self):    
-        yaml_save(self.slice_cfg_p, self.currentSliceArgs())
         PROJ_SETTINGS.update({"slice": self.Slice_gb.isChecked(), **self.currentSliceArgs()})
         if self.Slice_gb.isChecked():
             slice_dataset = str(Path(APP_SETTINGS["current_project"]) /"data" / "slice_data"/ "dataset.yaml")

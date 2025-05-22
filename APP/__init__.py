@@ -113,8 +113,8 @@ class ProjectSetting(Setting):
             "current_experiment": "",
             "task": "detect",
             "slice": False,
-            "slice_size": 640*640,
-            "slice_overlap": 0.25*0.25,
+            "slice_size": "640*640",
+            "slice_overlap": "0.25*0.25",
         }
         super().__init__(copy.deepcopy(self.defaults))
 

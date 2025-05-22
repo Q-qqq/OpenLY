@@ -4,13 +4,15 @@
 import math
 import warnings
 from pathlib import Path
-
+import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
 from ultralytics.utils import LOGGER, SimpleClass, TryExcept, plt_settings, yaml_save
 
+
+matplotlib.rc("font", family="SimHei")
 OKS_SIGMA = (
     np.array([0.26, 0.25, 0.25, 0.35, 0.35, 0.79, 0.79, 0.72, 0.72, 0.62, 0.62, 1.07, 1.07, 0.87, 0.87, 0.89, 0.89])
     / 10.0

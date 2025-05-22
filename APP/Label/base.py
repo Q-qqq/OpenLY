@@ -271,11 +271,12 @@ class QInstances(Instances):
                 if self.segments is not None and len(self.segments) > 0:
                     for i in range(len(good)):
                         if not good[i]:
-                            if 0 < len(self.segments[i]) < 3:
-                                continue
+                            #if 0 < len(self.segments[i]) < 3:
+                            #    continue
                             self.segments.pop(i)
                 if self.keypoints is not None:
                     self.keypoints = self.keypoints[good]
+            self.getBoundingRect()
             return good
 
     def remove_same_point_segments(self):
@@ -659,6 +660,7 @@ class QTransformerLabel(QSizeLabel):
     Create_Mask_Signal = Signal()  #创建掩膜完成信号
     Show_Status_Signal = Signal(str) #显示图像坐标信号
     Show_Classes_Signal = Signal()  #显示种类信号
+    Compute_Levels_Signal = Signal()  #计算色阶信号
     def __init__(self, parent):
         """
         Attriabute:
@@ -738,7 +740,9 @@ class QTransformerLabel(QSizeLabel):
             self.point_ind2 = -1
             self.painting = False
             self.img = cv2.imread(image)
-            self.levels_img = None
+            if self.levels_img is not None:
+                self.Compute_Levels_Signal.emit()
+
             if self.cls >= len(self.label["names"]):
                 self.cls = self.cls - 1 if len(self.label["names"]) > 0 else 0
             super().load_image(image, label)
@@ -747,7 +751,7 @@ class QTransformerLabel(QSizeLabel):
 
     def loadPredLabel(self, pred_label):
         """加载预测标签"""
-        pred_label["cls"] = [int(c) for c in pred_label["cls"]] if isinstance(pred_label["cls"], (list, tuple)) else int(pred_label["cls"])
+        pred_label["cls"] = [int(c) for c in pred_label["cls"]] if isinstance(pred_label["cls"], (list, tuple, torch.Tensor, np.ndarray)) else int(pred_label["cls"])
         self.pred_label = pred_label
 
     def getLabelSizeInstance(self, instance: Instances):

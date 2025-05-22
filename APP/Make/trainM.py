@@ -204,15 +204,11 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
                 model.load(self.cfgs_widget.args["pretrained"])   #加载预训练模型
             if self.cfgs_widget.args["resume"]:  #恢复训练时恢复切图参数
                 #继承切图数据集
-                sd = Path(APP_SETTINGS["current_project"]) /"data" / "slice_data"/ "dataset.yaml"
-                slice_args = yaml_load(sd.parent / "slice.yaml")
-                if PROJ_SETTINGS["slice_use"]:
+                if PROJ_SETTINGS["slice"]:
+                    sd = Path(APP_SETTINGS["current_project"]) /"data" / "slice_data"/ "dataset.yaml"
                     args_k.update({"dataset", str(sd)})
-                    args_k.update({"imgsz": int(slice_args["slice_size"].split("*")[0])})
-                #继承指定scale模型
-                sm = Path(getExperimentPath()) / "cfgs" / "scalemodel.yaml"
-                if sm.exists():
-                    args_k.update({"model": str(sm)})
+                    args_k.update({"imgsz": int(PROJ_SETTINGS["slice_size"].split("*")[0])})
+
                     
             for arg in ("imgsz", "batch", "epochs"):
                 if args_k.get(arg, None):

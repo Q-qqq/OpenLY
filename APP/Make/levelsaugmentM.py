@@ -65,9 +65,12 @@ class Ui_LevelsAugment(levels_augmentQT_ui.Ui_Dialog):
         self.Channels_cbb.currentTextChanged.connect(self.channelChangedSlot)
         self.Hide_augment_cb.stateChanged.connect(self.hideAugmentSlot)
         self.Init_pb.clicked.connect(self.initClicked)
+        
+        
 
     def setImgLabel(self, img_label):
         self.img_label = img_label
+        self.img_label.Compute_Levels_Signal.connect(self.levelsCompute)
 
     def show(self) -> None:
         self.setHSLevels(self.rgb_levels)
