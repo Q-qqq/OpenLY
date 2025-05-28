@@ -582,7 +582,7 @@ class SegmentTransformerLabel(QFastSelectLabel):
                     ty = event.y() - self.start.y()  # 鼠标位置移动Y距离
                     self.start = QPoint(event.x(), event.y())
                     if self.cursor().shape() != Qt.CursorShape.CrossCursor:
-                        instance = self.label["instances"][self.index]
+                        instance = copy.deepcopy(self.label["instances"])[self.index]
                         if instance.segments is not None:
                             self.getLabelSizeInstance(instance)
                             if self.cursor().shape() == Qt.CursorShape.SizeAllCursor:  # 移动选中的点
@@ -772,13 +772,16 @@ class KeypointsTransformerLabel(QTransformerLabel):
             self.index = len(self.label["instances"].keypoints) - 1
             self.setKeypoint(self.index, self.point_ind1, self.mouse_point)
             self.painting = True
+    
+    def cancelPaint(self):
+        self.painting = False
+        self.removeKeypoints(self.index)
+        self.Change_Label_Signal.emit()
+        self.update()
 
     def contextMenuEvent(self, ev: QContextMenuEvent) -> None:
         if self.painting:   #右键结束标签绘制
-            self.painting = False
-            self.removeKeypoints(self.index)
-            self.Change_Label_Signal.emit()
-            self.update()
+            self.cancelPaint()
             return
         if self.cursor().shape() == Qt.CursorShape.SizeAllCursor:
             main_menu = QMenu(self)
@@ -1026,13 +1029,16 @@ class ObbTransformerLabel(QTransformerLabel):
         self.label["instances"].segments.clear()
         self.label["cls"].clear()
 
+    def cancelPaint(self):
+        if self.point_ind1 in [0, 1]:
+            self.removeObb(self.index)
+        self.painting = False
+        self.Change_Label_Signal.emit()
+        self.update()
+
     def contextMenuEvent(self, ev: QContextMenuEvent):
         if self.painting:   #右键结束标签绘制
-            if self.point_ind1 in [0, 1]:
-                self.removeObb(self.index)
-            self.painting = False
-            self.Change_Label_Signal.emit()
-            self.update()
+            self.cancelPaint()
             return
         if self.cursor().shape() == Qt.CursorShape.SizeAllCursor or self.cursor().shape() == Qt.CursorShape.WaitCursor:
             main_menu = QMenu(self)

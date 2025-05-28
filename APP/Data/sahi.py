@@ -226,7 +226,8 @@ def slice_apply_label(instances:QInstances,
     if not isinstance(classes, torch.Tensor):
         classes = torch.tensor(classes)
     instances.denormalize(ori_w, ori_h)
-    instances.convert_bbox("xyxy")
+    if len(instances._bboxes):
+        instances.convert_bbox("xyxy")  
     bg_img_ps = []
     bg_label_ps = []
     slice_img_ps = []
@@ -244,7 +245,7 @@ def slice_apply_label(instances:QInstances,
             slice_label_path = Path(slice_labels_dir) / slice_label_path
             slice_img_path = im_name.split(".")[0] + f"_{overlap_w_r}_{overlap_h_r}_{aug_n}_{i}.{im_name.split(".")[1]}"
             slice_img_path = Path(slice_imgs_dir) / slice_img_path
-            if good:
+            if good:   #存在标注
                 #cls
                 _classes = _classes[good]
                 #label
@@ -256,8 +257,7 @@ def slice_apply_label(instances:QInstances,
                 slice_im = im[slice[1]:slice[3], slice[0]:slice[2]]
                 cv2.imwrite(str(slice_img_path), slice_im)
                 slice_img_ps.append(slice_img_path)
-            else:
-                slice_img_ps.remove(slice_img_path)
+            else:   #背景
                 bg_img_ps.append(slice_img_path)
                 bg_label_ps.append(slice_label_path)
                 bg_imgs[str(slice_img_path)] = im[slice[1]:slice[3], slice[0]:slice[2]]
@@ -285,7 +285,7 @@ def oneImageSlice(args):
     im = label["img"]
     im_h, im_w = label["ori_shape"]
     slices = get_sahi_slices(im_w, im_h, slice_w, slice_h, overlap_w_r, overlap_h_r)
-    slice_img_ps, slice_label_ps, bg_img_ps, bg_label_ps, bg_imgs = slice_apply_label(label["instances"], 
+    slice_img_ps, slice_label_ps, bg_img_ps, bg_label_ps, bg_imgs = slice_apply_label(copy.deepcopy(label["instances"]), 
                                                                                         im,
                                                                                         im_w,
                                                                                         im_h,
@@ -364,7 +364,7 @@ def saveToDataset(dataset: DetectDataset, slice_w, slice_h, overlap_w_r, overlap
         all_label_ps += slice_label_ps
         bg_num = int(bg_scale * len(slice_img_ps)) if bg_scale != -1 else len(bg_img_ps)
         for img_p in sample(bg_img_ps, bg_num if len(bg_img_ps) > bg_num else len(bg_img_ps)):
-            idx = bg_imgs.index(img_p)
+            idx = bg_img_ps.index(img_p)
             label_p = bg_label_ps[idx]
             im = bg_imgs[str(img_p)]
             cv2.imwrite(img_p, im)       #save img

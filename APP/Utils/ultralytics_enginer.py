@@ -10,7 +10,7 @@ from ultralytics.data.dataset import YOLODataset
 from ultralytics.utils.ops import xywh2xyxy
 from ultralytics.data.utils import cv2_readimg
 
-from APP import PROJ_SETTINGS, APP_SETTINGS
+from APP import EXPERIMENT_SETTINGS, PROJ_SETTINGS, APP_SETTINGS
 from APP.Label.base import QInstances
 from APP.Data.sahi import get_sahi_slices
 
@@ -41,9 +41,10 @@ class SliceResults:
     @property
     def segments(self):
         segs = copy.deepcopy(self._segments)
-        if self.slice_box is not None:
-            segs[..., 0] = segs[..., 0] + self.slice_box[0]
-            segs[..., 1] = segs[..., 1] + self.slice_box[1]
+        if self.slice_box is not None and self._segments is not None:
+            for seg in segs:
+                seg[..., 0] = seg[..., 0] + self.slice_box[0]
+                seg[..., 1] = seg[..., 1] + self.slice_box[1]
         return segs
     
     @staticmethod
@@ -62,14 +63,14 @@ class SliceResults:
             if result.cls is not None:
                 cls.append(result.cls)
         bboxes = torch.cat(bboxes, 0) if len(bboxes) > 0 else None
-        segs = torch.cat(segs, 0) if len(segs) > 0 else None
+        segs = [s for seg in segs for s in seg]  if segs else None
         conf = torch.cat(conf, 0) if len(conf) > 0 else None
         cls = torch.cat(cls, 0) if len(cls) > 0 else None
         if len(bboxes):
-            _bboxes = xywh2xyxy(bboxes) + cls * 7680
+            _bboxes = xywh2xyxy(bboxes) + cls[:,None] * 7680
             i = nms(_bboxes, conf, iou_thres)
             bboxes = bboxes[i]
-            segs = segs[i] if len(segs) else None
+            segs = [segs[ind] for ind in i] if segs else None
             conf = conf[i]
             cls = cls[i]
         return SliceResults(bboxes, segs, conf, cls)
@@ -126,7 +127,7 @@ def results2labels(results, source):
 
 def sahiPredict(model, source, slice_w, slice_h, overlap_w_r, overlap_h_r, **kwargs):
     PROGRESS_BAR.start("Inference", "Start...", [0, len(source) if isinstance(source, (list,tuple)) else 0], True)
-    labels = []
+    labels = {}
     for i,img_p in enumerate(source):
         img = cv2_readimg(img_p)
         ori_h, ori_w = img.shape[:2]
@@ -135,13 +136,13 @@ def sahiPredict(model, source, slice_w, slice_h, overlap_w_r, overlap_h_r, **kwa
         speed = 0
         for slice in slices:
             slice_img = img[slice[1]:slice[3], slice[0]:slice[2]]
-            result = model.predict(slice_img, stream=False, predictor=None, **kwargs)
+            result = model.predict(slice_img, stream=False, predictor=None, **kwargs)[0]
             boxes = result.boxes.xywh if result.boxes is not None else None
             segments = result.masks.xy if result.masks is not None else None
             conf = result.boxes.conf
             cls = result.boxes.cls
             slice_results.append(SliceResults(boxes, segments, conf, cls, slice))
-            sppend += result.speed["inference"]
+            speed += result.speed["inference"]
         results = SliceResults.concate(slice_results, kwargs["iou"])
         instance = QInstances(results.bboxes, results.segments, None, "xywh", False)
         label = {
@@ -150,7 +151,7 @@ def sahiPredict(model, source, slice_w, slice_h, overlap_w_r, overlap_h_r, **kwa
             "conf": results.conf,
             "instances": instance,
         }
-        labels.append(label)
+        labels[img_p] = label
         PROGRESS_BAR.setValue(i+1, f"{img_p}: {speed:.1f}ms")
         if PROGRESS_BAR.isStop():
             break
@@ -190,9 +191,9 @@ class Yolo(YOLO):
     def lyPredict(self, source=None, stream=True, predictor=None, **kwargs):
         try:
             PROGRESS_BAR.start("Wait inference", "Wait...", [0, 0], False)
-            if PROJ_SETTINGS["slice"]:
-                slice_w, slice_h = (int(s) for s in PROJ_SETTINGS["slice_size"].split("*"))
-                overlap_w_r, overlap_h_r = (float(s) for s in PROJ_SETTINGS["overlap"].split("*"))
+            if EXPERIMENT_SETTINGS["slice"]:
+                slice_w, slice_h = (int(s) for s in EXPERIMENT_SETTINGS["slice_size"].split("*"))
+                overlap_w_r, overlap_h_r = (float(s) for s in EXPERIMENT_SETTINGS["slice_overlap"].split("*"))
                 labels = sahiPredict(self, source, slice_w,slice_h, overlap_w_r, overlap_h_r, **kwargs)
             else:
                 results = self.predict(source, stream, predictor, **kwargs)

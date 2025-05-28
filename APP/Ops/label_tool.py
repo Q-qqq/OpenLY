@@ -55,7 +55,9 @@ class LabelOps(QObject):
         """更新Img Label绘图widget"""
         self.img_label = img_label
         self.img_label.Change_Label_Signal.connect(self.save)
+        self.img_label.Show_Pred_Signal.connect(self.painter_tool.showPredClicked)
         self.painter_tool.setInitColor()
+
 
     def updateImageSize(self, img_sz):
         """更新输入网络的图像大小"""
@@ -461,7 +463,9 @@ class PainterTool(QObject):
     def predToTrueClicked(self):
         pred = self.label_ops.img_label.pred_label
         if pred:
-            self.label_ops.img_label.label = copy.deepcopy(pred)
+            ori_shape = self.label_ops.img_label.img.shape[:2]
+            pred["ori_shape"] = ori_shape
+            self.label_ops.img_label.load_image(self.label_ops.img_label.im_file, copy.deepcopy(pred))
             self.label_ops.img_label.pred_label = None
             self.label_ops.img_label.update()
             self.label_ops.img_label.Change_Label_Signal.emit()

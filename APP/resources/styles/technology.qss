@@ -136,6 +136,7 @@ QGroupBox {
         stop:0.5 #00f3e6,
         stop:1 #8a2be2 
     );
+    
     border-radius: 6px;
     margin-top: 1.2em;
     padding: 15px 10px;
@@ -161,26 +162,17 @@ QGroupBox::title {
  
 /*===== 状态引擎 =====*/
 QGroupBox:hover {
-    border: 2px solid qlineargradient(
-        x1:0, y1:0,
-        x2:1, y2:1,
-        stop:0 #3d7afe88,
-        stop:1 #00f3e688 
-    );
     background-color: #0a0e1744;
 }
  
 /* 选中状态 */
 QGroupBox:checked {
-    border: 2px solid qlineargradient(x1:0, y1:0, x2:1, y2:0,
-        stop:0 #00f2fe, stop:1 #4facfe);
     border-radius: 6px;
     margin-top: 1.2em;
 }
 
 /* 未选中状态 */
 QGroupBox:!checked {
-    border: 2px solid #2a3138;
     border-radius: 6px;
     margin-top: 1.2em;
 }
@@ -200,29 +192,7 @@ QGroupBox::indicator:checked {
     image: none;
 }
 
-QGroupBox::indicator:hover {
-    border-color: #00f2fe;
-    background-color: rgba(79, 172, 254, 30);
-}
 
-/******************** 禁用状态 ********************/
-QGroupBox:disabled {
-    border: 2px solid #2a3138;
-    color: #5a626d;
-}
-
-QGroupBox:disabled::title {
-    color: #5a626d;
-}
-
-QGroupBox:disabled::indicator {
-    border-color: #5a626d;
-}
-
-QGroupBox:disabled::indicator:checked {
-    background-color: #5a626d;
-}
- 
 /*===== 基础时空容器 =====*/
 QWidget, QFrame {
     background: #0a0e17;                /* 暗物质基底 */
@@ -896,6 +866,16 @@ QComboBox:hover {
     );
 }
 
+QComboBox::disabled {
+    color: #5b6867;
+    border-color: qlineargradient(
+        x1:0, y1:0.5,
+        x2:1, y2:0.5,
+        stop:0 #4a5261,
+        stop:1 #524d57 
+    );
+}
+
 QComboBox QAbstractItemView {
     background: #0a0e17dd;            /* 高维膜投影 */
     border: 2px solid #3d7afe33;
@@ -932,6 +912,8 @@ QComboBox QScrollBar::handle:vertical {
     );
     min-height: 30px;
 }
+
+
 
 QListView#Classes_lv {
     background: #0a0e17dd;              /* 暗能量凝聚态（密度8.5×10⁻²⁷ kg/m³） */

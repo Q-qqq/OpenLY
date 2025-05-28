@@ -150,7 +150,7 @@ class DetectDataset(YOLODataset):
         x["hash"] = get_hash(label_files + im_files)
         x["results"] = nf, nm, ne, nc, len(im_files)
         x["msgs"] = msgs  # warnings
-        if len(im_file) != len(self.im_files):
+        if len(im_files) != len(self.im_files):
             x["version"] = DATASET_CACHE_VERSION  # add cache version
         else:
             save_dataset_cache_file(self.prefix, path, x, DATASET_CACHE_VERSION)

@@ -13,7 +13,7 @@ from ultralytics.cfg import get_cfg
 from APP.Design import extra_argsQT_ui
 from APP.Data.sahi import createSliceDataset
 from APP.Frameless import FramelessDialog
-from APP import APP_SETTINGS, PROJ_SETTINGS, EXPERIMENT_SETTINGS
+from APP import APP_SETTINGS, EXPERIMENT_SETTINGS
 from APP.Utils import getExperimentPath
 
 
@@ -71,14 +71,13 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
         scale_model = glob.glob(str(Path(getExperimentPath()) / "cfgs" / "yolo0*.yaml"))
         exist_scales = [Path(s).stem.replace("yolo0", "") for s in scale_model]
         scale = scale if scale in exist_scales else "n"
-
         self.Scales_cbb.setCurrentText(scale)
         self.Scale_gb.setEnabled(True)
     
     def setSliceUi(self):
-        self.Slice_gb.setChecked(PROJ_SETTINGS["slice"])
-        self.Slice_size_cbb.setCurrentText(PROJ_SETTINGS["slice_size"])
-        self.Overlap_cbb.setCurrentText(PROJ_SETTINGS["slice_overlap"])
+        self.Slice_gb.setChecked(EXPERIMENT_SETTINGS["slice"])
+        self.Slice_size_cbb.setCurrentText(EXPERIMENT_SETTINGS["slice_size"])
+        self.Overlap_cbb.setCurrentText(EXPERIMENT_SETTINGS["slice_overlap"])
 
 
     def eventConnect(self):
@@ -100,13 +99,13 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
     
     def currentSliceArgs(self):
         return {
+                "slice": self.Slice_gb.isChecked(),
                 "slice_size": self.Slice_size_cbb.currentText(),
                 "slice_overlap": self.Overlap_cbb.currentText(),
             }
     
     
     def sliceDataset(self):    
-        PROJ_SETTINGS.update({"slice": self.Slice_gb.isChecked(), **self.currentSliceArgs()})
         if self.Slice_gb.isChecked():
             slice_dataset = str(Path(APP_SETTINGS["current_project"]) /"data" / "slice_data"/ "dataset.yaml")
             train_dataset = copy.deepcopy(self.parent().parent().sift_dataset.train_set)
@@ -128,7 +127,8 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
                                aug_num,
                                )
             slice_size = max(slice_w, slice_h)
-            self.args_k.update({"dataset": slice_dataset, "imgsz": slice_size})
+            self.args_k.update({"data": slice_dataset, "imgsz": slice_size})
+            EXPERIMENT_SETTINGS.update(self.currentSliceArgs)
     
    
     

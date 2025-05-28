@@ -580,7 +580,6 @@
      <addaction name="Load_dataset_a"/>
      <addaction name="Load_zip_a"/>
      <addaction name="Add_no_labels_a"/>
-     <addaction name="Slice_use_a"/>
     </widget>
     <widget class="QMenu" name="menu_2">
      <property name="title">
@@ -1034,7 +1033,7 @@
                       </font>
                      </property>
                      <property name="readOnly">
-                      <bool>true</bool>
+                      <bool>false</bool>
                      </property>
                     </widget>
                    </item>
@@ -1582,17 +1581,6 @@
    </property>
    <property name="text">
     <string>technology</string>
-   </property>
-  </action>
-  <action name="Slice_use_a">
-   <property name="checkable">
-    <bool>true</bool>
-   </property>
-   <property name="text">
-    <string>切图</string>
-   </property>
-   <property name="toolTip">
-    <string>是否使用切图</string>
    </property>
   </action>
  </widget>

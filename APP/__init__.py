@@ -112,9 +112,6 @@ class ProjectSetting(Setting):
             "save_time": time.strftime('%Y-%m-%d %H:%M:%S', time.localtime()),
             "current_experiment": "",
             "task": "detect",
-            "slice": False,
-            "slice_size": "640*640",
-            "slice_overlap": "0.25*0.25",
         }
         super().__init__(copy.deepcopy(self.defaults))
 
@@ -139,6 +136,9 @@ class ExperimentSetting(Setting):
             "time": time.strftime('%Y-%m-%d %H:%M:%S', time.localtime()),
             "save_time": time.strftime('%Y-%m-%d %H:%M:%S', time.localtime()),
             "scale": "n",
+            "slice": False,
+            "slice_size": "640*640",
+            "slice_overlap": "0.25*0.25",
         }
         super().__init__(copy.deepcopy(self.defaults))
 

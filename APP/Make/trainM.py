@@ -160,11 +160,9 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         
         return model
     
-    def checkPtModel(self, model):
+    def checkPtModel(self, weight):
         """检查模型是否pt模型"""
-        try:
-            model._check_is_pytorch_model()
-        except:
+        if not Path(weight).suffix in (".pt", ".pth"):
             QMessageBox.information(self, "提示", "模型错误，请检查模型是否为pt模型")
             return False
         return True
@@ -175,48 +173,62 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
                 QMessageBox.information(self, "提示", "检测到实验位于缓存区，请将实验保存至实验区再进行训练")
                 if not self.saveAsExperiment(True, True):
                     return
+            
+            #核查恢复训练参数
+            if self.cfgs_widget.getValue("resume") and Path(self.cfgs_widget.getValue("model")).suffix not in (".pt", ".pth"):  
+                self.cfgs_widget.setValue("resume", False)
 
-            self.Progress_dw.raise_()
-            args_k = {}
+            #设置额外参数  "data", "imgsz", "epoch", "model", "batch", "epoch"
+            extra_args = {}
             if not self.cfgs_widget.args["resume"]:
-                ok, args_k = ExtraArgs(self).exec()
+                ok, extra_args = ExtraArgs(self).exec()
                 if not ok:
                     return
+            self.Progress_dw.raise_()
             LOGGER.stop = False
             self.cfgs_widget.save()
-            weight = args_k.get("model", None) or self.cfgs_widget.args["model"]
+
+            #获取模型
+            weight = extra_args.get("model", None) or self.cfgs_widget.args["model"]
             task = self.cfgs_widget.args["task"]
             model = self.getModel(weight, task)
 
+            #是否覆盖实验
             results = Path(getExperimentPath()) / "results.csv"
             if results.exists():   #覆盖实验将删除前实验结果数据
                 data = pd.read_csv(results)
                 x = data.values[:, 0]
-                if not model.ckpt or ( model.ckpt and model.ckpt["epoch"] != int(x[-1])-1):  #ckpt为空 或 不为空切epoch。。。
+                if not model.ckpt or ( model.ckpt and model.ckpt["epoch"] != int(x[-1])-1):  #ckpt为空 或 不为空且epoch与训练数据epoch不符合
                     req = QMessageBox.question(self, "训练提示", "实验已存在训练结果，是否重新进行训练")
                     if req == QMessageBox.StandardButton.Yes:
                         os.remove(results)
                     else:
                         return
             
+            #保存实验路径
             DEFAULT_CFG.save_dir = getExperimentPath()
+
+            #加载预训练模型
             if isinstance(self.cfgs_widget.args["pretrained"], str):
-                model.load(self.cfgs_widget.args["pretrained"])   #加载预训练模型
-            if self.cfgs_widget.args["resume"]:  #恢复训练时恢复切图参数
+                model.load(self.cfgs_widget.args["pretrained"])   
+
+            #恢复训练时恢复切图参数
+            if self.cfgs_widget.args["resume"]:  
                 #继承切图数据集
-                if PROJ_SETTINGS["slice"]:
+                if EXPERIMENT_SETTINGS["slice"]:
                     sd = Path(APP_SETTINGS["current_project"]) /"data" / "slice_data"/ "dataset.yaml"
-                    args_k.update({"dataset", str(sd)})
-                    args_k.update({"imgsz": int(PROJ_SETTINGS["slice_size"].split("*")[0])})
+                    extra_args.update({"data", str(sd)})
+                    extra_args.update({"imgsz": int(EXPERIMENT_SETTINGS["slice_size"].split("*")[0])})
 
-                    
+            #将部分额外参数同步至训练参数
             for arg in ("imgsz", "batch", "epochs"):
-                if args_k.get(arg, None):
-                    self.cfgs_widget.setValue(arg, args_k.pop(arg))
+                if extra_args.get(arg, None):
+                    self.cfgs_widget.setValue(arg, extra_args.pop(arg))
 
+            #训练补充参数
             kwargs = {
                 "exist_ok": True,  #覆盖实验
-                **args_k
+                **extra_args
             }
             
             model.lyTrain(cfg=self.cfg_path, **kwargs)
@@ -234,7 +246,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         weight = self.cfgs_widget.args["model"]
         task = self.cfgs_widget.args["task"]
         model = self.getModel(weight, task)
-        if not self.checkPtModel(model): return
+        if not self.checkPtModel(weight): return
         args = copy.deepcopy(self.cfgs_widget.args)
         args["save_dir"] = getExperimentPath()
         model.lyVal(**args)
@@ -248,7 +260,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         else:
             source = self.cfgs_widget.args["source"]
         model = self.getModel(weight, task)
-        if not self.checkPtModel(model): return
+        if not self.checkPtModel(weight): return
         model.overrides = {**self.cfgs_widget.args, **model.overrides}
         self.pred_labels = model.lyPredict(source=source, stream=True, save_dir=getExperimentPath(),conf=self.cfgs_widget.args["conf"], iou=self.cfgs_widget.args["iou"])
         if self.pred_labels is None:
@@ -261,7 +273,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         weight = self.cfgs_widget.args["model"]
         task = self.cfgs_widget.args["task"]
         model = self.getModel(weight, task)
-        if not self.checkPtModel(model): return
+        if not self.checkPtModel(weight): return
         model.overrides = {**self.cfgs_widget.args, **model.overrides}
         model.lyExport()
 
@@ -331,6 +343,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
             (experiment_path / "cfgs").mkdir(parents=True, exist_ok=True)
             if self.cfg_path != "": #复制前一个实验参数
                 shutil.copy(self.cfg_path, experiment_path / "cfgs")
+                shutil.copy(str(Path(self.cfg_path).parents[1] / "SETTINGS.yaml"), experiment_path)
             else:  #新建默认参数
                 cfg = copy.deepcopy(DEFAULT_CFG_DICT)
                 cfg["task"] = PROJ_SETTINGS["task"]

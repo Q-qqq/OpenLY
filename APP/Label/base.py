@@ -246,12 +246,12 @@ class QInstances(Instances):
 
     def clipMinMax(self, wmin, wmax, hmin, hmax):
         """限制数据集坐标在图像范围内"""
-        ori_format = self._bboxes.format
+        old_format = self._bboxes.format
         self.convert_bbox(format="xyxy")
         self.bboxes[:,[0,2]] = self.bboxes[:,[0,2]].clip(wmin,wmax)
         self.bboxes[:,[1,3]] = self.bboxes[:,[1,3]].clip(hmin,hmax)
-        if ori_format != "xyxy":
-            self.convert_bbox(format=ori_format)
+        if old_format != "xyxy":
+            self.convert_bbox(format=old_format)
         if self.segments is not None:
             for i in range(len(self.segments)):
                 for j in range(len(self.segments[i])):
@@ -286,18 +286,24 @@ class QInstances(Instances):
 
 
     def getBoundingRect(self):
+        old_format = self._bboxes.format if self._bboxes else "xywh"
         if self.segments is not None:
             if len(self.segments) > 0:
                 bboxes = segments2boxes(self.segments)   #numpy.array (n, 4) xywh
                 self._bboxes = QBboxes(bboxes,"xywh")
+                if old_format != "xywh":
+                    self._bboxes.convert(old_format)
             else:
-                self._bboxes = QBboxes(None, "xywh")
+                self._bboxes = QBboxes(None, old_format)
         elif self.keypoints is not None:
             if len(self.keypoints) > 0:
                 bboxes = segments2boxes(self.keypoints[..., :2])
                 self._bboxes = QBboxes(bboxes, "xywh")
+                if old_format != "xywh":
+                    self._bboxes.convert(old_format)
             else:
-                self._bboxes = QBboxes(None, "xywh")
+                self._bboxes = QBboxes(None, old_format)
+        
 
 
     def __len__(self):
@@ -391,20 +397,7 @@ class QInstances(Instances):
 
         cat_boxes = np.concatenate([ins.bboxes for ins in instances_list], axis=axis)
         if use_segment:
-            seg_len = [b.segments.shape[1] for b in instances_list]
-            if len(frozenset(seg_len)) > 1:  # resample segments if there's different length
-                max_len = max(seg_len)
-                cat_segments = np.concatenate(
-                    [
-                        resample_segments(list(b.segments), max_len)
-                        if len(b.segments)
-                        else np.zeros((0, max_len, 2), dtype=np.float32)  # re-generating empty segments
-                        for b in instances_list
-                    ],
-                    axis=axis,
-                )
-            else:
-                cat_segments = np.concatenate([b.segments for b in instances_list], axis=axis)
+            cat_segments = [seg for b in instances_list for seg in b.segments]
         else:
             cat_segments = None
         cat_keypoints = np.concatenate([b.keypoints for b in instances_list], axis=axis) if use_keypoint else None
@@ -661,6 +654,7 @@ class QTransformerLabel(QSizeLabel):
     Show_Status_Signal = Signal(str) #显示图像坐标信号
     Show_Classes_Signal = Signal()  #显示种类信号
     Compute_Levels_Signal = Signal()  #计算色阶信号
+    Show_Pred_Signal = Signal()
     def __init__(self, parent):
         """
         Attriabute:
@@ -694,7 +688,7 @@ class QTransformerLabel(QSizeLabel):
         self.cls = 0
         self.cross_cursor = True
         self.bounding_rect = False
-        self.show_cls = False
+        self.show_cls = True
         self.old_size = min(self.width(), self.height())
         self.show_pred = False
         self.show_true = True
@@ -893,7 +887,8 @@ class QTransformerLabel(QSizeLabel):
         painter.setFont(font)
         painter.drawText(point, text)
 
-
+    def cancelPaint(self):
+        pass
 
 
     def mouseMoveEvent(self, event: QMouseEvent):
@@ -951,6 +946,8 @@ class QTransformerLabel(QSizeLabel):
                 self.cls = int(ev.text())
         elif ev.key() == Qt.Key.Key_Return and self.paint and not self.painting:
             self.setCursor(Qt.CursorShape.CrossCursor)
+        elif ev.key() == Qt.Key.Key_Space:
+            self.Show_Pred_Signal.emit()
 
 
     def contextMenuEvent(self, ev: QContextMenuEvent) -> None:

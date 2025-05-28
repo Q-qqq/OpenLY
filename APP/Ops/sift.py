@@ -271,6 +271,7 @@ class SiftTool(QObject):
         self.select_dataset_cbb.installEventFilter(CbbFilter(self.parent().parent()))
         self.select_class_cbb.installEventFilter(CbbFilter(self.parent().parent()))
         self.select_ops_cbb.installEventFilter(CbbFilter(self.parent().parent()))
+        #self.image_num_le.editFinished.connect()
 
     @debounce(500)
     @threaded
@@ -307,6 +308,7 @@ class SiftTool(QObject):
 
     def selectAll(self):
         self.images_label.selectAllShow()
+
 
     def batchOps(self):
         """批量处理图像"""
