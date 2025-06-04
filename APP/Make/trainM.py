@@ -275,7 +275,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         model = self.getModel(weight, task)
         if not self.checkPtModel(weight): return
         model.overrides = {**self.cfgs_widget.args, **model.overrides}
-        model.lyExport()
+        model.lyExport(device="cpu" if self.cfgs_widget.getValue("device").lower() == "cpu" else "cuda")
 
     
 

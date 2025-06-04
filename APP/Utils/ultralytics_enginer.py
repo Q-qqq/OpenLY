@@ -206,8 +206,8 @@ class Yolo(YOLO):
 
     @threaded
     @TryExcept(msg="YOLO Export error", verbose=True)
-    def lyExport(self):
-        self.export()
+    def lyExport(self, **kwargs):
+        self.export( **kwargs)
 
 
 class Rtdetr(RTDETR):
@@ -250,5 +250,5 @@ class Rtdetr(RTDETR):
 
     @threaded
     @TryExcept(msg="RTDETR Export error", verbose=True)
-    def lyExport(self):
-        self.export()
+    def lyExport(self, **kwargs):
+        self.export( **kwargs)
