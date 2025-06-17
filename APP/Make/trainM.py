@@ -403,7 +403,8 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
                 event.accept()
             else:
                 event.ignore()
-        self.saveExperiment()
+        if getattr(self.cfgs_widget, "opt"):
+            self.saveExperiment()
         if Path(getExperimentPath()).parent.name == "expcache":
             ans = QMessageBox.information(self, "提示", "实验未保存，请问是否保存实验", QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
             if ans == QMessageBox.Yes:

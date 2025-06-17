@@ -33,6 +33,7 @@ class CfgsTreeWidget(QTreeWidget):
         self.item_color = (QColor(221, 255, 238, 255), QColor(239, 255, 247, 255))
         self.last_click_item = None
         self.last_click_color =None
+        self.opt = None
         self.last_value = ""
         self.changing = False
         self.click_widget = False
