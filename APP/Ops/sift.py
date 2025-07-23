@@ -1,17 +1,19 @@
-
+import copy
 import shutil
 import time
 from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 
-
+from collections import OrderedDict
+import hashlib
 import os
 from pathlib import Path
 import numpy as np
 from multiprocessing.pool import ThreadPool
 from itertools import repeat
 
+from APP.Label.labels import SegmentTransformerLabel
 from ultralytics.data.utils import img2label_paths,IMG_FORMATS
 from ultralytics.utils import PROGRESS_BAR, ThreadingLocked, TryExcept, threaded, yaml_load, NUM_THREADS, LOGGER
 
@@ -19,315 +21,880 @@ from ultralytics.utils import PROGRESS_BAR, ThreadingLocked, TryExcept, threaded
 
 
 from APP  import PROJ_SETTINGS,EXPERIMENT_SETTINGS
-from APP.Data.build import check_cls_dataset, check_detect_dataset
-from APP.Data import getNoLabelPath, readLabelFile, verify_image
-from APP.Utils import get_widget, debounce, getExperimentPath
+from APP.Data import format_im_files, getNoLabelPath,  verify_image
+from APP.Utils import get_widget, debounce, getExperimentPath, readLabelFile
 from APP.Utils.filters import CbbFilter
+from APP.Utils.logger import APPLogger
+from APP.Data.data_db import ImageDataDB
+from APP.Data.datasets import Dataset
+from APP.Data.utils import split_label_txt
 
 
+class ThumbnailSignals(QObject):
+    result = Signal(QPixmap)
 
-class SiftDataset(QObject):
-    """筛选数据集"""
-    def __init__(self,parent):
-        super().__init__(parent)
-        """parent:trainM"""
-        self.task = ""
-        self.args = None
-        self.data = ""
-        self.train_set = None
-        self.val_set = None
-        self.train_path = ""
-        self.val_path = None
-        self.base_items = ["总样本集","训练集", "验证集","未标注集", "结果集"]
-        self.sift_tool = SiftTool(self)
-        self.im_shapes = {}
-
-    def build(self, data, task , args):
-        if task == "classify":
-            self.data, self.train_set, self.val_set, self.train_path, self.val_path = check_cls_dataset(data, args)
-        else:
-            self.data, self.train_set, self.val_set, self.train_path, self.val_path = check_detect_dataset(data, args)
-        
-        self.task = task
-        self.args = args
-
-    def initLoadDataset(self):
-        """初始加载所有图像"""
-        im_shapes = {**self.getValue("总样本集"), **self.getValue("结果集")}
-        self.sift_tool.loadImages(im_shapes)
-        if len(self.sift_tool.images_label.im_files) >= len(im_shapes):  #完全加载
-            self.sift_tool.images_label.build = True
-        self.sift_tool.siftImageSignal()
-        self.sift_tool.image_scroll.resizeEvent(None)
+class ThumbnailLoader(QRunnable):
+    """
+    初始化SIFT类实例
     
-    @TryExcept(msg="添加图像至未标注出错")
-    def addNolabels(self, im_files):
-        """添加未标注图像"""
-        no_label_path = getNoLabelPath()
-        progress = len(im_files) > 10
-        if progress:
-            PROGRESS_BAR.start("检查文件", "Start...", [0, len(im_files)], False)
-        all_files_name = [Path(im_file).name for im_file in self.sift_tool.images_label.im_files]  #所有图像文件名
-        exist_names = []
+    参数:
+        thumbnail_path (str): 缩略图文件路径，用于加载和显示缩略图
+        
+    属性:
+        thumbnail_path (str): 存储传入的缩略图路径
+        thumbnail_error (str): 默认错误缩略图路径，当主缩略图加载失败时使用
+        signals (ThumbnailSignals): 缩略图相关信号对象，用于事件通信
+    """
+    def __init__(self, thumbnail_path):
+        super().__init__()
+        # 添加路径有效性检查
+        if not thumbnail_path or not isinstance(thumbnail_path, str):
+            self.thumbnail_path = ""
+        else:
+            self.thumbnail_path = thumbnail_path
+        self.thumbnail_error = ".\\APP\\resources\\images\\error.png"
+        self.signals = ThumbnailSignals()
+        
+    def run(self):
+        """
+        执行缩略图加载任务
+        
+        主要功能：
+        1. 从指定路径加载缩略图并转换为QPixmap格式
+        2. 通过信号发送处理结果
+        3. 处理加载失败情况，返回错误替代图片
+        
+        异常处理：
+        - 捕获所有异常并记录错误日志
+        - 发生错误时返回预设的错误图片
+        
+        注意：
+        - self.thumbnail_path 为要加载的缩略图路径
+        - self.thumbnail_error 为错误时显示的替代图片路径
+        - self.signals.result 为用于发送结果的信号
+        """
+        try:
+            # 添加路径有效性检查
+            if not self.thumbnail_path or not Path(self.thumbnail_path).exists():
+                raise FileNotFoundError(f"Invalid thumbnail path: {self.thumbnail_path}")
+                
+            # 加载并转换缩略图
+            img = QImage(self.thumbnail_path)
+            if img.isNull():
+                raise ValueError("Failed to load image")
+                
+            pixmap = QPixmap.fromImage(img)
+            if pixmap.isNull():
+                raise ValueError("Failed to convert to pixmap")
+                
+            self.signals.result.emit(pixmap)
+        except Exception as e:
+            # 处理加载失败情况
+            LOGGER.error(f"加载缩略图{self.thumbnail_path}错误：{e}")
+            try:
+                error_pix = QPixmap(self.thumbnail_error)
+                if error_pix.isNull():
+                    error_pix = QPixmap(100, 100)
+                    error_pix.fill(Qt.GlobalColor.red)
+                self.signals.result.emit(error_pix)
+            except Exception as e:
+                LOGGER.error(f"加载错误图片失败: {e}")
+
+
+class DataLoderSignal(QObject):
+    finished = Signal(int, list)
+
+class DataLoader(QRunnable):
+    def __init__(self, image_data_db: ImageDataDB, offset, limit, conditions):
+        super().__init__()
+        self.image_data_db = image_data_db
+        self.offset = offset
+        self.limit = limit
+        self.conditions = conditions
+        self.signals = DataLoderSignal()
+    
+    def run(self):
+        try:
+            data = self.image_data_db.queryImages(self.conditions, self.offset, self.limit)
+            self.signals.finished.emit(self.offset, data)
+        except Exception as e:
+            LOGGER.error(f"数据库数据加载失败：{e}")
+            self.signals.finished.emit([])
+
+class LRUCache:
+    """
+    基于OrderedDict实现的LRU缓存
+    功能说明:
+    - 使用OrderedDict实现最近最少使用(LRU)缓存机制
+    - 当缓存达到MAX_CACHE_SIZE时自动移除最久未使用的项目
+    
+    注意事项:
+    - 默认MAX_CACHE_SIZE=500防止内存过度占用
+    - 使用get方法避免键不存在时报错
+    """
+    def __init__(self, max_size=500):
+        self.cache = OrderedDict()
+        self.max_size = max_size
+
+    def get(self, key):
+        """
+        获取缓存项，如果存在则将其标记为最新使用
+        """
+        if key in self.cache:
+            self.cache.move_to_end(key)
+            return self.cache[key]
+        return None
+
+    def put(self, key, value):
+        """
+        添加缓存项，如果缓存已满则移除最旧项
+        """
+        if len(self.cache) >= self.max_size:
+            self.cache.popitem(last=False)
+        self.cache[key] = value
+
+    def clear(self):
+        """
+        清空缓存
+        """
+        self.cache.clear()
+
+class DiskCache:
+    """
+    磁盘缓存管理器
+    功能说明:
+    - 管理缩略图磁盘缓存
+    - 缓存文件存储在指定目录下，使用MD5哈希文件名
+    - 使用PNG格式保存图像
+    
+    注意事项:
+    - 确保缓存目录存在
+    - 处理文件操作异常
+    """
+    def __init__(self, cache_dir=".\\APP\\resources\\cache"):
+        self.cache_dir = Path(cache_dir)
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+
+    def get_cache_path(self, original_path):
+        """
+        获取原始路径对应的缓存文件路径
+        """
+        file_hash = hashlib.md5(original_path.encode()).hexdigest()
+        return self.cache_dir / f"{file_hash}.cache"
+
+    def get(self, original_path):
+        """
+        从磁盘缓存获取图像
+        """
+        cache_file = self.get_cache_path(original_path)
+        if cache_file.exists():
+            try:
+                pixmap = QPixmap(str(cache_file))
+                if not pixmap.isNull():
+                    return pixmap
+            except Exception as e:
+                LOGGER.warning(f"加载磁盘缓存失败: {e}")
+                cache_file.unlink()
+        return None
+
+    def put(self, original_path, pixmap):
+        """
+        保存图像到磁盘缓存
+        """
+        if pixmap.isNull():
+            return False
+        
+        cache_file = self.get_cache_path(original_path)
+        try:
+            return pixmap.save(str(cache_file), "PNG")
+        except Exception as e:
+            LOGGER.warning(f"保存磁盘缓存失败: {e}")
+            return False
+
+    def clear(self):
+        """
+        清空磁盘缓存
+        """
+        try:
+            for file in self.cache_dir.glob("*.cache"):
+                file.unlink()
+            LOGGER.info("磁盘缓存已清除")
+            return True
+        except Exception as e:
+            LOGGER.error(f"清除磁盘缓存失败: {e}")
+            return False
+
+class ImageListModel(QAbstractListModel):
+    """
+    Sift模型类的初始化函数
+    
+    Args:
+        dataset (Dataset): 数据集对象，用于提供图像数据和信号连接
+        parent (QObject, optional): 父对象，用于Qt对象树管理，默认为None
+    """
+    Update_Img_label_Signal = Signal(dict)
+    Reselect_Image_Signal = Signal()
+    Update_TotalCount_Signal = Signal(int)
+
+    def __init__(self, dataset:Dataset, parent=None):
+        super().__init__(parent)
+        # 图像相关数据容器
+        self.images = []
+        self.new_images = []
+        self.total_count = 0
+        
+        # 缩略图缓存系统，采用LRU算法维护500个路径-缩略图缓存
+        self.thumbnails_cache = LRUCache(500)
+        # 新增：记录正在加载的缩略图路径，防止重复加载和信号冲突
+        self.loading_thumbnails = set()
+        
+        # 数据加载配置
+        self.load_count = 100  # 单次加载数量
+        self.filter_conditions = ""  # 当前过滤条件
+        
+        # 数据加载状态跟踪
+        self.loaded_ranges = []  # 已加载的数据范围列表，每个元素为[start, end]
+        self.pending_requests = set()  # 正在请求的数据块集合，记录star_row
+        
+        # 模型状态标志
+        self.is_initialized = False
+        
+        # 资源配置
+        self.thumbnail_holder = QPixmap(".\\APP\\resources\\images\\holder.png")
+        self.thumbnail_error = QPixmap(".\\APP\\resources\\images\\error.png")
+        
+        #选中图像
+        self.selected_im_file = ""
+        
+        # 数据集连接
+        self.dataset = dataset
+        self.dataset.Add_Images_Signal.connect(self.add_images)
+        self.dataset.Update_Images_Signal.connect(self.update_images)  # 连接数据集更新信号
+        self.dataset.Delete_Images_Signal.connect(self.delete_images)  # 连接数据集删除信号
+        
+
+    def load_total_count(self):
+        """
+        获取数据库中图像的总数量
+        """
+        self.total_count = self.dataset.image_data_db.queryCount(self.filter_conditions)
+        self.Update_TotalCount_Signal.emit(self.total_count)
+
+    def rowCount(self, parent=QModelIndex()):
+        """返回行数（即总项目数）"""
+        return self.total_count
+    
+
+    
+    def refresh_data(self, start_column=0):
+        self.load_total_count()
+
+        self.beginResetModel()
+        self.images = []
+        self.loaded_ranges = []
+        self.pending_requests = set()
+        self.endResetModel()
+        
+        self.is_initialized = True
+
+        self.load_more_data(start_column)
+
+    
+    def data(self, index: QModelIndex | QPersistentModelIndex, role=Qt.ItemDataRole.DisplayRole):
+        """
+        获取模型索引对应的数据
+        
+        参数:
+            index: QModelIndex或QPersistentModelIndex对象，表示要获取数据的模型索引
+            role: Qt.ItemDataRole枚举值，指定要获取的数据类型(如显示文本、图标等)，默认为DisplayRole
+        
+        返回值:
+            根据不同的role返回对应的数据:
+            - DisplayRole: 显示文本
+            - DecorationRole: 图标/缩略图
+            - UserRole: 完整数据(字典形式)
+            - ToolTipRole: 工具提示文本
+            - 其他情况返回None
+        
+        处理逻辑:
+            1. 先检查索引是否有效
+            2. 如果数据未加载则返回加载状态提示
+            3. 数据已加载则根据role返回对应的数据项
+        """
+        if not index.isValid() or index.row() >= self.total_count:
+            return None
+        
+        row = index.row()
+
+        loaded = self.ensure_data_loaded(row)
+        if not loaded:
+            # 根据不同的role返回加载状态提示
+            if role == Qt.ItemDataRole.DecorationRole:
+                return self.thumbnail_holder
+            elif role == Qt.ItemDataRole.DisplayRole:
+                return "加载中..."
+            elif role == Qt.ItemDataRole.ToolTipRole:
+                return "数据正在加载中，请稍候..."
+            else:
+                return None
+        
+        if row < len(self.images):
+            item = self.images[row]
+            # 根据不同的role返回对应的数据
+            if role == Qt.ItemDataRole.DecorationRole:
+                return self.get_thumbnail(item['thumbnail_path'])
+            elif role == Qt.ItemDataRole.DisplayRole:
+                return Path(item['image_path']).name
+            elif role == Qt.ItemDataRole.UserRole:
+                # 返回完整的图像信息，包含真实标签和预测标签
+                img_info = copy.deepcopy(item)
+                true_label, pred_label = self.dataset.getLabel(img_info["image_path"],
+                                                                img_info["pred_label"], 
+                                                                img_info["width"], 
+                                                                img_info["height"],
+                                                                img_info["categories"])
+                img_info["true_label"] = true_label
+                img_info["pred_label"] = pred_label
+                self.selected_im_file = img_info["image_path"]
+                return img_info
+            elif role == Qt.ItemDataRole.ToolTipRole:
+                tooltip = f"图像: {item['image_path']}\n"+ \
+                            f"数据集：{item["train_val"]}\n" + \
+                                f"种类：{item['categories']}\n" + \
+                                    f"尺寸： {item['width']}x{item['height']}\n" + \
+                                        f"tags: {item['tags']}"
+                return tooltip
+        return None
+
+    def is_data_loaded(self, row):
+        for i, (start, end) in enumerate(self.loaded_ranges):
+            if start <= row < end:
+                return True
+        return False
+    
+    def is_data_requested(self, row):
+        block_start = (row // self.load_count) * self.load_count
+        return block_start in self.pending_requests
+
+    def ensure_data_loaded(self, row):
+        #确保指定行数据已被加载
+        if self.is_data_loaded(row):
+            return True
+
+        if self.is_data_requested(row):
+            return False
+
+        self.load_more_data(row)
+        return False
+        
+
+
+    def load_more_data(self, start_row):
+        """加载更多数据
+        
+        参数:
+            start_row (int): 起始列位置，用于计算需要加载的数据块范围
+        
+        功能:
+            1. 根据起始位置计算需要加载的数据块范围
+            2. 检查数据是否已加载或正在请求中
+            3. 处理空白区域填充
+            4. 如未加载则创建数据加载器异步加载数据
+        """
+        # 如果 start_row 超过总数据量，直接返回
+        if start_row >= self.total_count:
+            return
+        # 计算当前需要加载的数据块范围
+        block_start = (start_row // self.load_count) * self.load_count
+        block_end = min(block_start + self.load_count, self.total_count)
+
+        # 检查数据是否已加载或正在请求中，避免重复加载
+        if self.is_data_loaded(start_row) or block_start in self.pending_requests:
+            return
+        
+        if block_start > len(self.images):
+            missing_rows = block_start - len(self.images)
+            self.beginInsertRows(QModelIndex(), len(self.images), block_start - 1)
+            self.images.extend([None] * missing_rows)
+            self.endInsertRows()
+        
+
+        # 将当前请求标记为进行中
+        self.pending_requests.add(block_start)
+
+        # 创建数据加载器并异步加载数据
+        loader = DataLoader(self.dataset.image_data_db, 
+                            block_start, 
+                            block_end - block_start,
+                           self.filter_conditions)
+        loader.signals.finished.connect(self.handle_data_loaded)
+        QThreadPool.globalInstance().start(loader)
+
+    def handle_data_loaded(self, start_row, new_data):
+        """处理数据加载完成"""
+        if start_row in self.pending_requests:
+            self.pending_requests.remove(start_row)
+
+        if not new_data:
+            return
+
+        end_row = start_row + len(new_data)
+        insert_start = start_row
+        insert_end = end_row - 1
+
+        # 替换占位符数据
+        if start_row == len(self.images):
+            # 确保插入范围在有效行数范围内
+            if insert_start >= 0 and insert_end < self.rowCount():
+                self.beginInsertRows(QModelIndex(), insert_start, insert_end)
+                self.images.extend(new_data)
+                self.endInsertRows()
+                self.loaded_ranges.append((start_row, end_row))
+            else:
+                LOGGER.warning(f"无效的插入范围: {insert_start}-{insert_end}, 总行数: {self.rowCount()}")
+        elif start_row < len(self.images) and end_row > len(self.images):
+            ind = len(self.images)
+            replace_count = ind - start_row
+            # 替换现有部分
+            self.images[start_row:ind] = new_data[0:replace_count]
+            
+            # 仅当有新数据需要插入时才执行插入操作
+            remaining_data = new_data[replace_count:]
+            if remaining_data:
+                new_insert_end = ind + len(remaining_data) - 1
+                # 确保插入范围在有效行数范围内
+                if ind >= 0 and new_insert_end < self.rowCount():
+                    self.beginInsertRows(QModelIndex(), ind, new_insert_end)
+                    self.images.extend(remaining_data)
+                    self.endInsertRows()
+                    self.loaded_ranges[-1] = (start_row, end_row)
+                else:
+                    LOGGER.warning(f"无效的插入范围: {ind}-{new_insert_end}, 总行数: {self.rowCount()}")
+            
+            # 更新替换部分的数据变化
+            if replace_count > 0:
+                top_left = self.index(start_row)
+                bottom_right = self.index(start_row + replace_count - 1)
+                self.dataChanged.emit(top_left, bottom_right)
+        elif start_row < len(self.images) and end_row <= len(self.images):
+            self.images[start_row : end_row] = new_data
+            for i, (start, end) in enumerate(self.loaded_ranges):
+                if start == start_row:
+                    self.loaded_ranges[i] = (start_row, end_row)
+                    break
+                elif i < len(self.loaded_ranges)-1:
+                    if end <= start_row < self.loaded_ranges[i+1][0]:
+                        self.loaded_ranges.insert(i+1, (start_row, end_row))
+        else:
+            raise IndexError("错误的数据加载")
+  
+        # 通知视图数据更新
+        if insert_start < self.rowCount() and insert_end < self.rowCount():
+            top_left = self.index(insert_start)
+            bottom_right = self.index(insert_end)
+            self.dataChanged.emit(top_left, bottom_right)
+
+        
+
+    def get_thumbnail(self, thumbnail_path):
+        """获取缩略图（添加缓存优化，防止重复异步加载和信号冲突）"""
+        if not thumbnail_path or not isinstance(thumbnail_path, str):
+            return self.thumbnail_holder
+
+        thumbnail = self.thumbnails_cache.get(thumbnail_path)
+        if thumbnail and not thumbnail.isNull():
+            return thumbnail
+
+        try:
+            img = QImage(thumbnail_path)
+            if img.isNull():
+                raise ValueError("Failed to load image")
+                
+            pixmap = QPixmap.fromImage(img)
+            if pixmap.isNull():
+                raise ValueError("Failed to convert to pixmap")
+            
+            self.thumbnails_cache.put(thumbnail_path, pixmap)
+        except:
+            LOGGER.error(f"加载缩略图{thumbnail_path}失败")
+            return self.thumbnail_error
+            
+        return pixmap
+
+
+
+    def apply_filter(self, conditions):
+        """应用过滤条件"""
+        self.filter_conditions = conditions
+        self.refresh_data()
+
+    def add_images(self, img_infos):
+        self.refresh_data()
+        
+    def update_images(self, old_im_files, new_datas, reselect):
+        """更新图像数据"""
         new_im_files = []
-        for i, im_file in enumerate(im_files):
-            if Path(im_file).exists():
-                if Path(im_file).name not in all_files_name:
-                    shutil.copy(im_file, no_label_path)
-                    new_im_files.append(str(Path(no_label_path) / Path(im_file).name))
-                    if progress:
-                        PROGRESS_BAR.setValue(i+1, f"有效文件：{im_file}")
-                else:
-                    exist_names.append(Path(im_file).name)
-                    if progress:
-                        PROGRESS_BAR.setValue(i+1, f"无效文件：{im_file}")
-            else:
-                if progress:
-                    PROGRESS_BAR.setValue(i+1, f"错误的文件路径{im_file}")
-        if progress:
-            PROGRESS_BAR.close()
-        if new_im_files:
-            im_shapes = self.getImShapes(new_im_files)
-            self.sift_tool.loadImages(im_shapes)
-            if self.sift_tool.select_dataset_cbb.currentText() in ("总样本集", "未标注集"):
-                self.sift_tool.showImages(new_im_files+ self.sift_tool.images_label.show_files)
-        return exist_names
+        for i, item in enumerate(self.images):
+            if item is not None and item['image_path'] in old_im_files:
+                old_im_ind = old_im_files.index(item["image_path"])
+                old_im_files.pop(old_im_ind)
+                new_im_files.append(new_datas[old_im_ind]["image_path"])
+                self.images[i].update(new_datas[old_im_ind])
+                index = self.index(i)
+                self.dataChanged.emit(index, index)
+                if Path(new_im_files[-1]).name == self.parent().currentIndex().data(Qt.ItemDataRole.DisplayRole):
+                    self.Update_Img_label_Signal.emit(self.images[i])
+                if not old_im_files:
+                    break
+        if reselect:
+                self.Reselect_Image_Signal.emit()
+        
+        # 添加空列表检查避免无效操作
+        if old_im_files:
+            LOGGER.warning(f"未找到匹配的旧图像文件: {old_im_files}")
 
-    @TryExcept(msg="sift获取图像尺寸出错")
-    def getImShapes(self, im_files):
-        """获取图像对应的大小，输出字典{im_file:shape}
-        Args:
-            im_files(list):图像文件列表
-        Returns:
-            im_shapes(dict):{im_file:shape}
-        """
-        im_shapes = {}
-        no_shape_ims = []
-        for im_file in im_files:
-            if im_file in self.im_shapes.keys():
-                im_shapes.update({im_file: self.im_shapes[im_file]})
-            else:
-                no_shape_ims.append(im_file)
-        if len(no_shape_ims):
-            cls = [0 for i in no_shape_ims]
-            pr = ["" for i in no_shape_ims]
-            progress = len(no_shape_ims) > 10
-            if progress:
-                PROGRESS_BAR.start("获取图像尺寸", "Start...", [0, len(no_shape_ims)], False)
-            with ThreadPool(NUM_THREADS) as pool:
-                results = pool.imap(func=verify_image,
-                                    iterable=zip(zip(no_shape_ims, cls), pr))
-                for i, ((im_file, cls), nf, nc, msg, shape) in enumerate(results):
-                    if msg != "":
-                        LOGGER.warning(f"未标注图像{im_file}损坏：" + msg)
-                        PROGRESS_BAR.setValue(i+1, f"未标注图像{im_file}损坏：" + msg)
-                    else:
-                        shape = list(reversed(shape))
-                        self.im_shapes.update({im_file: shape})
-                        im_shapes.update({im_file: shape})
-                        if progress:
-                            PROGRESS_BAR.setValue(i+1, f"w:{shape[0]}, h:{shape[1]}")
-                            time.sleep(0.00001)
-            if progress:
-                PROGRESS_BAR.close()
-        return im_shapes
+    def delete_images(self, im_files):
+        """删除图像"""
+        for i in range(len(self.images) - 1, -1, -1):
+            item = self.images[i]
+            if item['image_path'] in im_files:
+                # 水平列表需要移除列而不是行
+                self.beginRemoveColumns(QModelIndex(), i, i)
+                del self.images[i]
+                self.endRemoveColumns()
+                self.total_count -= 1
+                im_files.remove(item['image_path'])
+                if not im_files:
+                    break
+        self.Update_TotalCount_Signal.emit(self.total_count)
+        self.Reselect_Image_Signal.emit()
 
-    def get_no_label_files(self):
-        """获取未标注的图像"""
-        no_label_path = Path(PROJ_SETTINGS["name"]) / "data" / "no_label"
-        im_files =  [str(path) for path in no_label_path.rglob("*.*") if path.suffix[1:].lower() in IMG_FORMATS]
-        return self.getImShapes(im_files)
+class ImageListDelegate(QStyledItemDelegate):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.hover_row = -1  # 悬停列（修复拼写错误）
+        self.background = QPixmap(".\\APP\\resources\\images\\background.png")
 
-    def tryGetConfusionResults(self):
-        """尝试获取混淆矩阵结果"""
-        path = Path(getExperimentPath()) / "Confusion_Matrix_Imfiles.yaml"
-        if path.exists():
-            return yaml_load(path)
-        else:
-            return {}
+    def paint(self,painter: QPainter, option, index: QModelIndex | QPersistentModelIndex):
+        """绘制列表项"""
+        # 只渲染可见项
+        if not option.rect.intersects(self.parent().viewport().rect()):
+            return
+        if not index.isValid():
+            return
+        
+        painter.save()
+        painter.drawPixmap(option.rect, self.background)
 
-    def tryGetResults(self):
-        """尝试获取验证结果图像"""
-        results_path = Path(getExperimentPath())
-        im_files = [str(path) for path in results_path.rglob("*.*") if path.suffix[1:].lower() in IMG_FORMATS]
-        return self.getImShapes(im_files)
+        if option.state & QStyle.StateFlag.State_Selected:
+            painter.fillRect(option.rect, QColor(26, 72, 95, 180)) #选中状态
+        elif option.state & QStyle.StateFlag.State_MouseOver:
+            painter.fillRect(option.rect, QColor(70, 130, 180, 100))  #悬停状态
+            self.hover_row = index.row()  # 使用正确的属性名
+           
 
-    def getNames(self):
-        """获取种类
-        return(dict): {num:class}"""
-        if self.train_set is not None:
-            if self.task == "classify":
-                names = self.train_set.names
-            else:
-                names = self.train_set.data["names"]
-        else:
-            names = {}
-        return names
+        
+        
+        
+        pixmap = index.data(Qt.ItemDataRole.DecorationRole)
+        if pixmap:
+            h = pixmap.height()
+            w = pixmap.width()
+            show_h = option.rect.height() - 25
+            show_w = option.rect.width() - 10
+            s = min(show_h / h, show_w / w)
+            w = int(w*s)
+            h = int(h*s)
+            img_rect = QRect(
+                option.rect.x() + 5 + (show_w - w) // 2,
+                option.rect.y() + 5 + (show_h - h) // 2,
+                w,
+                h
+            )
+            painter.drawPixmap(img_rect, pixmap)
 
-    def getItems(self):
-        """
-        获取数据集名称
-        return(list):['总样本集','训练集','验证集', '未标注集','结果集',...]
-        """
-        confusions = self.tryGetConfusionResults()
-        confu_items = list(confusions.keys())
-        return self.base_items+ confu_items
+            #绘制文件名
+            font = painter.font()
+            font.setPointSize(10)
+            painter.setFont(font)
+            text = index.data(Qt.ItemDataRole.DisplayRole)
+            text_rect = QRect(
+                option.rect.x(),
+                option.rect.y() + option.rect.height() - 20,
+                option.rect.width(),
+                20
+            )
+            painter.fillRect(text_rect, QColor(26, 72, 95, 150))
+            painter.setPen(QColor(0, 255, 157))
+            painter.drawText(text_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter, text)
+        
+        painter.restore()
+    
+    def sizeHint(self, option, index):
+        return QSize(190, 205)  # 返回缩略图大小
 
-    def getValue(self, item):
-        """获取数据集名称对应的图像文件集"""
-        confusions = self.tryGetConfusionResults()
-        if item == "总样本集":
-            im_shapes = {**self.train_set.getImShapes(), **self.val_set.getImShapes(), **self.get_no_label_files()}
-        elif item == "训练集":
-            im_shapes = self.train_set.getImShapes()
-        elif item == "验证集":
-            im_shapes = self.val_set.getImShapes()
-        elif item == "未标注集":
-            im_shapes =  self.get_no_label_files()
-        elif item == "结果集":
-            im_shapes = self.tryGetResults()
-        elif item in confusions.keys():
-            im_files = confusions[item]
-            im_files = [im_file for im_file in im_files if Path(im_file).exists()]
-            im_shapes = self.getImShapes(im_files)
-        else:
-            im_shapes = {}
-        return im_shapes
 
-    def searchAll(self,im_shapes, cls_name, name):
-        """同时搜索种类和文件名称"""
-        class_files = self.filterClass(im_shapes, cls_name)
-        im_shapes = self.filterName(class_files, name)
-        return im_shapes
-
-    def filterClass(self,im_shapes, cls_name):
-        """筛选当前数据集种类,
-        Args:'all':所有种类, ‘ok’：已标注但没有标签的OK样本"""
-        if not len(im_shapes):
-            return {}
-        if Path(list(im_shapes.keys())[0]).parent.name == EXPERIMENT_SETTINGS["name"]:
-            return im_shapes
-        if cls_name == "all":
-            return im_shapes
-        im_ss = {}
-        if self.task == "classify":
-            for file, shape in im_shapes.items():
-                if Path(file).parent.name == cls_name:
-                    im_ss.update({file: shape})
-        else:
-            names = list(self.train_set.data["names"].values())
-            if cls_name not in names+["ok"]:
-                return im_shapes
-            label_files = img2label_paths(list(im_shapes.keys()))
-            for label_file,(im_file, shape) in zip(label_files,im_shapes.items()):
-                if Path(im_file).parent.name in ("no_label", EXPERIMENT_SETTINGS["name"]):
-                    continue
-                lb = readLabelFile(label_file)
-                if len(lb):
-                    for line in lb:
-                        if line[0] == names.index(cls_name):
-                            im_ss.update({im_file: shape})
-                            break
-                else:
-                    if cls_name == "ok":
-                        im_ss.update({im_file: shape})
-        return im_ss
-
-    def filterName(self,im_shapes, file_name):
-        """筛选文件名称中包含file_name的文件"""
-        if file_name == "":
-            return im_shapes
-        im_ss = {}
-        for im_file, shape in im_shapes.items():
-            if  file_name in Path(im_file).name.split(".")[0]:
-                im_ss.update({im_file: shape})
-        return im_ss
-
+    
 
 class SiftTool(QObject):
-    def __init__(self,parent):
-        """parent: SiftDataset"""
+    update_class_cbb_signal = Signal(list)
+    update_confusion_cbb_signal = Signal(list)
+    update_ops_cbb_signal = Signal(list)
+    update_image_signal = Signal(dict)  # 更新图像列表
+    Update_TotaalCount_Signal = Signal(int) #总图像数
+    set_train_val_signal = Signal(str)
+    def __init__(self,
+                 parent, 
+                 status_bar: QStatusBar,
+                 select_date_cbb: QComboBox, 
+                 select_dataset_cbb: QComboBox,
+                 select_class_cbb: QComboBox,
+                 select_confusion_cbb: QComboBox,
+                 select_search_le: QLineEdit,
+                 select_ops_cbb: QComboBox,
+                 select_batch_ops_pb: QPushButton,
+                 select_all_cb: QCheckBox,
+                 sift_images_lv: QListView,
+                 dataset: Dataset
+                 ):
+        """parent: TrainM"""
         super().__init__(parent)
-        parent = self.parent().parent()   #trainM
-        self.image_scroll = parent.image_scroll
-        self.images_label = parent.images_label
-        self.image_num_le = parent.Image_num_le
-        self.image_total_l = parent.Image_total_l
-        self.select_dataset_cbb = parent.Select_dataset_cbb
-        self.select_class_cbb = parent.Select_class_cbb
-        self.select_search_le = parent.Select_search_le
-        self.select_ops_cbb = parent.Select_ops_cbb
-        self.select_all_pb = parent.Select_all_pb
-        self.select_batch_ops_pb = parent.Select_batch_ops_pb
-        self.sift_image_dw = parent.Sift_image_dw  #dockWidget
+        self.status_bar = status_bar
+        self.select_date_cbb = select_date_cbb
+        self.select_dataset_cbb = select_dataset_cbb
+        self.select_class_cbb = select_class_cbb
+        self.select_confusion_cbb = select_confusion_cbb
+        self.select_search_le = select_search_le
+        self.select_ops_cbb = select_ops_cbb
+        self.select_batch_ops_pb = select_batch_ops_pb
+        self.select_all_cb = select_all_cb
+        self.sift_images_lv = sift_images_lv
+        self.dataset = dataset
+        self.lv_model = ImageListModel(self.dataset, self.sift_images_lv)
+        self.lv_delegate = ImageListDelegate(self.sift_images_lv)
+        self.set_ui()
         self.eventConnect()
 
+    def set_ui(self):
+        self.sift_images_lv.setViewMode(QListView.ViewMode.IconMode)
+        self.sift_images_lv.setFlow(QListView.Flow.LeftToRight)
+        self.sift_images_lv.setWrapping(False)
+        self.sift_images_lv.setResizeMode(QListView.ResizeMode.Adjust)
+        #self.sift_images_lv.setGridSize(QSize(200, 200))
+        self.sift_images_lv.setSpacing(10)
+        self.sift_images_lv.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+        self.sift_images_lv.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.sift_images_lv.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.sift_images_lv.setModel(self.lv_model)
+        self.sift_images_lv.setItemDelegate(self.lv_delegate)
+        self.sift_images_lv.horizontalScrollBar().valueChanged.connect(self.checkScroll)
+        self.sift_images_lv.customContextMenuRequested.connect(self.show_context_menu)
+        # 添加上下文菜单策略设置
+        self.sift_images_lv.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+    
+
     def eventConnect(self):
-        self.select_dataset_cbb.currentTextChanged.connect(self.siftImageSignal)
-        self.select_class_cbb.currentTextChanged.connect(self.siftImageSignal)
-        self.select_search_le.textChanged.connect(self.siftImageSignal)
+        self.select_dataset_cbb.currentTextChanged.connect(self.siftImageSlot)
+        self.select_class_cbb.currentTextChanged.connect(self.siftImageSlot)
+        self.select_search_le.textChanged.connect(self.siftImageSlot)
+        self.select_date_cbb.currentTextChanged.connect(self.siftImageSlot)
+        self.select_confusion_cbb.currentTextChanged.connect(self.siftImageSlot)
+
         self.select_batch_ops_pb.clicked.connect(self.batchOps)
-        self.select_all_pb.clicked.connect(self.selectAll)
-        self.select_dataset_cbb.installEventFilter(CbbFilter(self.parent().parent()))
-        self.select_class_cbb.installEventFilter(CbbFilter(self.parent().parent()))
-        self.select_ops_cbb.installEventFilter(CbbFilter(self.parent().parent()))
-        #self.image_num_le.editFinished.connect()
+
+       
+
+    def init_project(self):
+
+        self.dataset.init_project(PROJ_SETTINGS["name"], PROJ_SETTINGS["task"], str(PROJ_SETTINGS.dataset))
+        self.lv_model.refresh_data()
+        a = {}
+        names = list(self.dataset.data["names"].values())
+        class_items = ["all"] + names + ["ok"]
+        self.update_class_cbb_signal.emit(class_items)
+
+        confusion_items = ["all"]
+        for pred_cls in names + ["ok"]:
+            for true_cls in names +["ok"]:
+                confusion_items.append(f"P:{pred_cls}-T:{true_cls}")
+        self.update_confusion_cbb_signal.emit(confusion_items)
 
     @debounce(500)
     @threaded
-    def siftImageSignal(self, change_text=""):
+    def siftImageSlot(self, change_text=""):
         """筛选图像"""
         if self.select_class_cbb.currentText() == "":
             return
-        items = self.parent().getItems()
-        if change_text in items:
+
+        if change_text in ["总样本集", "训练集", "验证集", "未标注集"]:
             self.updateOps()
-        sift_dataset = self.parent()
-        item_text = self.select_dataset_cbb.currentText()
-        im_shapes = sift_dataset.getValue(item_text)
-        self.images_label.dataset = item_text
-        if not self.images_label.build:
-            self.loadImages(im_shapes)
-        im_shapes = sift_dataset.searchAll(im_shapes, self.select_class_cbb.currentText(), self.select_search_le.text())
-        self.showImages(list(im_shapes.keys()))
-        self.image_scroll.resizeEvent(None)
+        
+        date_condition = self.get_date_condition()
+        dataset_condition = self.get_dataset_condition()
+        class_condition = self.get_class_condition()
+        confusion_condition = self.get_confusion_condition()
+        search_condition = self.get_search_condition()
 
-    def loadImages(self, im_shapes):
-        """加载图像"""
-        self.images_label.loadImages(im_shapes)
-        self.sift_image_dw.show()
-        self.sift_image_dw.raise_()
+        conditions = [date_condition, dataset_condition, class_condition, confusion_condition, search_condition]
+        condition = "WHERE "
+        for cond in conditions:
+            if cond is None:
+                return
+            elif cond == "":
+                continue
+            else:
+                condition += cond + " AND "
+        self.lv_model.apply_filter(condition.strip(" AND ").rstrip("WHERE "))
+        a = "a"
+        a.rstrip()
 
-    def showImages(self, im_files):
-        self.images_label.showImages(im_files)
-        self.image_num_le.setText(str(1))
-        self.image_total_l.setText(str(self.images_label.getShowLen()))
-        self.sift_image_dw.show()
-        self.sift_image_dw.raise_()
-        self.image_scroll.resizeEvent(None)
-
-    def selectAll(self):
-        self.images_label.selectAllShow()
-
-
+    def updateImgInfoSlot(self, index1: QModelIndex, index2: QModelIndex, roles: list):
+        """更新图像列表"""
+        for c in range(index1.column(), index2.column() + 1):
+            index = self.lv_model.index(0, c)
+            if not index.isValid():
+                continue
+            if c == self.sift_images_lv.currentIndex().column():
+                img_info = index.data(Qt.ItemDataRole.UserRole)
+                if img_info:
+                    self.update_image_signal.emit(img_info)
+    
     def batchOps(self):
-        """批量处理图像"""
-        im_files = self.images_label.getSelectedImgs()
-        item = self.select_ops_cbb.currentText()
-        if item == "删除":
-            self.images_label.deleteImages(im_files)
-        elif item == "转验证集":
-            if self.select_dataset_cbb.currentText() == "训练集":
-                self.images_label.train2Val(im_files)
-            else:
-                self.images_label.nolabel2Val(im_files)
-        elif item == "转训练集":
-            if self.select_dataset_cbb.currentText() == "验证集":
-                self.images_label.val2Train(im_files)
-            else:
-                self.images_label.nolabel2Train(im_files)
-        elif item == "转未标注集":
-            self.images_label.toNolabel(im_files)
+        ops = self.select_ops_cbb.currentText()
+        indexs = self.sift_images_lv.selectedIndexes()
+        if self.select_all_cb.isChecked():
+            im_files = self.dataset.image_data_db.queryImages(self.lv_model.filter_conditions, 0, self.lv_model.columnCount())
+        else:
+            im_files = [index.data(Qt.ItemDataRole.DisplayRole) for index in indexs]
+        
+        cls = ""
+        if self.dataset.use_classify and ops in ("训练集", "验证集"):
+            cls, ok = QInputDialog.getItem(self.parent(), 
+            "选择类别", 
+            "请选择要转入的类别：", 
+            list(self.dataset.data["names"].values()), 
+            self.select_class_cbb.currentIndex() + 1)
+            if not ok:
+                return
+       
+        if ops == "删除":
+            self.dataset.deleteData(im_files)
+        elif ops == "转训练集":
+            self.dataset.changeData(im_files, "train", cls)
+        elif ops == "转验证集":
+            self.dataset.changeData(im_files, "val", cls)
+        elif ops == "转未标注集":
+            self.dataset.changeData(im_files, "no_label")
+    
+    def scroll_to_image(self, row, position=QListView.ScrollHint.PositionAtCenter):
+        if row <= len(self.lv_model.images):
+            self.scroll_to_row(row, position)
+        else:
+            self.scroll_to_unload_image(row, position)
+    def scroll_to_row(self, row, position):
+        index = self.lv_model.index(row)
+        self.sift_images_lv.scrollTo(index, position)
+
+        self.sift_images_lv.selectionModel().select(
+            index, 
+            QItemSelectionModel.SelectionFlag.ClearAndSelect
+        )
+
+    def scroll_to_unload_image(self, row, position):
+        self.lv_model.ensure_data_loaded(row)
+        self.show_loading_message(f"正在加载图像...")
+
+        self.target_row = row
+        self.target_position = position
+
+        self.scroll_timer = QTimer(self)
+        self.scroll_timer.timeout.connect(self.check_scroll_target)
+        self.scroll_timer.start(100)
+        
+    def check_scroll_target(self):
+        if not hasattr(self, "target_row"):
+            self.scroll_timer.stop()
+            return
+        
+        if self.lv_model.is_data_loaded(self.target_row):
+            self.scroll_to_row(self.target_row, self.target_position)
+            self.hide_loading_message()
+
+            self.scroll_timer.stop()
+            del self.target_row
+            del self.target_position
+
+    def show_loading_message(self, message):
+        """显示加载提示"""
+        if not hasattr(self, 'loading_label'):
+            # 创建加载提示标签
+            self.loading_label = QLabel(message, self)
+            self.loading_label.setAlignment(Qt.AlignCenter)
+            self.loading_label.setStyleSheet("""
+                background-color: #4CAF50;
+                color: white;
+                padding: 10px;
+                border-radius: 5px;
+                font-weight: bold;
+            """)
+            
+            # 添加到状态栏或中央布局
+            if hasattr(self, 'status_bar'):
+                self.status_bar.addWidget(self.loading_label)
+        else:
+            self.loading_label.setText(message)
+            self.loading_label.show()
+    
+    def hide_loading_message(self):
+        """隐藏加载提示"""
+        if hasattr(self, 'loading_label'):
+            self.loading_label.hide()
+
+
+    def checkScroll(self):
+        if not self.lv_model.is_initialized:
+            return
+        a = QListView()
+        a.horizontalScrollBar
+        scrollbar = self.sift_images_lv.horizontalScrollBar()
+        max_value = scrollbar.maximum()
+        current_value = scrollbar.value()
+
+        #计算可见区域
+        viewport_width = self.sift_images_lv.viewport().width()
+        content_width = max_value + viewport_width
+
+        #计算当前滚动位置占内容高度的百分比
+        scroll_position = current_value / max_value if max_value > 0 else 0
+
+        viewport = self.sift_images_lv.viewport()
+        #当滚动到80%时加载更多
+        if scroll_position > 0.8 and self.lv_model.total_count >len(self.lv_model.images):
+            #获取当前可见最后一项
+            top_right = viewport.rect().topRight()
+            last_index = self.sift_images_lv.indexAt(top_right)
+
+            if last_index.isValid():
+                next_start = last_index.row() + 1
+                self.lv_model.load_more_data(next_start)
+        
+        visible_rect = viewport.rect()
+        
+        # 获取可见区域的第一个和最后一个项
+        top_left = visible_rect.topLeft()
+        top_left_index = self.sift_images_lv.indexAt(top_left)
+        bottom_right = visible_rect.bottomRight()
+        bottom_right_index = self.sift_images_lv.indexAt(bottom_right)
+        
+        if top_left_index.isValid() and bottom_right_index.isValid():
+            start_row = top_left_index.row()
+            end_row = bottom_right_index.row()
+            
+            # 确保可见区域的数据已加载
+            for row in range(start_row, end_row + 1):
+                if row < self.lv_model.rowCount():
+                    self.lv_model.ensure_data_loaded(row)
+
 
     def updateOps(self):
         """更新操作"""
@@ -340,44 +907,166 @@ class SiftTool(QObject):
             items = ["删除", "转验证集", "转训练集"]
         else:
             items = []
-        self.select_ops_cbb.clear()
-        self.select_ops_cbb.addItems(items)
+        self.update_ops_cbb_signal.emit(items)
+
+
+
+    #@TryExcept(msg="添加图像至未标注出错")
+    def addNolabels(self, im_files):
+        """添加未标注图像"""
+        PROGRESS_BAR.start("检查文件", "Start...", [0, 0], False)
+        
+        exist_files = []
+        error_files = []
+        new_im_files = []
+        for i, im_file in enumerate(im_files):
+            if Path(im_file).exists():
+                filename = Path(im_file).name
+                img_infos = self.dataset.image_data_db.queryImages(f"WHERE filename='{filename}'")
+                if len(img_infos) == 0:
+                    new_im_files.append(im_file)
+                else:
+                    exist_files.append(im_file)
+            else:
+                error_files.append(im_file)
+        log = APPLogger("add_data.log")
+        if exist_files:
+            log.log_error("数据集内已存在样本：\n" + "\n".join(exist_files))
+        if error_files:
+            log.log_error("路径不存在样本：\n" + "\n".join(error_files))
+        button = QMessageBox.information(self.parent(), 
+                                "新增数据集", 
+                                f"可添加文件数量：{len(new_im_files)}\n" + \
+                                f"识别到同名文件数量：{len(exist_files)}\n" * (len(exist_files) != 0) + \
+                                f"识别到不存在的文件数量：{len(error_files)}\n" * (len(error_files) != 0) + \
+                                f"是否确认添加？" * (len(new_im_files) != 0),
+                                QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No)
+        if button == QMessageBox.StandardButton.No or not new_im_files:
+            PROGRESS_BAR.close()
+            return
+        
+        
+        PROGRESS_BAR.start("添加数据集", "Start...", [0,0], False)
+        self.dataset.Progress_Signal.connect(PROGRESS_BAR.setValue)
+        self.dataset.addData(new_im_files)
+        self.dataset.Progress_Signal.disconnect(PROGRESS_BAR.setValue)
+        PROGRESS_BAR.close()
+    def show_context_menu(self, pos):
+        index = self.sift_images_lv.indexAt(pos)
+        self.parent().selectImageSlot()
+        if not index.isValid():
+            return
+            
+        img_info = index.data(Qt.ItemDataRole.UserRole)
+        if not img_info:
+            return
+        cls = ""
+        if self.dataset.use_classify:
+            cls = img_info["true_label"]["cls"]
+        main_menu = QMenu(self.parent())
+        main_menu.setObjectName("right_menu")
+        
+        # 创建菜单项
+        delete_a = QAction(text="删除", parent=main_menu)
+        to_val_a = QAction(text="转验证集", parent=main_menu)
+        to_train_a = QAction(text="转训练集", parent=main_menu)
+        to_noLabel_a = QAction(text="转未标注", parent=main_menu)
+
+        # 连接信号
+        delete_a.triggered.connect(lambda: self.dataset.deleteData([img_info["image_path"]]))
+        to_val_a.triggered.connect(lambda: self.dataset.changeData([img_info["image_path"]], "val", cls))
+        to_train_a.triggered.connect(lambda: self.dataset.changeData([img_info["image_path"]], "train", cls))
+        to_noLabel_a.triggered.connect(lambda: self.dataset.changeData([img_info["image_path"]], "no_label", cls))
+
+        # 添加菜单项
+        main_menu.addAction(delete_a)
+        if img_info["train_val"] == "train":
+            main_menu.addActions([to_val_a, to_noLabel_a])
+        elif img_info["train_val"] == "val":
+            main_menu.addActions([to_train_a, to_noLabel_a])
+        elif img_info["train_val"] == "no_label" and not self.dataset.use_classify:
+            main_menu.addActions([to_train_a, to_val_a])
+            
+        # 显示菜单（移除冗余的req判断代码）
+        main_menu.exec_(self.sift_images_lv.mapToGlobal(pos))
     
-    def updateDataset(self):
-        """更新数据集"""
-        dataset_items = self.parent().getItems()
-        items = [self.select_dataset_cbb.itemText(i) for i in range(self.select_dataset_cbb.count())]
-        for item in dataset_items:
-            if item not in items:
-                self.select_dataset_cbb.addItem(item)
-        for item in items:
-            if item not in dataset_items:
-                self.select_dataset_cbb.removeItem(items.index(item))
+    # region get conditions
+    def get_date_condition(self):
+        date = self.select_date_cbb.currentText()
+        if not date:  # 添加空值检查
+            return ""
+            
+        # 使用datetime(added_date, 'unixepoch')转换Unix时间戳为日期格式
+        if date == "所有日期":
+            return ""
+        elif date == "今日":
+            return "date(datetime(added_date, 'unixepoch')) = date('now')"
+        elif date == "本周":
+            return "strftime('%Y-%W', datetime(added_date, 'unixepoch')) = strftime('%Y-%W', 'now')"
+        elif date == "本月":
+            return "strftime('%Y-%m', datetime(added_date, 'unixepoch')) = strftime('%Y-%m', 'now')"
+        elif date == "今年":
+            return "strftime('%Y', datetime(added_date, 'unixepoch')) = strftime('%Y', 'now')"
+        else: #指定日期
+            try:
+                # 添加日期有效性检查
+                if not date.strip():
+                    return ""
+                    
+                # 修正：使用转换后的日期进行比较
+                return f"date(datetime(added_date, 'unixepoch')) = date('{date}')"
+            except Exception:
+                LOGGER.warning(f"日期格式错误：{date}")
+                return ""
 
-    def updateClass(self):
-        """更新种类"""
-        names = self.parent().getNames()
-        class_items = ["all"] + list(names.values()) + ["ok"]
-        items = [self.select_class_cbb.itemText(i) for i in range(self.select_class_cbb.count())]
-        for item in class_items:
-            if item not in items:
-                self.select_class_cbb.addItem(item)
-        for item in items:
-            if item not in class_items:
-                self.select_class_cbb.removeItem(items.index(item))
+    def get_dataset_condition(self):
+        """获取数据集条件"""
+        dataset = self.select_dataset_cbb.currentText()
+        if dataset == "总样本集":
+            return ""
+        elif dataset == "训练集":
+            return "train_val='train'"
+        elif dataset == "验证集":
+            return "train_val='val'"
+        elif dataset == "未标注集":
+            return "train_val='no_label'"
+        else:
+            return None
 
-    def initSifter(self):
-        """初始化筛选器"""
-        #dataset
-        self.updateDataset()
+    def get_class_condition(self):
+        cls = self.select_class_cbb.currentText().strip()
+        if cls == "all":
+            return ""
+        elif cls == "ok":
+            return "categories='' AND train_val!='no_label'"
+        elif cls == "":
+            return None
+        else:
+            #处理多类别
+            if "," in cls:
+                cls = cls.split(",")
+                conditions = [f"categories LIKE '%{c},%'" for c in cls]
+                return " OR ".join(conditions)
+            else:
+                #单个类别
+                return f"categories LIKE '%{cls},%'"
 
-        #class
-        self.updateClass()
+    def get_confusion_condition(self):
+        confusion = self.select_confusion_cbb.currentText()
+        if confusion == "all":
+            return ""
+        elif confusion == "":
+            return ""
+        else:
+            return f"confusion_matrix LIKE '%{confusion},%'"
+    
+    def get_search_condition(self):
+        search = self.select_search_le.text().strip()
+        if not search:
+            return ""
+        return f"filename Like '%{search}%' OR tags LIKE '%{search}%'"
 
-        #ops 
-        self.updateOps()
+    #endregion
 
-        #search
-        self.select_search_le.setText("")
 
 

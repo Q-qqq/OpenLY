@@ -115,7 +115,7 @@ QLabel[objectName^="Plain_"]  {
 }
  
 QLabel:disabled {                       /* 熵寂灭态 */
-    color: #3d7afe55;
+    color: hsla(221, 99%, 62%, 0.333);
     /*shadow: none;*/
 }
  
@@ -244,8 +244,8 @@ QFrame[state="critical"] {             /* 临界态容器 */
 
  
 QTabBar::tab:hover {
-    background-color: #1a485f;
-    border-color: #00ff9d;
+    background-color: rgb(26, 72, 95);
+    border-color: rgb(0, 255, 157);
 }
 
 /* 按钮特效 */

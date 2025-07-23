@@ -33,10 +33,13 @@ from APP.Ops.cfgs import CfgsTreeWidget
 from APP.Ops.classes_show import ClassesView
 from APP.Utils.scroll import ImageScroll
 from APP.Utils.plotting import PgPlotLossWidget
-from APP.Ops import SiftDataset, LabelOps, MenuTool, RunMes
+from APP.Ops import MenuTool, RunMes
 from APP.Utils.ultralytics_enginer import Yolo, Rtdetr
-from APP.Utils import guess_pt_task, guess_yaml_task, guess_dataset_task, getExperimentPath, getOpenFileName, get_models
-
+from APP.Utils import checkProject, guess_pt_task, guess_yaml_task, guess_dataset_task, getExperimentPath, getOpenFileName, get_models
+from APP.Ops.sift import SiftTool
+from ultralytics.utils.files import increment_path
+from APP.Data.datasets import Dataset
+from APP.Ops.label_tool import PainterTool
 
 
 class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
@@ -48,16 +51,26 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         self.resize(avail_size.width()*0.7, avail_size.height()*0.8)
         self.setStatusBar(QStatusBar())
         self.app = app
-
         self.cfg_path = ""
         self.pred_labels = {}
         self.img_label = None
-        self.image_scroll=None
-        self.label_ops = LabelOps(self)
+        self.dataset = Dataset()
+        self.painter_tool = PainterTool(self)
+        self.sift_tool = SiftTool(self,
+                                  self.statusbar,
+                                  self.Select_date_cbb,
+                                  self.Select_dataset_cbb,
+                                  self.Select_class_cbb,
+                                  self.Select_confusion_cbb,
+                                  self.Select_search_le,
+                                  self.Select_ops_cbb,
+                                  self.Select_batch_ops_pb,
+                                  self.Select_all_cb,
+                                  self.Sift_images_lv,
+                                  self.dataset)
         self.classes_view = ClassesView(self.Classes_lv)
         self.setUI()
         self.setPlot()
-        self.sift_dataset = SiftDataset(self)
         self.eventConnect()
         self.start_w.show()
 
@@ -68,10 +81,10 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         self.menu_tool = MenuTool(self)
         self.start_w = Start(self)
         self.run = RunMes(self)
-        self.Select_image_spliter.setStretchFactor(0,1)
-        self.Select_image_spliter.setStretchFactor(1,0)
+        self.Select_image_spliter.setSizes([self.width() * 0.72, self.width() * 0.28])
         self.tabifyDockWidget(self.Progress_dw, self.Sift_image_dw)
         self.Progress_dw.raise_()
+        
 
 
     def setCfgsTree(self):
@@ -83,16 +96,6 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         self.cfgs_gl.addWidget(self.cfgs_widget, 0, 0, 1, 1)
 
     def setLabel(self):
-        self.images_label = ShowLabel(self, self.label_ops)
-        self.images_label.setObjectName(u"images_label")
-
-        self.image_select_gl = QGridLayout(self.Image_select_f)
-        self.image_select_gl.setObjectName(u"image_select_gl")
-        self.image_select_gl.setContentsMargins(0,0,0,0)
-        self.image_scroll = ImageScroll(self.Image_select_f, self.images_label)
-        self.image_scroll.setObjectName(u"image_scroll")
-        self.image_select_gl.addWidget(self.image_scroll, 0, 0, 1, 1)
-
         self.show_img_gl = QGridLayout(self.Source_show_f)
         self.show_img_gl.setObjectName(u"show_img_gl")
         self.show_img_gl.setContentsMargins(2,2,2,2)
@@ -123,12 +126,6 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         self.show_img_gl.addWidget(self.img_label, 0, 0, 1, 1)
         self.show_img_gl.setContentsMargins(0,0,0,0)
         self.classes_view.setImgLabel(self.img_label)
-
-        if self.label_ops:
-            self.label_ops.updateImgLabel(self.img_label)
-        if self.image_scroll:
-            self.img_label.Next_Image_Signal.connect(self.image_scroll.nextImage)
-            self.img_label.Last_Image_Signal.connect(self.image_scroll.lastImage)
             
 
     def setPlot(self):
@@ -140,18 +137,58 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
 
 
     def eventConnect(self):
-        self.start_w.ui.Start_Signal.connect(self.openExperiment)
+        """优化信号连接，集中管理"""
+        # 启动信号
+        self.start_w.ui.Start_Signal.connect(self.openProject)
+        
+        # 配置变化信号
         self.cfgs_widget.Task_Change_Signal.connect(self.changeTaskSlot)
+        
+        # 工具栏动作
         self.Train_a.triggered.connect(self.startTrain)
         self.Val_a.triggered.connect(self.startVal)
         self.Predict_a.triggered.connect(self.startPredict)
         self.Export_a.triggered.connect(self.startExport)
+        
+        # 混淆矩阵信号
         self.confusion_norm_label.Select_signal.connect(self.ConfusionImagesSlot)
         self.confusion_denorm_label.Select_signal.connect(self.ConfusionImagesSlot)
 
-        self.images_label.Click_Signal.connect(self.selectImageSlot)
+        
+        # 筛选工具信号
+        self.connect_sift_tool_signals()
+        
+    def connect_sift_tool_signals(self):
+        """集中管理筛选工具信号连接"""
+        self.sift_tool.update_class_cbb_signal.connect(self.updateClassCbbSlot)
+        self.sift_tool.update_confusion_cbb_signal.connect(self.updateConfusionCbbSlot)
+        self.sift_tool.update_ops_cbb_signal.connect(self.updateOpsCbbSlot)
 
+        self.sift_tool.lv_model.Update_Img_label_Signal.connect(self.updateImageInfoSlot)
+        self.sift_tool.lv_model.Reselect_Image_Signal.connect(self.selectImageSlot)
+        self.sift_tool.lv_model.Update_TotalCount_Signal.connect(self.updateTotalCountSlot)
+        #self.Sift_images_lv.clicked.connect(self.selectImageSlot)
+        self.Sift_images_lv.selectionModel().selectionChanged.connect(self.selectImageSlot)
 
+        self.Image_num_cbb.lineEdit().returnPressed.connect(self.updateImageNumSlot)
+        self.Image_num_cbb.currentIndexChanged.connect(self.updateImageNumSlot)
+
+        self.Image_num_cbb.installEventFilter(self)
+        self.Select_class_cbb.installEventFilter(self)
+        self.Select_confusion_cbb.installEventFilter(self)
+        self.Select_dataset_cbb.installEventFilter(self)
+        self.Select_date_cbb.installEventFilter(self)
+        self.Select_ops_cbb.installEventFilter(self)
+
+        
+    def eventFilter(self, obj, event):
+        sift_cbb = [self.Image_num_cbb, self.Select_class_cbb, self.Select_confusion_cbb, self.Select_dataset_cbb, self.Select_date_cbb, self.Select_ops_cbb]
+        if obj in sift_cbb and event.type() == QEvent.Type.Wheel:
+            return True
+        return super().eventFilter(obj, event)
+        
+
+    #region 训练
     def getModel(self, weight, task):
         if task == "rt-detr":
             model = Rtdetr(weight)
@@ -277,7 +314,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         model.overrides = {**self.cfgs_widget.args, **model.overrides}
         model.lyExport(device="cpu" if self.cfgs_widget.getValue("device").lower() == "cpu" else "cuda")
 
-    
+    #endregion
 
     #SLOT 外部槽
     def changeTaskSlot(self, task):
@@ -295,7 +332,8 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
             transformerLabel = QTransformerLabel
         self.show_img_gl.removeWidget(self.img_label)
         self.setImgLabel(transformerLabel)
-        self.label_ops.updateTask(task)
+        self.painter_tool.updateImgLabel(self.img_label)
+
 
 
     def ConfusionImagesSlot(self, key):
@@ -304,34 +342,37 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         self.Select_class_cbb.setCurrentText("all")
         self.Select_search_le.setText("")
 
-    def selectImageSlot(self, label):
-        """选中图像槽"""
-        im_file = label["im_file"]
-        self.img_label.load_image(im_file, label)
-        if im_file in self.pred_labels.keys():
-            self.img_label.loadPredLabel(self.pred_labels[im_file])
-        else:
-            self.img_label.pred_label = None
-        self.Image_num_le.setText(str(self.images_label.show_files.index(im_file) + 1))
-        self.label_ops.painter_tool.setTrainVal()
-        if isinstance(self.img_label, SegmentTransformerLabel):
-            self.label_ops.painter_tool.pencil_set.ui.setMaxSize()
+    
 
     def showStatusMessage(self, str):
         self.statusBar().showMessage(str)
 
+    def openProject(self, project):
+        project = str(Path(project))
+        APP_SETTINGS.updateProject(project)
+        PROJ_SETTINGS.load(project)
+        experiment = PROJ_SETTINGS["current_experiment"]   #实验名称
+        exp_cache_p = f"{project}\\experiments\\expcache"
+        experiments = [Path(f).name for f in glob.glob(f"{project}\\experiments\\**", recursive=False)]
+        if "expcache" in experiments:
+            experiments.remove("expcache")
+        cache_experiments= ["expcache\\" + Path(f).name for f in glob.glob(f"{project}\\experiments\\expcache\\**")]
+        if experiment not in experiments and experiment not in cache_experiments:  # current实验不存在， 新建默认实验
+            if not experiments:  #不存在已保存实验
+                experiment_path = increment_path(f"{exp_cache_p}\\untitled", mkdir=True)
+                experiment = "expcache\\" +  Path(experiment_path).name
+                EXPERIMENT_SETTINGS.load(experiment)
+            else:  #存在其他实验
+                experiment = experiments[0]
+        
+        no_label_path = Path(project) / "data" / "no_label"
+        if not no_label_path.exists():
+            no_label_path.mkdir(parents=True, exist_ok=True)
+        
+        self.sift_tool.init_project()
+        self.openExperiment(experiment)
+        self.start_w.close()
 
-    def buildDataset(self, data):
-        self.sift_dataset.build(data, self.cfgs_widget.args["task"], self.cfgs_widget.args)
-        self.cfgs_widget.setValue("data", self.sift_dataset.data)
-        self.cfgs_widget.save()
-        self.label_ops.updateDataset(self.sift_dataset.train_set,
-                                        self.sift_dataset.val_set,
-                                        self.sift_dataset.train_path,
-                                        self.sift_dataset.val_path)
-        self.sift_dataset.initLoadDataset()
-        self.sift_dataset.sift_tool.initSifter()  #初始化筛选器
-        self.image_scroll.horBarValueChangedSlot()
 
     def openExperiment(self, experiment):
         experiment_path = Path(getExperimentPath(experiment))
@@ -361,12 +402,65 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         self.cfgs_widget.updateTrees(self.cfg_path)
         self.changeTaskSlot(self.cfgs_widget.args["task"])
         self.setWindowTitle(str(experiment_path))
-        self.buildDataset(self.cfgs_widget.args["data"])
         self.run.updateConfusion()
         self.run.updateLoss()
 
+    def updateClassCbbSlot(self, classes):
+        self.Select_class_cbb.clear()
+        self.Select_class_cbb.addItems(classes)
+    
+    def updateConfusionCbbSlot(self, confusions):
+        self.Select_confusion_cbb.clear()
+        self.Select_confusion_cbb.addItems(confusions)
+    
+    def updateOpsCbbSlot(self, ops):
+        self.Select_ops_cbb.clear()
+        self.Select_ops_cbb.addItems(ops)
+
+    
+    def updateImageInfoSlot(self, img_info):
+        self.img_label.update_img_info(img_info)
+        self.painter_tool.setTrainVal(img_info["train_val"])
+
+    def selectImageSlot(self):
+        index = self.Sift_images_lv.currentIndex()
+        if not index.isValid():
+            if self.Sift_images_lv.model().rowCount() == 0:
+                return
+            index = self.Sift_images_lv.model().index(0,0)
+            self.Sift_images_lv.scrollTo(index)
+            self.Sift_images_lv.setCurrentIndex(index)
+        if not index.isValid():
+            return
+
+        img_info  = index.data(Qt.ItemDataRole.UserRole)
+        if not img_info:
+            return
+        self.img_label.load_image(img_info["image_path"], img_info)
+        self.Image_num_cbb.setCurrentText(str(index.row() + 1))
+        self.painter_tool.setTrainVal(img_info["train_val"])
+        if isinstance(self.img_label, SegmentTransformerLabel):
+            self.label_ops.painter_tool.pencil_set.ui.setMaxSize()
+    
+    def updateImageNumSlot(self):
+        try:
+            ind = int(self.Image_num_cbb.currentText())
+            if ind > int(self.Image_total_l.text()):
+                return
+            self.Sift_images_lv.scrollTo(self.Sift_images_lv.model().index(ind, 0), QListView.ScrollHint.PositionAtCenter)
+            if str(ind) not in [self.Image_num_cbb.itemText(i) for i in range(self.Image_num_cbb.count())]:
+                self.Image_num_cbb.addItem(str(ind))
+        except:
+            pass
+        
+        
+    
+    def updateTotalCountSlot(self, total_count):
+        self.Image_total_l.setText(str(total_count))
+
     def keyPressEvent(self, event):
         self.img_label.keyPressEvent(event)
+        
     
     def saveExperiment(self):
         self.cfgs_widget.save()

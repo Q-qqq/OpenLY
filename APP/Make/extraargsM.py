@@ -108,23 +108,17 @@ class Ui_ExtraArgs(QObject, extra_argsQT_ui.Ui_Dialog):
     def sliceDataset(self):    
         if self.Slice_gb.isChecked():
             slice_dataset = str(Path(APP_SETTINGS["current_project"]) /"data" / "slice_data"/ "dataset.yaml")
-            train_dataset = copy.deepcopy(self.parent().parent().sift_dataset.train_set)
-            val_dataset = copy.deepcopy(self.parent().parent().sift_dataset.val_set)
             slice_w, slice_h = [int(s) for s in self.Slice_size_cbb.currentText().split("*")]
             overlap_w_r, overlap_h_r = [float(s) for s in self.Overlap_cbb.currentText().split("*")]
             bg_scale = float(self.Slice_bg_scale_cbb.currentText())
-            hyp = get_cfg(self.parent().parent().cfg_path)
-            aug_num = int(self.Augment_num_cbb.currentText())
-            createSliceDataset(train_dataset,
-                               val_dataset,
+
+            createSliceDataset(self.parent().parent().sift_tool.dataset,
                                slice_w,
                                slice_h,
                                overlap_w_r,
                                overlap_h_r,
                                Path(slice_dataset).parent,
                                bg_scale,
-                               hyp,
-                               aug_num,
                                )
             slice_size = max(slice_w, slice_h)
             self.args_k.update({"data": slice_dataset, "imgsz": slice_size})

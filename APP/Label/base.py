@@ -476,7 +476,7 @@ class QSizeLabel(QLabel):
             self.start = QPoint(0, 0)  # 鼠标单击位置
             self.update()
 
-    def load_image(self, image: Union[str, Path], label=None):
+    def load_image(self, image: Union[str, Path], img_info=None):
         self.im_file = str(Path(image))
         self.pix = QPixmap(self.im_file)
         self.pix_scale_x = self.pix.width() / (self.pix.width() + self.height())  # 宽度缩放比例
@@ -698,6 +698,7 @@ class QTransformerLabel(QSizeLabel):
         self.img = None
         self.levels_img = None
         self.colors = []
+        self.img_info = None
 
 
 
@@ -710,17 +711,21 @@ class QTransformerLabel(QSizeLabel):
         self.pix = None
         self.paint = False
         self.painting = False
+        self.img_info = None
         self.update()
 
     def generateColors(self):
         """生成颜色"""
-        self.colors = generate_distinct_colors(len(self.label["names"])+1)[1:]
+        self.colors = generate_distinct_colors(len(self.label["names"]))
 
 
-    def load_image(self, image: Union[str, Path], label=None):
+    def load_image(self, image: Union[str, Path], img_info=None):
         """加载图像"""
         if Path(image).exists() and Path(image).suffix[1:].lower() in IMG_FORMATS:
-            self.label = label
+            self.img_info = img_info
+            self.label = img_info.pop("true_label")
+            self.pred_label = img_info.pop("pred_label")
+
             if self.label and self.label.get("instances") and self.label["instances"].keypoints:
                 n, nkpt, ndim = self.label["instances"].keypoints.shape
                 self.label["nkpt"] = nkpt
@@ -728,6 +733,8 @@ class QTransformerLabel(QSizeLabel):
             if self.task != "classify":
                 self.label["instances"].denormalize(self.label["ori_shape"][1], self.label["ori_shape"][0])
             self.label["cls"] = [int(c) for c in self.label["cls"]] if isinstance(self.label["cls"], (list, tuple)) else int(self.label["cls"])
+            if self.pred_label:
+                self.pred_label["cls"] = [int(c) for c in self.pred_label["cls"]] if isinstance(self.pred_label["cls"], (list, tuple, torch.Tensor, np.ndarray)) else int(self.pred_label["cls"])
             self.generateColors()
             self.index = -1
             self.point_ind1 = -1
@@ -739,14 +746,23 @@ class QTransformerLabel(QSizeLabel):
 
             if self.cls >= len(self.label["names"]):
                 self.cls = self.cls - 1 if len(self.label["names"]) > 0 else 0
-            super().load_image(image, label)
+            super().load_image(image, img_info)
         else:
             self.init()
+    
+    def update_img_info(self, img_info):
+        img_info.pop("ture_label", None)
+        pred_label = img_info.pop("pred_label")
+        self.img_info.update(img_info)
+        self.im_file = self.img_info.get("image_path")
+        self.update_pred_label(pred_label)
 
-    def loadPredLabel(self, pred_label):
+
+    def update_pred_label(self, pred_label):
         """加载预测标签"""
-        pred_label["cls"] = [int(c) for c in pred_label["cls"]] if isinstance(pred_label["cls"], (list, tuple, torch.Tensor, np.ndarray)) else int(pred_label["cls"])
-        self.pred_label = pred_label
+        if pred_label:
+            pred_label["cls"] = [int(c) for c in pred_label["cls"]] if isinstance(pred_label["cls"], (list, tuple, torch.Tensor, np.ndarray)) else int(pred_label["cls"])
+            self.pred_label = pred_label
 
     def getLabelSizeInstance(self, instance: Instances):
         if len(instance):

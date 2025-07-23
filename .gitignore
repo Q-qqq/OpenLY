@@ -4,4 +4,4 @@ __pycache__/
 dist/
 build/
 SETTINGS.yaml
-.vent/
+.venv/

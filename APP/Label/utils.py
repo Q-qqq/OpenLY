@@ -224,33 +224,38 @@ def cvImg2Qpix(img):
 import colorsys
 
 
-def generate_distinct_colors(n, saturation=0.9, value=0.9):
+def generate_distinct_colors(n, min_saturation=0.7, max_saturation=0.9, min_value=0.7, max_value=0.9):
     """
-    生成n个视觉可区分的颜色（HEX格式）
-
+    生成n个视觉可区分的颜色（RGB格式），动态调整饱和度和明度
+    
     Args：
-    n : int - 需要生成的颜色数量
-    saturation : float (0-1) - 饱和度，默认90%
-    value : float (0-1) - 明度，默认90%
-
+        n : int - 需要生成的颜色数量
+        min_saturation : float (0-1) - 最小饱和度
+        max_saturation : float (0-1) - 最大饱和度  
+        min_value : float (0-1) - 最小明度
+        max_value : float (0-1) - 最大明度
+        
     Returns：
-    list - 包含n个HEX颜色代码的列表
+        list - 包含n个RGB颜色代码的列表（格式如 [R, G, B]）
     """
+    if n <= 0:
+        return []
+
+    golden_ratio_conjugate = 0.618033988749895
     colors = []
-    hue_step = 360 / n  # 色相间隔
+    
+    for i in range(n + 1):
+        # 使用黄金比例分割色相环
+        hue = (i * golden_ratio_conjugate) % 1.0
+        
+        # 动态调整饱和度和明度，增加变化维度
+        saturation = min_saturation + (max_saturation - min_saturation) * (i % 2)
+        value = min_value + (max_value - min_value) * ((i + 1) % 2)
+        
+        r, g, b = colorsys.hsv_to_rgb(hue, saturation, value)
+        colors.append([int(r * 255), int(g * 255), int(b * 255)])
 
-    for i in range(n):
-        # 计算HSV值（色相转换为角度制）
-        hue = i * hue_step
-        r, g, b = colorsys.hsv_to_rgb(hue / 360, saturation, value)
-
-        # 转换为HEX格式
-        hex_code = [int(r * 255),
-            int(g * 255),
-            int(b * 255)]
-        colors.append(hex_code)
-
-    return colors
+    return colors[1:] #排除红色
 
 def segmentArea(segment):
     "计算分割多边形面积"

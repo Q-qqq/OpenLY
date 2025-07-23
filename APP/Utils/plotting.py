@@ -27,7 +27,6 @@ class QFigure(FigureCanvas):
 
 
 class LossFigure(QFigure):
-
     @threaded
     @plt_settings( backend="QtAgg")
     def plot(self, metrics_csv=f"results.csv"):

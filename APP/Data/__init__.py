@@ -8,18 +8,24 @@ from ultralytics.data.utils import IMG_FORMATS, check_det_dataset, exif_size
 from ultralytics.data.utils import img2label_paths
 from APP  import PROJ_SETTINGS
 
-
-def getDefaultDataset():
+def getDefaultDataset(root, task):
     """获取默认数据集"""
-    project_p = PROJ_SETTINGS["name"]
-    with open(Path(project_p) / "data" / "train.txt", "w") as f:
-        pass  #创建空白训练集txt文件
-    with open(Path(project_p) / "data" / "val.txt", "w") as f:
-        pass #创建空白验证集txt文件
-    return {"names": [],
+    if task != "classify":
+        with open(Path(root) / "train.txt", "w") as f:
+            pass  #创建空白训练集txt文件
+        with open(Path(root) / "val.txt", "w") as f:
+            pass #创建空白验证集txt文件
+        return {"names": [],
+                "path": "./",
+                "train": "train.txt",
+                "val": "val.txt"}
+    else:
+        (Path(root) / "train").mkdir(parents=True, exist_ok=True)  # 创建训练集目录
+        (Path(root) / "val").mkdir(parents=True, exist_ok=True)
+        return {
+            "names": [],
             "path": "./",
-            "train": "train.txt",
-            "val": "val.txt"}
+        }
 
 
 def getNoLabelPath():
@@ -34,24 +40,7 @@ def format_im_files(im_files):
 
 
 
-def readLabelFile(label_file):
-    """读取标签文件为list(nd.array(1,m)) 格式"""
-    with open(label_file) as f:
-        lb = [x.split() for x in f.read().strip().splitlines() if len(x)]
-        lb = [np.array(b, dtype=np.float32) for b in lb]
-    return lb
 
-def writeLabelFile(label_file, lb):
-    """将list(np.array(1,m))或shape（n,k,m,）格式的数据保存为标签文件txt"""
-    texts = []
-    for line in lb:
-        line = (line.view(-1) if isinstance(line, torch.Tensor) else line.reshape(-1)).tolist()
-        line[0] = int(line[0])
-        texts.append(("%g " * len(line)).rstrip() % tuple(line))
-    if not Path(label_file).parent.exists():
-        Path(label_file).parent.mkdir(parents=True, exist_ok=True)
-    with open(label_file, "w") as f:
-        f.writelines(text + "\n" for text in texts)
 
 
 def check_cls_train_dataset(data):

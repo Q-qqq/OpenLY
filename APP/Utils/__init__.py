@@ -11,11 +11,13 @@ import torch
 from pathlib import Path
 
 from APP import APP_ROOT, APP_SETTINGS, EXPERIMENT_SETTINGS, PROJ_SETTINGS, __version__
-from APP.Data import readLabelFile
+from APP.Data.utils import readLabelFile
 from ultralytics.data.utils import check_det_dataset, img2label_paths
 from ultralytics.utils import ROOT, yaml_load
 from ultralytics.utils.checks import check_version, check_file
 from ultralytics.nn.tasks import guess_model_task, yaml_model_load, parse_model,attempt_load_one_weight
+
+
 
 def get_widget(parent:QFrame, name):
     """获取父控件中指定objectname的子控件"""
@@ -62,7 +64,7 @@ def guess_dataset_task(dataset):
     Returns:
         (list): ["classify","detect", "v5detect", "segment", "v5segment", "obb", "pose"]
     """
-    if dataset == "" or not Path(dataset).exists():
+    if not dataset or not Path(dataset).exists():
         return ["classify","detect", "v5detect", "segment", "v5segment", "obb", "pose", "rt-detr"]
     dataset = Path(dataset)
     if dataset.is_dir():
@@ -96,7 +98,7 @@ def guess_dataset_task(dataset):
                     continue
                 else:
                     label_len += [len(l) for l in label]
-        label
+                    
         if len(label_len) == 0:
             return [ "detect", "v5detect", "segment", "v5segment", "obb", "pose", "rt-detr"]
         elif label_len == [5]*len(label_len):
@@ -281,3 +283,4 @@ def debounce(delay_ms: int):
         timer.timeout.connect(lambda: func(*wrapper._args, **wrapper._kwargs))
         return wrapper
     return decorator
+

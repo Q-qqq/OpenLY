@@ -138,16 +138,11 @@ class MenuTool(QObject):
         """添加图像数据到未标注"""
         files,_ = getOpenFileNames(self.parent(), "选择需要添加的文件", filter=f"Image files (*.{' *.'.join(IMG_FORMATS)})")
         if files:
-            exist_names = self.parent().sift_dataset.addNolabels(files)
-            _names = '\n'.join(exist_names)
-            QMessageBox.information(self.parent(), "提示",
-                                     f"添加成功，添加数量：{len(files) - len(exist_names)}\n" + 
-                                     f"识别到同名文件数量{len(exist_names)}，如下，已剔除\n{_names}" * (exist_names != []))
+            self.parent().sift_tool.addNolabels(files)
+            
 
     def edit_showClasses(self):
-        if not self.parent().sift_dataset:
-            return
-        names = self.parent().sift_dataset.getNames()
+        names = self.parent().dataset.data["names"]
         self.parent().Classes_menu.clear()
         for num,cls in names.items():
             cm = self.edit_createAction(self.parent().menubar, cls)

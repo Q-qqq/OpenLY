@@ -125,6 +125,10 @@ class ProjectSetting(Setting):
         """加载新的项目或者切换项目"""
         super().load(Path(project_path) / "SETTINGS.yaml")
         self["name"] = str(Path(project_path))
+    @property
+    def dataset(self):
+        root = Path(self["name"]) / "data" / "dataset"
+        return root / "dataset.yaml" if self["task"] != "classify" else root
 
 
 
