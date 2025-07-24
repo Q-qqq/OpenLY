@@ -307,7 +307,7 @@ class Dataset(QObject):
             assert true_label["ori_shape"][0] == height and true_label["ori_shape"][1] == width, f"图像{im_file}的尺寸与数据库存储尺寸不符"
             true_label["instances"] = self.create_instances(true_label)
         
-        true_label["cls"] = true_label["cls"].tolist() if not self.use_classify else list(self.data["names"].values()).index(category)
+        true_label["cls"] = true_label["cls"].reshape(-1).tolist() if not self.use_classify else list(self.data["names"].values()).index(category)
         true_label["names"] = self.data["names"]
         true_label["ori_shape"] = (height, width)
         
@@ -326,13 +326,13 @@ class Dataset(QObject):
 
     
     def addData(self, im_files, train_val="no_label", cls=""):
+        """添加数据"""
         im_files = format_im_files(im_files)
         img_infos = []
         data_path = (self.train_path if train_val == "train" else self.val_path) / cls
         data_path = data_path if train_val != "no_label" else self.no_label_path
         if not Path(data_path).exists():
             Path(data_path).mkdir(parents=True, exist_ok=True)
-        PROGRESS_BAR.start("添加数据集", "Start...", [0, len(im_files)], False)
         for i, im_file in enumerate(im_files):
             #image
             new_im_file = str(Path(data_path) / Path(im_file).name)
@@ -360,13 +360,14 @@ class Dataset(QObject):
         return new_im_file
 
     def changeData(self, im_files, train_val, cls=""):
+        """修改数据，比如将训练集数据转移到验证集、未标注集等"""
         im_files = format_im_files(im_files)
         img_infos = []
         data_path = (self.train_path if train_val == "train" else self.val_path) / cls
         data_path = data_path if train_val != "no_label" else self.no_label_path
         if not Path(data_path).exists():
             Path(data_path).mkdir(parents=True, exist_ok=True)
-        for im_file in im_files:
+        for i, im_file in enumerate(im_files):
             #image
             new_im_file = str(Path(data_path) / Path(im_file).name)
             shutil.move(im_file, data_path)
@@ -388,12 +389,13 @@ class Dataset(QObject):
                 else:
                     if Path(label_file).exists():
                         os.remove(label_file)
+            self.Progress_Signal.emit(i+1, f"{im_file} -> {new_im_file}")
             img_info = self.get_img_info(new_im_file)
             img_info["train_val"] = train_val
             img_info.pop("id")
             img_infos.append(img_info)
             self.image_data_db.changeImage(det_image_path=im_file, **img_info)
-        self.Update_Images_Signal.emit(im_files, img_infos, False)
+        self.Update_Images_Signal.emit(im_files, img_infos, True)
         return new_im_file
     def deleteData(self,im_files):
         """删除指定图像文件的数据集信息
@@ -401,7 +403,7 @@ class Dataset(QObject):
             im_files(str| list)： 图像文件路径
             no_label_path(str|Path): 未标注图像的存储路径.如果为空，将彻底删除数据集"""
         im_files = format_im_files(im_files)
-        for im_file in im_files:
+        for i, im_file in enumerate(im_files):
             #image
             if Path(im_file).exists():
                 os.remove(im_file)  # 彻底删除
@@ -419,6 +421,7 @@ class Dataset(QObject):
             thumbail_path = self.get_thumbnail_path(im_file)
             if thumbail_path.exists():
                 os.remove(thumbail_path)
+            self.Progress_Signal.emit(i+1, f"删除：{im_file}")
         self.Delete_Images_Signal.emit(im_files)  #发出删除信号
 
 
@@ -437,15 +440,15 @@ class Dataset(QObject):
         data = self.data
         
         if not self.use_classify:                 #修改真实标签
-            self.get_im_files()
-            label_infos = self.image_data_db.queryImages("WHERE train_val='train' OR train_val='val'")
-            label_files = [label_info["image_path"] for label_info in label_infos]
+            img_infos = self.image_data_db.queryImages("WHERE train_val='train' OR train_val='val'")
+            im_files = [img_info["image_path"] for img_info in img_infos]
+            label_files = img2label_paths(im_files)
             with ThreadPool(NUM_THREADS) as pool:
                 results = pool.imap(
                     func=readLabelFile,
                     iterable=label_files
                 )
-                for label_file, lb in zip(label_files, results):
+                for im_file, label_file, lb in zip(im_files, label_files, results):
                     new_lb = []
                     for b in lb:
                         if b[0] != cls:
@@ -464,11 +467,11 @@ class Dataset(QObject):
         old_im_files = [str(Path(img_info["image_path"])) for img_info in img_infos]
         for img_info in img_infos:
             img_info["categories"] = img_info["categories"].replace(cls_name+",", "")
-            img_info["confusion_matrix"] = img_info["confusion_matrix"].replace(cls_name+",", "")
-            img_info["train_val"] = "no_label" if c == cls and self.use_classify else img_info["train_val"]
             self.image_data_db.changeImage(det_image_path=img_info["image_path"], **img_info)
             if self.use_classify:   #分类
                 shutil.move(img_info["image_path"], self.no_label_path)  #将图像移动到未标注路径
+                img_info["train_val"] = "no_label"
+        
         if self.use_classify:
             os.rmdir(Path(self.train_path) / cls_name)
             os.rmdir(Path(self.val_path) / cls_name)
@@ -508,6 +511,7 @@ class Dataset(QObject):
         self.save_data(data)
         if self.use_classify:
             (self.train_path / cls_name).mkdir(parents=True, exist_ok=True)
+        self.Update_Images_Signal.emit([], [], True)
 
     def renameClass(self, cls, cls_name):
         """重命名种类名称，将重命名数据集对应种类文件夹名称
@@ -523,7 +527,7 @@ class Dataset(QObject):
             os.rename(self.train_path / old_name, self.train_path / cls_name)
             os.rename(self.val_path / old_name, self.val_path / cls_name)
 
-        img_infos = self.image_data_db.queryImages(f"WHERE categories LIKE '%{old_name}%'")
+        img_infos = self.image_data_db.queryImages(f"WHERE categories LIKE '%{old_name},%'")
         old_im_files = []
         for img_info in img_infos:
             old_im_files.append(img_info["image_path"])
@@ -532,7 +536,81 @@ class Dataset(QObject):
             self.image_data_db.changeImage(det_image_path=img_info["image_path"], **img_info)
         self.Update_Images_Signal.emit(old_im_files, img_infos, True)
 
-    
+    def changeClass(self, cls, clsed):
+        """修改图像的类别索引
+        Args:
+            cls(int): 原始类别索引
+            clsed(int): 目标类别索引
+        """
+        if not self.use_classify:
+            data = self.data
+            new_names = {}
+            for key, value in data["names"]:
+                if key == cls:
+                    new_names[key] = data["names"][clsed]
+                elif cls < clsed and key >= cls and key <= clsed:
+                    new_names[key] = data["names"][key-1]
+                elif cls > clsed and b[0] >= clsed and b[0] <= cls:
+                    new_names[key] = data["names"][key+1]
+                else:
+                    new_names[key] = value
+            data["names"] = new_names
+            self.save_data(data)
+
+            img_infos = self.image_data_db.queryImages("WHERE train_val='train' OR train_val='val'")
+            im_files = [str(Path(img_info["image_path"])) for img_info in img_infos]
+            label_files = img2label_paths(im_files)
+            change_im_files = []
+            with ThreadPool(NUM_THREADS) as pool:
+                results = pool.imap(
+                    func=readLabelFile,
+                    iterable=label_files
+                )
+                for im_file, label_file, lb in zip(im_files, label_files, results):
+                    new_lb = []
+                    change = False
+                    for b in lb:
+                        if b[0] == cls:
+                            b[0] = clsed
+                            change = True
+                        elif cls < clsed and b[0] >= cls and b[0] <= clsed:
+                            b[0] -= 1
+                            change = True
+                        elif cls > clsed and b[0] >= clsed and b[0] <= cls:
+                            b[0] += 1
+                            change = True
+                        new_lb.append(b)
+                    if change:
+                        writeLabelFile(label_file, new_lb)
+                        change_im_files.append(im_file)
+                
+                    
+
+            
+            # 更新预测标签
+            for c in range(min(cls, clsed), max(cls, clsed)+1):
+                img_infos = self.image_data_db.queryImages(f"WHERE pred_label LIKE '%{c},%'")
+                im_files = [img_info["image_path"] for img_info in img_infos]
+                for img_info in img_infos:
+                    lb = split_label_txt(img_info["pred_label"])
+                    new_lb = []
+                    for l in lb:
+                        classes = l[0].astype(np.int32)
+                        if classes == cls:
+                            classes = clsed
+                        elif cls < clsed and classes >= cls and classes <= clsed:
+                            classes -= 1
+                        elif cls > clsed and classes >= clsed and classes <= cls:
+                            classes += 1
+                        l[0] = classes
+                        new_lb.append(l)
+                    img_info["pred_label"] = get_label_txt(new_lb)
+                    img_info.pop("id")
+                    self.image_data_db.changeImage(det_image_path=img_info["image_path"], **img_info)
+            # 发出更新信号
+            self.Update_Images_Signal.emit(im_files, img_infos, True)
+        
+
     def insertClass(self, index, cls_name):
         if not self.use_classify:
             PROGRESS_BAR.start("插入种类", "开始", [0, 2], False)
@@ -552,18 +630,25 @@ class Dataset(QObject):
                     func=readLabelFile,
                     iterable=label_files
                 )
-                for label_file, lb in zip(label_files, results):
+                for im_file, label_file, lb in zip(im_files, label_files, results):
                     new_lb = []
+                    change = False
                     for b in lb:
                         if b[0] >= index:
                             b[0] += 1
+                            change = True
                         new_lb.append(b)
-                    writeLabelFile(label_file, new_lb)
-
+                    if change:
+                        writeLabelFile(label_file, new_lb)
             PROGRESS_BAR.setValue(1, f"正在修改数据库种类...")
+
+            img_infos = []
+            im_files = []
             for c in range(index, data["nc"]-1):
-                img_infos = self.image_data_db.queryImages(f"WHERE pred_label LIKE '%{c},%'")
-                for img_info in img_infos:
+                img_infos_cls = self.image_data_db.queryImages(f"WHERE pred_label LIKE '%{c},%'")
+                img_infos.extend(img_infos_cls)
+                im_files.extend([img_info["image_path"] for img_info in img_infos])
+                for img_info in img_infos_cls:
                     lb = split_label_txt(img_info["pred_label"])
                     new_lb = []
                     for l in lb:
@@ -572,15 +657,10 @@ class Dataset(QObject):
                             l[0] += 1
                         new_lb.append(l)
                     img_info["pred_label"] = get_label_txt(new_lb)
-                    if img_info["image_path"] not in im_files:
-                        im_files.append(img_info["image_path"])
                     self.image_data_db.changeImage(det_image_path=img_info["image_path"], **img_info)
             self.Update_Images_Signal.emit(im_files, img_infos, True)
             PROGRESS_BAR.setValue(2, f"插入种类{cls_name}完成")
             PROGRESS_BAR.close()
-        else:
-            (self.train_path / cls_name).mkdir(parents=True, exist_ok=True)
-            (self.val_path / cls_name).mkdir(parents=True, exist_ok=True)
 
        
 

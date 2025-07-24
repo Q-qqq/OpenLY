@@ -544,8 +544,8 @@ class ImageListModel(QAbstractListModel):
                 self.dataChanged.emit(index, index)
                 if Path(new_im_files[-1]).name == self.parent().currentIndex().data(Qt.ItemDataRole.DisplayRole):
                     self.Update_Img_label_Signal.emit(self.images[i])
-                if not old_im_files:
-                    break
+            if not old_im_files:
+                break
         if reselect:
                 self.Reselect_Image_Signal.emit()
         
@@ -680,7 +680,6 @@ class SiftTool(QObject):
         self.sift_images_lv.setFlow(QListView.Flow.LeftToRight)
         self.sift_images_lv.setWrapping(False)
         self.sift_images_lv.setResizeMode(QListView.ResizeMode.Adjust)
-        #self.sift_images_lv.setGridSize(QSize(200, 200))
         self.sift_images_lv.setSpacing(10)
         self.sift_images_lv.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         self.sift_images_lv.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -688,9 +687,10 @@ class SiftTool(QObject):
         self.sift_images_lv.setModel(self.lv_model)
         self.sift_images_lv.setItemDelegate(self.lv_delegate)
         self.sift_images_lv.horizontalScrollBar().valueChanged.connect(self.checkScroll)
-        self.sift_images_lv.customContextMenuRequested.connect(self.show_context_menu)
+        
         # 添加上下文菜单策略设置
         self.sift_images_lv.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.sift_images_lv.customContextMenuRequested.connect(self.show_context_menu)
     
 
     def eventConnect(self):
@@ -953,7 +953,6 @@ class SiftTool(QObject):
         PROGRESS_BAR.close()
     def show_context_menu(self, pos):
         index = self.sift_images_lv.indexAt(pos)
-        self.parent().selectImageSlot()
         if not index.isValid():
             return
             

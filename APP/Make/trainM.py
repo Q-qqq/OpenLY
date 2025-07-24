@@ -68,7 +68,9 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
                                   self.Select_all_cb,
                                   self.Sift_images_lv,
                                   self.dataset)
-        self.classes_view = ClassesView(self.Classes_lv)
+        self.classes_view = ClassesView(self,
+                                        self.dataset,
+                                        self.Classes_lv)
         self.setUI()
         self.setPlot()
         self.eventConnect()
@@ -82,6 +84,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         self.start_w = Start(self)
         self.run = RunMes(self)
         self.Select_image_spliter.setSizes([self.width() * 0.72, self.width() * 0.28])
+        #self.Classes_spliter.setSizes([self.width(), 0])
         self.tabifyDockWidget(self.Progress_dw, self.Sift_image_dw)
         self.Progress_dw.raise_()
         
@@ -123,9 +126,9 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         self.img_label = transformerLabel(self)
         self.img_label.setObjectName(u"image_label")
         self.img_label.Show_Status_Signal.connect(self.showStatusMessage)
+        self.img_label.Show_Classes_Signal.connect(self.classes_view.show)
         self.show_img_gl.addWidget(self.img_label, 0, 0, 1, 1)
         self.show_img_gl.setContentsMargins(0,0,0,0)
-        self.classes_view.setImgLabel(self.img_label)
             
 
     def setPlot(self):
@@ -370,6 +373,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
             no_label_path.mkdir(parents=True, exist_ok=True)
         
         self.sift_tool.init_project()
+        self.classes_view.init_project()
         self.openExperiment(experiment)
         self.start_w.close()
 
