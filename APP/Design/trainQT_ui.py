@@ -113,10 +113,10 @@ class Ui_MainWindow(object):
         self.Label_tool_f.setObjectName(u"Label_tool_f")
         self.Label_tool_f.setFrameShape(QFrame.Shape.StyledPanel)
         self.Label_tool_f.setFrameShadow(QFrame.Shadow.Raised)
-        self.gridLayout_8 = QGridLayout(self.Label_tool_f)
-        self.gridLayout_8.setSpacing(0)
-        self.gridLayout_8.setObjectName(u"gridLayout_8")
-        self.gridLayout_8.setContentsMargins(0, 0, 0, 0)
+        self.gridLayout_2 = QGridLayout(self.Label_tool_f)
+        self.gridLayout_2.setSpacing(0)
+        self.gridLayout_2.setObjectName(u"gridLayout_2")
+        self.gridLayout_2.setContentsMargins(0, 0, 0, 0)
         self.Painter_tool_f = QFrame(self.Label_tool_f)
         self.Painter_tool_f.setObjectName(u"Painter_tool_f")
         self.Painter_tool_f.setMinimumSize(QSize(0, 0))
@@ -277,23 +277,23 @@ class Ui_MainWindow(object):
         self.horizontalLayout_4.addWidget(self.widget_4)
 
 
-        self.gridLayout_8.addWidget(self.Painter_tool_f, 0, 0, 1, 1)
+        self.gridLayout_2.addWidget(self.Painter_tool_f, 0, 0, 1, 2)
 
-        self.Classes_spliter = QSplitter(self.Label_tool_f)
-        self.Classes_spliter.setObjectName(u"Classes_spliter")
-        self.Classes_spliter.setOrientation(Qt.Orientation.Horizontal)
-        self.Source_show_f = QFrame(self.Classes_spliter)
+        self.Source_show_f = QFrame(self.Label_tool_f)
         self.Source_show_f.setObjectName(u"Source_show_f")
         self.Source_show_f.setStyleSheet(u"")
         self.Source_show_f.setFrameShape(QFrame.Shape.Box)
         self.Source_show_f.setFrameShadow(QFrame.Shadow.Plain)
-        self.Classes_spliter.addWidget(self.Source_show_f)
-        self.Classes_lv = QListView(self.Classes_spliter)
+
+        self.gridLayout_2.addWidget(self.Source_show_f, 1, 0, 1, 1)
+
+        self.Classes_lv = QListView(self.Label_tool_f)
         self.Classes_lv.setObjectName(u"Classes_lv")
-        self.Classes_spliter.addWidget(self.Classes_lv)
 
-        self.gridLayout_8.addWidget(self.Classes_spliter, 1, 0, 1, 1)
+        self.gridLayout_2.addWidget(self.Classes_lv, 1, 1, 1, 1)
 
+        self.gridLayout_2.setColumnStretch(0, 3)
+        self.gridLayout_2.setColumnStretch(1, 1)
         self.Label_result_spliter.addWidget(self.Label_tool_f)
         self.Train_result_f = QFrame(self.Label_result_spliter)
         self.Train_result_f.setObjectName(u"Train_result_f")

@@ -544,17 +544,10 @@ class Dataset(QObject):
         """
         if not self.use_classify:
             data = self.data
-            new_names = {}
-            for key, value in data["names"]:
-                if key == cls:
-                    new_names[key] = data["names"][clsed]
-                elif cls < clsed and key >= cls and key <= clsed:
-                    new_names[key] = data["names"][key-1]
-                elif cls > clsed and b[0] >= clsed and b[0] <= cls:
-                    new_names[key] = data["names"][key+1]
-                else:
-                    new_names[key] = value
-            data["names"] = new_names
+            names = list(data["names"].values()).copy()
+            cls_name = names.pop(cls)
+            names.insert(clsed, cls_name)
+            data["names"] = check_class_names(names)
             self.save_data(data)
 
             img_infos = self.image_data_db.queryImages("WHERE train_val='train' OR train_val='val'")

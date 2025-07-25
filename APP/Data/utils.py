@@ -67,7 +67,7 @@ def get_label_txt(lb):
         texts.append(("%g " * len(line)).rstrip() % tuple(line))
     label = ""
     for text in texts:
-        label = text + "\n" 
+        label += text + "\n" 
     return label
 
 def split_label_txt(label):

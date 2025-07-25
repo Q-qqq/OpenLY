@@ -5,11 +5,103 @@ from PySide6.QtWidgets import *
 from APP.Label.utils import generate_distinct_colors
 from APP.Data.datasets import Dataset
 
+class ClassItemModel(QStandardItemModel):
+    """支持拖拽排序的类别模型"""
     
+    def __init__(self, dataset=None, parent=None):
+        super().__init__(parent)
+        self.dataset = dataset
+        
+    def setDataset(self, dataset):
+        """设置数据集引用"""
+        self.dataset = dataset
+    
+    def supportedDropActions(self):
+        """返回支持的拖拽操作"""
+        return Qt.MoveAction
+    
+    def flags(self, index):
+        """设置模型项的标志"""
+        default_flags = super().flags(index)
+        
+        # 最后一项（添加按钮）不允许拖拽
+        if index.isValid() and index.row() < self.rowCount() - 1:
+            return Qt.ItemIsDragEnabled | Qt.ItemIsDropEnabled | default_flags
+        elif index.isValid() and index.row() == self.rowCount() - 1:
+            # 添加按钮只允许放置，不允许拖拽
+            return Qt.ItemIsDropEnabled | default_flags
+        else:
+            return Qt.ItemIsDropEnabled | default_flags
+    
+    def dropMimeData(self, data, action, row, column, parent):
+        """处理拖拽放下的数据"""
+        if not data.hasFormat("application/x-qabstractitemmodeldatalist"):
+            return False
 
-    
-    
-    
+        # 如果没有指定行号，使用父项的行号
+        if row == -1:
+            if parent.isValid():
+                row = parent.row()
+            else:
+                return False
+                
+        # 阻止将项目拖拽到添加按钮上（最后一行）
+        if row >= self.rowCount() - 1:
+            return False
+            
+        # 获取拖拽前的原始顺序
+        if not (self.dataset and self.classes_view and self.classes_view.delegate):
+            return super().dropMimeData(data, action, row, column, parent)
+
+        # 保存原始名称列表
+        original_names = list(self.dataset.data["names"].values()).copy()
+        
+        # 获取源行（正在被拖拽的行）
+        source_index = self.classes_view.classes_lv.currentIndex()
+        source_row = source_index.row() if source_index.isValid() else -1
+        
+        # 如果源行无效或正在拖拽添加按钮，则不允许
+        if source_row < 0 or source_row >= len(original_names):
+            return False
+        
+        req = QMessageBox.information(None, 
+                                      "种类排序", 
+                                      f"请确定是否将\n种类{original_names[source_row]}\n" + \
+                                      f"移动到\n种类{original_names[row]}\n" + \
+                                      f"{'下方'* (source_row < row)}{'上方'* (source_row > row)}", 
+                                      QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
+        if req == QMessageBox.StandardButton.Cancel:
+            return False
+        # 执行拖拽操作
+        result = super().dropMimeData(data, action, row, column, parent)
+        
+        # 如果拖拽成功，则更新数据集中的类别顺序
+        if result and action == Qt.MoveAction:
+            self.dataset.changeClass(source_row, row)
+            new_names_list = list(self.dataset.data["names"].values()).copy()
+            self.classes_view.delegate.setNames(new_names_list)
+
+            # 重要：更新模型中的项目以匹配新的顺序
+            # 清除除最后一行外的所有行，然后重新添加
+            count = self.rowCount()
+            if count > 0:
+                # 移除所有数据行，但保留"添加按钮"行（最后一行）
+                # 先保存添加按钮项
+                add_button_item = self.takeRow(self.rowCount() - 1)[0]
+                
+                # 移除所有剩余的数据行
+                while self.rowCount() > 0:
+                    self.removeRow(0)
+                
+                # 重新添加项目，按照新顺序
+                for i in range(len(new_names_list)):
+                    self.appendRow(QStandardItem(""))
+                    
+                # 重新添加"添加按钮"项
+                self.appendRow(add_button_item)
+                    
+        return result
+
 class ClassStyleDelegate(QStyledItemDelegate):
     # 定义一个信号，当编辑完成时发出
     editingFinished = Signal(int, str)  # 行号, 新文本
@@ -125,7 +217,9 @@ class ClassesView(QObject):
         super().__init__(parent)
         self.dataset = dataset
         self.classes_lv = classes_lv
-        self.model = QStandardItemModel()
+        self.model = ClassItemModel()
+        self.model.classes_view = self  # 添加反向引用
+        self.model.setDataset(dataset)
         self.classes_lv.setModel(self.model)
          # 添加上下文菜单策略设置
         self.classes_lv.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -136,6 +230,13 @@ class ClassesView(QObject):
         # 启用双击编辑
         self.classes_lv.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | 
                                        QAbstractItemView.EditTrigger.EditKeyPressed)
+        
+        # 启用拖拽功能
+        self.classes_lv.setDragEnabled(True)
+        self.classes_lv.setAcceptDrops(True)
+        self.classes_lv.setDropIndicatorShown(True)
+        self.classes_lv.setDefaultDropAction(Qt.MoveAction)
+        self.classes_lv.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         
         # 保存动画对象，防止被销毁
         self.open_animation = None
@@ -151,10 +252,12 @@ class ClassesView(QObject):
         ns = len(self.dataset.data["names"])
         for i in range(ns+1):  #最后一项 + 用于添加种类
             self.model.appendRow(QStandardItem(""))
+    
 
     def eventConnect(self):
         self.classes_lv.installEventFilter(self)
         self.classes_lv.clicked.connect(self.addSelected)
+        self.model.dataChanged.connect(self.onDataChanged)
     
     def show(self, cls):
         # 获取模型索引 
@@ -169,6 +272,7 @@ class ClassesView(QObject):
         elif 0 < self.classes_lv.width() < 150:
             return
         else:
+            self.classes_lv.setFixedWidth
             # 保存动画对象引用，防止被销毁
             self.open_animation = QPropertyAnimation(self.classes_lv, b"maximumWidth", self.classes_lv.parent())
             self.open_animation.setStartValue(self.classes_lv.maximumWidth())
@@ -278,6 +382,12 @@ class ClassesView(QObject):
         
         menu.exec_(self.classes_lv.mapToGlobal(pos))
 
+    def onDataChanged(self, start, end):
+        start_row = start.row()
+        end_row = end.row()
+        if end_row - start_row > 2:
+            a = 1
+
     def onEditingFinished(self, row, new_text):
         """处理编辑完成事件"""
         new_text = new_text.strip()
@@ -302,9 +412,9 @@ class ClassesView(QObject):
         
         
     def eventFilter(self, obj, event):
-        if obj == self.classes_lv and event.type() == QEvent.Leave and self.classes_lv.maximumWidth() > 120:
-            # 检查是否有活动的上下文菜单，如果有则不关闭
-            active_popup = QApplication.activePopupWidget()
-            if active_popup is None:
-                self.close_()
+        # if obj == self.classes_lv and event.type() == QEvent.Leave and self.classes_lv.maximumWidth() > 120:
+        #     # 检查是否有活动的上下文菜单，如果有则不关闭
+        #     active_popup = QApplication.activePopupWidget()
+        #     if active_popup is None:
+        #         self.close_()
         return super().eventFilter(obj, event)
