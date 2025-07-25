@@ -242,7 +242,7 @@ class Dataset(QObject):
         label = {
                     "im_file": im_file,
                     "ori_shape": shape,
-                    "cls": lb[:, 0:1] if lb is not None else None,  # n, 1
+                    "cls": lb[:, 0:1] if lb is not None else np.array([], np.float32),  # n, 1
                     "bboxes": lb[:, 1:] if lb is not None else None,  # n, 4
                     "segments": segments,
                     "keypoints": keypoint,
@@ -250,7 +250,7 @@ class Dataset(QObject):
                     "bbox_format": "xywh",
                     }
         if msg:
-            LOGGER.info("\n".join(msg))
+            LOGGER.info(msg)
 
         label["msg"] = msg  # warnings
         return label
@@ -266,7 +266,7 @@ class Dataset(QObject):
         pred_label = {
             "im_file": im_file,
             "conf": lb[:,0:1] if lb is not None else None,
-            "cls": lb[:, 1:2] if lb is not None else None,  # n, 1
+            "cls": lb[:, 1:2] if lb is not None else np.array([], np.float32),  # n, 1
             "bboxes": lb[:, 2:] if lb is not None else None,  # n, 4
             "segments":segments,
             "keypoint": keypoint,
@@ -304,7 +304,7 @@ class Dataset(QObject):
         true_label = {}
         if not self.use_classify:
             true_label = self.read_label(im_file)
-            assert true_label["ori_shape"][0] == height and true_label["ori_shape"][1] == width, f"图像{im_file}的尺寸与数据库存储尺寸不符"
+            #assert true_label["ori_shape"][0] == height and true_label["ori_shape"][1] == width, f"图像{im_file}的尺寸与数据库存储尺寸不符"
             true_label["instances"] = self.create_instances(true_label)
         
         true_label["cls"] = true_label["cls"].reshape(-1).tolist() if not self.use_classify else list(self.data["names"].values()).index(category)
@@ -450,12 +450,14 @@ class Dataset(QObject):
                 )
                 for im_file, label_file, lb in zip(im_files, label_files, results):
                     new_lb = []
+                    change = False
                     for b in lb:
                         if b[0] != cls:
                             if b[0] > cls:
                                 b[0] -= 1
+                                change = True
                             new_lb.append(b)
-                    if len(new_lb) != len(lb):
+                    if len(new_lb) != len(lb) or change:
                         writeLabelFile(label_file, new_lb)
             data["names"].pop(cls)
             data["names"] = check_class_names(list(data["names"].values()))

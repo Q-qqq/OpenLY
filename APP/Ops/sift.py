@@ -358,11 +358,12 @@ class ImageListModel(QAbstractListModel):
                 self.selected_im_file = img_info["image_path"]
                 return img_info
             elif role == Qt.ItemDataRole.ToolTipRole:
-                tooltip = f"图像: {item['image_path']}\n"+ \
-                            f"数据集：{item["train_val"]}\n" + \
-                                f"种类：{item['categories']}\n" + \
-                                    f"尺寸： {item['width']}x{item['height']}\n" + \
-                                        f"tags: {item['tags']}"
+                tooltip = f"id: {item["id"]}\n" + \
+                            f"图像: {item['image_path']}\n"+ \
+                                f"数据集：{item["train_val"]}\n" + \
+                                    f"种类：{item['categories']}\n" + \
+                                        f"尺寸： {item['width']}x{item['height']}\n" + \
+                                            f"tags: {item['tags']}"
                 return tooltip
         return None
 
@@ -710,8 +711,7 @@ class SiftTool(QObject):
         self.lv_model.refresh_data()
         a = {}
         names = list(self.dataset.data["names"].values())
-        class_items = ["all"] + names + ["ok"]
-        self.update_class_cbb_signal.emit(class_items)
+        self.update_class_cbb_signal.emit(names)
 
         confusion_items = ["all"]
         for pred_cls in names + ["ok"]:

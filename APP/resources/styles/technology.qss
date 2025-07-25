@@ -822,6 +822,7 @@ QComboBox {
     border-radius: 8px;
     padding: 1px 2px 1px 2px;
     selection-background-color: #3d7afe55;
+    opacity: 1;  
 }
 
 QComboBox::drop-down {
@@ -864,6 +865,7 @@ QComboBox:hover {
         stop:0.5 #3d7afe,
         stop:1 #8a2be2 
     );
+    opacity: 1;  
 } 
 
 QComboBox::disabled {
@@ -877,20 +879,23 @@ QComboBox::disabled {
 }
 
 QComboBox QAbstractItemView {
-    background: #0a192f;              /* 深空背景色，符合科技主题规范 */
+    background: #0a192f !important;              /* 强制深空背景色不透明 */
+    background-color: #0a192f !important;        /* 防止被其他规则覆盖 */
     border: 2px solid #00ffff;
     border-radius: 6px;
     selection-background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #245b78, stop:1 #1a485f);
+    opacity: 1;                                  /* 防止透明 */
 }
- 
  
 QComboBox QAbstractItemView::item {
-    background: #0a192f;              /* 确保项目背景不透明 */
-    min-height: 25px;                /* 普朗克尺度优化 */
+    background: #0a192f !important;              /* 强制项目背景不透明 */
+    background-color: #0a192f !important;
+    min-height: 25px;
     padding: 3px 6px;
     border-bottom: 1px solid #3d7afe15;
+    opacity: 1;  
 }
- 
+
 QComboBox QAbstractItemView::item:hover {
     background: qlineargradient(      /* 量子概率云 */
         x1:0, y1:0, 
@@ -898,6 +903,7 @@ QComboBox QAbstractItemView::item:hover {
         stop:0 #245b78, 
         stop:1 #1a485f
     );
+    opacity: 1;  
 }
 
 QComboBox QAbstractItemView::item:selected {
@@ -983,4 +989,4 @@ QListView::item:selected {
     border-left: 4px solid #00f3e6;   /* 能层跃迁指示器 */
     color: #ffffff; 
 }
- 
+

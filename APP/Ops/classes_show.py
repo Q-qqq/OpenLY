@@ -70,7 +70,7 @@ class ClassItemModel(QStandardItemModel):
                                       f"移动到\n种类{original_names[row]}\n" + \
                                       f"{'下方'* (source_row < row)}{'上方'* (source_row > row)}", 
                                       QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
-        if req == QMessageBox.StandardButton.Cancel:
+        if req != QMessageBox.StandardButton.Ok:
             return False
         # 执行拖拽操作
         result = super().dropMimeData(data, action, row, column, parent)
@@ -79,7 +79,7 @@ class ClassItemModel(QStandardItemModel):
         if result and action == Qt.MoveAction:
             self.dataset.changeClass(source_row, row)
             new_names_list = list(self.dataset.data["names"].values()).copy()
-            self.classes_view.delegate.setNames(new_names_list)
+            self.classes_view.update_classes()
 
             # 重要：更新模型中的项目以匹配新的顺序
             # 清除除最后一行外的所有行，然后重新添加
@@ -213,6 +213,7 @@ class ClassStyleDelegate(QStyledItemDelegate):
 
 class ClassesView(QObject):
     """处理img_label和classes_lv的交互逻辑"""
+    classesChanged = Signal(list)
     def __init__(self, parent, dataset:Dataset, classes_lv:QListView):
         super().__init__(parent)
         self.dataset = dataset
@@ -257,7 +258,6 @@ class ClassesView(QObject):
     def eventConnect(self):
         self.classes_lv.installEventFilter(self)
         self.classes_lv.clicked.connect(self.addSelected)
-        self.model.dataChanged.connect(self.onDataChanged)
     
     def show(self, cls):
         # 获取模型索引 
@@ -304,13 +304,18 @@ class ClassesView(QObject):
         cls = self.classes_lv.currentIndex().row()
         if cls == self.classes_lv.model().rowCount() - 1:
             self.addClass()
+    
+    def update_classes(self):
+        names = list(self.dataset.data["names"].values()).copy()
+        self.delegate.setNames(names)
+        self.classesChanged.emit(names)
 
     def addClass(self):
         name, ok = QInputDialog.getText(self.parent(), "新增种类", "新种类名称：", text="")
         if ok and name != "":
             self.dataset.addClass(name)
             self.model.appendRow(QStandardItem(""))
-            self.delegate.setNames(list(self.dataset.data["names"].values()))
+            self.update_classes()
         elif ok and name == "":
             QMessageBox.warning(self.parent(), "提示", "种类名称不能为空, 新增种类失败")
     
@@ -319,15 +324,24 @@ class ClassesView(QObject):
         name, ok = QInputDialog.getText(self.parent(), "重命名种类", "种类新名称：", text="")
         if ok and name != "":
             self.dataset.renameClass(cls, name)
-            self.delegate.setNames(list(self.dataset.data["names"].values()))
+            self.update_classes()
         elif ok and name == "":
             QMessageBox.warning(self.parent(), "提示", "种类名称不能为空, 重命名种类失败")
 
     def deleteClass(self):
         cls = self.classes_lv.currentIndex().row()
+        req = QMessageBox.information(self.parent(), 
+                                      "删除种类", 
+                                      f"请确定是否将种类{self.dataset.data["names"][cls]}删除\n" + \
+                                        f"届时所有该种类标签将全部被删除\n" + \
+                                        f"删除完的无标签图像将被视为OK类别\n" * (not self.dataset.use_classify) + \
+                                            f"被删除标签图像将被转入未标注数据集" * self.dataset.use_classify,
+                                        QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
+        if req != QMessageBox.StandardButton.Ok:
+            return
         self.dataset.deleteClass(cls)
         self.model.removeRow(cls)
-        self.delegate.setNames(list(self.dataset.data["names"].values()))
+        self.update_classes()
     
     def upInsertClass(self):
         """向上插入"""
@@ -336,7 +350,7 @@ class ClassesView(QObject):
             cls = self.classes_lv.currentIndex().row()
             self.dataset.insertClass(cls,name)
             self.model.appendRow(QStandardItem(""))
-            self.delegate.setNames(list(self.dataset.data["names"].values()))
+            self.update_classes()
         elif ok and name == "":
             QMessageBox.warning(self.parent(), "提示", "种类名称不能为空, 新增种类失败")
         
@@ -346,50 +360,31 @@ class ClassesView(QObject):
             cls = self.classes_lv.currentIndex().row()
             self.dataset.insertClass(cls+1,name)
             self.model.appendRow(QStandardItem(""))
-            self.delegate.setNames(list(self.dataset.data["names"].values()))
+            self.update_classes()
         elif ok and name == "":
             QMessageBox.warning(self.parent(), "提示", "种类名称不能为空, 新增种类失败")
 
-    def changeClass(self):
-        cls = self.classes_lv.currentIndex().row()
-        data = self.dataset.data
-        names = list(data["names"].values())
-        names.remove(data["names"][cls])
-        name, ok = QInputDialog.getItem(self.parent(), "修改种类位置", "新位置：", names, 0, False)
-        if ok and name != "":
-            clsed = list(data["names"].values()).index(name)
-            self.dataset.changeClass(cls, clsed)
-            self.delegate.setNames(list(self.dataset.data["names"].values()))
-        elif ok and name == "":
-            QMessageBox.warning(self.parent(), "提示", "种类名称不能为空, 新增种类失败")
 
     def show_context_menu(self, pos):
         menu = QMenu(self.parent())
         up_insert_cls_a = QAction(menu, text = "向上插入")
         down_insert_cls_a = QAction(menu, text = "向下插入")
-        change_cls_a = QAction(menu, text = "修改位置")
         delete_cls_a = QAction(menu, text = "删除")
 
         up_insert_cls_a.triggered.connect(self.renameClasses)
         down_insert_cls_a.triggered.connect(self.downInsertClass)
-        change_cls_a.triggered.connect(self.changeClass)
         delete_cls_a.triggered.connect(self.deleteClass)
 
         if self.dataset.use_classify:
             menu.addActions([delete_cls_a])
         else:
-            menu.addActions([up_insert_cls_a, down_insert_cls_a, change_cls_a, delete_cls_a])
+            menu.addActions([up_insert_cls_a, down_insert_cls_a, delete_cls_a])
         
         menu.exec_(self.classes_lv.mapToGlobal(pos))
 
-    def onDataChanged(self, start, end):
-        start_row = start.row()
-        end_row = end.row()
-        if end_row - start_row > 2:
-            a = 1
 
     def onEditingFinished(self, row, new_text):
-        """处理编辑完成事件"""
+        """处理编辑完成事件:重命名"""
         new_text = new_text.strip()
         names = self.dataset.data["names"]
         # 检查行号是否有效
@@ -408,7 +403,7 @@ class ClassesView(QObject):
         
         # 更新数据集中的类别名称
         self.dataset.renameClass(row, new_text)
-        self.delegate.setNames(list(self.dataset.data["names"].values()))
+        self.update_classes()
         
         
     def eventFilter(self, obj, event):

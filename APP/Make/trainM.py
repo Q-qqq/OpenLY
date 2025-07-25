@@ -48,7 +48,12 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         self.setupUi(self)
         self.screen = QApplication.primaryScreen()
         avail_size = self.screen.availableSize()
-        self.resize(avail_size.width()*0.7, avail_size.height()*0.8)
+        self.resize(avail_size.width()*0.8, avail_size.height()*0.9)
+        # 修复moveCenter方法的参数错误
+        qr = self.frameGeometry()
+        cp = QPoint(avail_size.width() // 2, avail_size.height() // 2)
+        qr.moveCenter(cp)
+        self.move(qr.topLeft())
         self.setStatusBar(QStatusBar())
         self.app = app
         self.cfg_path = ""
@@ -83,10 +88,10 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         self.menu_tool = MenuTool(self)
         self.start_w = Start(self)
         self.run = RunMes(self)
-        self.Select_image_spliter.setSizes([self.width() * 0.72, self.width() * 0.28])
-        #self.Classes_spliter.setSizes([self.width(), 0])
-        self.tabifyDockWidget(self.Progress_dw, self.Sift_image_dw)
-        self.Progress_dw.raise_()
+        self.Select_image_spliter.setSizes([self.width() * 0.75, self.width() * 0.25])
+        self.Label_result_spliter.setSizes([self.width() * 0.75, self.width() * 0.25])
+        self.tabifyDockWidget(self.Sift_image_dw, self.Progress_dw)
+        self.Sift_image_dw.raise_()
         
 
 
@@ -156,6 +161,8 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         # 混淆矩阵信号
         self.confusion_norm_label.Select_signal.connect(self.ConfusionImagesSlot)
         self.confusion_denorm_label.Select_signal.connect(self.ConfusionImagesSlot)
+
+        self.classes_view.classesChanged.connect(self.updateClassCbbSlot)
 
         
         # 筛选工具信号
@@ -410,6 +417,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         self.run.updateLoss()
 
     def updateClassCbbSlot(self, classes):
+        classes = ["all"] + classes + ["ok"]
         self.Select_class_cbb.clear()
         self.Select_class_cbb.addItems(classes)
     
