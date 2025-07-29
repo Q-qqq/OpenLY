@@ -18,15 +18,14 @@ class ProgressBar(QWidget, progressbarQT_ui.Ui_Progress):
         super().__init__(parent, f)
         self.setupUi(self)
         self.eventConnect()
-        self.is_show = False
         self.stop = False
 
     def eventConnect(self):
         """信号槽连接"""
-        PROGRESS_BAR.Start_Signal.connect(self.start)#, Qt.ConnectionType.DirectConnection)
-        PROGRESS_BAR.Set_Value_Signal.connect(self.setValue)#, Qt.ConnectionType.DirectConnection)
-        PROGRESS_BAR.Reset_Signal.connect(self.reset)#,Qt.ConnectionType.DirectConnection)
-        PROGRESS_BAR.Close_Signal.connect(self.close)#, Qt.ConnectionType.DirectConnection)
+        PROGRESS_BAR.Start_Signal.connect(self.start)
+        PROGRESS_BAR.Set_Value_Signal.connect(self.setValue)
+        PROGRESS_BAR.Reset_Signal.connect(self.reset)
+        PROGRESS_BAR.Close_Signal.connect(self.close)
 
 
     def reset(self):
@@ -53,10 +52,9 @@ class ProgressBar(QWidget, progressbarQT_ui.Ui_Progress):
             head_txt(str):  进度条的头部文本
         """
         self.setWindowTitle(title)
-        if not self.is_show:
-            self.is_show = True
-            self.Show_mes_te.setPlainText("")
-            self.Show_mes_te.append(head_txt)
+        self.Show_mes_te.setPlainText("")
+        self.Show_mes_te.append(head_txt)
+        if range[1]- range[0] > 100:
             self.show()
         self.ProgressBar.setRange(range[0], range[1])
         self.ProgressBar.setValue(range[0])
@@ -75,6 +73,5 @@ class ProgressBar(QWidget, progressbarQT_ui.Ui_Progress):
             else:
                 event.ignore()
         else:
-            self.is_show = False
             PROGRESS_BAR.stop()
             event.accept()

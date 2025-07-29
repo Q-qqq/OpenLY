@@ -138,7 +138,7 @@ class MenuTool(QObject):
         """添加图像数据到未标注"""
         files,_ = getOpenFileNames(self.parent(), "选择需要添加的文件", filter=f"Image files (*.{' *.'.join(IMG_FORMATS)})")
         if files:
-            self.parent().sift_tool.addNolabels(files)
+            self.parent().dataset.addData(files, "no_label")
             
 
     def edit_showClasses(self):

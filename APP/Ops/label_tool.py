@@ -238,5 +238,3 @@ class PainterTool(QObject):
         self.train_rb.setChecked(train)
         self.val_rb.setChecked(val)
         self.no_label_rb.setChecked(no_label)
-        self.train_rb.setEnabled(no_label)
-        self.val_rb.setEnabled(no_label)

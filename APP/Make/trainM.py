@@ -63,14 +63,18 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         self.painter_tool = PainterTool(self)
         self.sift_tool = SiftTool(self,
                                   self.statusbar,
+                                  self.Select_id_cbb,
                                   self.Select_date_cbb,
+                                  self.Select_date_pb,
                                   self.Select_dataset_cbb,
                                   self.Select_class_cbb,
                                   self.Select_confusion_cbb,
+                                  self.Select_tag_cbb,
                                   self.Select_search_le,
                                   self.Select_ops_cbb,
                                   self.Select_batch_ops_pb,
-                                  self.Select_all_cb,
+                                  self.Select_all_pb,
+                                  self.Select_update_pb,
                                   self.Sift_images_lv,
                                   self.dataset)
         self.classes_view = ClassesView(self,
@@ -79,6 +83,8 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         self.setUI()
         self.setPlot()
         self.eventConnect()
+        # 将Start对话框设置为模态对话框，防止用户在显示时操作Train窗口
+        self.start_w.setWindowModality(Qt.ApplicationModal)
         self.start_w.show()
 
 
@@ -172,13 +178,12 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         """集中管理筛选工具信号连接"""
         self.sift_tool.update_class_cbb_signal.connect(self.updateClassCbbSlot)
         self.sift_tool.update_confusion_cbb_signal.connect(self.updateConfusionCbbSlot)
-        self.sift_tool.update_ops_cbb_signal.connect(self.updateOpsCbbSlot)
 
         self.sift_tool.lv_model.Update_Img_label_Signal.connect(self.updateImageInfoSlot)
         self.sift_tool.lv_model.Reselect_Image_Signal.connect(self.selectImageSlot)
         self.sift_tool.lv_model.Update_TotalCount_Signal.connect(self.updateTotalCountSlot)
-        #self.Sift_images_lv.clicked.connect(self.selectImageSlot)
-        self.Sift_images_lv.selectionModel().selectionChanged.connect(self.selectImageSlot)
+
+        self.Sift_images_lv.selectionModel().currentRowChanged.connect(self.selectImageSlot)
 
         self.Image_num_cbb.lineEdit().returnPressed.connect(self.updateImageNumSlot)
         self.Image_num_cbb.currentIndexChanged.connect(self.updateImageNumSlot)
@@ -424,12 +429,7 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
     def updateConfusionCbbSlot(self, confusions):
         self.Select_confusion_cbb.clear()
         self.Select_confusion_cbb.addItems(confusions)
-    
-    def updateOpsCbbSlot(self, ops):
-        self.Select_ops_cbb.clear()
-        self.Select_ops_cbb.addItems(ops)
 
-    
     def updateImageInfoSlot(self, img_info):
         self.img_label.update_img_info(img_info)
         self.painter_tool.setTrainVal(img_info["train_val"])
@@ -438,16 +438,27 @@ class Train(QMainWindow, trainQT_ui.Ui_MainWindow):
         index = self.Sift_images_lv.currentIndex()
         if not index.isValid():
             if self.Sift_images_lv.model().rowCount() == 0:
+                self.img_label.init()
                 return
             index = self.Sift_images_lv.model().index(0,0)
             self.Sift_images_lv.scrollTo(index)
             self.Sift_images_lv.setCurrentIndex(index)
         if not index.isValid():
+            self.img_label.init()
             return
-
+        
         img_info  = index.data(Qt.ItemDataRole.UserRole)
         if not img_info:
+            self.img_label.init()
             return
+        
+        true_label, pred_label = self.dataset.getLabel(img_info["image_path"],
+                                                                img_info["pred_label"], 
+                                                                img_info["width"], 
+                                                                img_info["height"],
+                                                                img_info["categories"])
+        img_info["true_label"] = true_label
+        img_info["pred_label"] = pred_label
         self.img_label.load_image(img_info["image_path"], img_info)
         self.Image_num_cbb.setCurrentText(str(index.row() + 1))
         self.painter_tool.setTrainVal(img_info["train_val"])

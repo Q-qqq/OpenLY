@@ -323,85 +323,170 @@ class Dataset(QObject):
                 pred_label["conf"] = conf
 
         return true_label, pred_label
+    
+    def _add_data(self, args):
+        im_file, data_path, train_val = args
+        #image
+        new_im_file = str(Path(data_path) / Path(im_file).name)
+        shutil.copy(im_file, data_path)
 
+        #label
+        if not self.use_classify and train_val != "no_label":
+            label_file = img2label_paths([im_file])[0]  #获取标签文件路径
+            new_label_file = img2label_paths([new_im_file])[0]
+            if Path(label_file).exists():
+                if not Path(new_label_file).parent.exists(): 
+                    Path(new_label_file).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(label_file, Path(new_label_file).parent)  #复制标签至数据集路径
+            else:
+                if not Path(new_label_file).parent.exists():
+                    Path(new_label_file).parent.mkdir(parents=True, exist_ok=True)
+                with open(new_label_file, "w") as f:  #新建空白txt
+                    pass
+        img_info = self.get_img_info(new_im_file)
+        img_info["train_val"] = train_val
+        return img_info
     
     def addData(self, im_files, train_val="no_label", cls=""):
         """添加数据"""
+        
         im_files = format_im_files(im_files)
+        PROGRESS_BAR.start("检查文件", "Start...", [0, len(im_files)], True)
+        
+        exist_files = []
+        error_files = []
+        new_im_files = []
+        for i, im_file in enumerate(im_files):
+            if Path(im_file).exists():
+                filename = Path(im_file).name
+                img_infos = self.image_data_db.queryImages(f"WHERE filename='{filename}'")
+                if len(img_infos) == 0:
+                    new_im_files.append(im_file)
+                else:
+                    exist_files.append(im_file)
+            else:
+                error_files.append(im_file)
+        log = APPLogger("add_data.log")
+        if exist_files:
+            log.log_error("数据集内已存在样本：\n" + "\n".join(exist_files))
+        if error_files:
+            log.log_error("路径不存在样本：\n" + "\n".join(error_files))
+        button = QMessageBox.information(self.parent(), 
+                                "新增数据集", 
+                                f"可添加文件数量：{len(new_im_files)}\n" + \
+                                f"识别到同名文件数量：{len(exist_files)}\n" * (len(exist_files) != 0) + \
+                                f"识别到不存在的文件数量：{len(error_files)}\n" * (len(error_files) != 0) + \
+                                f"是否确认添加？" * (len(new_im_files) != 0),
+                                QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No)
+        if button == QMessageBox.StandardButton.No or not new_im_files:
+            PROGRESS_BAR.close()
+            return
+        
+        PROGRESS_BAR.start("检查文件", "Start...", [0, len(new_im_files)], True)
         img_infos = []
         data_path = (self.train_path if train_val == "train" else self.val_path) / cls
         data_path = data_path if train_val != "no_label" else self.no_label_path
         if not Path(data_path).exists():
             Path(data_path).mkdir(parents=True, exist_ok=True)
-        for i, im_file in enumerate(im_files):
-            #image
-            new_im_file = str(Path(data_path) / Path(im_file).name)
-            shutil.copy(im_file, data_path)
 
-            #label
-            if not self.use_classify and train_val != "no_label":
-                label_file = img2label_paths([im_file])[0]  #获取标签文件路径
+        with ThreadPool(NUM_THREADS) as pool:
+            result = pool.imap(
+                func = self._add_data,
+                iterable=zip(
+                    new_im_files,
+                    repeat(data_path),
+                    repeat(train_val)
+                )
+            )
+            for i, (img_info, im_file) in enumerate(zip(result, new_im_files)):
+                img_infos.append(img_info)
+                self.image_data_db.addImage(**img_info)
+                PROGRESS_BAR.setValue(i+1, f"{im_file} \n-> {img_info["image_path"]}")
+                if PROGRESS_BAR.isStop():
+                    break
+        self.Add_Images_Signal.emit(img_infos)
+        PROGRESS_BAR.close()
+
+    def _change_data(self, args):
+        img_info, data_path, train_val, cls = args
+        if img_info["train_val"] == train_val:
+                return img_info
+        im_file = img_info["image_path"]
+        #image
+        new_im_file = str(Path(data_path) / Path(im_file).name)
+        shutil.move(im_file, data_path)
+        img_info["image_path"] = new_im_file
+
+        #真实label
+        if not self.use_classify:
+            label_file = img2label_paths([im_file])[0]  #获取标签文件路径
+            if train_val != "no_label":
                 new_label_file = img2label_paths([new_im_file])[0]
                 if Path(label_file).exists():
-                    if not Path(new_label_file).parent.exists(): 
+                    if not Path(new_label_file).parent.exists():
                         Path(new_label_file).parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy(label_file, Path(new_label_file).parent)  #复制标签至数据集路径
+                    shutil.move(label_file, Path(new_label_file).parent)  #已存在，移动标签至数据集路径
                 else:
                     if not Path(new_label_file).parent.exists():
                         Path(new_label_file).parent.mkdir(parents=True, exist_ok=True)
                     with open(new_label_file, "w") as f:  #新建空白txt
                         pass
-            img_info = self.get_img_info(new_im_file)
-            img_info["train_val"] = train_val
-            img_infos.append(img_info)
-            self.image_data_db.addImage(**img_info)
-            self.Progress_Signal.emit(i+1, f"{im_file} -> {new_im_file}")
-        self.Add_Images_Signal.emit(img_infos)
-        return new_im_file
+            else:
+                if Path(label_file).exists():
+                    os.remove(label_file)
+                    img_info["categories"] = ""
 
-    def changeData(self, im_files, train_val, cls=""):
+        if cls != "":
+            img_info["categories"] = cls
+        img_info["train_val"] = train_val
+        img_info.pop("id")
+        return img_info
+
+    def changeData(self, img_infos, train_val, cls=""):
         """修改数据，比如将训练集数据转移到验证集、未标注集等"""
-        im_files = format_im_files(im_files)
-        img_infos = []
+        PROGRESS_BAR.start(f"To {train_val}", "Start...", [0, len(img_infos)], True)
         data_path = (self.train_path if train_val == "train" else self.val_path) / cls
         data_path = data_path if train_val != "no_label" else self.no_label_path
         if not Path(data_path).exists():
             Path(data_path).mkdir(parents=True, exist_ok=True)
-        for i, im_file in enumerate(im_files):
-            #image
-            new_im_file = str(Path(data_path) / Path(im_file).name)
-            shutil.move(im_file, data_path)
+        
+        old_im_files = []
+        new_img_infos = []
 
-            #label
-            if not self.use_classify:
-                label_file = img2label_paths([im_file])[0]  #获取标签文件路径
-                if train_val != "no_label":
-                    new_label_file = img2label_paths([new_im_file])[0]
-                    if Path(label_file).exists():
-                        if not Path(new_label_file).parent.exists():
-                            Path(new_label_file).parent.mkdir(parents=True, exist_ok=True)
-                        shutil.move(label_file, Path(new_label_file).parent)  #已存在，移动标签至数据集路径
-                    else:
-                        if not Path(new_label_file).parent.exists():
-                            Path(new_label_file).parent.mkdir(parents=True, exist_ok=True)
-                        with open(new_label_file, "w") as f:  #新建空白txt
-                            pass
-                else:
-                    if Path(label_file).exists():
-                        os.remove(label_file)
-            self.Progress_Signal.emit(i+1, f"{im_file} -> {new_im_file}")
-            img_info = self.get_img_info(new_im_file)
-            img_info["train_val"] = train_val
-            img_info.pop("id")
-            img_infos.append(img_info)
-            self.image_data_db.changeImage(det_image_path=im_file, **img_info)
-        self.Update_Images_Signal.emit(im_files, img_infos, True)
-        return new_im_file
+        with ThreadPool(NUM_THREADS) as pool:
+            result = pool.imap(
+                func = self._change_data,
+                iterable=zip(
+                    copy.deepcopy(img_infos),
+                    repeat(data_path),
+                    repeat(train_val),
+                    repeat(cls)
+                )
+            )
+            for i, (img_info, old_img_info) in enumerate(zip(result, img_infos)):
+                old_im_file = old_img_info["image_path"]
+                self.image_data_db.changeImage(det_image_path=old_im_file, **img_info)
+                #self.Update_Images_Signal.emit([old_im_file], [img_info], False)
+                old_im_files.append(old_im_file)
+                new_img_infos.append(img_info)
+                PROGRESS_BAR.setValue(i+1, f"{old_im_file} \n-> {img_info["image_path"]}")
+                if PROGRESS_BAR.isStop():
+                    break
+        PROGRESS_BAR.close()
+        self.Update_Images_Signal.emit(old_im_files, new_img_infos, True)
+
     def deleteData(self,im_files):
         """删除指定图像文件的数据集信息
         Args:
             im_files(str| list)： 图像文件路径
             no_label_path(str|Path): 未标注图像的存储路径.如果为空，将彻底删除数据集"""
+        req = QMessageBox.warning(self.parent(), "警告",f"总计{len(im_files)}个样本将被删除，无法恢复，请确认", QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
+        if req != QMessageBox.StandardButton.Ok:
+            return
+        im_files = format_im_files(im_files)
+        self.Delete_Images_Signal.emit(im_files)  #发出删除信号
+
+    def _delete_data(self, im_files):
         im_files = format_im_files(im_files)
         for i, im_file in enumerate(im_files):
             #image
@@ -414,18 +499,14 @@ class Dataset(QObject):
                 if Path(label_file).exists():
                     os.remove(label_file)  # 标签删除
 
-            #数据库删除
-            self.image_data_db.deleteImage(im_file)
-
             #缩略图删除
             thumbail_path = self.get_thumbnail_path(im_file)
             if thumbail_path.exists():
                 os.remove(thumbail_path)
-            self.Progress_Signal.emit(i+1, f"删除：{im_file}")
-        self.Delete_Images_Signal.emit(im_files)  #发出删除信号
 
+            #数据库删除
+            self.image_data_db.deleteImage(im_file)
 
-    
 
 
     def deleteClass(self, cls):
@@ -657,6 +738,15 @@ class Dataset(QObject):
             PROGRESS_BAR.setValue(2, f"插入种类{cls_name}完成")
             PROGRESS_BAR.close()
 
-       
+    def setTags(self, img_infos):
+        tags, ok = QInputDialog.getText(None, "Tag", "标签：")
+        if ok:
+            im_files = []
+            for img_info in img_infos:
+                img_info.update({"tags": tags})
+                im_files.append(img_info["image_path"])
+            self.Update_Images_Signal.emit(im_files, img_infos, False)
+
+
 
 

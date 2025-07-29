@@ -16,13 +16,13 @@ from PySide6.QtGui import (QAction, QBrush, QColor, QConicalGradient,
     QIcon, QImage, QKeySequence, QLinearGradient,
     QPainter, QPalette, QPixmap, QRadialGradient,
     QTransform)
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDockWidget,
-    QFrame, QGridLayout, QGroupBox, QHBoxLayout,
-    QLabel, QLineEdit, QListView, QMainWindow,
-    QMenu, QMenuBar, QProgressBar, QPushButton,
-    QRadioButton, QScrollArea, QSizePolicy, QSpacerItem,
-    QSplitter, QStatusBar, QTabWidget, QTextEdit,
-    QToolBar, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QComboBox, QDockWidget, QFrame,
+    QGridLayout, QGroupBox, QHBoxLayout, QLabel,
+    QLineEdit, QListView, QMainWindow, QMenu,
+    QMenuBar, QProgressBar, QPushButton, QRadioButton,
+    QScrollArea, QSizePolicy, QSpacerItem, QSplitter,
+    QStatusBar, QTabWidget, QTextEdit, QToolBar,
+    QVBoxLayout, QWidget)
 
 class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
@@ -279,6 +279,11 @@ class Ui_MainWindow(object):
 
         self.gridLayout_2.addWidget(self.Painter_tool_f, 0, 0, 1, 2)
 
+        self.Classes_lv = QListView(self.Label_tool_f)
+        self.Classes_lv.setObjectName(u"Classes_lv")
+
+        self.gridLayout_2.addWidget(self.Classes_lv, 1, 1, 1, 1)
+
         self.Source_show_f = QFrame(self.Label_tool_f)
         self.Source_show_f.setObjectName(u"Source_show_f")
         self.Source_show_f.setStyleSheet(u"")
@@ -287,13 +292,7 @@ class Ui_MainWindow(object):
 
         self.gridLayout_2.addWidget(self.Source_show_f, 1, 0, 1, 1)
 
-        self.Classes_lv = QListView(self.Label_tool_f)
-        self.Classes_lv.setObjectName(u"Classes_lv")
-
-        self.gridLayout_2.addWidget(self.Classes_lv, 1, 1, 1, 1)
-
         self.gridLayout_2.setColumnStretch(0, 3)
-        self.gridLayout_2.setColumnStretch(1, 1)
         self.Label_result_spliter.addWidget(self.Label_tool_f)
         self.Train_result_f = QFrame(self.Label_result_spliter)
         self.Train_result_f.setObjectName(u"Train_result_f")
@@ -475,7 +474,7 @@ class Ui_MainWindow(object):
         self.scrollArea.setWidgetResizable(True)
         self.scrollAreaWidgetContents = QWidget()
         self.scrollAreaWidgetContents.setObjectName(u"scrollAreaWidgetContents")
-        self.scrollAreaWidgetContents.setGeometry(QRect(0, 0, 264, 235))
+        self.scrollAreaWidgetContents.setGeometry(QRect(0, -97, 305, 329))
         self.gridLayout_3 = QGridLayout(self.scrollAreaWidgetContents)
         self.gridLayout_3.setSpacing(2)
         self.gridLayout_3.setObjectName(u"gridLayout_3")
@@ -512,6 +511,11 @@ class Ui_MainWindow(object):
 
         self.horizontalLayout.addWidget(self.Image_total_l)
 
+        self.Select_update_pb = QPushButton(self.widget)
+        self.Select_update_pb.setObjectName(u"Select_update_pb")
+
+        self.horizontalLayout.addWidget(self.Select_update_pb)
+
         self.horizontalSpacer_4 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
         self.horizontalLayout.addItem(self.horizontalSpacer_4)
@@ -519,55 +523,85 @@ class Ui_MainWindow(object):
         self.horizontalLayout.setStretch(0, 1)
         self.horizontalLayout.setStretch(2, 1)
         self.horizontalLayout.setStretch(3, 1)
-        self.horizontalLayout.setStretch(4, 2)
+        self.horizontalLayout.setStretch(5, 2)
 
         self.gridLayout_3.addWidget(self.widget, 0, 0, 1, 2)
 
         self.widget_2 = QWidget(self.scrollAreaWidgetContents)
         self.widget_2.setObjectName(u"widget_2")
-        self.gridLayout_9 = QGridLayout(self.widget_2)
-        self.gridLayout_9.setObjectName(u"gridLayout_9")
-        self.gridLayout_9.setHorizontalSpacing(0)
-        self.gridLayout_9.setVerticalSpacing(4)
-        self.gridLayout_9.setContentsMargins(2, 2, 2, 2)
+        self.gridLayout_6 = QGridLayout(self.widget_2)
+        self.gridLayout_6.setObjectName(u"gridLayout_6")
+        self.label_9 = QLabel(self.widget_2)
+        self.label_9.setObjectName(u"label_9")
+        self.label_9.setFont(font)
+
+        self.gridLayout_6.addWidget(self.label_9, 0, 0, 1, 1)
+
         self.label_7 = QLabel(self.widget_2)
         self.label_7.setObjectName(u"label_7")
         self.label_7.setFont(font)
 
-        self.gridLayout_9.addWidget(self.label_7, 0, 0, 1, 1)
+        self.gridLayout_6.addWidget(self.label_7, 1, 0, 1, 1)
 
-        self.Select_date_cbb = QComboBox(self.widget_2)
-        self.Select_date_cbb.addItem("")
-        self.Select_date_cbb.addItem("")
-        self.Select_date_cbb.addItem("")
-        self.Select_date_cbb.addItem("")
-        self.Select_date_cbb.addItem("")
-        self.Select_date_cbb.setObjectName(u"Select_date_cbb")
-        self.Select_date_cbb.setFont(font)
-        self.Select_date_cbb.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
-        self.Select_date_cbb.setStyleSheet(u"")
-        self.Select_date_cbb.setEditable(True)
+        self.label_5 = QLabel(self.widget_2)
+        self.label_5.setObjectName(u"label_5")
+        self.label_5.setFont(font)
 
-        self.gridLayout_9.addWidget(self.Select_date_cbb, 0, 1, 1, 1)
+        self.gridLayout_6.addWidget(self.label_5, 2, 0, 1, 1)
+
+        self.label_4 = QLabel(self.widget_2)
+        self.label_4.setObjectName(u"label_4")
+        self.label_4.setFont(font)
+
+        self.gridLayout_6.addWidget(self.label_4, 3, 0, 1, 1)
+
+        self.label_8 = QLabel(self.widget_2)
+        self.label_8.setObjectName(u"label_8")
+        self.label_8.setFont(font)
+
+        self.gridLayout_6.addWidget(self.label_8, 4, 0, 1, 2)
+
+        self.Select_confusion_cbb = QComboBox(self.widget_2)
+        self.Select_confusion_cbb.setObjectName(u"Select_confusion_cbb")
+        self.Select_confusion_cbb.setFont(font)
+        self.Select_confusion_cbb.setStyleSheet(u"")
+
+        self.gridLayout_6.addWidget(self.Select_confusion_cbb, 4, 2, 1, 1)
+
+        self.label_10 = QLabel(self.widget_2)
+        self.label_10.setObjectName(u"label_10")
+        self.label_10.setFont(font)
+
+        self.gridLayout_6.addWidget(self.label_10, 5, 0, 1, 1)
+
+        self.Select_tag_cbb = QComboBox(self.widget_2)
+        self.Select_tag_cbb.setObjectName(u"Select_tag_cbb")
+        self.Select_tag_cbb.setFont(font)
+        self.Select_tag_cbb.setStyleSheet(u"")
+        self.Select_tag_cbb.setEditable(True)
+
+        self.gridLayout_6.addWidget(self.Select_tag_cbb, 5, 2, 1, 1)
 
         self.label_6 = QLabel(self.widget_2)
         self.label_6.setObjectName(u"label_6")
         self.label_6.setFont(font)
 
-        self.gridLayout_9.addWidget(self.label_6, 4, 0, 1, 1)
+        self.gridLayout_6.addWidget(self.label_6, 6, 0, 1, 1)
 
         self.Select_search_le = QLineEdit(self.widget_2)
         self.Select_search_le.setObjectName(u"Select_search_le")
         self.Select_search_le.setFont(font)
         self.Select_search_le.setFrame(True)
 
-        self.gridLayout_9.addWidget(self.Select_search_le, 4, 1, 1, 1)
+        self.gridLayout_6.addWidget(self.Select_search_le, 6, 2, 1, 1)
 
-        self.label_5 = QLabel(self.widget_2)
-        self.label_5.setObjectName(u"label_5")
-        self.label_5.setFont(font)
+        self.Select_class_cbb = QComboBox(self.widget_2)
+        self.Select_class_cbb.addItem("")
+        self.Select_class_cbb.setObjectName(u"Select_class_cbb")
+        self.Select_class_cbb.setFont(font)
+        self.Select_class_cbb.setStyleSheet(u"")
 
-        self.gridLayout_9.addWidget(self.label_5, 1, 0, 1, 1)
+        self.gridLayout_6.addWidget(self.Select_class_cbb, 3, 2, 1, 1)
 
         self.Select_dataset_cbb = QComboBox(self.widget_2)
         self.Select_dataset_cbb.addItem("")
@@ -579,37 +613,44 @@ class Ui_MainWindow(object):
         self.Select_dataset_cbb.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.Select_dataset_cbb.setStyleSheet(u"")
 
-        self.gridLayout_9.addWidget(self.Select_dataset_cbb, 1, 1, 1, 1)
+        self.gridLayout_6.addWidget(self.Select_dataset_cbb, 2, 2, 1, 1)
 
-        self.Select_class_cbb = QComboBox(self.widget_2)
-        self.Select_class_cbb.addItem("")
-        self.Select_class_cbb.setObjectName(u"Select_class_cbb")
-        self.Select_class_cbb.setFont(font)
-        self.Select_class_cbb.setStyleSheet(u"")
+        self.horizontalLayout_7 = QHBoxLayout()
+        self.horizontalLayout_7.setSpacing(2)
+        self.horizontalLayout_7.setObjectName(u"horizontalLayout_7")
+        self.Select_date_cbb = QComboBox(self.widget_2)
+        self.Select_date_cbb.addItem("")
+        self.Select_date_cbb.addItem("")
+        self.Select_date_cbb.addItem("")
+        self.Select_date_cbb.addItem("")
+        self.Select_date_cbb.addItem("")
+        self.Select_date_cbb.setObjectName(u"Select_date_cbb")
+        self.Select_date_cbb.setFont(font)
+        self.Select_date_cbb.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+        self.Select_date_cbb.setStyleSheet(u"")
+        self.Select_date_cbb.setEditable(False)
 
-        self.gridLayout_9.addWidget(self.Select_class_cbb, 2, 1, 1, 1)
+        self.horizontalLayout_7.addWidget(self.Select_date_cbb)
 
-        self.label_4 = QLabel(self.widget_2)
-        self.label_4.setObjectName(u"label_4")
-        self.label_4.setFont(font)
+        self.Select_date_pb = QPushButton(self.widget_2)
+        self.Select_date_pb.setObjectName(u"Select_date_pb")
+        self.Select_date_pb.setFont(font)
 
-        self.gridLayout_9.addWidget(self.label_4, 2, 0, 1, 1)
+        self.horizontalLayout_7.addWidget(self.Select_date_pb)
 
-        self.label_8 = QLabel(self.widget_2)
-        self.label_8.setObjectName(u"label_8")
-        self.label_8.setFont(font)
+        self.horizontalLayout_7.setStretch(0, 1)
 
-        self.gridLayout_9.addWidget(self.label_8, 3, 0, 1, 1)
+        self.gridLayout_6.addLayout(self.horizontalLayout_7, 1, 2, 1, 1)
 
-        self.Select_confusion_cbb = QComboBox(self.widget_2)
-        self.Select_confusion_cbb.setObjectName(u"Select_confusion_cbb")
-        self.Select_confusion_cbb.setFont(font)
-        self.Select_confusion_cbb.setStyleSheet(u"")
+        self.Select_id_cbb = QComboBox(self.widget_2)
+        self.Select_id_cbb.setObjectName(u"Select_id_cbb")
+        self.Select_id_cbb.setFont(font)
+        self.Select_id_cbb.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+        self.Select_id_cbb.setStyleSheet(u"")
+        self.Select_id_cbb.setEditable(True)
 
-        self.gridLayout_9.addWidget(self.Select_confusion_cbb, 3, 1, 1, 1)
+        self.gridLayout_6.addWidget(self.Select_id_cbb, 0, 2, 1, 1)
 
-        self.gridLayout_9.setColumnStretch(0, 1)
-        self.gridLayout_9.setColumnStretch(1, 6)
 
         self.gridLayout_3.addWidget(self.widget_2, 1, 0, 1, 2)
 
@@ -628,16 +669,19 @@ class Ui_MainWindow(object):
         self.Select_ops_cbb.addItem("")
         self.Select_ops_cbb.addItem("")
         self.Select_ops_cbb.addItem("")
+        self.Select_ops_cbb.addItem("")
         self.Select_ops_cbb.setObjectName(u"Select_ops_cbb")
         self.Select_ops_cbb.setFont(font)
         self.Select_ops_cbb.setStyleSheet(u"")
 
         self.horizontalLayout_5.addWidget(self.Select_ops_cbb)
 
-        self.Select_all_cb = QCheckBox(self.widget_5)
-        self.Select_all_cb.setObjectName(u"Select_all_cb")
+        self.Select_all_pb = QPushButton(self.widget_5)
+        self.Select_all_pb.setObjectName(u"Select_all_pb")
+        self.Select_all_pb.setMaximumSize(QSize(50, 16777215))
+        self.Select_all_pb.setFont(font)
 
-        self.horizontalLayout_5.addWidget(self.Select_all_cb)
+        self.horizontalLayout_5.addWidget(self.Select_all_pb)
 
         self.Select_batch_ops_pb = QPushButton(self.widget_5)
         self.Select_batch_ops_pb.setObjectName(u"Select_batch_ops_pb")
@@ -908,7 +952,22 @@ class Ui_MainWindow(object):
 #endif // QT_CONFIG(tooltip)
         self.label.setText(QCoreApplication.translate("MainWindow", u"   /", None))
         self.Image_total_l.setText(QCoreApplication.translate("MainWindow", u"nn", None))
+        self.Select_update_pb.setText(QCoreApplication.translate("MainWindow", u"\u5237\u65b0", None))
+        self.label_9.setText(QCoreApplication.translate("MainWindow", u"id\uff1a", None))
         self.label_7.setText(QCoreApplication.translate("MainWindow", u"\u65f6\u95f4\uff1a", None))
+        self.label_5.setText(QCoreApplication.translate("MainWindow", u"\u6570\u636e\u96c6\uff1a", None))
+        self.label_4.setText(QCoreApplication.translate("MainWindow", u"\u79cd\u7c7b\uff1a", None))
+        self.label_8.setText(QCoreApplication.translate("MainWindow", u"\u6df7\u6dc6\u77e9\u9635\uff1a", None))
+        self.label_10.setText(QCoreApplication.translate("MainWindow", u"\u6807\u7b7e\uff1a", None))
+        self.label_6.setText(QCoreApplication.translate("MainWindow", u"\u641c\u7d22\uff1a", None))
+        self.Select_search_le.setInputMask("")
+        self.Select_class_cbb.setItemText(0, QCoreApplication.translate("MainWindow", u"all", None))
+
+        self.Select_dataset_cbb.setItemText(0, QCoreApplication.translate("MainWindow", u"\u603b\u6837\u672c\u96c6", None))
+        self.Select_dataset_cbb.setItemText(1, QCoreApplication.translate("MainWindow", u"\u8bad\u7ec3\u96c6", None))
+        self.Select_dataset_cbb.setItemText(2, QCoreApplication.translate("MainWindow", u"\u9a8c\u8bc1\u96c6", None))
+        self.Select_dataset_cbb.setItemText(3, QCoreApplication.translate("MainWindow", u"\u672a\u6807\u6ce8\u96c6", None))
+
         self.Select_date_cbb.setItemText(0, QCoreApplication.translate("MainWindow", u"\u6240\u6709\u65e5\u671f", None))
         self.Select_date_cbb.setItemText(1, QCoreApplication.translate("MainWindow", u"\u4eca\u65e5", None))
         self.Select_date_cbb.setItemText(2, QCoreApplication.translate("MainWindow", u"\u672c\u5468", None))
@@ -918,24 +977,17 @@ class Ui_MainWindow(object):
 #if QT_CONFIG(tooltip)
         self.Select_date_cbb.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p>\u6307\u5b9a\u65e5\u671f\u683c\u5f0f\uff1aYYYY-MM-DD</p></body></html>", None))
 #endif // QT_CONFIG(tooltip)
-        self.label_6.setText(QCoreApplication.translate("MainWindow", u"\u641c\u7d22\uff1a", None))
-        self.Select_search_le.setInputMask("")
-        self.label_5.setText(QCoreApplication.translate("MainWindow", u"\u6570\u636e\u96c6\uff1a", None))
-        self.Select_dataset_cbb.setItemText(0, QCoreApplication.translate("MainWindow", u"\u603b\u6837\u672c\u96c6", None))
-        self.Select_dataset_cbb.setItemText(1, QCoreApplication.translate("MainWindow", u"\u8bad\u7ec3\u96c6", None))
-        self.Select_dataset_cbb.setItemText(2, QCoreApplication.translate("MainWindow", u"\u9a8c\u8bc1\u96c6", None))
-        self.Select_dataset_cbb.setItemText(3, QCoreApplication.translate("MainWindow", u"\u672a\u6807\u6ce8\u96c6", None))
-
-        self.Select_class_cbb.setItemText(0, QCoreApplication.translate("MainWindow", u"all", None))
-
-        self.label_4.setText(QCoreApplication.translate("MainWindow", u"\u79cd\u7c7b\uff1a", None))
-        self.label_8.setText(QCoreApplication.translate("MainWindow", u"\u6df7\u6dc6\u77e9\u9635\uff1a", None))
+        self.Select_date_pb.setText(QCoreApplication.translate("MainWindow", u"\u6307\u5b9a\u65e5\u671f", None))
+#if QT_CONFIG(tooltip)
+        self.Select_id_cbb.setToolTip(QCoreApplication.translate("MainWindow", u"<html><head/><body><p>\u6307\u5b9a\u65e5\u671f\u683c\u5f0f\uff1aYYYY-MM-DD</p></body></html>", None))
+#endif // QT_CONFIG(tooltip)
         self.Select_ops_cbb.setItemText(0, QCoreApplication.translate("MainWindow", u"\u5220\u9664", None))
         self.Select_ops_cbb.setItemText(1, QCoreApplication.translate("MainWindow", u"\u8f6c\u8bad\u7ec3\u96c6", None))
         self.Select_ops_cbb.setItemText(2, QCoreApplication.translate("MainWindow", u"\u8f6c\u9a8c\u8bc1\u96c6", None))
         self.Select_ops_cbb.setItemText(3, QCoreApplication.translate("MainWindow", u"\u8f6c\u672a\u6807\u6ce8\u96c6", None))
+        self.Select_ops_cbb.setItemText(4, QCoreApplication.translate("MainWindow", u"\u8bbe\u7f6e\u6807\u7b7e", None))
 
-        self.Select_all_cb.setText(QCoreApplication.translate("MainWindow", u"\u5168\u9009", None))
+        self.Select_all_pb.setText(QCoreApplication.translate("MainWindow", u"\u5168\u9009", None))
         self.Select_batch_ops_pb.setText(QCoreApplication.translate("MainWindow", u"\u6279\u91cf\u6267\u884c", None))
     # retranslateUi
 
