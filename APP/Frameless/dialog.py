@@ -25,7 +25,7 @@ class FramelessDialog(QDialog):
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
 
     def init_menu(self):
-        self.ui.Close_pb.setText('Χ')
+        self.ui.Close_pb.setText('X')
         self.ui.Close_pb.clicked.connect(self.on_exit)
 
 

@@ -11,24 +11,35 @@ from ultralytics.utils import LOGGER
 
 from APP.Utils import append_formatted_text, get_widget,getExperimentPath
 from APP  import PROJ_SETTINGS
+from APP.Data.datasets import Dataset
 
 
 class RunMes(QObject):
-    def __init__(self, parent):
+    Update_Loss_Signal = Signal()
+    def __init__(self, 
+                 parent,
+                 run_mes_te: QTextEdit,
+                 batch_mes_le: QLineEdit,
+                 tip_te: QTextEdit,
+                 train_progressbar: QProgressBar,
+                 confusion_label: QLabel,
+                 dataset: Dataset,
+                 ):
         """paren： trainM"""
         super().__init__(parent)
-        self.run_mes_te = get_widget(parent, "Run_mes_te")
-        self.batch_mes_le = get_widget(parent, "Batch_mes_le")
-        self.tip_te = get_widget(parent, "Tip_te")
-        self.train_progressbar = get_widget(parent, "Train_progressbar")
-        self.confusion_norm_label = get_widget(parent, "confusion_norm_label")
-        self.confusion_denorm_label = get_widget(parent, "confusion_denorm_label")
-        self.train_a = get_widget(parent, "Train_a")
+        self.run_mes_te = run_mes_te
+        self.batch_mes_le = batch_mes_le
+        self.tip_te = tip_te
+        self.train_progressbar = train_progressbar
+        self.confusion_label = confusion_label
+        self.dataset = dataset
+        #self.train_a = get_widget(parent, "Train_a")
         self.start_epoch = -1
         self.end_epoch = -1
         self.current_epoch = -1
         self.epoch_time = 0
         self.epoch_start_time = 0
+        self.training = False
         self.eventConnect()
 
     def eventConnect(self):
@@ -70,7 +81,7 @@ class RunMes(QObject):
             self.errorAppend(msg)
 
     def startTrainSlot(self, mes_epochs):
-        self.train_a.setEnabled(True)
+        #self.train_a.setEnabled(True)
         mes = mes_epochs[0]
         self.start_epoch = mes_epochs[1]
         self.end_epoch = mes_epochs[2]
@@ -78,6 +89,7 @@ class RunMes(QObject):
         append_formatted_text(self.run_mes_te, mes, 10)
         self.train_progressbar.setRange(self.start_epoch, self.end_epoch)
         self.epoch_start_time = time.time()
+        self.training = True
 
     def batchFinishSlot(self, mes):
         self.batch_mes_le.setText(mes)
@@ -105,34 +117,29 @@ class RunMes(QObject):
         self.infoAppend(msg)
 
     def valFinishSlot(self, msg):
-        self.updateConfusion()
+        if not self.training:
+            self.updateConfusion()
 
     def trainFinishSlot(self, msg):
+        self.training = False
         LOGGER.stop = True
-        self.train_a.setText("训练")
-        self.train_a.setEnabled(True)
+        # self.train_a.setText("训练")
+        # self.train_a.setEnabled(True)
         self.run_mes_te.append(msg)
         self.run_mes_te.moveCursor(QTextCursor.End)
+        self.updateConfusion()
 
     def interruptSlot(self, msg):
         """训练、验证、预测、加载等中断信息显示"""
         QMessageBox.information(self.parent(), "Interrupt", msg)
         if msg.startswith("Train"):
-            self.train_a.setEnabled(True)
-            LOGGER.stop = True
-            self.train_a.setText("训练")
-            self.train_a.setEnabled(True)
+            self.trainFinishSlot(msg)
 
     def updateConfusion(self):
-        title_norm = "Confusion Matrix" + " Normalized"
-        title_denorm = "Confusion Matrix"
-        p_norm = Path(getExperimentPath()) / f"{title_norm.lower().replace(' ', '_')}.png"
-        p_denorm = Path(getExperimentPath()) / f"{title_denorm.lower().replace(' ', '_')}.png"
-        self.confusion_norm_label.load_image(p_norm)
-        self.confusion_denorm_label.load_image(p_denorm)
+        self.confusion_label.load_from_yaml(Path(getExperimentPath()) / "Confusion_Matrix_Imfiles.yaml", self.dataset.data["names"])
 
     def updateLoss(self):
-        self.parent().loss_plot.lossPlot()
+        self.Update_Loss_Signal.emit()
 
     def errorShowSlot(self, msg):
         if msg.startswith("Interrupt"):

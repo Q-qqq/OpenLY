@@ -21,7 +21,7 @@ if __name__ == "__main__":
     app = QApplication(sys.argv)
 
     train_ui = Train(app)
-    loadQssStyleSheet(app, train_ui)
+    loadQssStyleSheet(app, train_ui.ui)
     train_ui.show()
     progress_bar = ProgressBar(train_ui)
     init_progress_effect(progress_bar.ProgressBar)

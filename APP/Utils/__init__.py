@@ -221,15 +221,9 @@ def loadQssStyleSheet(app,train_ui):
     #train_ui.setAttribute(Qt.WA_TranslucentBackground) 
     if APP_SETTINGS["style"] == "cute":
         styleSheetPath = APP_ROOT / "APP" / "resources" / "styles" / "cute.qss"
-        train_ui.centralWidget().setGraphicsEffect(None) 
     elif APP_SETTINGS["style"] == "technology":
         styleSheetPath = APP_ROOT / "APP" / "resources" / "styles" / "technology.qss"
-        color = QColor(255,  255, 255, 200)
-        shadow = QGraphicsDropShadowEffect()
-        shadow.setBlurRadius(25) 
-        shadow.setColor(color)
-        shadow.setOffset(3,  3)
-        train_ui.centralWidget().setGraphicsEffect(shadow) 
+
         init_progress_effect(train_ui.Train_progressbar)
     elif APP_SETTINGS["style"] == "light":
         styleSheetPath = APP_ROOT / "APP" / "resources" / "styles" / "light.qss"

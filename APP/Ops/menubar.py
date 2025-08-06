@@ -12,7 +12,6 @@ from pathlib import Path
 
 from APP  import PROJ_SETTINGS, APP_SETTINGS, EXPERIMENT_SETTINGS
 from APP.Utils import getExistDirectory, getOpenFileName, getOpenFileNames, loadQssStyleSheet, getExperimentPath
-from APP.Utils.filters import MenuFilter
 from APP.Make import VocToYolo, CocoToYolo, PngToYolo
 from ultralytics.data.utils import IMG_FORMATS
 
@@ -32,7 +31,6 @@ class MenuTool(QObject):
         self.parent().New_experiment_a.triggered.connect(self.file_newExperiment)
         self.parent().Open_experiment_a.triggered.connect(self.file_openExperiment)
         self.parent().Load_dataset_a.triggered.connect(self.edit_loadDataset)
-        self.parent().menubar.installEventFilter(MenuFilter(self))
         self.parent().Show_allargs_a.triggered.connect(lambda :self.parent().cfgs_widget.showArgs(self.parent().Show_allargs_a.isChecked()))
         self.parent().Cfgs_init_a.triggered.connect(self.edit_initArgsAction)
         self.parent().Save_a.triggered.connect(self.file_save)
@@ -130,9 +128,13 @@ class MenuTool(QObject):
 
     def edit_loadDataset(self):
         """加载数据集"""
-        data = self.parent().cfgs_widget.args["data"]
+        data = getExistDirectory(self.parent(), "选择需要添加的数据集文件夹")
         if data != "":
-            self.parent().buildDataset(data)
+            train, val = self.parent().dataset.split_dataset(data)
+            if train:
+                self.parent().dataset.addData(train, "train")
+            if val:
+                self.parent().dataset.addData(val, "val")
     
     def edit_addNolabels(self):
         """添加图像数据到未标注"""
@@ -140,46 +142,6 @@ class MenuTool(QObject):
         if files:
             self.parent().dataset.addData(files, "no_label")
             
-
-    def edit_showClasses(self):
-        names = self.parent().dataset.data["names"]
-        self.parent().Classes_menu.clear()
-        for num,cls in names.items():
-            cm = self.edit_createAction(self.parent().menubar, cls)
-            self.parent().Classes_menu.addMenu(cm)
-        a3 = self.parent().Classes_menu.addAction("添加")
-        a3.triggered.connect(self.edit_addClassAction)
-
-    def edit_createAction(self, parent, cls):
-        cm = QMenu(parent=parent, title=cls)
-        a1 = QAction("重命名", cm)
-        a1.setObjectName(cls)
-        a2 = QAction("删除", cm)
-        a1.triggered.connect(lambda: self.edit_renameClassAction(a1))
-        a2.triggered.connect(lambda: self.edit_deleteClassAction(a2))
-        cm.addActions([a1, a2])
-        return cm
-
-    def edit_renameClassAction(self, cls):
-        name = cls.objectName()
-        new_name, ok = QInputDialog.getText(self.parent(), "重命名", "新种类名称：", text=name)
-        if ok and new_name != "":
-            self.parent().label_ops.renameClass(name, new_name)
-        elif ok and new_name == "":
-            QMessageBox.warning(self.parent(), "提示", "种类名称不能为空, 重命名失败")
-
-    def edit_deleteClassAction(self, action):
-        name = action.parent().title()
-        req = QMessageBox.information(self.parent(), "提示", f"是否确定删除种类{name},将同时删除种类{name}的标签或种类文件", QMessageBox.Yes | QMessageBox.No)
-        if req == QMessageBox.Yes:
-            self.parent().label_ops.deleteClass(name)
-
-    def edit_addClassAction(self):
-        name, ok = QInputDialog.getText(self.parent(), "重命名", "新种类名称：", text="")
-        if ok and name != "":
-            self.parent().label_ops.addClass(name)
-        elif ok and name == "":
-            QMessageBox.warning(self.parent(), "提示", "种类名称不能为空, 新增种类失败")
 
     def edit_initArgsAction(self):
         """参数初始化"""

@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from ultralytics.data.utils import img2label_paths,IMG_FORMATS
-from ultralytics.utils import PROGRESS_BAR, yaml_load, ThreadingLocked, threaded, TryExcept, LOGGER
+from ultralytics.utils import PROGRESS_BAR, yaml_load, ThreadingLocked, threaded, TryExcept
 from ultralytics.data.augment import classify_transforms
 
 
@@ -30,33 +30,39 @@ from APP.Make.pencilsetM import PencilSet
 
 
 
-class LabelOps(QObject):
-    """对数据集进行添加删除修改移动等操作"""
-    def __init__(self,parent, dataset:Dataset):
-        """parent: trainM"""
-        super().__init__(parent)
-        self.img_label = None
-        self.dataset = dataset
-
 
 class PainterTool(QObject):
     """绘制工具的设置"""
-    def __init__(self, parent):
+    def __init__(self, 
+                 parent,
+                 tool_show_pred_pb,
+                 tool_show_true_pb,
+                 tool_pred_to_true_pb,
+                 tool_levels_augment_pb,
+                 tool_train_rb,
+                 tool_val_rb,
+                 tool_no_label_rb,
+                 tool_pen_pb,
+                 tool_pencil_pb,
+                 tool_fast_select_pb,
+                 tool_paint_pb,
+                 img_label,
+                 dataset):
         """parent: LabelOps"""
         super().__init__(parent)
-        self.show_pred_pb = parent.Tool_show_pred_pb
-        self.show_ture_pb = parent.Tool_show_true_pb
-        self.pred_to_true_pb = parent.Tool_pred_to_true_pb
-        self.levels_augment_pb = parent.Tool_levels_augment_pb
-        self.train_rb = parent.Tool_train_rb
-        self.val_rb = parent.Tool_val_rb
-        self.no_label_rb = parent.Tool_no_label_rb
-        self.pen_pb = parent.Tool_pen_pb
-        self.pencil_pb = parent.Tool_pencil_pb
-        self.fast_select_pb = parent.Tool_fast_select_pb
-        self.paint_pb = parent.Tool_paint_pb
-        self.img_label = parent.img_label
-        self.dataset = parent.dataset
+        self.show_pred_pb = tool_show_pred_pb
+        self.show_ture_pb = tool_show_true_pb
+        self.pred_to_true_pb = tool_pred_to_true_pb
+        self.levels_augment_pb = tool_levels_augment_pb
+        self.train_rb = tool_train_rb
+        self.val_rb = tool_val_rb
+        self.no_label_rb = tool_no_label_rb
+        self.pen_pb = tool_pen_pb
+        self.pencil_pb = tool_pencil_pb
+        self.fast_select_pb = tool_fast_select_pb
+        self.paint_pb = tool_paint_pb
+        self.img_label = img_label
+        self.dataset = dataset
         self.white_color = u"background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,stop:0 #C8A2C8, stop:1 #B19CD9);"
         self.blue_color = u"background-color: rgb(20, 46, 214);"
         self.levels_augment = LevelsAugment(parent)
@@ -122,8 +128,9 @@ class PainterTool(QObject):
             return
 
         if label:
+            cls_name = label["names"][cls] if self.img_label.task == "classify" else ""
             if img_info["train_val"] == "no_label":  #未标注图像 默认添加到训练集
-                im_file = self.dataset.changeData(im_file, "train", cls)[0]
+                im_file = self.dataset.changeData([img_info], "train", cls_name, False)[0]
             if self.img_label.task != "classify":
                 instance = copy.deepcopy(label.get("instances"))
                 if label.get("instances") and len(label["instances"]):
@@ -132,14 +139,16 @@ class PainterTool(QObject):
                         clss = np.array(label["cls"], dtype=np.int32)
                         label["cls"] = clss[good].tolist() if good.size > 0 else []
                     except (TypeError, ValueError) as e:
-                        LOGGER.error(f"Error processing cls array: {e}")
+                        self.img_label.addTip(f"Error processing cls array: {e}")
                         label["cls"] = []
                 cls = label.get("cls")
                 label_file = img2label_paths([im_file])[0]
                 try:
                     instance.save(label_file, cls, pix_img.width(), pix_img.height())
                 except IOError as e:
-                    LOGGER.error(f"Error saving label file: {e}")
+                    self.img_label.addTip(f"Error saving label file: {e}")
+            else:
+                im_file = self.dataset.changeData([img_info], img_info["train_val"], cls_name, False)[0]
 
     
 
@@ -183,7 +192,6 @@ class PainterTool(QObject):
             self.img_label.pred_label = None
             self.img_label.update()
             self.img_label.Change_Label_Signal.emit()
-            self.parent().pred_labels.pop(self.img_label.im_file)
 
     def levelsAugmentClicked(self):
         if self.img_label.im_file:

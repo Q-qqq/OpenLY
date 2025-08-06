@@ -35,6 +35,7 @@ class Start(FramelessDialog):
 
 class Ui_Start(QObject, startQT_ui.Ui_Dialog):
     Start_Signal = Signal(str)
+    Close_Signal = Signal()
     def __init__(self, parent):
         super().__init__(parent)
         self.setupUi(parent)
@@ -126,7 +127,7 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
 
     def close(self) -> None:
         if not self.start:
-            self.parent().parent().close()
+            self.Close_Signal.emit()
         
 
 

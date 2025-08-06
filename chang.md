@@ -137,7 +137,7 @@ def saveImageFiles(self, save_dir, names):
             names.append("null")
         for pred_c in range(len(self.im_files)):
             for gt_c in range(len(self.im_files[pred_c])):
-                save_dict[f"pred-{names[pred_c]},true-{names[gt_c]}${pred_c},{gt_c}"] = self.im_files[pred_c][gt_c]
+                save_dict[f"P:{names[pred_c]}-T:{names[gt_c]}"] = self.im_files[pred_c][gt_c]
         yaml_save(Path(save_dir) /"Confusion_Matrix_Imfiles.yaml",save_dict)
 ```
 

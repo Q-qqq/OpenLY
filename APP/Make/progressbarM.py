@@ -54,7 +54,7 @@ class ProgressBar(QWidget, progressbarQT_ui.Ui_Progress):
         self.setWindowTitle(title)
         self.Show_mes_te.setPlainText("")
         self.Show_mes_te.append(head_txt)
-        if range[1]- range[0] > 100:
+        if range[1]- range[0] > 100 or range[0] == range[1]:
             self.show()
         self.ProgressBar.setRange(range[0], range[1])
         self.ProgressBar.setValue(range[0])

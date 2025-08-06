@@ -10,7 +10,6 @@ from PySide6.QtWidgets import *
 from ultralytics.utils import NUM_THREADS,ThreadingLocked
 
 from APP  import PROJ_SETTINGS
-from APP.Label.labels import ShowLabel
 from APP.Data import format_im_files
 from APP.Utils import get_widget
 

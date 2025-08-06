@@ -521,22 +521,24 @@ class QSizeLabel(QLabel):
         self.scale_down_h = h / 2
         self.scale_up_h = h / 2
 
-        if self.pix is None:
-            return
         painter = QPainter(self)
-        painter.drawPixmap(self.image_rect, self.pix)  # 指定矩形范围rect绘制图像
-        if not self.zoom_finish and self.zoom_zone:
-            zone_l = min(self.zoom_zone[0], self.zoom_zone[2])
-            zone_u = min(self.zoom_zone[1], self.zoom_zone[3])
-            zone_r = max(self.zoom_zone[0], self.zoom_zone[2])
-            zone_d = max(self.zoom_zone[1], self.zoom_zone[3])
-            zoom_rect = QRect(QPoint(int(zone_l), int(zone_u)), QPoint(int(zone_r), int(zone_d)))
-            painter.setPen(QPen(Qt.GlobalColor.blue,3, Qt.PenStyle.DashDotLine))
-            painter.drawRect(QRect(zoom_rect))
-        self.draw(painter)
+        try:
+            if self.pix is not None:
+                painter.drawPixmap(self.image_rect, self.pix)  # 指定矩形范围rect绘制图像
+            if not self.zoom_finish and self.zoom_zone:
+                zone_l = min(self.zoom_zone[0], self.zoom_zone[2])
+                zone_u = min(self.zoom_zone[1], self.zoom_zone[3])
+                zone_r = max(self.zoom_zone[0], self.zoom_zone[2])
+                zone_d = max(self.zoom_zone[1], self.zoom_zone[3])
+                zoom_rect = QRect(QPoint(int(zone_l), int(zone_u)), QPoint(int(zone_r), int(zone_d)))
+                painter.setPen(QPen(Qt.GlobalColor.blue,3, Qt.PenStyle.DashDotLine))
+                painter.drawRect(QRect(zoom_rect))
+        
+            self.draw(painter)
+        except Exception as e:
+            QMessageBox.warning(None, "警告", str(e))
         painter.end()
-
-
+        
     def draw(self, painter):
         """绘制"""
         pass
@@ -699,7 +701,7 @@ class QTransformerLabel(QSizeLabel):
         self.levels_img = None
         self.colors = []
         self.img_info = None
-
+        self.tips = []  # 用于存储多行提示信息
 
 
     def init(self):
@@ -723,8 +725,8 @@ class QTransformerLabel(QSizeLabel):
         """加载图像"""
         if Path(image).exists() and Path(image).suffix[1:].lower() in IMG_FORMATS:
             self.img_info = img_info
-            self.label = img_info.pop("true_label")
-            self.pred_label = img_info.pop("pred_label")
+            self.label = img_info.pop("true_label_")
+            self.pred_label = img_info.pop("pred_label_")
 
             if self.label and self.label.get("instances") and self.label["instances"].keypoints:
                 n, nkpt, ndim = self.label["instances"].keypoints.shape
@@ -749,6 +751,7 @@ class QTransformerLabel(QSizeLabel):
             super().load_image(image, img_info)
         else:
             self.init()
+        
     
     def update_img_info(self, img_info):
         img_info.pop("ture_label", None)
@@ -787,6 +790,14 @@ class QTransformerLabel(QSizeLabel):
                            self.pix.height() / self.image_rect.height())  # 缩放
 
 
+    def addTip(self, tip):
+        self.tips.append(tip)
+    
+    def clearTips(self):
+        self.tips.clear()
+
+    def setCls(self, cls):
+        self.cls = cls
 
     def resizeEvent(self, event):
         if abs(min(self.width(), self.height()) - self.old_size) > 200:
@@ -817,6 +828,9 @@ class QTransformerLabel(QSizeLabel):
                 self.drawLabel(painter, pred_label, True)
                 if self.bounding_rect:
                     self.drawBoxes(painter, pred_label, True)
+        
+        # 绘制右下角提示信息
+        self.drawTips(painter)
 
     def getInstance(self, label):
         label["instances"].getBoundingRect()
@@ -903,6 +917,51 @@ class QTransformerLabel(QSizeLabel):
         painter.setFont(font)
         painter.drawText(point, text)
 
+    def drawTips(self, painter: QPainter):
+        """
+        在右下角绘制固定多行提示信息
+        """
+        if not self.tips:
+            return
+        tips = self.tips[-5:] if len(self.tips) > 5 else self.tips
+            
+        # 设置字体
+        font = QFont("微软雅黑", 8)
+        painter.setFont(font)
+        font_metrics = QFontMetrics(font)
+        text_height = font_metrics.height()
+        
+        # 设置边距
+        margin = 10
+        line_spacing = 5
+        
+        # 计算提示框的位置和大小
+        max_width = 0
+        for tip in tips:
+            width = font_metrics.horizontalAdvance(tip)
+            if width > max_width:
+                max_width = width
+                
+        tip_width = max_width + 50
+        tip_height = len(tips) * text_height + (len(tips) - 1) * line_spacing +10
+        
+        # 确保提示框在可视区域内
+        tip_x = self.width() - tip_width - margin
+        tip_y = self.height() - tip_height - margin
+        
+        
+        # 绘制半透明背景
+        background_color = QColor(128, 128, 128, 100)  # 黑色半透明背景
+        painter.setBrush(background_color)
+        painter.setPen(Qt.NoPen)
+        painter.drawRect(tip_x, tip_y, tip_width, tip_height)
+        
+        # 绘制文本
+        painter.setPen(Qt.GlobalColor.yellow)
+        for i, tip in enumerate(tips):
+            y_pos = tip_y + (i + 1) * text_height + i * line_spacing
+            painter.drawText(tip_x + 10, y_pos, tip)
+
     def cancelPaint(self):
         pass
 
@@ -910,7 +969,7 @@ class QTransformerLabel(QSizeLabel):
     def mouseMoveEvent(self, event: QMouseEvent):
         super().mouseMoveEvent(event)
         #显示种类
-        rect = QRect(self.width()- 1, 0, 1, self.height())
+        rect = QRect(self.width()- 5, 0, 5, self.height())
         if rect.contains(event.pos()):
             self.Show_Classes_Signal.emit(self.cls)
         #显示像素值
@@ -972,25 +1031,12 @@ class QTransformerLabel(QSizeLabel):
         main_menu.setObjectName("right_menu")
         clear_all_a = QAction(text="清空", parent=main_menu)
         auto_fit_a = QAction(text="自适应", parent=main_menu)
-        paint_a = QAction(text="标注", parent=main_menu)
-        paint_a.setCheckable(True)
-        paint_a.setChecked(self.paint)
-        bounding_rect_a = QAction(text="矩形框", parent=main_menu)
-        bounding_rect_a.setCheckable(True)
-        bounding_rect_a.setChecked(self.bounding_rect)
-
-        show_cls_a = QAction(text="显示种类", parent=main_menu)
-        show_cls_a.setCheckable(True)
-        show_cls_a.setChecked(self.show_cls)
-
-        show_area_a = QAction(text="显示面积", parent=main_menu)
-        show_area_a.setCheckable(True)
-        
-
-
-        cross_a = QAction(text="十字线", parent=main_menu)
-        cross_a.setCheckable(True)
-        cross_a.setChecked(self.cross_cursor)
+        paint_a = QAction(text="标注", parent=main_menu, checkable=True, checked=self.paint)
+        bounding_rect_a = QAction(text="矩形框", parent=main_menu, checkable=True, checked=self.bounding_rect)
+        show_cls_a = QAction(text="显示种类", parent=main_menu, checkable=True, checked=self.show_cls)
+        show_area_a = QAction(text="显示面积", parent=main_menu, checkable=True)
+        cross_a = QAction(text="十字线", parent=main_menu, checkable=True, checked=self.cross_cursor)
+        clear_tips_a = QAction(text="清空提示", parent=main_menu)
         main_menu.addActions([auto_fit_a, cross_a])
 
         # 种类
@@ -1008,6 +1054,8 @@ class QTransformerLabel(QSizeLabel):
                     show_area_a.setChecked(self.show_area)
                     main_menu.addAction(show_area_a)
 
+        main_menu.addAction(clear_tips_a)
+
         req = main_menu.exec_(self.mapToGlobal(ev.pos()))
         if req == auto_fit_a:
             self.fit()
@@ -1024,6 +1072,8 @@ class QTransformerLabel(QSizeLabel):
             self.Change_Label_Signal.emit()
         elif req == cross_a:
             self.cross_cursor = cross_a.isChecked()
+        elif req == clear_tips_a:
+            self.clearTips()
         if self.label:
             for i in range(len(class_menu.actions())):
                 if req == class_menu.actions()[i]:

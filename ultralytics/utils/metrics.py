@@ -490,9 +490,9 @@ class ConfusionMatrix:
         names = list(names)
         if self.task != "classify":
             names.append("null")
-        for pred_c in range(len(self.im_files)):
-            for gt_c in range(len(self.im_files[pred_c])):
-                save_dict[f"pred-{names[pred_c]},true-{names[gt_c]}${pred_c},{gt_c}"] = self.im_files[pred_c][gt_c]
+        for gt_c in range(len(self.im_files[pred_c])):
+            for pred_c in range(len(self.im_files)):
+                save_dict[f"T:{names[gt_c]}-P:{names[pred_c]}"] = self.im_files[pred_c][gt_c]
         yaml_save(Path(save_dir) /"Confusion_Matrix_Imfiles.yaml",save_dict)
 
     def print(self):

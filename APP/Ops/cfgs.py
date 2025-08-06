@@ -354,7 +354,7 @@ class CfgsTreeWidget(QTreeWidget):
             task = value
             model = self.args["model"]
             models = get_models(task)   #获取yaml模型
-            if Path(model).suffix in (".pt", ".pth") or self.args["model"] not in models:  #*.pt | *.yaml
+            if (Path(model).suffix in (".pt", ".pth") or self.args["model"] not in models) and model != "":  #*.pt | *.yaml
                 m_task = guess_pt_task(model) if Path(model).suffix in (".pt", ".pth") else guess_yaml_task(model)
                 if m_task != task:  #pt模型的任务与现在任务不匹配
                     QMessageBox.information(self.parent(), "提示", f"模型{model}不兼容{task}, 自动选择默认模型{models[0]}")
@@ -387,13 +387,12 @@ class CfgsTreeWidget(QTreeWidget):
                     self.setValue("task", tasks[0])
                     self.setValue("model", models[0])
                     self.Task_Change_Signal.emit(tasks[0])
-                    self.parent().parent().parent().buildDataset(dataset)
                 else:
                     v = self.checkValue(name, self.last_value)
                     widget.setText(v)
                     self.setValue(name, v)
             else:
-                self.parent().parent().parent().buildDataset(dataset)
+                pass
         self.save()
         self.changing=False
     

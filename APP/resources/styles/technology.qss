@@ -263,7 +263,11 @@ QPushButton:hover {
     border-color: #00ff9d; /* 悬停霓虹色 */
 }
 
-QPushButton[objectName^="Close_"] {
+QPushButton[objectName^="Close_"],
+QPushButton[objectName^="Min_"],
+QPushButton[objectName^="Max_"],
+QPushButton[objectName^="Restore_"],
+QPushButton[objectName^="More_"]  {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
         stop:0rgb(39, 41, 44), stop:1 #12283d); /* 渐变背景 */
     font: bold 13pt "Orbitron";
@@ -271,9 +275,13 @@ QPushButton[objectName^="Close_"] {
     padding: 2px;
 }
 
-QPushButton:hover[objectName^="Close_"] {
+QPushButton:hover[objectName^="Close_"],
+QPushButton:hover[objectName^="Min_"],
+QPushButton:hover[objectName^="Max_"],
+QPushButton:hover[objectName^="Restore_"],
+QPushButton:hover[objectName^="More_"] {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 #a55741, stop:1 #bd2b2b); /* 悬停渐变 */
+        stop:0 #245b78, stop:1 #1a485f); /* 悬停渐变 */
 }
 
 /* 输入控件 */

@@ -15,7 +15,7 @@ from pathlib import Path
 import threading
 from multiprocessing.pool import ThreadPool
 
-from ultralytics.utils import threaded, yaml_load,NUM_THREADS, PROGRESS_BAR, LOGGER
+from ultralytics.utils import threaded, yaml_load,NUM_THREADS, PROGRESS_BAR
 
 from APP  import  FILL_RULE
 from APP.Utils import debounce, getcat
@@ -148,7 +148,7 @@ class DetectTransformerLabel(QFastSelectLabel):
         self.label["cls"].pop(index)
 
     def clearLabel(self):
-        self.label["instances"].clear()
+        self.label["instances"]._bboxes.bboxes = torch.tensor([], dtype=torch.float32)
         self.label["cls"].clear()
         self.index = -1
         self.point_ind1 = -1
@@ -1089,486 +1089,292 @@ class ClassifyTransformerLabel(QTransformerLabel):
                 self.label["cls"] = -1
             self.update()
 
+
 class ConfusionMatrixLabel(QSizeLabel):
+    """
+    增强版混淆矩阵可视化标签，支持更多交互功能
+    """
     Select_signal = Signal(str)
-    def __init__(self,parent):
+    
+    def __init__(self, parent):
         super().__init__(parent)
         self.select_rect = None
         self.rects = None
-        self.keys = None
         self.pred_i = -1
         self.gt_i = -1
         self.nc = 0
-        self.ls = 130/600
-        self.rs = 130/600
-        self.ts = 40/450
-        self.ds = 70/450
+        self.cls_names = []  # 类别名称
+        self.max_value = 1  # 用于颜色映射的最大值
+        self.min_value = 0  # 用于颜色映射的最小值
+        self.matrix_data = None
+        
+        # 边距设置
+        self.left_margin = 100
+        self.right_margin = 50
+        self.top_margin = 50
+        self.bottom_margin = 100
+        
+        # 颜色映射
+        self.color_map = {}
 
-
-    def load_image(self, image,label=None):
-        super().load_image(image, label)
-        im_paths = Path(image).parent / "Confusion_Matrix_Imfiles.yaml"
-        if im_paths.exists():
-            im_paths = yaml_load(im_paths)
-            self.nc = int(math.sqrt(len(im_paths.keys())))
-            self.rects = [[None for i in range(self.nc)] for j in range(self.nc)]
-            self.keys = [[None for i in range(self.nc)] for j in range(self.nc)]
+    def load_from_yaml(self, matrix_yaml, cls_names):
+        if Path(matrix_yaml).exists():
+            im_paths = yaml_load(matrix_yaml)
+            # 从文件中获取矩阵维度
+            nc = int(math.sqrt(len(im_paths.keys()))) if im_paths.keys() else 0
+            matrix_data = [[0 for _ in range(nc)] for _ in range(nc)]
+            self.max_value = 0
+            self.min_value = float('inf') if im_paths else 0
+            
             for key, value in im_paths.items():
-                spl = key.split("$")[1].split(",")
-                pred_i = int(spl[0])
-                gt_i = int(spl[1])
-                self.keys[pred_i][gt_i] = key
+                spl = key.split("-")
+                pred_i = cls_names.index(spl[0].split(":")[1])
+                gt_i = cls_names.index(spl[1].split(":")[1])
+                matrix_data[gt_i][pred_i] = len(value)
+                if len(value) > self.max_value:
+                    self.max_value = len(value)
+                if len(value) < self.min_value:
+                    self.min_value = len(value)
+                    
+            if self.min_value == float('inf'):
+                self.min_value = 0
+                
+            self.load_confusion_matrix(matrix_data, cls_names)
         else:
             self.nc = 0
-            self.keys = None
+            self.matrix_data = None
 
+        
+    def load_confusion_matrix(self, matrix_data, cls_names=None):
+        """
+        加载混淆矩阵数据
+        Args:
+            matrix_data: 混淆矩阵数据 (numpy array or list of lists)
+            class_names: 类别名称列表
+        """
+        self.nc = len(matrix_data)
+        self.rects = [[None for _ in range(self.nc)] for _ in range(self.nc)]
+        self.matrix_data = matrix_data
         self.select_rect = None
         self.pred_i = -1
         self.gt_i = -1
+        self.cls_names = cls_names if cls_names is not None else []
+        
+        # 计算最大值和最小值用于颜色映射
+        if matrix_data:
+            flat_data = [item for row in matrix_data for item in row]
+            self.max_value = max(flat_data) if flat_data else 1
+            self.min_value = min(flat_data) if flat_data else 0
+        
         self.update()
+        
 
-
-    def mouseMoveEvent(self, ev:QMouseEvent):
+    def mouseMoveEvent(self, ev: QMouseEvent):
         super().mouseMoveEvent(ev)
         self.setRectFocus(ev.pos())
         self.update()
 
     def setRectFocus(self, pos):
-        for pred_i in range(self.nc):
-            for gt_i in range(self.nc):
-                if self.rects[pred_i][gt_i] and self.rects[pred_i][gt_i].contains(pos):
-                    self.select_rect = self.rects[pred_i][gt_i]
+        for gt_i in range(self.nc):
+            for pred_i in range(self.nc):
+                if self.rects[gt_i][pred_i] and self.rects[gt_i][pred_i].contains(pos):
+                    self.select_rect = self.rects[gt_i][pred_i]
                     self.pred_i = pred_i
                     self.gt_i = gt_i
+                    
+                    # 设置悬停信息
+                    pred_name = self.cls_names[self.pred_i] if self.cls_names and self.pred_i < len(self.cls_names) else str(self.pred_i)
+                    gt_name = self.cls_names[self.gt_i] if self.cls_names and self.gt_i < len(self.cls_names) else str(self.gt_i)
+                    value = self.matrix_data[self.gt_i][self.pred_i] if self.matrix_data else 0
+                    hover_info = f"Predicted: {pred_name}\nActual: {gt_name}\nCount: {value}"
+                    self.setToolTip(hover_info)
                     return
         self.select_rect = None
         self.pred_i = -1
         self.gt_i = -1
+        self.setToolTip("")
 
     def mouseDoubleClickEvent(self, event):
-        if self.pred_i == self.gt_i == -1 or self.keys is None:
+        if self.pred_i == self.gt_i == -1 or self.matrix_data is None:
             return
-        self.Select_signal.emit(self.keys[self.pred_i][self.gt_i])
-
+        # 生成键值
+        pred_name = self.cls_names[self.pred_i]
+        gt_name = self.cls_names[self.gt_i]
+        self.Select_signal.emit(f"T:{gt_name}-P:{pred_name}")
 
     def getClsRects(self):
         if self.nc == 0:
             return
-        L = self.ls * self.image_rect.width()
-        R = self.rs * self.image_rect.width()
-        T = self.ts * self.image_rect.height()
-        D = self.ds * self.image_rect.height()
-        rw = (self.image_rect.width() - L - R)/self.nc  #格子宽
-        rh = (self.image_rect.height() - T - D)/self.nc  #格子高
-        lu_point = QPoint(int(L)+self.image_rect.x(),int(T)+self.image_rect.y()) #所有格子的左上角点
-
-        for pred_i in range(self.nc):
-            for gt_i in range(self.nc):
-                self.rects[pred_i][gt_i] = QRect(lu_point.x() + rw*gt_i, lu_point.y() + rh*pred_i, rw, rh)
+            
+        # 计算单元格尺寸
+        available_width = self.image_rect.width() - self.left_margin - self.right_margin
+        available_height = self.image_rect.height() - self.top_margin - self.bottom_margin
+        cell_width = available_width / self.nc
+        cell_height = available_height / self.nc
         
+        # 计算起始点
+        start_x = self.image_rect.x() + self.left_margin
+        start_y = self.image_rect.y() + self.top_margin
+        
+        # 生成网格矩形
+        for gt_i in range(self.nc):
+            for pred_i in range(self.nc):
+                x = start_x + gt_i * cell_width
+                y = start_y + pred_i * cell_height
+                self.rects[gt_i][pred_i] = QRect(int(x), int(y), int(cell_width), int(cell_height))
+                
+    def get_color_for_value(self, gt_i, pred_i, value):
+        """
+        根据值获取颜色，用于热力图显示
+        """
+        # 处理特殊情况
+        if self.max_value == self.min_value:
+            if value == 0:
+                return QColor(255, 255, 255, 100)  # 白色
+            else:
+                return QColor(255, 0, 0, 200)  # 红色
+        
+        # 归一化值到0-1范围
+        normalized = (value - self.min_value) / (self.max_value - self.min_value) if (self.max_value - self.min_value) > 0 else 0
+        
+        # 使用更平滑的颜色渐变
+        if pred_i == gt_i:  # 对角线元素（正确预测）
+            # 绿色渐变
+            r = int(255 * (1 - normalized))
+            g = 255
+            b = int(255 * (1 - normalized))
+        else:  # 非对角线元素（错误预测）
+            # 红色渐变
+            r = 255
+            g = int(255 * (1 - normalized))
+            b = int(255 * (1 - normalized))
+            
+        alpha = int(100 + 155 * normalized)  # 根据值调整透明度
+        return QColor(r, g, b, alpha)
+                
     def draw(self, painter):
         self.getClsRects()
-        if self.select_rect is not None:
-            painter.setPen(QPen(Qt.GlobalColor.green, 5, Qt.PenStyle.SolidLine))
-            color = QColor(Qt.GlobalColor.darkBlue)
-            color.setAlpha(100)
-            painter.setBrush(QBrush(color,Qt.BrushStyle.SolidPattern))
-            painter.drawRect(self.select_rect)
-            painter.setFont(QFont("幼圆", 14))
-            painter.setPen(QPen(Qt.GlobalColor.darkBlue))
-            pred = self.keys[self.pred_i][self.gt_i].split("$")[0].split(",")[0]
-            gt = self.keys[self.pred_i][self.gt_i].split("$")[0].split(",")[1]
-            point = copy.deepcopy(self.mouse_point)
-            y = point.y()
-            point.setY(y - 24)
-            painter.drawText(point, gt)
-            point.setY(y -8)
-            painter.drawText(point, pred)
-
-
-class ShowLabel(QLabel):
-    """显示图像供选择
-    attributes:
-        label_ops(LabelOps): 对显示在主窗口的图像的操作类
-        im_files(List): 所有图像
-        show_file(List): 显示出来的图像
-        pixes(List): 图像的Qpixmap类
-        selecteds(List): 只存储False/True， 指示对应图像是否被选中
-        labels(List): 存储对应图像的标签数据（“im_file", "img", "names", instances", "cls")
-        current_selected(int): 当前选中图像的索引（所有图像）
-        dataset(str): 当前筛选的数据集的名称："总样本集", "训练集", "验证集"， "未标注集", "结果集"等
-        widths(list): 存储每个图像显示出来的宽度
-        ori_shapes(lsit): 存储每个图像的原尺寸（w, h）
-        spacing(int): 显示图像之间的间隔
-        build(bool): 是否已生成数据集
-    """
-    Click_Signal = Signal(dict)
-    def __init__(self, parent, label_ops):
-        super(ShowLabel, self).__init__(parent)
-        self.setMouseTracking(True)  # 鼠标在窗口内时刻触发鼠标移动事件
-        self.label_ops = label_ops
-        self.im_files = []
-        self.pixes = []
-        self.selecteds = []
-        self.current_selected = -1
-        self.show_files = []
-        self.dataset = ""
-        self.spacing=6
-        self.widths = []
-        self.ori_shapes = []
-        self.build = False
-
-
-    def paintEvent(self, arg__1:QPaintEvent) -> None:
-        ws = 0
-        painter = QPainter(self)
-        for show_file in self.show_files:
-            all_ind = self.im_files.index(show_file)
-            pix = self.pixes[all_ind]
-            h = self.height()
-            w = h * (self.ori_shapes[all_ind][0] / self.ori_shapes[all_ind][1])
-            self.widths[all_ind] = w
-            if pix is not None:
-                img_rect = QRect(ws+self.spacing, 0, w, h)
-                self.drawImage(painter, img_rect, pix, self.selecteds[all_ind], show_file)
-            ws += w + self.spacing
-        painter.end()
-
-
-    def drawImage(self, painter, rect, img, selected, im_file):
-        painter.drawPixmap(rect, img)
-        if selected:
-            color = QColor(Qt.GlobalColor.darkBlue)
-            color.setAlpha(50)
-            painter.setPen(QPen(Qt.GlobalColor.blue, 3, Qt.PenStyle.SolidLine))
-            painter.setBrush(QBrush(color, Qt.BrushStyle.SolidPattern))
-            painter.drawRect(rect)
-        painter.setPen(QPen(Qt.GlobalColor.green))
-        painter.setFont(QFont("宋体", 20))
-        painter.drawText(QPoint(rect.x(), rect.y()+20), f"{self.label_ops.judgeDataset(im_file)}:")
-        painter.setFont(QFont("宋体", 20))
-        painter.drawText(QPoint(rect.x()+15, rect.y()+50), f"{Path(im_file).name}")
-
-    def loadImages(self, im_shapes):
-        """加载所有图像"""
-        total = len(im_shapes)
-        PROGRESS_BAR.start("图像生成", "开始生成", [0 ,total], False)
-        for i, (im_file, shape) in enumerate(im_shapes.items()):
-            new_width = self.height() * (shape[0]/ shape[1])
-            if im_file not in self.im_files:
-                self.im_files.append(im_file)
-                self.widths.append(new_width)
-                self.selecteds.append(False)
-                self.pixes.append(None)
-                self.ori_shapes.append(shape)
-            PROGRESS_BAR.setValue(i + 1, f"添加...{im_file}")
-        PROGRESS_BAR.close()
-        self.update()
-
-
-    def showImages(self, show_files):
-        """显示指定图像"""
-        self.show_files.clear()
-        for im_file in show_files:
-            if im_file in self.im_files:
-                self.show_files.append(im_file)
-                ind = self.im_files.index(im_file)
-                self.selecteds[ind] = False
-        if len(self.show_files):
-            all_ind = self.im_files.index(self.show_files[0])
-            self.clickImage(all_ind)
-        self.update()
-
-
-    def loadPix(self, scoll_value, scoll_width):
-        ws = 0
-        show_ind = 0
-        for i, show_file in enumerate(self.show_files):
-            all_ind = self.im_files.index(show_file)
-            w = self.widths[all_ind]
-            if ws <= scoll_value <= ws+w+self.spacing:
-                show_ind = i
-                break
-            ws = ws + w + self.spacing
-
-        #显示图像往后n个pix
-        back_num = 0
-        ws = 0
-        for i in reversed(range(show_ind)):
-            all_ind = self.im_files.index(self.show_files[i])
-            ws = ws + self.widths[all_ind] + self.spacing
-            back_num += 1
-            if ws > 1.2 * scoll_width:
-                break
-        #显示图像往后n个pix
-        font_num = 0
-        ws = 0
-        for i in range(show_ind, len(self.show_files)):
-            all_ind = self.im_files.index(self.show_files[i])
-            ws = ws + self.widths[all_ind] + self.spacing
-            font_num += 1
-            if ws > 1.2 * scoll_width:
-                break
-        #删除多余pixmap 添加往下的pixmap
-        for all_ind, im_file in enumerate(self.im_files):
-            if im_file in self.show_files:
-                s_ind = self.show_files.index(im_file)
-                if show_ind-back_num <= s_ind < show_ind+font_num:
-                    if self.pixes[all_ind] is None:
-                        label = self.label_ops.getLabel(im_file, True)
-                        if label is None:
-                            self.pixes[all_ind] = self.getTinyImg(im_file)
-                        else:
-                            self.pixes[all_ind] = cvImg2Qpix(label["img"])
-                else:
-                    if self.pixes[all_ind] is not None:
-                        self.pixes[all_ind] = None
-        self.update()
-
-    def getTinyImg(self, im_file):
-        """获取缩略图"""
-        image = QImage(im_file)
-        thumbnail = image.scaled(200, 200, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-        return QPixmap.fromImage(thumbnail)
-
-
-    def getSelectedInd(self, point):
-        """获取当前鼠标所在的label索引"""
-        x = point.x()
-        ws = 0
-        for show_file in self.show_files:
-            ind = self.im_files.index(show_file)
-            w = self.widths[ind]
-            ws += self.spacing
-            if ws < x < w+ws:
-                return ind
-            ws += w
-        return -1
-
-    def getSelectedImgs(self):
-        im_files = []
-        for im_file in self.show_files:
-            all_ind = self.im_files.index(im_file)
-            if self.selecteds[all_ind]:
-                im_files.append(im_file)
-        return im_files
-
-    def getWidth(self):
-        """获取画布宽度"""
-        ws = 0
-        for show_file in self.show_files:
-            ind = self.im_files.index(show_file)
-            w = self.widths[ind]
-            ws += w + self.spacing
-        return ws
-
-    def getShowLen(self):
-        return len(self.show_files)
-
-    def getShowInd(self, im_file):
-        return self.show_files.index(im_file)
-
-    def clearSelect(self):
-        self.selecteds = [False for i in self.selecteds]
-        self.current_selected = -1
-
-    @threaded
-    def train2Val(self, im_files):
-        new_im_files = self.label_ops.train2Val(im_files)
-        self.label_ops.img_label.label["dataset"] = "val"
-        self.updateImagesFile(im_files, new_im_files)  # 更新label对应的图像路径
-        #if self.dataset not in ("总样本集", "验证集"):         # 只有总样本集同时包含训练集、验证集、未标注集
-        #    self.removeImages(new_im_files)                #移除显示列表
-
-    @threaded
-    def val2Train(self, im_files):
-        new_im_files = self.label_ops.val2Train(im_files)
-        self.label_ops.img_label.label["dataset"] = "train"
-        self.updateImagesFile(im_files, new_im_files)
-        #if self.dataset not in ("总样本集", "训练集"):
-        #    self.removeImages(new_im_files)
-
-    @threaded
-    def toNolabel(self, im_files):
-        new_im_files = self.label_ops.toNoLabel(im_files)
-        self.label_ops.img_label.label["dataset"] = "no_label"
-        self.updateImagesFile(im_files, new_im_files)
-        #if self.dataset not in ("总样本集", "未标注集"):
-        #    self.removeImages(new_im_files)
-
-    @threaded
-    def nolabel2Train(self, im_files):
-        new_im_files = self.label_ops.nolabel2Train(im_files)
-        self.label_ops.img_label.label["dataset"] = "train"
-        self.updateImagesFile(im_files, new_im_files)
-        #if self.dataset not in ("总样本集", "训练集"):
-        #    self.removeImages(new_im_files)
-    
-    @threaded
-    def nolabel2Val(self, im_files):
-        new_im_files = self.label_ops.nolabel2Val(im_files)
-        self.label_ops.img_label.label["dataset"] = "val"
-        self.updateImagesFile(im_files, new_im_files)
-        #if self.dataset not in ("总样本集", "验证集"):
-        #    self.removeImages(new_im_files)
-
-    @threaded
-    def deleteImages(self, im_files):
-        """删除指定的图像"""
-        im_files = format_im_files(im_files)
-        ind = -1
-        self.label_ops.deleteSamples(im_files)
-        for im_file in im_files:
-            all_ind = self.im_files.index(im_file)
-            self.im_files.pop(all_ind)
-            self.selecteds.pop(all_ind)
-            self.pixes.pop(all_ind)
-            self.widths.pop(all_ind)
-            self.ori_shapes.pop(all_ind)
-
-            if im_file in self.show_files:
-                show_ind = self.show_files.index(im_file)
-                self.show_files.pop(show_ind)
-                if len(self.show_files):
-                    ind = show_ind if show_ind < len(self.show_files) else len(self.show_files) - 1
-                else:
-                    ind = -1
-        if ind != -1:
-            show_file = self.show_files[ind]
-            all_ind = self.im_files.index(show_file)
-            self.clickImage(all_ind)   #选中新的图像
-        else:
-            self.label_ops.showNone()   #图像集为空，不显示图像
-        self.setSize()
-        self.update()
-
-
-    def removeImages(self, im_files):
-        """将图像从显示集中移除"""
-        im_files = format_im_files(im_files)
-        ind =  -1
-        for im_file in im_files:
-            if im_file not in self.im_files:
-                continue
-            if im_file not in self.show_files:
-                continue
-            all_ind = self.im_files.index(im_file)
-            show_ind = self.show_files.index(im_file)
-            self.show_files.pop(show_ind)   #从显示集中移除
-            self.selecteds[all_ind] = False
-            self.pixes[all_ind] = None
-            if len(self.show_files):
-                ind = show_ind if show_ind < len(self.show_files) else len(self.show_files) - 1
-            else:
-                ind = -1
-        if ind != -1:
-            show_file = self.show_files[ind]
-            all_ind = self.im_files.index(show_file)
-            self.clickImage(all_ind)   #选中新的图像
-        else:
-            self.label_ops.showNone()   #图像集为空，不显示图像
-        self.setSize()
-        self.update()
-
-    def updateImagesFile(self, im_files, new_im_files):
-        """更新指定图像的文件路径和所属数据集信息"""
-        im_files = format_im_files(im_files)
-        new_im_files = format_im_files(new_im_files)
-        for im_file, new_im_file in zip(im_files, new_im_files):
-            new_im_file = str(new_im_file)
-            all_ind = self.im_files.index(im_file)
-            self.im_files[all_ind] = new_im_file
-            if im_file in self.show_files:
-                show_ind = self.show_files.index(im_file)
-                self.show_files[show_ind] = new_im_file
-        self.label_ops.painter_tool.setTrainVal()
-        self.update()
-
-    def selectAllShow(self):
-        """选中所有显示的图像"""
-        self.selecteds = [False for i in self.im_files]
-        for im_file in self.show_files:
-            all_ind = self.im_files.index(im_file)
-            self.selecteds[all_ind] = True
-        self.update()
+        if self.nc == 0:
+            return
+            
+        # 设置字体
+        base_font_size = max(8, min(self.width(), self.height()) // max(30, self.nc))
+        painter.setFont(QFont("Arial", base_font_size))
         
-    def clickImage(self,all_ind):
-        self.selecteds.clear()
-        self.selecteds = [False for f in self.im_files]
-        self.selecteds[all_ind] = True
-        self.current_selected = all_ind
-        self.Click_Signal.emit(self.label_ops.getLabel(self.im_files[all_ind], False))
-        self.update()
-
-    def setSize(self):
-        w = self.getWidth()
-        self.setMinimumWidth(w)
-        self.setMaximumWidth(w)
-
-
-    def mousePressEvent(self, ev:QMouseEvent) -> None:
-        if ev.buttons() == Qt.MouseButton.LeftButton or ev.buttons() == Qt.MouseButton.RightButton:
-            all_ind = self.getSelectedInd(ev.pos())
-            if all_ind != -1:
-                if ev.modifiers() != Qt.KeyboardModifier.ControlModifier:
-                    self.clickImage(all_ind)
-                else:
-                    if self.selecteds[all_ind]:
-                        if self.selecteds.count(True) == 1:
-                            return
-                        self.selecteds[all_ind] = False
-                        self.current_selected = self.selecteds.index(True)
+        # 绘制矩阵单元格
+        for gt_i in range(self.nc):
+            for pred_i in range(self.nc):
+                if self.rects[gt_i][pred_i]:
+                    rect = self.rects[gt_i][pred_i]
+                    
+                    # 根据值获取颜色（热力图）
+                    if self.matrix_data is not None and gt_i < len(self.matrix_data) and pred_i < len(self.matrix_data[gt_i]):
+                        value = self.matrix_data[gt_i][pred_i]
+                        color = self.get_color_for_value(gt_i, pred_i, value)
                     else:
-                        self.selecteds[all_ind] = True
-                        self.current_selected = all_ind
-                    self.Click_Signal.emit(self.label_ops.getLabel(self.im_files[self.current_selected], False))
-                    self.update()
-
-    def mouseMoveEvent(self, ev:QMouseEvent) -> None:
-        all_ind = self.getSelectedInd(ev.pos())
-        im_file =self.im_files[all_ind]
-        self.setToolTip(im_file)
-
-    def keyPressEvent(self, ev):
-        self.label_ops.img_label.keyPressEvent(ev)
-
-
-    def contextMenuEvent(self, ev:QContextMenuEvent) -> None:
-        all_ind = self.getSelectedInd(ev.pos())
-        main_menu = QMenu(self)
-        main_menu.setObjectName("right_menu")
-        delete_a = QAction(text="删除", parent=main_menu)
-        to_val_a = QAction(text="转验证集", parent=main_menu)
-        to_train_a = QAction(text="转训练集", parent=main_menu)
-        to_noLabel_a = QAction(text="转未标注", parent=main_menu)
-
-        main_menu.addActions([delete_a])
-        dataset = self.label_ops.judgeDataset(self.im_files[all_ind])
-        if dataset == "train":
-            main_menu.addActions([to_val_a,to_noLabel_a])
-        elif dataset == "val":
-            main_menu.addActions([to_train_a, to_noLabel_a])
-        elif dataset == "no_label":
-            main_menu.addActions([to_train_a, to_val_a])
-        req = main_menu.exec_(self.mapToGlobal(ev.pos()))
-        if req == delete_a:
-            self.deleteImages(self.im_files[all_ind])
-        elif req == to_val_a:
-            if dataset == "train":
-                self.train2Val(self.im_files[all_ind])
-            else:
-                self.nolabel2Val(self.im_files[all_ind])
-        elif req == to_train_a:
-            if dataset == "val":
-                self.val2Train(self.im_files[all_ind])
-            else:
-                self.nolabel2Train(self.im_files[all_ind])
-        elif req == to_noLabel_a:
-            self.toNolabel(self.im_files[all_ind])
-
-
-
-
-
-
-
+                        # 根据预测正确性设置颜色
+                        if pred_i == gt_i:
+                            # 对角线元素（正确预测）
+                            color = QColor(0, 200, 0, 150)  # 绿色
+                        else:
+                            # 错误预测
+                            color = QColor(200, 0, 0, 150)  # 红色
+                    
+                    # 绘制单元格背景
+                    painter.setBrush(QBrush(color))
+                    painter.setPen(QPen(Qt.GlobalColor.black, 1))
+                    painter.drawRect(rect)
+                    
+                    # 绘制单元格文本
+                    painter.setPen(QPen(Qt.GlobalColor.white))
+                    if self.matrix_data is not None and gt_i < len(self.matrix_data) and pred_i < len(self.matrix_data[gt_i]):
+                        # 显示值
+                        value_text = str(int(self.matrix_data[gt_i][pred_i]))
+                        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, value_text)
+        
+        # 绘制选中单元格
+        if self.select_rect is not None:
+            painter.setPen(QPen(Qt.GlobalColor.yellow, 3, Qt.PenStyle.SolidLine))
+            painter.setBrush(QBrush(QColor(0, 0, 255, 100)))
+            painter.drawRect(self.select_rect)
+            
+            # if self.hover_info:
+            #     # 获取鼠标位置
+            #     mouse_pos = self.mapFromGlobal(QCursor.pos())
+            #     if self.rect().contains(mouse_pos):
+            #         # 绘制提示信息背景
+            #         info_rect = QRect(mouse_pos.x() + 10, mouse_pos.y() - 60, 150, 55)
+            #         painter.setBrush(QBrush(QColor(0, 0, 0, 200)))
+            #         painter.setPen(QPen(Qt.GlobalColor.black))
+            #         painter.drawRect(info_rect)
+                    
+            #         # 绘制提示信息文本
+            #         painter.setFont(QFont("Arial", base_font_size))
+            #         painter.setPen(QPen(Qt.GlobalColor.white))
+            #         painter.drawText(info_rect, 
+            #                     Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
+            #                     self.hover_info)
+        
+        # 绘制坐标轴标签
+        self._draw_axis_labels(painter, base_font_size)
+        
+                
+    def _draw_axis_labels(self, painter, font_size):
+        """
+        绘制坐标轴标签
+        """
+        if not self.cls_names:
+            return
+            
+        painter.setFont(QFont("Arial", font_size))
+        
+        # 计算单元格尺寸
+        available_width = self.image_rect.width() - self.left_margin - self.right_margin
+        available_height = self.image_rect.height() - self.top_margin - self.bottom_margin
+        cell_width = available_width / self.nc if self.nc > 0 else 0
+        cell_height = available_height / self.nc if self.nc > 0 else 0
+        
+        start_x = self.image_rect.x() + self.left_margin
+        start_y = self.image_rect.y() + self.top_margin
+        
+        # 绘制X轴标签（真实标签）
+        painter.setPen(QPen(Qt.GlobalColor.white))
+        for i in range(self.nc):
+            x = start_x + i * cell_width + cell_width / 2
+            y = start_y + available_height + 20
+            
+            label = self.cls_names[i] if i < len(self.cls_names) else str(i)
+            # 简化标签文本，如果太长
+            if len(label) > 10:
+                label = label[:7] + "..."
+                
+            painter.drawText(QRect(int(x - 50), int(y), 100, 20), 
+                           Qt.AlignmentFlag.AlignCenter, label)
+        
+        # 绘制Y轴标签（预测标签）
+        for i in range(self.nc):
+            x = start_x - 60
+            y = start_y + i * cell_height + cell_height / 2
+            
+            label = self.cls_names[i] if i < len(self.cls_names) else str(i)
+            # 简化标签文本，如果太长
+            if len(label) > 10:
+                label = label[:7] + "..."
+                
+            painter.drawText(QRect(int(x), int(y - 10), 50, 20), 
+                           Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, label)
+        
+        # 绘制轴标题
+        painter.setFont(QFont("Arial", font_size + 2, QFont.Weight.Bold))
+        painter.drawText(QRect(start_x, 
+                              self.image_rect.y() + self.top_margin + available_height + 50,
+                              int(available_width), 20),
+                        Qt.AlignmentFlag.AlignCenter, "Actual Class")
+        
+        # 绘制Y轴标题（旋转绘制）
+        painter.save()
+        painter.translate(self.image_rect.x() + 20, start_y + available_height / 2)
+        painter.rotate(-90)
+        painter.drawText(QRect(-50, -20, 100, 40), 
+                        Qt.AlignmentFlag.AlignCenter, "Predicted Class")
+        painter.restore()

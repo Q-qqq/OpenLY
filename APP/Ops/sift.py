@@ -24,7 +24,6 @@ from ultralytics.utils import PROGRESS_BAR, ThreadingLocked, TryExcept, threaded
 from APP  import PROJ_SETTINGS,EXPERIMENT_SETTINGS
 from APP.Data import format_im_files, getNoLabelPath,  verify_image
 from APP.Utils import get_widget, debounce, getExperimentPath, readLabelFile
-from APP.Utils.filters import CbbFilter
 from APP.Utils.logger import APPLogger
 from APP.Data.data_db import ImageDataDB
 from APP.Data.datasets import Dataset
@@ -234,9 +233,9 @@ class ImageListModel(QAbstractListModel):
         dataset (Dataset): 数据集对象，用于提供图像数据和信号连接
         parent (QObject, optional): 父对象，用于Qt对象树管理，默认为None
     """
-    Update_Img_label_Signal = Signal(dict)
-    Reselect_Image_Signal = Signal()
-    Update_TotalCount_Signal = Signal(int)
+    update_img_label_signal = Signal(dict)
+    reselect_image_signal = Signal()
+    update_totalCount_signal = Signal(int)
 
     def __init__(self, dataset:Dataset, parent=None):
         super().__init__(parent)
@@ -277,7 +276,7 @@ class ImageListModel(QAbstractListModel):
         获取数据库中图像的总数量
         """
         self.total_count = self.dataset.image_data_db.queryCount(self.filter_conditions)
-        self.Update_TotalCount_Signal.emit(self.total_count)
+        self.update_totalCount_signal.emit(self.total_count)
 
     def rowCount(self, parent=QModelIndex()):
         """返回行数（即总项目数）"""
@@ -302,7 +301,7 @@ class ImageListModel(QAbstractListModel):
     
     @Slot()
     def emit_reselect_signal(self):
-        QTimer.singleShot(100,lambda: self.Reselect_Image_Signal.emit())
+        QTimer.singleShot(100,lambda: self.reselect_image_signal.emit())
 
     def data(self, index: QModelIndex | QPersistentModelIndex, role=Qt.ItemDataRole.DisplayRole):
         """
@@ -543,12 +542,12 @@ class ImageListModel(QAbstractListModel):
                 index = self.index(i)
                 self.dataChanged.emit(index, index)
                 if Path(new_im_files[-1]).name == self.parent().currentIndex().data(Qt.ItemDataRole.DisplayRole):
-                    self.Update_Img_label_Signal.emit(self.images[i])
+                    self.update_img_label_signal.emit(self.images[i])
                 upd_n += 1
             if upd_n == len(old_im_files):
                 break
         if reselect:
-                self.Reselect_Image_Signal.emit()
+                self.reselect_image_signal.emit()
 
     def delete_images(self, im_files):
         """删除图像"""
@@ -583,14 +582,14 @@ class ImageListModel(QAbstractListModel):
                     break
         
         PROGRESS_BAR.close()
-        self.Update_TotalCount_Signal.emit(self.total_count)
-        self.Reselect_Image_Signal.emit()
+        self.update_totalCount_signal.emit(self.total_count)
+        self.reselect_image_signal.emit()
 
 
 class ImageListDelegate(QStyledItemDelegate):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.hover_row = -1  # 悬停列（修复拼写错误）
+        self.hover_row = -1  # 悬停列
         self.background = QPixmap(".\\APP\\resources\\images\\background.png")
 
     def paint(self,painter: QPainter, option, index: QModelIndex | QPersistentModelIndex):
@@ -656,7 +655,8 @@ class ImageListDelegate(QStyledItemDelegate):
 
 class SiftTool(QObject):
     update_class_cbb_signal = Signal(list)   #更新种类
-    update_confusion_cbb_signal = Signal(list)   #更新混淆矩阵
+    update_confusion_cbb_signal = Signal(list) #更新混淆矩阵
+    update_tags_cbb_signal = Signal(list)
     update_image_signal = Signal(dict)  # 更新图像列表
 
 
@@ -669,7 +669,7 @@ class SiftTool(QObject):
                  select_dataset_cbb: QComboBox,
                  select_class_cbb: QComboBox,
                  select_confusion_cbb: QComboBox,
-                 select_tag_cbb: QComboBox,
+                 select_tags_cbb: QComboBox,
                  select_search_le: QLineEdit,
                  select_ops_cbb: QComboBox,
                  select_batch_ops_pb: QPushButton,
@@ -687,7 +687,7 @@ class SiftTool(QObject):
         self.select_dataset_cbb = select_dataset_cbb
         self.select_class_cbb = select_class_cbb
         self.select_confusion_cbb = select_confusion_cbb
-        self.select_tag_cbb = select_tag_cbb
+        self.select_tags_cbb = select_tags_cbb
         self.select_search_le = select_search_le
         self.select_ops_cbb = select_ops_cbb
         self.select_batch_ops_pb = select_batch_ops_pb
@@ -707,11 +707,11 @@ class SiftTool(QObject):
         self.sift_images_lv.setResizeMode(QListView.ResizeMode.Adjust)
         self.sift_images_lv.setSpacing(10)
         self.sift_images_lv.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
-        self.sift_images_lv.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.sift_images_lv.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.sift_images_lv.setModel(self.lv_model)
         self.sift_images_lv.setItemDelegate(self.lv_delegate)
         self.sift_images_lv.horizontalScrollBar().valueChanged.connect(self.checkScroll)
+        
         
         # 添加上下文菜单策略设置
         self.sift_images_lv.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -723,10 +723,9 @@ class SiftTool(QObject):
         self.select_dataset_cbb.currentTextChanged.connect(self.siftImageSlot)
         self.select_dataset_cbb.currentTextChanged.connect(self.updateOpsSlot)
         self.select_class_cbb.currentTextChanged.connect(self.siftImageSlot)
-        self.select_tag_cbb.currentTextChanged.connect(self.siftImageSlot)
+        self.select_tags_cbb.currentTextChanged.connect(self.siftImageSlot)
         self.select_search_le.textChanged.connect(self.siftImageSlot)
         self.select_date_cbb.currentTextChanged.connect(self.siftImageSlot)
-        self.select_confusion_cbb.currentTextChanged.connect(self.siftImageSlot)
 
         self.select_date_pb.clicked.connect(self.getDateSlot)
 
@@ -739,15 +738,10 @@ class SiftTool(QObject):
     def init_project(self):
         self.dataset.init_project(PROJ_SETTINGS["name"], PROJ_SETTINGS["task"], str(PROJ_SETTINGS.dataset))
         self.lv_model.refresh_data()
-        a = {}
-        names = list(self.dataset.data["names"].values())
-        self.update_class_cbb_signal.emit(names)
+        self.update_class_cbb_signal.emit(self.dataset.data["names"])
+        self.update_tags_cbb_signal.emit(self.dataset.data.get("tags", []))
+        self.update_confusion_cbb_signal.emit(self.dataset.data["names"])
 
-        confusion_items = ["all"]
-        for pred_cls in names + ["ok"]:
-            for true_cls in names +["ok"]:
-                confusion_items.append(f"P:{pred_cls}-T:{true_cls}")
-        self.update_confusion_cbb_signal.emit(confusion_items)
 
     @debounce(500)
     @threaded
@@ -823,7 +817,7 @@ class SiftTool(QObject):
             cls, ok = QInputDialog.getItem(self.parent(), 
             "选择类别", 
             "请选择要转入的类别：", 
-            list(self.dataset.data["names"].values()), 
+            self.dataset.data["names"], 
             self.select_class_cbb.currentIndex() + 1)
             if not ok:
                 return
@@ -909,48 +903,14 @@ class SiftTool(QObject):
     def checkScroll(self):
         if not self.lv_model.is_initialized:
             return
-        a = QListView()
-        a.horizontalScrollBar
-        scrollbar = self.sift_images_lv.horizontalScrollBar()
-        max_value = scrollbar.maximum()
-        current_value = scrollbar.value()
 
-        #计算可见区域
-        viewport_width = self.sift_images_lv.viewport().width()
-        content_width = max_value + viewport_width
-
-        #计算当前滚动位置占内容高度的百分比
-        scroll_position = current_value / max_value if max_value > 0 else 0
-
-        viewport = self.sift_images_lv.viewport()
-        #当滚动到80%时加载更多
-        if scroll_position > 0.8 and self.lv_model.total_count >len(self.lv_model.images):
-            #获取当前可见最后一项
-            top_right = viewport.rect().topRight()
-            last_index = self.sift_images_lv.indexAt(top_right)
-
-            if last_index.isValid():
-                next_start = last_index.row() + 1
-                self.lv_model.load_more_data(next_start)
-        
-        visible_rect = viewport.rect()
-        
-        # 获取可见区域的第一个和最后一个项
-        top_left = visible_rect.topLeft()
-        top_left_index = self.sift_images_lv.indexAt(top_left)
-        bottom_right = visible_rect.bottomRight()
-        bottom_right_index = self.sift_images_lv.indexAt(bottom_right)
-        
-        if top_left_index.isValid() and bottom_right_index.isValid():
-            start_row = top_left_index.row()
-            end_row = bottom_right_index.row()
-            
-            # 确保可见区域的数据已加载
-            for row in range(start_row, end_row + 1):
-                if row < self.lv_model.rowCount():
-                    self.lv_model.ensure_data_loaded(row)
-
-
+        # 确保当前选中项的数据已加载，解决使用键盘导航时的问题
+        current_index = self.sift_images_lv.currentIndex()
+        if current_index.isValid():
+            # 额外确保当前选中项前后几个项也已加载，提高导航流畅性
+            for row in range(max(0, current_index.row() - 5), 
+                             min(self.lv_model.rowCount(), current_index.row() + 6)):
+                self.lv_model.ensure_data_loaded(row)
     
     def show_context_menu(self, pos):
         dataset = self.select_dataset_cbb.currentText()
@@ -967,7 +927,7 @@ class SiftTool(QObject):
             cls, ok = QInputDialog.getItem(self.parent(), 
             "选择类别", 
             "请选择要转入的类别：", 
-            list(self.dataset.data["names"].values()), 
+            self.dataset.data["names"], 
             self.select_class_cbb.currentIndex() + 1)
             if not ok:
                 return
@@ -1079,16 +1039,14 @@ class SiftTool(QObject):
                 return f"categories LIKE '%{cls},%'"
 
     def _get_confusion_condition(self):
-        confusion = self.select_confusion_cbb.currentText()
+        confusion = self.select_confusion_cbb.currentText().strip()
         if confusion == "all":
-            return ""
-        elif confusion == "":
             return ""
         else:
             return f"confusion_matrix LIKE '%{confusion},%'"
     
     def _get_tag_conditions(self):
-        tag = self.select_tag_cbb.currentText().strip()
+        tag = self.select_tags_cbb.currentText().strip()
         if not tag:
             return ""
         return f"tags LIKE '%{tag}%'"

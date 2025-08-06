@@ -105,7 +105,7 @@ class PgPlotLossWidget(pg.PlotWidget):
         self.addLegend()
 
     @TryExcept(msg="损失值出现错误，绘制损失曲线失败")
-    def lossPlot(self, metrics_csv=f"results.csv"):
+    def plot(self, metrics_csv=f"results.csv"):
         metrics_csv = Path(getExperimentPath()) / metrics_csv
         if not metrics_csv.exists():
             return

@@ -54,7 +54,7 @@ class ClassItemModel(QStandardItemModel):
             return super().dropMimeData(data, action, row, column, parent)
 
         # 保存原始名称列表
-        original_names = list(self.dataset.data["names"].values()).copy()
+        original_names = self.dataset.data["names"]
         
         # 获取源行（正在被拖拽的行）
         source_index = self.classes_view.classes_lv.currentIndex()
@@ -78,7 +78,7 @@ class ClassItemModel(QStandardItemModel):
         # 如果拖拽成功，则更新数据集中的类别顺序
         if result and action == Qt.MoveAction:
             self.dataset.changeClass(source_row, row)
-            new_names_list = list(self.dataset.data["names"].values()).copy()
+            new_names_list = self.dataset.data["names"]
             self.classes_view.update_classes()
 
             # 重要：更新模型中的项目以匹配新的顺序
@@ -218,6 +218,7 @@ class ClassesView(QObject):
         super().__init__(parent)
         self.dataset = dataset
         self.classes_lv = classes_lv
+        self._fixed = False
         self.model = ClassItemModel()
         self.model.classes_view = self  # 添加反向引用
         self.model.setDataset(dataset)
@@ -246,7 +247,7 @@ class ClassesView(QObject):
         self.eventConnect()
     
     def init_project(self):
-        self.delegate = ClassStyleDelegate(list(self.dataset.data["names"].values()), self.classes_lv)
+        self.delegate = ClassStyleDelegate(self.dataset.data["names"], self.classes_lv)
         self.classes_lv.setItemDelegate(self.delegate)
         # 连接编辑完成信号
         self.delegate.editingFinished.connect(self.onEditingFinished)
@@ -259,6 +260,8 @@ class ClassesView(QObject):
         self.classes_lv.installEventFilter(self)
         self.classes_lv.clicked.connect(self.addSelected)
     
+    def fixed(self):
+        self._fixed = not self._fixed
     def show(self, cls):
         # 获取模型索引 
         index = self.model.index(cls,  0)
@@ -285,12 +288,13 @@ class ClassesView(QObject):
     
     def close_(self):
         # 保存动画对象引用，防止被销毁
-        self.close_animation = QPropertyAnimation(self.classes_lv, b"maximumWidth", self.classes_lv.parent())
-        self.close_animation.setStartValue(self.classes_lv.maximumWidth())
-        self.close_animation.setEndValue(0)
-        self.close_animation.setDuration(200)   # 动画时长300ms
-        self.close_animation.finished.connect(self.on_close_animation_finished)
-        self.close_animation.start()
+        if not self._fixed:
+            self.close_animation = QPropertyAnimation(self.classes_lv, b"maximumWidth", self.classes_lv.parent())
+            self.close_animation.setStartValue(self.classes_lv.maximumWidth())
+            self.close_animation.setEndValue(0)
+            self.close_animation.setDuration(200)   # 动画时长300ms
+            self.close_animation.finished.connect(self.on_close_animation_finished)
+            self.close_animation.start()
     
     def on_open_animation_finished(self):
         """打开动画完成后的回调"""
@@ -306,7 +310,7 @@ class ClassesView(QObject):
             self.addClass()
     
     def update_classes(self):
-        names = list(self.dataset.data["names"].values()).copy()
+        names = self.dataset.data["names"]
         self.delegate.setNames(names)
         self.classesChanged.emit(names)
 
@@ -366,19 +370,26 @@ class ClassesView(QObject):
 
 
     def show_context_menu(self, pos):
+        index = self.classes_lv.indexAt(pos)
+        if not index.isValid() or index.row() == self.classes_lv.model().rowCount()-1:
+            return
+        
         menu = QMenu(self.parent())
         up_insert_cls_a = QAction(menu, text = "向上插入")
         down_insert_cls_a = QAction(menu, text = "向下插入")
         delete_cls_a = QAction(menu, text = "删除")
+        fixed_a = QAction(menu, text="固定", checkable=True, checked=self._fixed)
 
         up_insert_cls_a.triggered.connect(self.renameClasses)
         down_insert_cls_a.triggered.connect(self.downInsertClass)
         delete_cls_a.triggered.connect(self.deleteClass)
+        fixed_a.triggered.connect(self.fixed)
 
         if self.dataset.use_classify:
-            menu.addActions([delete_cls_a])
+            menu.addActions([delete_cls_a, fixed_a])
         else:
-            menu.addActions([up_insert_cls_a, down_insert_cls_a, delete_cls_a])
+            menu.addActions([up_insert_cls_a, down_insert_cls_a, delete_cls_a, fixed_a])
+
         
         menu.exec_(self.classes_lv.mapToGlobal(pos))
 
@@ -396,7 +407,7 @@ class ClassesView(QObject):
             QMessageBox.warning(self.parent(), "提示", "种类名称不能为空")
             return
         
-        if new_text in list(names.values()):
+        if new_text in names:
             if new_text != names[row]:
                 QMessageBox.warning(self.parent(), "提示", "种类名称已存在")
             return
@@ -407,9 +418,9 @@ class ClassesView(QObject):
         
         
     def eventFilter(self, obj, event):
-        # if obj == self.classes_lv and event.type() == QEvent.Leave and self.classes_lv.maximumWidth() > 120:
-        #     # 检查是否有活动的上下文菜单，如果有则不关闭
-        #     active_popup = QApplication.activePopupWidget()
-        #     if active_popup is None:
-        #         self.close_()
+        if obj == self.classes_lv and event.type() == QEvent.Leave and self.classes_lv.maximumWidth() > 120:
+            # 检查是否有活动的上下文菜单，如果有则不关闭
+            active_popup = QApplication.activePopupWidget()
+            if active_popup is None:
+                self.close_()
         return super().eventFilter(obj, event)
