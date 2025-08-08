@@ -216,19 +216,10 @@ def checkProject(project_path):
     
 
 
-def loadQssStyleSheet(app,train_ui):
+def loadQssStyleSheet(app):
     """加载QSS样式表"""
     #train_ui.setAttribute(Qt.WA_TranslucentBackground) 
-    if APP_SETTINGS["style"] == "cute":
-        styleSheetPath = APP_ROOT / "APP" / "resources" / "styles" / "cute.qss"
-    elif APP_SETTINGS["style"] == "technology":
-        styleSheetPath = APP_ROOT / "APP" / "resources" / "styles" / "technology.qss"
-
-        init_progress_effect(train_ui.Train_progressbar)
-    elif APP_SETTINGS["style"] == "light":
-        styleSheetPath = APP_ROOT / "APP" / "resources" / "styles" / "light.qss"
-    
-    
+    styleSheetPath = APP_ROOT / "APP" / "resources" / "styles" / f"{APP_SETTINGS["style"]}.qss"
     with open(styleSheetPath, "r", encoding="utf-8") as f:
         qss = f.read()
     app.setStyleSheet(qss)

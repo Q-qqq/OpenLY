@@ -35,6 +35,9 @@ class FramelessDialog(QDialog):
     # process mouse event when dragging the window
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
+            head_pos = self.ui.layout_head.geometry()
+            if not head_pos.contains(e.position().toPoint()):
+                return
             self.is_moving = True
             self.start_point = e.globalPosition().toPoint()
             self.window_point = self.frameGeometry().topLeft()

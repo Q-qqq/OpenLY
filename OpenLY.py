@@ -19,9 +19,8 @@ if __name__ == "__main__":
     import sys
     #sys.excepthook = handle_exception
     app = QApplication(sys.argv)
-
     train_ui = Train(app)
-    loadQssStyleSheet(app, train_ui.ui)
+    loadQssStyleSheet(app)
     train_ui.show()
     progress_bar = ProgressBar(train_ui)
     init_progress_effect(progress_bar.ProgressBar)

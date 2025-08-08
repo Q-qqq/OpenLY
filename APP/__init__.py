@@ -76,7 +76,8 @@ class APPSetting(Setting):
             "current_project":"",
             "default_dir": "C://",
             "default_file": "C://",
-            "style": "cute",
+            "style": "technology",
+            "level": "初学者"
         }
         super().__init__(copy.deepcopy(self.defaults))  # 创建字典
         self.load(APP_ROOT / "SETTINGS.yaml")

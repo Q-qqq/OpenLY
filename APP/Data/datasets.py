@@ -144,7 +144,7 @@ class Dataset(QObject):
                         "added_date": time.time(),
                         "tags": "",
                         "pred_label": "",
-                        "pred_categories": ""
+                        "confusion_matrix": ""
                     }
             return img_info
     
@@ -408,6 +408,14 @@ class Dataset(QObject):
         if not Path(data_path).exists():
             Path(data_path).mkdir(parents=True, exist_ok=True)
         return data_path
+    
+    def load_dataset(self, data):
+        """加载已标注yolo数据集"""
+        train, val = self.split_dataset(data)
+        if train:
+            self.addData(train, "train")
+        if val:
+            self.addData(val, "val")
     
     def _add_data(self, args):
         im_file, data_path, train_val = args

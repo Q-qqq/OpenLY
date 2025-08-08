@@ -1,0 +1,68 @@
+/* SpinBox垂直按钮样式 */
+QSpinBox::up-button, QDoubleSpinBox::up-button {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 16px;
+    height: 50%;
+    border: 1px solid #a0a0a0;
+    border-radius: 2px;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #f0f0f0, stop:1 #d2d2d2);
+    margin-top: 1px;
+    margin-bottom: 0px;
+    margin-right: 1px;
+}
+
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #e0e0e0, stop:1 #c2c2c2);
+}
+
+QSpinBox::up-button:pressed, QDoubleSpinBox::up-button:pressed {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #c2c2c2, stop:1 #e0e0e0);
+}
+
+QSpinBox::down-button, QDoubleSpinBox::down-button {
+    subcontrol-origin: border;
+    subcontrol-position: bottom right;
+    width: 16px;
+    height: 50%;
+    border: 1px solid #a0a0a0;
+    border-radius: 2px;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #f0f0f0, stop:1 #d2d2d2);
+    margin-top: 0px;
+    margin-bottom: 1px;
+    margin-right: 1px;
+}
+
+QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #e0e0e0, stop:1 #c2c2c2);
+}
+
+QSpinBox::down-button:pressed, QDoubleSpinBox::down-button:pressed {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #c2c2c2, stop:1 #e0e0e0);
+}
+
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {
+    image: url(none);
+    width: 9px;
+    height: 9px;
+}
+
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {
+    image: url(none);
+    width: 9px;
+    height: 9px;
+}
+
+QSpinBox::up-arrow:enabled, QDoubleSpinBox::up-arrow:enabled {
+    image: none;
+}
+
+QSpinBox::down-arrow:enabled, QDoubleSpinBox::down-arrow:enabled {
+    image: none;
+}
+
+QSpinBox::up-button:disabled, QDoubleSpinBox::up-button:disabled,
+QSpinBox::down-button:disabled, QDoubleSpinBox::down-button:disabled {
+    background: #f0f0f0;
+    border: 1px solid #d0d0d0;
+}

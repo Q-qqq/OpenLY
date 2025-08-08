@@ -172,14 +172,14 @@ class Ui_Dialog(object):
 
         self.gridLayout.addWidget(self.Create_proj_pb, 5, 1, 1, 1)
 
-        self.Add_proj_pb = QPushButton(self.frame)
-        self.Add_proj_pb.setObjectName(u"Add_proj_pb")
-        self.Add_proj_pb.setMinimumSize(QSize(70, 30))
-        self.Add_proj_pb.setMaximumSize(QSize(600, 16777215))
-        self.Add_proj_pb.setFont(font3)
-        self.Add_proj_pb.setStyleSheet(u"")
+        self.Open_proj_pb = QPushButton(self.frame)
+        self.Open_proj_pb.setObjectName(u"Open_proj_pb")
+        self.Open_proj_pb.setMinimumSize(QSize(70, 30))
+        self.Open_proj_pb.setMaximumSize(QSize(600, 16777215))
+        self.Open_proj_pb.setFont(font3)
+        self.Open_proj_pb.setStyleSheet(u"")
 
-        self.gridLayout.addWidget(self.Add_proj_pb, 5, 2, 1, 1)
+        self.gridLayout.addWidget(self.Open_proj_pb, 5, 2, 1, 1)
 
 
         self.gridLayout_2.addWidget(self.frame, 1, 1, 1, 1)
@@ -203,6 +203,6 @@ class Ui_Dialog(object):
         self.Browse_proj_dir_pb.setText(QCoreApplication.translate("Dialog", u"...", None))
         self.Plain_proj_name_l.setText(QCoreApplication.translate("Dialog", u"\u9879\u76ee\u540d\u79f0\uff1a", None))
         self.Create_proj_pb.setText(QCoreApplication.translate("Dialog", u"\u521b\u5efa", None))
-        self.Add_proj_pb.setText(QCoreApplication.translate("Dialog", u"\u6253\u5f00", None))
+        self.Open_proj_pb.setText(QCoreApplication.translate("Dialog", u"\u6253\u5f00", None))
     # retranslateUi
 

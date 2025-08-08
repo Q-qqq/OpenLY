@@ -49,6 +49,10 @@ class Train(MainWindow):
         # 初始化Frameless窗口属性
         self.init()
 
+    def on_exit(self):
+        if self.ui.close():
+            super().on_exit()
+
 
 class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
     def __init__(self, parent, app):
@@ -113,7 +117,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
     def setUI(self):
         self.setLabel()
         self.setCfgsTree()
-        #self.menu_tool = MenuTool(self)
+        self.menu_tool = MenuTool(self.parent(), self.Head_layout)
         self.start_w = Start(self.parent())
         self.run = RunMes(self.parent(),
                           self.Run_mes_te,
@@ -127,8 +131,6 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.Show_splitter.setSizes([self.parent().width() * 0.25, self.parent().width() * 0.6, self.parent().width() * 0.25])
         self.Show_output_splitter.setSizes([self.parent().height() * 0.6, self.parent().height() * 0.4])
         
-
-
     def setSiftImagesLv(self):
         self.sift_gl = QGridLayout(self.Sift_images_f)
         self.sift_gl.setContentsMargins(0 ,0 ,0 ,0)
@@ -155,10 +157,6 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.confusion_label = ConfusionMatrixLabel(self.Show_confusion_f)
         self.confusion_label.setObjectName(u"confusion_label")
         self.show_confusion_gl.addWidget(self.confusion_label, 0, 0, 1, 1)
-
-
-
-
 
 
     def setImgLabel(self, transformerLabel):
@@ -189,20 +187,24 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         
         # 配置变化信号
         self.cfgs_widget.Task_Change_Signal.connect(self.changeTaskSlot)
-        
-        # 工具栏动作
-        # self.Train_a.triggered.connect(self.startTrain)
-        # self.Val_a.triggered.connect(self.startVal)
-        # self.Predict_a.triggered.connect(self.startPredict)
-        # self.Export_a.triggered.connect(self.startExport)
-        
+
         # 混淆矩阵信号
         self.confusion_label.Select_signal.connect(self.ConfusionImagesSlot)
 
+        #种类变化信号
         self.classes_view.classesChanged.connect(self.updateClassCbbSlot)
         self.Classes_lv.selectionModel().currentChanged.connect(self.classesChangedSlot)
 
+        #训练信号
         self.run.Update_Loss_Signal.connect(self.loss_plot.plot)
+
+        # 菜单栏信号
+        self.menu_tool.New_Project_Signal.connect(self.start_w.ui.newProject)
+        self.menu_tool.Open_Project_Signal.connect(self.start_w.ui.openProject)
+        self.menu_tool.Open_Exp_Signal.connect(self.openExperiment)
+        self.menu_tool.Save_Signal.connect(self.saveExperiment)
+        self.menu_tool.Save_As_Signal.connect(self.saveAsExperiment)
+        self.menu_tool.Add_No_Labels_Signal.connect(lambda files, train_val="no_label": self.dataset.addData(files, train_val))
         
         # 筛选工具信号
         self.connect_sift_tool_signals()
@@ -247,14 +249,14 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
     def checkPtModel(self, weight):
         """检查模型是否pt模型"""
         if not Path(weight).suffix in (".pt", ".pth"):
-            QMessageBox.information(self, "提示", "模型错误，请检查模型是否为pt模型")
+            QMessageBox.information(self.parent(), "提示", "模型错误，请检查模型是否为pt模型")
             return False
         return True
 
     def startTrain(self):
-        if self.Train_a.text() == "训练":
+        if self.Train_pb.text() == "训练":
             if Path(getExperimentPath()).parent.name == "expcache":
-                QMessageBox.information(self, "提示", "检测到实验位于缓存区，请将实验保存至实验区再进行训练")
+                QMessageBox.information(self.parent(), "提示", "检测到实验位于缓存区，请将实验保存至实验区再进行训练")
                 if not self.saveAsExperiment(True, True):
                     return
             
@@ -315,12 +317,12 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
             }
             
             model.lyTrain(cfg=self.cfg_path, **kwargs)
-            self.Train_a.setText("停止")
-            self.Train_a.setEnabled(False)
+            self.Train_pb.setText("停止")
+            self.Train_pb.setEnabled(False)
         else:
             LOGGER.stop = True
-            self.Train_a.setText("训练")
-            self.Train_a.setEnabled(False)
+            self.Train_pb.setText("训练")
+            self.Train_pb.setEnabled(False)
 
 
     def startVal(self):
@@ -435,7 +437,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
             cfg = yaml_load(cfg_path)
             models = guess_dataset_task(cfg["data"])
             if cfg["task"] not in models:
-                QMessageBox.information(self, "提示", f"实验任务{cfg['task']}与数据集{cfg["data"]}不兼容，已自动更改实验任务为{models[0]}")
+                QMessageBox.information(self.parent(), "提示", f"实验任务{cfg['task']}与数据集{cfg["data"]}不兼容，已自动更改实验任务为{models[0]}")
                 cfg["task"] = models[0]
                 yaml_save(cfg_path, cfg)
         
@@ -506,7 +508,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
             return
         self.img_label.clearTips()
         true_label, pred_label = self.dataset.getLabel(img_info["image_path"],
-                                                                img_info["pred_label"], 
+                                                                img_info["pred_label"],
                                                                 img_info["width"], 
                                                                 img_info["height"],
                                                                 img_info["categories"])
@@ -558,7 +560,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         if ok and name != "":
             exp_p = Path(getExperimentPath(name))
             if exp_p.exists():
-                QMessageBox.information(self, "提示", "实验已存在，请重新命名")
+                QMessageBox.information(self.parent(), "提示", "实验已存在，请重新命名")
                 return self.saveAsExperiment()
             self.saveExperiment()
             shutil.copytree(getExperimentPath(), str(exp_p))
@@ -569,28 +571,28 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
                 self.openExperiment(name)
             return True
         elif ok and name == "":
-            QMessageBox.information(self, "提示", "保存失败，实验名称不能为空")
+            QMessageBox.information(self.parent(), "提示", "保存失败，实验名称不能为空")
         return False
 
-    def closeEvent(self, event: QCloseEvent):
-        if self.Train_a.text() == "停止":
-            ans = QMessageBox.information(self, "提示", "实验正训练中，请确认是否退出", QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
+    def close(self):
+        if self.Train_pb.text() == "停止":
+            ans = QMessageBox.information(self.parent(), "提示", "实验正训练中，请确认是否退出", QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
             if ans == QMessageBox.Yes:
-                event.accept()
+                return True
             else:
-                event.ignore()
+                return False
         if getattr(self.cfgs_widget, "opt"):
             self.saveExperiment()
         if Path(getExperimentPath()).parent.name == "expcache":
-            ans = QMessageBox.information(self, "提示", "实验未保存，请问是否保存实验", QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
+            ans = QMessageBox.information(self.parent(), "提示", "实验未保存，请问是否保存实验", QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
             if ans == QMessageBox.Yes:
                 if not self.saveAsExperiment(False, True):
-                    event.ignore()
+                    return False
             elif ans == QMessageBox.Cancel:
-                event.ignore()
+                return False
             else:
                 shutil.rmtree(getExperimentPath())
-                event.accept()
+                return True
 
         
 

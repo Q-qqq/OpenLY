@@ -50,20 +50,9 @@ class MainWindow(QMainWindow):
         self.ui.More_pb.setText("☰")
         self.ui.Min_pb.setText("_")
         self.ui.Close_pb.setText("X")
-        self.ui.Max_pb.setText("□")
+        self.ui.Max_pb.setText("口")
         self.ui.Restore_pb.setText("⛶")
 
-        # self.ui.More_pb.setIcon(MenuIcon.get_more())
-        # self.ui.Min_pb.setIcon(MenuIcon.get_min())
-        # self.ui.Close_pb.setIcon(MenuIcon.get_close())
-        # self.ui.Max_pb.setIcon(MenuIcon.get_max())
-        # self.ui.Restore_pb.setIcon(MenuIcon.get_restore())
-
-        # self.ui.More_pb.setIconSize(QSize(24, 24))
-        # self.ui.Min_pb.setIconSize(QSize(24, 24))
-        # self.ui.Close_pb.setIconSize(QSize(24, 24))
-        # self.ui.Max_pb.setIconSize(QSize(24, 24))
-        # self.ui.Restore_pb.setIconSize(QSize(24, 24))
 
 
         self.ui.Min_pb.clicked.connect(self.on_min)
@@ -140,11 +129,14 @@ class MainWindow(QMainWindow):
     # process mouse event when dragging the window
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
-            self.left_btn_pressed = True
             if self.cursor_direction != CursorDirection.Default:
+                self.left_btn_pressed = True
                 self.mouseGrabber()
             else:
-                self.drag_point = e.globalPos() - self.frameGeometry().topLeft()
+                head_pos = self.ui.Head_f.geometry()
+                if head_pos.contains(e.pos()):
+                    self.left_btn_pressed = True
+                    self.drag_point = e.globalPos() - self.frameGeometry().topLeft()
 
     def mouseMoveEvent(self, e):
         global_point = e.globalPos()
@@ -196,13 +188,14 @@ class MainWindow(QMainWindow):
 
                 self.setGeometry(move_rect)
             else:
+                if self.ui.Restore_pb.isVisible():
+                    self.on_restore()
                 self.move(e.globalPos() - self.drag_point)
                 e.accept()
 
     def mouseReleaseEvent(self, e):
         if e.button() == Qt.LeftButton:
             self.left_btn_pressed = False
-
             if self.cursor_direction != CursorDirection.Default:
                 self.releaseMouse()
                 self.setCursor(QCursor(Qt.ArrowCursor))

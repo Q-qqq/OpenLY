@@ -85,7 +85,8 @@ QStatusBar::item:pressed {
 QMenuBar {
     background-color: #FFFFFF;
     border-bottom: 2px solid #CD7F32;
-    padding: 4px 0;
+    padding: 4px 0px;  /* 修改左右padding为0 */
+    spacing: 0px;      /* 添加菜单项间距设置 */
 }
 
 /* 菜单项基础样式 */
@@ -95,6 +96,7 @@ QMenuBar::item {
     border-radius: 6px;
     color: #4A4453;
     background: transparent;
+    border: none;      /* 确保无边框影响尺寸计算 */
 }
 
 /* 悬停状态（使用边框模拟阴影） */

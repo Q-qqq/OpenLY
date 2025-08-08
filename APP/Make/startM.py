@@ -47,7 +47,7 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
     def eventConnect(self):
         self.Projs_lw.doubleClicked.connect(self.projsLwDoubleClicked)
         self.Create_proj_pb.clicked.connect(lambda :self.newProject(self.Proj_dir_le.text()))
-        self.Add_proj_pb.clicked.connect(lambda :self.addProject(self.Proj_dir_le.text()))
+        self.Open_proj_pb.clicked.connect(lambda :self.openProject(self.Proj_dir_le.text()))
         self.Browse_proj_dir_pb.clicked.connect(self.browseNewDir)
 
     def browseNewDir(self):
@@ -92,9 +92,6 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
             return
         self.createProject(project)
         self.addItem(project)
-        self.openProject(project)
-
-    def addProject(self, project):
         self.openProject(project)
 
     def createProject(self, project):

@@ -9,7 +9,7 @@ from PySide6.QtWidgets import *
 from pathlib import Path
 from APP.Utils import getcat
 from ultralytics.utils.instance import Bboxes,Instances,_formats
-from ultralytics.utils.ops import resample_segments, segments2boxes, xyxy2xywh
+from ultralytics.utils.ops import resample_segments, segments2boxes, xyxy2xywh,xywh2xyxy
 from ultralytics.data.utils import img2label_paths, IMG_FORMATS
 import numpy as np
 import copy
@@ -33,13 +33,19 @@ class QBboxes(Bboxes):
               0-----1
               |  4  |
               2-----3"""
-        x1, y1, x2, y2 = self.bboxes[box_i]
+        if self.format == "xyxy":
+            x1, y1, x2, y2 = self.bboxes[box_i]
+        else:
+            x1, y1, x2, y2 = xywh2xyxy(self.bboxes[box_i])
         self.setItem(box_i, x1, min(ori_y, y), x2, max(ori_y, y), "xyxy")
 
 
     def translateHor(self, box_i, ori_x, x):
         """移动左边或右边"""
-        x1, y1, x2, y2 = self.bboxes[box_i]
+        if self.format == "xyxy":
+            x1, y1, x2, y2 = self.bboxes[box_i]
+        else:
+            x1, y1, x2, y2 = xywh2xyxy(self.bboxes[box_i])
         self.setItem(box_i, min(ori_x, x), y1, max(ori_x, x), y2, "xyxy")
 
     def translatePoint(self, box_i, ori_x, ori_y, x, y):
