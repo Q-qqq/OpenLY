@@ -16,57 +16,60 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
 from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QGridLayout,
-    QHBoxLayout, QLabel, QLayout, QPushButton,
-    QRadioButton, QSizePolicy, QSlider, QSpacerItem,
-    QSpinBox, QVBoxLayout, QWidget)
+    QHBoxLayout, QLabel, QPushButton, QRadioButton,
+    QSizePolicy, QSlider, QSpacerItem, QSpinBox,
+    QWidget)
 
 class Ui_Dialog(object):
     def setupUi(self, Dialog):
         if not Dialog.objectName():
             Dialog.setObjectName(u"Dialog")
-        Dialog.resize(308, 126)
+        Dialog.resize(378, 127)
         self.gridLayout_3 = QGridLayout(Dialog)
         self.gridLayout_3.setSpacing(0)
         self.gridLayout_3.setObjectName(u"gridLayout_3")
         self.gridLayout_3.setContentsMargins(0, 0, 0, 0)
         self.wid_main = QWidget(Dialog)
         self.wid_main.setObjectName(u"wid_main")
-        self.verticalLayout = QVBoxLayout(self.wid_main)
-        self.verticalLayout.setSpacing(0)
-        self.verticalLayout.setObjectName(u"verticalLayout")
-        self.verticalLayout.setContentsMargins(0, 0, 0, 0)
-        self.layout_head = QHBoxLayout()
-        self.layout_head.setSpacing(0)
-        self.layout_head.setObjectName(u"layout_head")
-        self.layout_head.setSizeConstraint(QLayout.SizeConstraint.SetDefaultConstraint)
-        self.logo_l = QLabel(self.wid_main)
-        self.logo_l.setObjectName(u"logo_l")
-        self.logo_l.setEnabled(True)
-        self.logo_l.setMinimumSize(QSize(32, 32))
-        self.logo_l.setMaximumSize(QSize(32, 32))
+        self.gridLayout_4 = QGridLayout(self.wid_main)
+        self.gridLayout_4.setSpacing(0)
+        self.gridLayout_4.setObjectName(u"gridLayout_4")
+        self.gridLayout_4.setContentsMargins(0, 0, 0, 0)
+        self.Dialog_head_f = QFrame(self.wid_main)
+        self.Dialog_head_f.setObjectName(u"Dialog_head_f")
+        self.Dialog_head_f.setFrameShape(QFrame.Shape.StyledPanel)
+        self.Dialog_head_f.setFrameShadow(QFrame.Shadow.Raised)
+        self.Head_layout = QHBoxLayout(self.Dialog_head_f)
+        self.Head_layout.setObjectName(u"Head_layout")
+        self.Head_layout.setContentsMargins(0, 0, 0, 0)
+        self.Dialog_logo_l = QLabel(self.Dialog_head_f)
+        self.Dialog_logo_l.setObjectName(u"Dialog_logo_l")
+        self.Dialog_logo_l.setEnabled(True)
+        self.Dialog_logo_l.setMinimumSize(QSize(32, 32))
+        self.Dialog_logo_l.setMaximumSize(QSize(32, 32))
 
-        self.layout_head.addWidget(self.logo_l)
+        self.Head_layout.addWidget(self.Dialog_logo_l)
 
-        self.Title_l = QLabel(self.wid_main)
-        self.Title_l.setObjectName(u"Title_l")
-        self.Title_l.setMinimumSize(QSize(0, 0))
-        self.Title_l.setMaximumSize(QSize(16777215, 32))
+        self.Dialog_title_l = QLabel(self.Dialog_head_f)
+        self.Dialog_title_l.setObjectName(u"Dialog_title_l")
+        self.Dialog_title_l.setMinimumSize(QSize(0, 0))
+        self.Dialog_title_l.setMaximumSize(QSize(16777215, 32))
 
-        self.layout_head.addWidget(self.Title_l)
+        self.Head_layout.addWidget(self.Dialog_title_l)
 
         self.horizontalSpacer_2 = QSpacerItem(80, 32, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
-        self.layout_head.addItem(self.horizontalSpacer_2)
+        self.Head_layout.addItem(self.horizontalSpacer_2)
 
-        self.Close_pb = QPushButton(self.wid_main)
-        self.Close_pb.setObjectName(u"Close_pb")
-        self.Close_pb.setMinimumSize(QSize(32, 32))
-        self.Close_pb.setMaximumSize(QSize(32, 32))
+        self.Dialog_close_pb = QPushButton(self.Dialog_head_f)
+        self.Dialog_close_pb.setObjectName(u"Dialog_close_pb")
+        self.Dialog_close_pb.setMinimumSize(QSize(32, 32))
+        self.Dialog_close_pb.setMaximumSize(QSize(32, 32))
 
-        self.layout_head.addWidget(self.Close_pb)
+        self.Head_layout.addWidget(self.Dialog_close_pb)
 
 
-        self.verticalLayout.addLayout(self.layout_head)
+        self.gridLayout_4.addWidget(self.Dialog_head_f, 0, 0, 1, 1)
 
         self.frame = QFrame(self.wid_main)
         self.frame.setObjectName(u"frame")
@@ -122,7 +125,7 @@ class Ui_Dialog(object):
         self.gridLayout_2.addWidget(self.Pencil_size_sb, 1, 1, 1, 1)
 
 
-        self.verticalLayout.addWidget(self.frame)
+        self.gridLayout_4.addWidget(self.frame, 1, 0, 1, 1)
 
 
         self.gridLayout_3.addWidget(self.wid_main, 0, 0, 1, 1)
@@ -136,9 +139,9 @@ class Ui_Dialog(object):
 
     def retranslateUi(self, Dialog):
         Dialog.setWindowTitle(QCoreApplication.translate("Dialog", u"Dialog", None))
-        self.logo_l.setText("")
-        self.Title_l.setText(QCoreApplication.translate("Dialog", u"\u94c5\u7b14", None))
-        self.Close_pb.setText("")
+        self.Dialog_logo_l.setText("")
+        self.Dialog_title_l.setText(QCoreApplication.translate("Dialog", u"\u94c5\u7b14", None))
+        self.Dialog_close_pb.setText("")
         self.Pencil_add_rb.setText(QCoreApplication.translate("Dialog", u"\u7ed8\u5236", None))
         self.Pencil_sub_pb.setText(QCoreApplication.translate("Dialog", u"\u64e6\u9664", None))
     # retranslateUi

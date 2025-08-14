@@ -191,7 +191,7 @@ class MenuTool(QObject):
         """加载数据集"""
         data = getExistDirectory(self.parent(), "选择需要添加的数据集文件夹")
         if data != "":
-            self.Load_Dataset_Signal.emit()
+            self.Load_Dataset_Signal.emit(data)
     
     def edit_addNolabels(self):
         """添加图像数据到未标注"""

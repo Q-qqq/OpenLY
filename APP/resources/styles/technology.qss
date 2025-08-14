@@ -164,12 +164,28 @@ QLabel[objectName^="Plain_"]  {
 QLabel[objectName^="Title_"],
 QLabel[objectName^="Logo_"]  {
     background: #141e35;                /* 暗物质基底 */
+    color: #3df7ed;                     /* 量子荧光 */
+    padding: 5px 2px;
+    font: bold 11pt "Orbitron";         /* 星舰控制台字体 */
+    border-radius: 0px;
+}
+
+QLabel[objectName^="Dialog_title_"],
+QLabel[objectName^="Dialog_logo_"]  {
+    background: transparent;                /* 暗物质基底 */
     color: #00f3e6;                     /* 量子荧光 */
     padding: 5px 2px;
     font: bold 8pt "Orbitron";         /* 星舰控制台字体 */
     border-radius: 0px;
 }
 
+QLabel[objectName^="Panel_title_"]  {
+    background: transparent;                /* 暗物质基底 */
+    color: #00f3e6;                     /* 量子荧光 */
+    padding: 5px 2px;
+    font: bold 8pt "Orbitron";         /* 星舰控制台字体 */
+    border-radius: 0px;
+}
  
 QLabel:disabled {                       /* 熵寂灭态 */
     color: hsla(221, 99%, 62%, 0.333);
@@ -178,16 +194,19 @@ QLabel:disabled {                       /* 熵寂灭态 */
  
 QStatusBar {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 #1a3b5d, stop:1 #0a1930);
+        stop:0 #1a3b5d, stop:1 #0a192f) !important;
     border-top: 1px solid #00ffff;
     color: #00ff9d;
     font: bold 10pt "Orbitron";
     padding: 2px;
+    /* 确保背景颜色正确应用 */
+    opacity: 1.0;
 }
 
 QStatusBar::item {
     border: none;
     padding: 2px 10px;
+    background: transparent;
 }
 
 QStatusBar QLabel {
@@ -195,6 +214,7 @@ QStatusBar QLabel {
     color: #00f3e6;
     font: 10pt "Orbitron";
     padding: 0 5px;
+    border: none;
 }
 
 QStatusBar QPushButton {
@@ -300,6 +320,12 @@ QFrame[objectName^="Head_"] {
         stop:1 #00f2fe
     );
 }
+
+QFrame[objectName^="Dialog_head_"] {
+    background: #1f2b46;                /* 暗物质基底 */
+}
+
+
  
 /*===== 量子约束边框系统 =====*/
 QFrame[frameShape="1"] {               /* Box类型容器 */
@@ -370,8 +396,7 @@ QPushButton[objectName^="Min_"],
 QPushButton[objectName^="Max_"],
 QPushButton[objectName^="Restore_"],
 QPushButton[objectName^="More_"]  {
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0rgb(39, 41, 44), stop:1 #12283d); /* 渐变背景 */
+    background: transparent;
     font: bold 13pt "Orbitron";
     border: 0px;
     padding: 2px;
@@ -382,6 +407,17 @@ QPushButton:hover[objectName^="Min_"],
 QPushButton:hover[objectName^="Max_"],
 QPushButton:hover[objectName^="Restore_"],
 QPushButton:hover[objectName^="More_"] {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #245b78, stop:1 #1a485f); /* 悬停渐变 */
+}
+
+QPushButton[objectName^="Panel_"] {
+    background: transparent;
+    border: none;
+    padding: 4px;
+}
+
+QPushButton:hover[objectName^="Panel_"] {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
         stop:0 #245b78, stop:1 #1a485f); /* 悬停渐变 */
 }
@@ -464,11 +500,6 @@ QTextEdit::cursor {
     border: 1px solid #3d7afe;         /* 泡利不相容效应 */
     width: 2px;
 }
- 
-/* @keyframes cursor-blink {
-    0%, 50% { opacity: 1; }
-    51%, 100% { opacity: 0.3; }
-} */
 
 
 
@@ -526,11 +557,6 @@ QCheckBox:disabled {
     border: 2px dashed #3d7afe33;
 }
  
-/* @keyframes singularity-spin {
-    0% { transform: rotate(0deg) scale(0.8); }
-    50% { transform: rotate(180deg) scale(1.2); }
-    100% { transform: rotate(360deg) scale(1); }
-} */
 
 QRadioButton {
     background: #0a0e17dd;              /* 暗能量凝聚态（密度2.3×10⁻²⁷ kg/m³） */
@@ -571,11 +597,6 @@ QRadioButton::indicator:checked {
     );
 }
  
-/* @keyframes quantum-spin {
-    0% { transform: scale(0.8) rotate(0deg); }
-    50% { transform: scale(1.2) rotate(180deg); }
-    100% { transform: scale(1) rotate(360deg); }
-} */
 
 QRadioButton:hover {
     color: #00ffff;                   /* 切伦科夫辐射增强 */
@@ -1053,4 +1074,98 @@ QListView::item:selected {
     );
     border-left: 4px solid #00f3e6;   /* 能层跃迁指示器 */
     color: #ffffff; 
+}
+
+/*===== 旋钮控制器样式 =====*/
+QSpinBox, QDoubleSpinBox {
+    background: #0a0e17ee;              /* 暗物质凝聚态 */
+    color: #00f3e6;                    /* 量子隧穿荧光 */
+    font: 12pt "Tachyon Interface";    /* 超光速界面字体 */
+    border: 2px solid qconicalgradient(/* 粒子加速环 */
+        cx:0.5, cy:0.5,
+        angle: 0,
+        stop:0 #3d7afe33,
+        stop:0.3 #b4ddb608,
+        stop:0.6 #8a2be233,
+        stop:1 #3d7afe33 
+    );
+    border-radius: 8px;
+    padding: 1px 2px 1px 2px;
+    selection-background-color: #3d7afe55;
+}
+
+QSpinBox:focus, QDoubleSpinBox:focus {
+    border: 2px solid qconicalgradient( /* 克尔黑洞能层 */
+        cx:0.5, cy:0.5,
+        angle: 0,
+        stop:0 #00f3e6,
+        stop:0.3 #3d7afe,
+        stop:0.6 #8a2be2,
+        stop:1 #00f3e6 
+    );
+}
+
+QSpinBox:hover, QDoubleSpinBox:hover {
+    background: #0a0e17;
+    border-color: qconicalgradient(
+        cx:0.5, cy:0.5,
+        angle: 0,
+        stop:0 #00f3e6,
+        stop:0.5 #3d7afe,
+        stop:1 #8a2be2 
+    );
+}
+
+QSpinBox::up-button, QDoubleSpinBox::up-button {
+    width: 20px;
+    background: qradialgradient(        /* 微型黑洞引擎 */
+        cx:0.7, cy:0.3,
+        radius: 0.9,
+        stop:0 #3d7afe33,
+        stop:1 #00f3e600 
+    );
+    border-left: 1px solid #00f3e633;
+    border-radius: 0px;
+    subcontrol-position: top right;
+}
+
+QSpinBox::down-button, QDoubleSpinBox::down-button {
+    width: 20px;
+    background: qradialgradient(        /* 微型黑洞引擎 */
+        cx:0.7, cy:0.3,
+        radius: 0.9,
+        stop:0 #3d7afe33,
+        stop:1 #00f3e600 
+    );
+    border-left: 1px solid #00f3e633;
+    border-radius: 0px;
+    subcontrol-position: bottom right;
+}
+
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {
+    width: 12px;
+    height: 12px;
+}
+
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {
+    width: 12px;
+    height: 12px;
+}
+
+QSpinBox::up-arrow:hover, QDoubleSpinBox::up-arrow:hover {
+    background-color: #00ffff;
+}
+
+QSpinBox::down-arrow:hover, QDoubleSpinBox::down-arrow:hover {
+    background-color: #00ffff;
+}
+
+QSpinBox::up-button:pressed, QDoubleSpinBox::up-button:pressed {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #245b78, stop:1 #1a485f);
+}
+
+QSpinBox::down-button:pressed, QDoubleSpinBox::down-button:pressed {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #245b78, stop:1 #1a485f);
 }

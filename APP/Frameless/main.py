@@ -15,8 +15,6 @@ class MainWindow(QMainWindow):
         self.cursor_direction = CursorDirection.Default
         self.left_btn_pressed = False
         self.drag_point = 0
-        self.cn_menu = None
-        self.en_menu = None
         self.ui = None
     # initialize the window
     def init(self):

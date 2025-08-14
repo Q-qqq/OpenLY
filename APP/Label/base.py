@@ -1017,9 +1017,9 @@ class QTransformerLabel(QSizeLabel):
         pass
 
     def keyPressEvent(self, ev:QKeyEvent) -> None:
-        if ev.key() == Qt.Key.Key_Down:
+        if ev.key() == Qt.Key.Key_Down or ev.key() == Qt.Key.Key_Right:
             self.Next_Image_Signal.emit()
-        elif ev.key() == Qt.Key.Key_Up:
+        elif ev.key() == Qt.Key.Key_Up or ev.key() == Qt.Key.Key_Left:
             self.Last_Image_Signal.emit()
         elif ev.key() in (Qt.Key.Key_0, Qt.Key.Key_1, Qt.Key.Key_2, Qt.Key.Key_3, Qt.Key.Key_4, Qt.Key.Key_5, Qt.Key.Key_6, Qt.Key.Key_7, Qt.Key.Key_8, Qt.Key.Key_9):
             if int(ev.text()) < len(self.label["names"]):

@@ -4,4 +4,9 @@ from APP.Make.trainM import Train
 from APP.Make.progressbarM import ProgressBar
 
 
-__all__ = ("Start", "Train", "ProgressBar", "VocToYolo", "CocoToYolo", "PngToYolo")
+__all__ = ("Start",
+           "Train",
+           "ProgressBar", 
+           "VocToYolo", 
+           "CocoToYolo", 
+           "PngToYolo")

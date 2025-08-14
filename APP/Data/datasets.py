@@ -38,7 +38,9 @@ class Dataset(QObject):
     Add_Images_Signal = Signal(list)   #图像添加信号 list(img_info)
     Update_Images_Signal = Signal(list, list, bool)   #图像信息更新信号 old_im_files, new_img_infos , reselecrt
     Delete_Images_Signal = Signal(list)  #数据集图像删除信号  old_im_file
-    Tip_Signal = Signal(str)
+    Tip_Signal = Signal(str)  #显示提示信息信号
+    Update_Tags_Signal = Signal(list)  #更新标签信号 list(str)
+
 
     
 
@@ -840,9 +842,8 @@ class Dataset(QObject):
 
     def setTags(self, img_infos):
         tags, ok = QInputDialog.getText(None, "Tag", "标签：")
-        
         data = self.data
-        current_tags = data.get("tags",[])
+        current_tags = data.get("tags", [])
         if tags not in current_tags:
             current_tags.append(tags)
         modified_tags = []  #将被修改的tags
@@ -862,7 +863,10 @@ class Dataset(QObject):
                 if len(images) == 0:
                     if modified_tag in current_tags:
                         current_tags.remove(modified_tag)
-            self.save_data(data)
+            if len(current_tags) != len(data.get("tags", [])):
+                data["tags"] = current_tags
+                self.save_data(data)
+                self.Update_Tags_Signal.emit(current_tags)
     
 
 

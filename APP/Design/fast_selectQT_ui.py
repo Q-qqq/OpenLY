@@ -16,7 +16,7 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog,
-    QGridLayout, QHBoxLayout, QLabel, QLayout,
+    QFrame, QGridLayout, QHBoxLayout, QLabel,
     QPushButton, QSizePolicy, QSlider, QSpacerItem,
     QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 
@@ -24,7 +24,7 @@ class Ui_Dialog(object):
     def setupUi(self, Dialog):
         if not Dialog.objectName():
             Dialog.setObjectName(u"Dialog")
-        Dialog.resize(622, 257)
+        Dialog.resize(622, 242)
         self.gridLayout_3 = QGridLayout(Dialog)
         self.gridLayout_3.setSpacing(0)
         self.gridLayout_3.setObjectName(u"gridLayout_3")
@@ -36,38 +36,41 @@ class Ui_Dialog(object):
         self.verticalLayout.setSpacing(0)
         self.verticalLayout.setObjectName(u"verticalLayout")
         self.verticalLayout.setContentsMargins(0, 0, 0, 0)
-        self.layout_head = QHBoxLayout()
-        self.layout_head.setSpacing(0)
-        self.layout_head.setObjectName(u"layout_head")
-        self.layout_head.setSizeConstraint(QLayout.SizeConstraint.SetDefaultConstraint)
-        self.logo_l = QLabel(self.Window_head_w)
-        self.logo_l.setObjectName(u"logo_l")
-        self.logo_l.setEnabled(True)
-        self.logo_l.setMinimumSize(QSize(32, 32))
-        self.logo_l.setMaximumSize(QSize(32, 32))
+        self.Dialog_head_f = QFrame(self.Window_head_w)
+        self.Dialog_head_f.setObjectName(u"Dialog_head_f")
+        self.Dialog_head_f.setFrameShape(QFrame.Shape.StyledPanel)
+        self.Dialog_head_f.setFrameShadow(QFrame.Shadow.Raised)
+        self.Head_layout = QHBoxLayout(self.Dialog_head_f)
+        self.Head_layout.setObjectName(u"Head_layout")
+        self.Head_layout.setContentsMargins(0, 0, 0, 0)
+        self.Dialog_logo_l = QLabel(self.Dialog_head_f)
+        self.Dialog_logo_l.setObjectName(u"Dialog_logo_l")
+        self.Dialog_logo_l.setEnabled(True)
+        self.Dialog_logo_l.setMinimumSize(QSize(32, 32))
+        self.Dialog_logo_l.setMaximumSize(QSize(32, 32))
 
-        self.layout_head.addWidget(self.logo_l)
+        self.Head_layout.addWidget(self.Dialog_logo_l)
 
-        self.Title_l = QLabel(self.Window_head_w)
-        self.Title_l.setObjectName(u"Title_l")
-        self.Title_l.setMinimumSize(QSize(0, 0))
-        self.Title_l.setMaximumSize(QSize(16777215, 32))
+        self.Dialog_title_l = QLabel(self.Dialog_head_f)
+        self.Dialog_title_l.setObjectName(u"Dialog_title_l")
+        self.Dialog_title_l.setMinimumSize(QSize(0, 0))
+        self.Dialog_title_l.setMaximumSize(QSize(16777215, 32))
 
-        self.layout_head.addWidget(self.Title_l)
+        self.Head_layout.addWidget(self.Dialog_title_l)
 
         self.horizontalSpacer_7 = QSpacerItem(80, 32, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
-        self.layout_head.addItem(self.horizontalSpacer_7)
+        self.Head_layout.addItem(self.horizontalSpacer_7)
 
-        self.Close_pb = QPushButton(self.Window_head_w)
-        self.Close_pb.setObjectName(u"Close_pb")
-        self.Close_pb.setMinimumSize(QSize(32, 32))
-        self.Close_pb.setMaximumSize(QSize(32, 32))
+        self.Dialog_close_pb = QPushButton(self.Dialog_head_f)
+        self.Dialog_close_pb.setObjectName(u"Dialog_close_pb")
+        self.Dialog_close_pb.setMinimumSize(QSize(32, 32))
+        self.Dialog_close_pb.setMaximumSize(QSize(32, 32))
 
-        self.layout_head.addWidget(self.Close_pb)
+        self.Head_layout.addWidget(self.Dialog_close_pb)
 
 
-        self.verticalLayout.addLayout(self.layout_head)
+        self.verticalLayout.addWidget(self.Dialog_head_f)
 
         self.Fast_sel_methods_tw = QTabWidget(self.Window_head_w)
         self.Fast_sel_methods_tw.setObjectName(u"Fast_sel_methods_tw")
@@ -325,9 +328,9 @@ class Ui_Dialog(object):
 
     def retranslateUi(self, Dialog):
         Dialog.setWindowTitle(QCoreApplication.translate("Dialog", u"Dialog", None))
-        self.logo_l.setText("")
-        self.Title_l.setText(QCoreApplication.translate("Dialog", u"\u5feb\u901f\u9009\u62e9", None))
-        self.Close_pb.setText("")
+        self.Dialog_logo_l.setText("")
+        self.Dialog_title_l.setText(QCoreApplication.translate("Dialog", u"\u5feb\u901f\u9009\u62e9", None))
+        self.Dialog_close_pb.setText("")
         self.label_3.setText(QCoreApplication.translate("Dialog", u"\u9608\u503c\u4e0b\u9650\uff1a", None))
         self.label_4.setText(QCoreApplication.translate("Dialog", u"\u9608\u503c\u4e0a\u9650\uff1a", None))
         self.Thre_cre_sel_pb.setText(QCoreApplication.translate("Dialog", u"\u521b\u5efa\u9009\u533a", None))

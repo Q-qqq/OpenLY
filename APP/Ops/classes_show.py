@@ -371,26 +371,26 @@ class ClassesView(QObject):
 
     def show_context_menu(self, pos):
         index = self.classes_lv.indexAt(pos)
-        if not index.isValid() or index.row() == self.classes_lv.model().rowCount()-1:
-            return
-        
         menu = QMenu(self.parent())
-        up_insert_cls_a = QAction(menu, text = "向上插入")
-        down_insert_cls_a = QAction(menu, text = "向下插入")
-        delete_cls_a = QAction(menu, text = "删除")
         fixed_a = QAction(menu, text="固定", checkable=True, checked=self._fixed)
-
-        up_insert_cls_a.triggered.connect(self.renameClasses)
-        down_insert_cls_a.triggered.connect(self.downInsertClass)
-        delete_cls_a.triggered.connect(self.deleteClass)
         fixed_a.triggered.connect(self.fixed)
-
-        if self.dataset.use_classify:
-            menu.addActions([delete_cls_a, fixed_a])
+        if not index.isValid() or index.row() == self.classes_lv.model().rowCount()-1:
+            menu.addAction(fixed_a)
         else:
-            menu.addActions([up_insert_cls_a, down_insert_cls_a, delete_cls_a, fixed_a])
+            up_insert_cls_a = QAction(menu, text = "向上插入")
+            down_insert_cls_a = QAction(menu, text = "向下插入")
+            delete_cls_a = QAction(menu, text = "删除")
+            
 
-        
+            up_insert_cls_a.triggered.connect(self.renameClasses)
+            down_insert_cls_a.triggered.connect(self.downInsertClass)
+            delete_cls_a.triggered.connect(self.deleteClass)
+            
+
+            if self.dataset.use_classify:
+                menu.addActions([delete_cls_a, fixed_a])
+            else:
+                menu.addActions([up_insert_cls_a, down_insert_cls_a, delete_cls_a, fixed_a])
         menu.exec_(self.classes_lv.mapToGlobal(pos))
 
 

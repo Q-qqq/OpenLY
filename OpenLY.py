@@ -23,5 +23,5 @@ if __name__ == "__main__":
     loadQssStyleSheet(app)
     train_ui.show()
     progress_bar = ProgressBar(train_ui)
-    init_progress_effect(progress_bar.ProgressBar)
+    init_progress_effect(progress_bar.ui.ProgressBar)
     sys.exit(app.exec())

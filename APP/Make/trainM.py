@@ -41,6 +41,7 @@ from APP.Data.datasets import Dataset
 from APP.Ops.label_tool import PainterTool
 from APP.Utils.smooth_list_view import SmoothListView
 from APP.Frameless.main import MainWindow
+from APP.Make.argsconfigM import ArgsConfig
 
 class Train(MainWindow):
     def __init__(self, app):
@@ -61,7 +62,6 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.screen = QApplication.primaryScreen()
         avail_size = self.screen.availableSize()
         self.parent().resize(avail_size.width()*0.8, avail_size.height()*0.9)
-        # 修复moveCenter方法的参数错误
         qr = self.parent().frameGeometry()
         cp = QPoint(avail_size.width() // 2, avail_size.height() // 2)
         qr.moveCenter(cp)
@@ -101,6 +101,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
                                   self.Select_batch_ops_pb,
                                   self.Select_all_pb,
                                   self.Select_update_pb,
+                                  self.Select_reset_pb,
                                   self.Sift_images_lv,
                                   self.dataset)
         self.classes_view = ClassesView(self.parent(),
@@ -130,6 +131,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.Select_image_splitter.setSizes([self.parent().width() * 0.7, self.parent().width() * 0.3])
         self.Show_splitter.setSizes([self.parent().width() * 0.25, self.parent().width() * 0.6, self.parent().width() * 0.25])
         self.Show_output_splitter.setSizes([self.parent().height() * 0.6, self.parent().height() * 0.4])
+        self.Results_splitter.setSizes([self.parent().height() *0.5, self.parent().height() * 0.5])
         
     def setSiftImagesLv(self):
         self.sift_gl = QGridLayout(self.Sift_images_f)
@@ -139,7 +141,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.Sift_images_lv.setObjectName(u"sift_images_lv")
         self.sift_gl.addWidget(self.Sift_images_lv, 0 ,0 ,1, 1)
     def setCfgsTree(self):
-        self.cfgs_gl = QGridLayout(self.Args_f)
+        self.cfgs_gl = QGridLayout(self.Experiments_show_f)
         self.cfgs_gl.setObjectName(u"cfgs_gl")
         self.cfgs_gl.setContentsMargins(0,0,0,0)
         self.cfgs_widget = CfgsTreeWidget(self.parent())
@@ -169,8 +171,9 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.show_img_gl.addWidget(self.img_label, 0, 0, 1, 1)
         self.show_img_gl.setContentsMargins(0,0,0,0)
         self.dataset.Tip_Signal.connect(self.img_label.addTip)
+        self.img_label.Next_Image_Signal.connect(self.nextImageSlot)
+        self.img_label.Last_Image_Signal.connect(self.lastImageSlot)
             
-
     def setPlot(self):
         self.loss_plot = PgPlotLossWidget(self.Show_loss_f, background=QColor(255, 255, 243, 0))
         self.show_loss_gl = QGridLayout(self.Show_loss_f)
@@ -205,18 +208,28 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.menu_tool.Save_Signal.connect(self.saveExperiment)
         self.menu_tool.Save_As_Signal.connect(self.saveAsExperiment)
         self.menu_tool.Add_No_Labels_Signal.connect(lambda files, train_val="no_label": self.dataset.addData(files, train_val))
+        self.menu_tool.Load_Dataset_Signal.connect(self.dataset.load_dataset)
         
         # 筛选工具信号
         self.connect_sift_tool_signals()
+
+        #训练信号
+        self.Train_pb.clicked.connect(self.try_train)
+    
+    def try_train(self):
+        argm = ArgsConfig(self.parent(), ["train"], "", "detect")
+        argm.exec()
         
     def connect_sift_tool_signals(self):
         """集中管理筛选工具信号连接"""
-        self.sift_tool.update_class_cbb_signal.connect(self.updateClassCbbSlot)
-        self.sift_tool.update_tags_cbb_signal.connect(self.updateTagsSlot)
+        self.sift_tool.Update_Classes_Signal.connect(self.updateClassCbbSlot)
+        self.sift_tool.Update_Tags_Signal.connect(self.updateTagsSlot)
+        self.sift_tool.Update_Confusion_Signal.connect(self.updateConfusionCbbSlot)
+        self.dataset.Update_Tags_Signal.connect(self.updateTagsSlot)
 
-        self.sift_tool.lv_model.update_img_label_signal.connect(self.updateImageInfoSlot)
-        self.sift_tool.lv_model.reselect_image_signal.connect(self.selectImageSlot)
-        self.sift_tool.lv_model.update_totalCount_signal.connect(self.updateTotalCountSlot)
+        self.sift_tool.lv_model.Update_Imglabel_Signal.connect(self.updateImageInfoSlot)
+        self.sift_tool.lv_model.Reselect_Image_Signal.connect(self.selectImageSlot)
+        self.sift_tool.lv_model.Update_Totalcount_Signal.connect(self.updateTotalCountSlot)
 
         self.Sift_images_lv.selectionModel().currentChanged.connect(self.selectImageSlot)
 
@@ -455,20 +468,29 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         except RuntimeError:
             # 如果信号未连接或已断开，忽略错误
             pass
+        clsed = self.Select_class_cbb.currentText()
         classes = ["all"] + classes + ["ok"]
         self.Select_class_cbb.clear()
         self.Select_class_cbb.addItems(classes)
+        self.Select_class_cbb.setCurrentText(clsed)
         # 修复：应该重新连接信号而不是再次尝试断开
         self.Select_class_cbb.currentTextChanged.connect(self.sift_tool.siftImageSlot)
     
-    def updateConfusionCbbSlot(self, confusions):
+    def updateConfusionCbbSlot(self, cls_names):
         try:
             self.Select_confusion_cbb.currentTextChanged.disconnect(self.sift_tool.siftImageSlot)
         except RuntimeError:
             # 如果信号未连接或已断开，忽略错误
             pass
+        confusioned = self.Select_confusion_cbb.currentText()
         self.Select_confusion_cbb.clear()
+        confusions = ["all"]
+        cls_names = cls_names if self.dataset.use_classify else cls_names + ["null"]
+        for c1 in cls_names:
+            for c2 in cls_names:
+                confusions.append(f"T:{c1}-P:{c2}")
         self.Select_confusion_cbb.addItems(confusions)
+        self.Select_confusion_cbb.setCurrentText(confusioned)
         self.Select_confusion_cbb.currentTextChanged.connect(self.sift_tool.siftImageSlot)
 
     def updateTagsSlot(self, tags):
@@ -477,8 +499,10 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         except RuntimeError:
             # 如果信号未连接或已断开，忽略错误
             pass
+        taged = self.Select_tags_cbb.currentText()
         self.Select_tags_cbb.clear()
         self.Select_tags_cbb.addItems(tags)
+        self.Select_tags_cbb.setCurrentText(taged)
         self.Select_tags_cbb.currentTextChanged.connect(self.sift_tool.siftImageSlot)
 
 
@@ -520,6 +544,52 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         if isinstance(self.img_label, SegmentTransformerLabel):
             self.painter_tool.pencil_set.ui.setMaxSize()
 
+    def nextImageSlot(self):
+        """
+        处理下一张图像的逻辑
+        """
+        current_index = self.Sift_images_lv.currentIndex()
+        model = self.Sift_images_lv.model()
+        
+        # 如果没有当前选中项且模型中有数据，则选择第一项
+        if not current_index.isValid():
+            if model.rowCount() > 0:
+                current_index = model.index(0, 0)
+                self.Sift_images_lv.setCurrentIndex(current_index)
+                self.selectImageSlot()
+            return
+        
+        # 计算下一个索引
+        next_row = current_index.row() + 1
+        if next_row < model.rowCount():
+            next_index = model.index(next_row, 0)
+            self.Sift_images_lv.setCurrentIndex(next_index)
+            self.Sift_images_lv.scrollTo(next_index)
+            self.selectImageSlot()
+
+    def lastImageSlot(self):
+        """
+        处理上一张图像的逻辑
+        """
+        current_index = self.Sift_images_lv.currentIndex()
+        model = self.Sift_images_lv.model()
+        
+        # 如果没有当前选中项且模型中有数据，则选择第一项
+        if not current_index.isValid():
+            if model.rowCount() > 0:
+                current_index = model.index(0, 0)
+                self.Sift_images_lv.setCurrentIndex(current_index)
+                self.selectImageSlot()
+            return
+        
+        # 计算上一个索引
+        previous_row = current_index.row() - 1
+        if previous_row >= 0:
+            previous_index = model.index(previous_row, 0)
+            self.Sift_images_lv.setCurrentIndex(previous_index)
+            self.Sift_images_lv.scrollTo(previous_index)
+            self.selectImageSlot()
+    
     def classesChangedSlot(self, index:QModelIndex, indexed:QModelIndex):
         cls = index.row()
         self.img_label.setCls(cls)

@@ -233,9 +233,9 @@ class ImageListModel(QAbstractListModel):
         dataset (Dataset): 数据集对象，用于提供图像数据和信号连接
         parent (QObject, optional): 父对象，用于Qt对象树管理，默认为None
     """
-    update_img_label_signal = Signal(dict)
-    reselect_image_signal = Signal()
-    update_totalCount_signal = Signal(int)
+    Update_Imglabel_Signal = Signal(dict)
+    Reselect_Image_Signal = Signal()
+    Update_Totalcount_Signal = Signal(int)
 
     def __init__(self, dataset:Dataset, parent=None):
         super().__init__(parent)
@@ -276,7 +276,7 @@ class ImageListModel(QAbstractListModel):
         获取数据库中图像的总数量
         """
         self.total_count = self.dataset.image_data_db.queryCount(self.filter_conditions)
-        self.update_totalCount_signal.emit(self.total_count)
+        self.Update_Totalcount_Signal.emit(self.total_count)
 
     def rowCount(self, parent=QModelIndex()):
         """返回行数（即总项目数）"""
@@ -301,7 +301,7 @@ class ImageListModel(QAbstractListModel):
     
     @Slot()
     def emit_reselect_signal(self):
-        QTimer.singleShot(100,lambda: self.reselect_image_signal.emit())
+        QTimer.singleShot(100,lambda: self.Reselect_Image_Signal.emit())
 
     def data(self, index: QModelIndex | QPersistentModelIndex, role=Qt.ItemDataRole.DisplayRole):
         """
@@ -542,12 +542,12 @@ class ImageListModel(QAbstractListModel):
                 index = self.index(i)
                 self.dataChanged.emit(index, index)
                 if Path(new_im_files[-1]).name == self.parent().currentIndex().data(Qt.ItemDataRole.DisplayRole):
-                    self.update_img_label_signal.emit(self.images[i])
+                    self.Update_Imglabel_Signal.emit(self.images[i])
                 upd_n += 1
             if upd_n == len(old_im_files):
                 break
         if reselect:
-                self.reselect_image_signal.emit()
+                self.Reselect_Image_Signal.emit()
 
     def delete_images(self, im_files):
         """删除图像"""
@@ -582,8 +582,8 @@ class ImageListModel(QAbstractListModel):
                     break
         
         PROGRESS_BAR.close()
-        self.update_totalCount_signal.emit(self.total_count)
-        self.reselect_image_signal.emit()
+        self.Update_Totalcount_Signal.emit(self.total_count)
+        self.Reselect_Image_Signal.emit()
 
 
 class ImageListDelegate(QStyledItemDelegate):
@@ -654,9 +654,9 @@ class ImageListDelegate(QStyledItemDelegate):
     
 
 class SiftTool(QObject):
-    update_class_cbb_signal = Signal(list)   #更新种类
-    update_confusion_cbb_signal = Signal(list) #更新混淆矩阵
-    update_tags_cbb_signal = Signal(list)
+    Update_Classes_Signal = Signal(list)   #更新种类
+    Update_Confusion_Signal = Signal(list) #更新混淆矩阵
+    Update_Tags_Signal = Signal(list)
     update_image_signal = Signal(dict)  # 更新图像列表
 
 
@@ -675,6 +675,7 @@ class SiftTool(QObject):
                  select_batch_ops_pb: QPushButton,
                  select_all_pb: QPushButton,
                  select_update_pb: QPushButton,
+                 select_reset_pb: QPushButton,
                  sift_images_lv: QListView,
                  dataset: Dataset
                  ):
@@ -693,6 +694,7 @@ class SiftTool(QObject):
         self.select_batch_ops_pb = select_batch_ops_pb
         self.select_all_pb = select_all_pb
         self.select_update_pb = select_update_pb
+        self.select_reset_pb = select_reset_pb
         self.sift_images_lv = sift_images_lv
         self.dataset = dataset
         self.lv_model = ImageListModel(self.dataset, self.sift_images_lv)
@@ -726,10 +728,12 @@ class SiftTool(QObject):
         self.select_tags_cbb.currentTextChanged.connect(self.siftImageSlot)
         self.select_search_le.textChanged.connect(self.siftImageSlot)
         self.select_date_cbb.currentTextChanged.connect(self.siftImageSlot)
+        self.select_confusion_cbb.currentTextChanged.connect(self.siftImageSlot)
 
         self.select_date_pb.clicked.connect(self.getDateSlot)
 
         self.select_update_pb.clicked.connect(self.siftImageSlot)
+        self.select_reset_pb.clicked.connect(self.resetSiftSlot)
 
         self.select_all_pb.clicked.connect(self.sift_images_lv.selectAll)
         self.select_batch_ops_pb.clicked.connect(self.batchOps)
@@ -738,10 +742,21 @@ class SiftTool(QObject):
     def init_project(self):
         self.dataset.init_project(PROJ_SETTINGS["name"], PROJ_SETTINGS["task"], str(PROJ_SETTINGS.dataset))
         self.lv_model.refresh_data()
-        self.update_class_cbb_signal.emit(self.dataset.data["names"])
-        self.update_tags_cbb_signal.emit(self.dataset.data.get("tags", []))
-        self.update_confusion_cbb_signal.emit(self.dataset.data["names"])
+        data = self.dataset.data
+        self.Update_Classes_Signal.emit(data["names"])
+        self.Update_Tags_Signal.emit(data.get("tags", []))
+        self.Update_Confusion_Signal.emit(data["names"])
+        
 
+    def resetSiftSlot(self):
+        """初始化筛选"""
+        self.select_id_cbb.setCurrentText("")
+        self.select_dataset_cbb.setCurrentText("总样本集")
+        self.select_date_cbb.setCurrentText("所有日期")
+        self.select_class_cbb.setCurrentText("all")
+        self.select_confusion_cbb.setCurrentText("all")
+        self.select_tags_cbb.setCurrentText("")
+        self.select_search_le.setText("")
 
     @debounce(500)
     @threaded
@@ -823,7 +838,6 @@ class SiftTool(QObject):
                 return
        
         if ops == "删除":
-            
             self.dataset.deleteData(im_files)
         elif ops == "转训练集":
             self.dataset.changeData(img_infos, "train", cls)

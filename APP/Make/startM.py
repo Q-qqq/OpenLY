@@ -39,6 +39,7 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
     def __init__(self, parent):
         super().__init__(parent)
         self.setupUi(parent)
+        self.Proj_splitter.setSizes([self.parent().width()* 0.4, self.parent().width() * 0.6])
         self.start = False
         projects= APP_SETTINGS["projects"]
         self.Projs_lw.addItems([p for p in projects if Path(p).exists()])
