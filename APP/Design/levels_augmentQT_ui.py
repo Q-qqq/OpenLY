@@ -30,12 +30,12 @@ class Ui_Dialog(object):
         self.gridLayout_4.setSpacing(0)
         self.gridLayout_4.setObjectName(u"gridLayout_4")
         self.gridLayout_4.setContentsMargins(0, 0, 0, 0)
-        self.Dialog_head_f = QWidget(Dialog)
-        self.Dialog_head_f.setObjectName(u"Dialog_head_f")
-        self.Head_layout = QGridLayout(self.Dialog_head_f)
+        self.widget = QWidget(Dialog)
+        self.widget.setObjectName(u"widget")
+        self.Head_layout = QGridLayout(self.widget)
         self.Head_layout.setObjectName(u"Head_layout")
         self.Head_layout.setContentsMargins(0, 0, 0, 0)
-        self.label = QLabel(self.Dialog_head_f)
+        self.label = QLabel(self.widget)
         self.label.setObjectName(u"label")
         font = QFont()
         font.setFamilies([u"Arial"])
@@ -45,7 +45,7 @@ class Ui_Dialog(object):
 
         self.Head_layout.addWidget(self.label, 1, 0, 1, 1)
 
-        self.Channels_cbb = QComboBox(self.Dialog_head_f)
+        self.Channels_cbb = QComboBox(self.widget)
         self.Channels_cbb.addItem("")
         self.Channels_cbb.addItem("")
         self.Channels_cbb.addItem("")
@@ -55,7 +55,7 @@ class Ui_Dialog(object):
 
         self.Head_layout.addWidget(self.Channels_cbb, 1, 1, 1, 1)
 
-        self.Init_pb = QPushButton(self.Dialog_head_f)
+        self.Init_pb = QPushButton(self.widget)
         self.Init_pb.setObjectName(u"Init_pb")
         self.Init_pb.setMaximumSize(QSize(50, 16777215))
         font1 = QFont()
@@ -66,12 +66,12 @@ class Ui_Dialog(object):
 
         self.Head_layout.addWidget(self.Init_pb, 1, 2, 1, 1)
 
-        self.Hide_augment_cb = QCheckBox(self.Dialog_head_f)
+        self.Hide_augment_cb = QCheckBox(self.widget)
         self.Hide_augment_cb.setObjectName(u"Hide_augment_cb")
 
         self.Head_layout.addWidget(self.Hide_augment_cb, 1, 3, 1, 1)
 
-        self.groupBox = QGroupBox(self.Dialog_head_f)
+        self.groupBox = QGroupBox(self.widget)
         self.groupBox.setObjectName(u"groupBox")
         self.groupBox.setFont(font)
         self.gridLayout = QGridLayout(self.groupBox)
@@ -166,7 +166,7 @@ class Ui_Dialog(object):
 
         self.Head_layout.addWidget(self.groupBox, 2, 0, 1, 4)
 
-        self.groupBox_2 = QGroupBox(self.Dialog_head_f)
+        self.groupBox_2 = QGroupBox(self.widget)
         self.groupBox_2.setObjectName(u"groupBox_2")
         self.groupBox_2.setFont(font)
         self.gridLayout_2 = QGridLayout(self.groupBox_2)
@@ -231,14 +231,14 @@ class Ui_Dialog(object):
 
         self.Head_layout.addItem(self.verticalSpacer, 4, 0, 1, 1)
 
-        self.frame = QFrame(self.Dialog_head_f)
-        self.frame.setObjectName(u"frame")
-        self.frame.setFrameShape(QFrame.Shape.StyledPanel)
-        self.frame.setFrameShadow(QFrame.Shadow.Raised)
-        self.horizontalLayout = QHBoxLayout(self.frame)
+        self.Dialog_head_f = QFrame(self.widget)
+        self.Dialog_head_f.setObjectName(u"Dialog_head_f")
+        self.Dialog_head_f.setFrameShape(QFrame.Shape.StyledPanel)
+        self.Dialog_head_f.setFrameShadow(QFrame.Shadow.Raised)
+        self.horizontalLayout = QHBoxLayout(self.Dialog_head_f)
         self.horizontalLayout.setObjectName(u"horizontalLayout")
         self.horizontalLayout.setContentsMargins(0, 0, 0, 0)
-        self.Dialog_logo_l = QLabel(self.frame)
+        self.Dialog_logo_l = QLabel(self.Dialog_head_f)
         self.Dialog_logo_l.setObjectName(u"Dialog_logo_l")
         self.Dialog_logo_l.setEnabled(True)
         self.Dialog_logo_l.setMinimumSize(QSize(32, 32))
@@ -246,7 +246,7 @@ class Ui_Dialog(object):
 
         self.horizontalLayout.addWidget(self.Dialog_logo_l)
 
-        self.Dialog_title_l = QLabel(self.frame)
+        self.Dialog_title_l = QLabel(self.Dialog_head_f)
         self.Dialog_title_l.setObjectName(u"Dialog_title_l")
         self.Dialog_title_l.setMinimumSize(QSize(0, 0))
         self.Dialog_title_l.setMaximumSize(QSize(16777215, 32))
@@ -257,7 +257,7 @@ class Ui_Dialog(object):
 
         self.horizontalLayout.addItem(self.horizontalSpacer_7)
 
-        self.Dialog_close_pb = QPushButton(self.frame)
+        self.Dialog_close_pb = QPushButton(self.Dialog_head_f)
         self.Dialog_close_pb.setObjectName(u"Dialog_close_pb")
         self.Dialog_close_pb.setMinimumSize(QSize(32, 32))
         self.Dialog_close_pb.setMaximumSize(QSize(32, 32))
@@ -265,10 +265,10 @@ class Ui_Dialog(object):
         self.horizontalLayout.addWidget(self.Dialog_close_pb)
 
 
-        self.Head_layout.addWidget(self.frame, 0, 0, 1, 4)
+        self.Head_layout.addWidget(self.Dialog_head_f, 0, 0, 1, 4)
 
 
-        self.gridLayout_4.addWidget(self.Dialog_head_f, 0, 0, 1, 1)
+        self.gridLayout_4.addWidget(self.widget, 0, 0, 1, 1)
 
 
         self.retranslateUi(Dialog)

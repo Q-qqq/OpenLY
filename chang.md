@@ -736,7 +736,7 @@ def _do_train(self, world_size=1):
                     self.plot_training_samples(batch, ni)
 
             self.run_callbacks("on_train_batch_end")
-            if LOGGER.stop:
+            if not LOGGER.training:
                 LOGGER.trainInterrupt()
                 raise ProcessLookupError(f"Interrupt：训练中断成功,已训练{epoch}epoch")
 

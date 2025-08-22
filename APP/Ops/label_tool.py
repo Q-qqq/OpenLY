@@ -63,8 +63,8 @@ class PainterTool(QObject):
         self.paint_pb = tool_paint_pb
         self.img_label = img_label
         self.dataset = dataset
-        self.white_color = u"background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,stop:0 #C8A2C8, stop:1 #B19CD9);"
-        self.blue_color = u"background-color: rgb(20, 46, 214);"
+        self.white_color = u"background-color: transparent;"
+        self.blue_color = u"background-color: rgba(128, 128, 128, 200);"
         self.levels_augment = LevelsAugment(parent)
         self.fast_select = FastSelect(parent)
         self.pencil_set = PencilSet(parent)
@@ -75,6 +75,7 @@ class PainterTool(QObject):
         self.img_label = img_label
         self.img_label.Change_Label_Signal.connect(self.save)
         self.img_label.Show_Pred_Signal.connect(self.showPredClicked)
+        self.img_label.Init_Signal.connect(self.initTool)
         self.setInitColor()
     def setInitColor(self):
         if self.img_label:
@@ -102,12 +103,14 @@ class PainterTool(QObject):
             self.fast_select.close()
         except:
             pass
+
         #取消色阶增强显示
         self.img_label.levels_img = None
         try:
             self.levels_augment.close()
         except:
             pass
+
         #取消预测值显示
         self.img_label.show_pred = False
         self.show_pred_pb.setStyleSheet(self.white_color)
@@ -115,14 +118,9 @@ class PainterTool(QObject):
 
     @debounce(50)
     @threaded
-    def save(self):
+    def save(self,img_info, label):
         """保存标签"""
-        if not self.img_label:
-            return
-        im_file = self.img_label.im_file
-        pix_img = self.img_label.pix
-        img_info = self.img_label.img_info
-        label = self.img_label.label
+        im_file = img_info["image_path"]
         cls = label.get("cls")
         if cls == -1:
             return
@@ -144,7 +142,7 @@ class PainterTool(QObject):
                 cls = label.get("cls")
                 label_file = img2label_paths([im_file])[0]
                 try:
-                    instance.save(label_file, cls, pix_img.width(), pix_img.height())
+                    instance.save(label_file, cls, img_info["width"], img_info["height"])
                 except IOError as e:
                     self.img_label.addTip(f"Error saving label file: {e}")
             else:
@@ -153,9 +151,7 @@ class PainterTool(QObject):
     
 
     def paintClicked(self):
-        if not self.img_label:
-            return
-        if not len(self.img_label.label["names"]):
+        if not self.img_label or not self.img_label.label or not len(self.img_label.label["names"]):
             return
         if not self.img_label.paint:
             self.img_label.paint = True

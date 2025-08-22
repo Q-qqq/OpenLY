@@ -21,22 +21,22 @@ class WheelEventFilter(QObject):
 
 
 class ArgsConfig(FramelessDialog):
-    def __init__(self, parent=None, param_groups=None, experiment_name=None, task=None):
+    def __init__(self, parent, param_group, experiment_name, task):
         super().__init__(parent)
-        self.ui = Ui_ArgsConfig(self, param_groups=param_groups, experiment_name=experiment_name, task=task)
+        self.ui = Ui_ArgsConfig(self, param_group=param_group, experiment_name=experiment_name, task=task)
         self.init_ui()
-        self.ui.Dialog_title_l.setText(f"{task}: 参数配置{param_groups}")
+        self.ui.Dialog_title_l.setText(f"{task}: 参数配置{param_group}")
 
 
 class Ui_ArgsConfig(Ui_Dialog):
-    def __init__(self, parent=None, param_groups=None, experiment_name=None, task=None):
+    def __init__(self, parent, param_group, experiment_name, task):
         super().__init__()
         if parent:
             self.setupUi(parent)
-        self.config = yaml_load(ROOT / 'cfg/cfg_status (2).yaml')
+        self.config = yaml_load(ROOT / 'cfg/cfg_status.yaml')
         self.widgets = {}
         self.group_boxes = {}
-        self.param_groups = param_groups  # 指定要显示的参数组
+        self.param_group = param_group  # 指定要显示的参数组
         self.level_params = {}  # 存储各等级对应的参数列表
         self.experiment_name = experiment_name  # 实验名称
         self.task = task  # 任务类型参数
@@ -76,10 +76,10 @@ class Ui_ArgsConfig(Ui_Dialog):
         
         # 确定要显示的参数组
         if param_groups:
-            self.param_groups = param_groups
-        elif not self.param_groups:
+            self.param_group = param_groups
+        elif not self.param_group:
             # 默认显示初学者参数
-            self.param_groups = ["初学者参数"]
+            self.param_group = "初学者参数"
         
         # 创建滚动区域
         scroll_area = QScrollArea(self.Args_f)
@@ -94,47 +94,54 @@ class Ui_ArgsConfig(Ui_Dialog):
         layout.setContentsMargins(10, 10, 10, 10)
         
         # 确定要显示的参数组
-        sections = []
-        if self.param_groups and isinstance(self.param_groups, list):
-            # 检查是否是功能类型参数组（如train, val等）
-            if "train" in self.param_groups:
-                sections.extend(["切分参数", "训练参数", "超参数"])
-            elif "val" in self.param_groups:
-                sections.extend(["验证/测试参数"])
-            elif "predict" in self.param_groups:
-                sections.extend(["预测参数", "可视化参数"])
-            elif "export" in self.param_groups:
-                sections.extend(["导出参数"])
-            else:
-                # 显示指定的参数组
-                sections = [key for key in self.param_groups if key in self.config and isinstance(self.config[key], dict)]
+        section = ""
+        # 检查是否是功能类型参数组（如train, val等）
+        if  self.param_group == "train":
+            section = "训练参数"
+        elif self.param_group == "val":
+            section = "验证参数"
+        elif self.param_group == "predict":
+            section = "预测参数"
+        elif self.param_group == "export":
+            section = "导出参数"
         else:
-            # 显示除"可浏览参数"和"基础参数"外的所有参数组
-            sections = [key for key in self.config.keys() if isinstance(self.config[key], dict) and key != '可浏览参数' and key != '基础参数']
+            # 显示指定的参数组
+            assert self.param_group in self.config, f"参数组 {self.param_group} 不存在于配置文件中"
+            section = self.param_group
+        
+        
         
         # 根据当前等级进一步筛选参数
         current_level = self.Level_cbb.currentText() if self.Level_cbb else "初学者"
         level_param_names = self.level_params.get(f"{current_level}参数", [])
-        
-        # 如果有等级参数限制，则只显示属于该等级的参数组
+        # 全局参数
+        section_group = {}
+        global_section = self.config.get("全局参数", {})
+        for global_group, global_param_list in global_section.items():
+            section_group.update({global_group: global_param_list})
+        # 如果有等级参数限制，则只显示属于该等级的参数
         if level_param_names:
-            filtered_sections = []
-            for section in sections:
-                # 检查该参数组中的参数是否在当前等级参数列表中
-                section_params = self.config.get(section, {})
-                if any(param_config.get('name') in level_param_names for param_config in section_params.values()):
-                    filtered_sections.append(section)
-            sections = filtered_sections
+            filtered_section = {}
+            # 获取参数组的参数名称列表
+            section_group.update(self.config.get(section, {}))  #基础参数、可视化参数、验证参数
+            
+            # 检查该参数组中的参数是否在当前等级参数列表中
+            for group_name, param_name_list in section_group.items():
+                filtered_section[group_name] = []
+                for param_name in param_name_list:
+                    if param_name in level_param_names:
+                        filtered_section[group_name].append(param_name)
         
         # 如果提供了实验名称，则从实验配置文件加载参数值
         experiment_config = {}
         if self.experiment_name is not None:
-            experiment_config = self.load_experiment_config()
+            experiment_config = self.load_experiment_config(self.param_group)
         
-        for section_name in sections:
-            group_box = self._create_group_box(section_name, self.config[section_name], level_param_names, experiment_config)
+        for group_name, param_name_list in filtered_section.items():
+            # 根据参数组名称列表创建GroupBox
+            group_box = self._create_group_box(group_name, param_name_list, experiment_config)
             if group_box:
-                self.group_boxes[section_name] = group_box
+                self.group_boxes[group_name] = group_box
                 layout.addWidget(group_box)
         
         # 添加拉伸以使GroupBox在顶部对齐
@@ -168,22 +175,24 @@ class Ui_ArgsConfig(Ui_Dialog):
             self.args_scroll_area.deleteLater()
             delattr(self, 'args_scroll_area')
     
-    def _create_group_box(self, section_name, section_config, level_param_names=None, experiment_config=None):
+    def _create_group_box(self, group_name, group_configs, experiment_config=None):
         """
         创建单个GroupBox用于参数分组
         """
-        if not section_config:
+        if not group_configs:
             return None
             
-        group_box = QGroupBox(section_name)
+        group_box = QGroupBox(group_name)
         layout = QVBoxLayout()
         layout.setSpacing(5)
         layout.setContentsMargins(10, 15, 10, 15)
         
         # 为每个参数创建控件
-        for param_display_name, param_config in section_config.items():
-            # 如果有等级参数限制，只创建属于该等级的参数控件
-            if level_param_names and param_config.get('name') not in level_param_names:
+        # section_config 是参数名称列表，需要根据名称查找具体配置
+        for param_name in group_configs:
+            # 根据参数名称查找参数配置
+            param_config = self.config[param_name]
+            if not param_config:
                 continue
                 
             # 如果指定了任务，只显示适用于"All"或指定任务的参数
@@ -191,14 +200,14 @@ class Ui_ArgsConfig(Ui_Dialog):
             if self.task and param_task != 'All' and self.task not in param_task:
                 continue
                 
-            widget = self._create_param_widget(param_display_name, param_config, experiment_config)
+            widget = self._create_param_widget(param_name, param_config, experiment_config)
             if widget:
                 layout.addWidget(widget)
         
         group_box.setLayout(layout)
         return group_box
     
-    def _create_param_widget(self, param_display_name, param_config, experiment_config=None):
+    def _create_param_widget(self, param_name, param_config, experiment_config=None):
         """
         根据参数配置创建对应的控件，使用Frame包装参数控件
         """
@@ -214,7 +223,10 @@ class Ui_ArgsConfig(Ui_Dialog):
         h_layout = QHBoxLayout()
         h_layout.setContentsMargins(0, 0, 0, 0)
         
-        # 创建参数标签
+        # 获取参数名
+        param_display_name = param_config.get('name', param_name)
+        
+        # 创建参数标签，使用参数的name属性作为显示名称
         label = QLabel(param_display_name)
         label.setMinimumWidth(120)
         h_layout.addWidget(label)
@@ -223,8 +235,6 @@ class Ui_ArgsConfig(Ui_Dialog):
         widget_type = param_config.get('widgetType', '')
         widget = None
         
-        # 获取参数名
-        param_name = param_config.get('name', param_display_name)
         
         # 从实验配置中获取参数值，如果不存在则使用默认值
         if experiment_config and param_name in experiment_config:
@@ -262,6 +272,7 @@ class Ui_ArgsConfig(Ui_Dialog):
             widget.setMaximum(param_config.get('max', 1.0))
             # 根据decimal属性设置小数点位数
             widget.setDecimals(param_config.get('decimal', 2))
+            widget.setSingleStep(param_config.get("step", 0.1))
             widget.setValue(float(default_value) if default_value is not None else param_config.get('default', 0.0))
             widget.setMinimumWidth(120)
             # 安装滚轮事件过滤器
@@ -284,7 +295,7 @@ class Ui_ArgsConfig(Ui_Dialog):
             items = param_config.get('items', [])
             if items:
                 widget.addItems([str(item) for item in items])
-            if param_name == "model":
+            if param_name == "model" and self.param_group == "train":
                 models = get_models(self.task)
                 widget.clear()
                 widget.addItems(models)
@@ -313,15 +324,28 @@ class Ui_ArgsConfig(Ui_Dialog):
         
         if widget:
             widget.setObjectName(param_name)
+            widget.setToolTip(param_name)
+            widget.setStyleSheet("""
+                                font: 12px;
+                                 """)
             self.widgets[param_name] = widget
             h_layout.addWidget(widget)
             
             # 如果参数具有browsable属性且为true，则添加浏览按钮
             if param_config.get('browsable', False):
-                browse_button = QPushButton("浏览")
+                browse_button = QPushButton("...")
                 browse_button.setObjectName(f"{param_name}_browse")
+                browse_button.setMinimumWidth(30)
+                browse_button.setMaximumHeight(20)
                 browse_button.clicked.connect(lambda _, w=widget, p=param_name: self._browse_file(w, p))
                 h_layout.addWidget(browse_button)
+
+            # 添加显示默认值的标签
+            default_val = param_config.get('default', '')
+            if default_val is not None and default_val != '':
+                default_label = QLabel(f"i.e.   {default_val}")
+                default_label.setObjectName(f"i_e_{param_name}")
+                h_layout.addWidget(default_label)
             
             h_layout.addStretch(1)
             layout.addLayout(h_layout)
@@ -330,8 +354,8 @@ class Ui_ArgsConfig(Ui_Dialog):
             description = param_config.get('description', '')
             if description:
                 desc_label = QLabel(description)
+                desc_label.setObjectName(f"desc_{param_name}")
                 desc_label.setWordWrap(True)
-                desc_label.setStyleSheet("color: gray; font-size: 12px; padding-left: 10px;")
                 layout.addWidget(desc_label)
             
             return frame
@@ -381,31 +405,6 @@ class Ui_ArgsConfig(Ui_Dialog):
         # 重新初始化配置控件，根据新的等级筛选参数
         self.init_config_widgets()
     
-    def load_experiment_config(self):
-        """
-        从实验配置文件加载参数值并返回配置字典
-        """
-        # 即使experiment_name是空字符串也应该尝试加载配置
-        # getExperimentPath函数可以处理空字符串的情况
-        if self.experiment_name is None:
-            return {}
-            
-        # 获取实验路径
-        experiment_path = getExperimentPath(self.experiment_name)
-        config_path = Path(experiment_path) / "cfgs" / "cfg.yaml"
-        
-        # 检查配置文件是否存在
-        if not config_path.exists():
-            return {}
-            
-        # 加载实验配置文件
-        try:
-            with open(config_path, 'r', encoding='utf-8') as f:
-                experiment_config = yaml.safe_load(f)
-            return experiment_config if experiment_config else {}
-        except Exception as e:
-            print(f"加载实验配置文件失败: {e}")
-            return {}
     
     def get_values(self):
         """
@@ -413,7 +412,7 @@ class Ui_ArgsConfig(Ui_Dialog):
         """
         values = {}
         for name, widget in self.widgets.items():
-            param_config = self._find_param_config(name)
+            param_config = self.config[name]
             if not param_config:
                 continue
             if isinstance(widget, QLineEdit):
@@ -450,7 +449,7 @@ class Ui_ArgsConfig(Ui_Dialog):
         for name, widget in self.widgets.items():
             # 获取参数配置信息以获取默认值
             default_value = None
-            param_config = self._find_param_config(name)
+            param_config = self.config[name]
             
             if param_config:
                 default_value = param_config.get('default', '')
@@ -494,18 +493,6 @@ class Ui_ArgsConfig(Ui_Dialog):
                     else:
                         widget.setCurrentText(str(values[name]))
     
-    def _find_param_config(self, param_name):
-        """
-        根据参数名查找参数配置
-        """
-        # 遍历所有配置组查找参数
-        for section_name, section_config in self.config.items():
-            if isinstance(section_config, dict):
-                for param_display_name, param_config in section_config.items():
-                    if isinstance(param_config, dict) and param_config.get('name') == param_name:
-                        return param_config
-        return None
-    
     def on_ok_clicked(self):
         """
         点击确定按钮时的处理函数
@@ -545,6 +532,33 @@ class Ui_ArgsConfig(Ui_Dialog):
         elif hasattr(self.Cancel_pb, 'window'):
             self.Cancel_pb.window().close()
     
+
+    
+    def load_experiment_config(self, param_group):
+        """
+        从实验配置文件加载参数值并返回配置字典
+        """
+        # 即使experiment_name是空字符串也应该尝试加载配置
+        # getExperimentPath函数可以处理空字符串的情况
+        if self.experiment_name is None:
+            return {}
+            
+        # 获取实验路径
+        experiment_path = getExperimentPath(self.experiment_name)
+        config_path = Path(experiment_path) / "cfgs" / f"{param_group}_cfg.yaml"
+        global_path = Path(experiment_path) / "cfgs" / "global_cfg.yaml"
+            
+        # 加载实验配置文件
+        try:
+            experiment_config = yaml_load(config_path) if config_path.exists() else {}
+            global_config = yaml_load(global_path) if global_path.exists() else {}
+            # 合并
+            if global_config:
+                experiment_config.update(global_config)
+            return experiment_config if experiment_config else {}
+        except Exception as e:
+            print(f"加载实验配置文件失败: {e}")
+            return {}
     def save_experiment_config(self, config_values):
         """
         保存参数到实验配置文件中，不影响未显示的参数
@@ -552,13 +566,29 @@ class Ui_ArgsConfig(Ui_Dialog):
         # 如果没有实验名称，则不保存
         if not self.experiment_name:
             return
+        
+        global_values = {}
+        for global_group in self.config["全局参数"].keys():
+            if global_group in config_values:
+                global_values[global_group] = config_values.pop(global_group)
             
         # 获取实验路径
         experiment_path = getExperimentPath(self.experiment_name)
-        config_path = Path(experiment_path) / "cfgs" / "cfg.yaml"
+        config_path = Path(experiment_path) / "cfgs" / f"{self.param_group}_cfg.yaml"
+        global_path = Path(experiment_path) / "cfgs" / "global_cfg.yaml"
         
         # 确保目录存在
         config_path.parent.mkdir(parents=True, exist_ok=True)
+
+        if config_path.exists():
+            # 如果全局配置文件存在，则加载全局配置
+            try:
+                existing_global = yaml_load(global_path)
+            except Exception as e:
+                print(f"读取全局配置文件失败: {e}")
+                existing_global = {}
+        else:
+            existing_global = {}
         
         # 如果配置文件已存在，则先加载现有配置
         if config_path.exists():
@@ -572,9 +602,11 @@ class Ui_ArgsConfig(Ui_Dialog):
         
         # 合并配置：用新值更新现有配置，但不影响未显示的参数
         existing_config.update(config_values)
+        existing_global.update(global_values)
         
         # 保存配置到文件
         try:
             yaml_save(config_path, existing_config)
+            yaml_save(global_path, existing_global)
         except Exception as e:
             print(f"保存配置文件失败: {e}")

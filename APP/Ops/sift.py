@@ -551,18 +551,23 @@ class ImageListModel(QAbstractListModel):
 
     def delete_images(self, im_files):
         """删除图像"""
-
         del_n = 0
         del_len = len(im_files)
+        del_train = False
+        del_val = False
         PROGRESS_BAR.start("删除样本","start...", [0, del_len], True)
-        
+        #删除已加载的
         for i in range(len(self.images) - 1, -1, -1):
             item = self.images[i]
             if item is not None and item['image_path'] in im_files:
                 self.beginRemoveRows(QModelIndex(), i, i)
                 del self.images[i]
                 self.endRemoveRows()
-
+                
+                if item["train_val"] == "train":
+                    del_train = True
+                elif item["train_val"] == "val":
+                    del_val = True
                 self.total_count -= 1
                 self.dataset._delete_data(item["image_path"])
                 im_files.remove(item["image_path"])
@@ -571,16 +576,22 @@ class ImageListModel(QAbstractListModel):
                 PROGRESS_BAR.setValue(del_n, f"删除{item["image_path"]}")
                 if PROGRESS_BAR.isStop() or del_n == del_len:
                     break
-
+        #删除未加载的
         if not PROGRESS_BAR.isStop():
             for i, im_file in enumerate(im_files):
+                del_train = True
+                del_val = True
                 self.total_count -= 1
                 self.dataset._delete_data(im_file)
                 del_n += 1
                 PROGRESS_BAR.setValue(del_n, f"删除{im_file}")
                 if PROGRESS_BAR.isStop() or del_n == del_len:
                     break
-        
+        if not self.dataset.use_classify:
+            if del_train:
+                self.dataset.update_imgs_path_txt("train")
+            if del_val:
+                self.dataset.update_imgs_path_txt("val")
         PROGRESS_BAR.close()
         self.Update_Totalcount_Signal.emit(self.total_count)
         self.Reselect_Image_Signal.emit()
@@ -740,12 +751,12 @@ class SiftTool(QObject):
        
 
     def init_project(self):
-        self.dataset.init_project(PROJ_SETTINGS["name"], PROJ_SETTINGS["task"], str(PROJ_SETTINGS.dataset))
         self.lv_model.refresh_data()
         data = self.dataset.data
         self.Update_Classes_Signal.emit(data["names"])
         self.Update_Tags_Signal.emit(data.get("tags", []))
-        self.Update_Confusion_Signal.emit(data["names"])
+        self.Update_Confusion_Signal.emit(self.dataset.data["names"])
+        
         
 
     def resetSiftSlot(self):
@@ -1057,7 +1068,7 @@ class SiftTool(QObject):
         if confusion == "all":
             return ""
         else:
-            return f"confusion_matrix LIKE '%{confusion},%'"
+            return f"confusion_matrix_{EXPERIMENT_SETTINGS["name"]} LIKE '%{confusion},%'"
     
     def _get_tag_conditions(self):
         tag = self.select_tags_cbb.currentText().strip()

@@ -30,7 +30,7 @@
     <number>0</number>
    </property>
    <item row="0" column="0">
-    <widget class="QWidget" name="Dialog_head_f" native="true">
+    <widget class="QWidget" name="widget" native="true">
      <layout class="QGridLayout" name="Head_layout">
       <property name="leftMargin">
        <number>0</number>
@@ -500,7 +500,7 @@
        </spacer>
       </item>
       <item row="0" column="0" colspan="4">
-       <widget class="QFrame" name="frame">
+       <widget class="QFrame" name="Dialog_head_f">
         <property name="frameShape">
          <enum>QFrame::Shape::StyledPanel</enum>
         </property>

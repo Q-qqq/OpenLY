@@ -125,23 +125,33 @@ class ClassStyleDelegate(QStyledItemDelegate):
         
         row = index.row()
         painter.save()
-
-        if option.state & QStyle.StateFlag.State_Selected:
-            painter.fillRect(option.rect, QColor(26, 72, 95, 180)) #选中状态
-        elif option.state & QStyle.StateFlag.State_MouseOver:
-            painter.fillRect(option.rect, QColor(70, 130, 180, 100))  #悬停状态
-            self.hover_row = index.row()  # 使用正确的属性名
         
+        # 使用 QStyle 绘制背景，以支持主题
+        style = option.widget.style() if option.widget else QApplication.style()
+        style.drawControl(QStyle.CE_ItemViewItem, option, painter, option.widget)
+        
+        
+        # 根据状态设置颜色
+        palette = option.palette
         if row == len(self.names):
+            # 绘制添加按钮
             font = painter.font()
             font.setPointSize(20)
             painter.setFont(font)
-            painter.setPen(QColor(0, 255, 157))
+            
+            # 根据选中状态设置文本颜色
+
+            text_color = palette.color(QPalette.ColorRole.Text)
+                
+            painter.setPen(text_color)
             painter.drawText(option.rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter, "⊕")
         else:
+            # 绘制普通类别项
             font = painter.font()
             font.setPointSize(12)
             painter.setFont(font)
+            
+            # 绘制颜色块
             color_rect = QRect(
                 option.rect.x() + 5,
                 option.rect.y() + 5,
@@ -149,17 +159,31 @@ class ClassStyleDelegate(QStyledItemDelegate):
                 option.rect.height() - 10,
             )
             painter.fillRect(color_rect, QColor(*self.colors[row]))
+            
+            # 绘制序号
+            painter.setPen(Qt.GlobalColor.black)
             painter.drawText(color_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter, str(row))
 
-            #绘制种类名
+            # 绘制种类名背景
             text_rect = QRect(
                 option.rect.x() + 50,
                 option.rect.y(),
                 option.rect.width() - 50,
                 option.rect.height()
             )
-            painter.fillRect(text_rect, QColor(26, 72, 95, 150))
-            painter.setPen(QColor(0, 255, 157))
+            
+            # 绘制种类名背景，使用半透明颜色
+            # if option.state & QStyle.StateFlag.State_Selected:
+            #     bg_color = palette.color(QPalette.Highlight)
+            #     bg_color.setAlpha(150)
+            # else:
+            #     bg_color = palette.color(QPalette.Base)
+            #     bg_color.setAlpha(150)
+            # painter.fillRect(text_rect, bg_color)
+            
+            # 绘制种类名文本
+            text_color = palette.color(QPalette.Text)
+            painter.setPen(text_color)
             painter.drawText(text_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter, self.names[row])
         
         painter.restore()
@@ -175,15 +199,14 @@ class ClassStyleDelegate(QStyledItemDelegate):
             return None
             
         editor = QLineEdit(parent)
-        editor.setStyleSheet("""
-            QLineEdit {
-                background-color: rgba(26, 72, 95, 150);
-                color: rgb(0, 255, 157);
-                border: 1px solid gray;
+
+        
+        editor.setStyleSheet(f"""
+            QLineEdit {{
                 border-radius: 4px;
                 padding: 2px;
                 font-size: 15px;
-            }
+            }}
         """)
         return editor
     
@@ -251,6 +274,10 @@ class ClassesView(QObject):
         self.classes_lv.setItemDelegate(self.delegate)
         # 连接编辑完成信号
         self.delegate.editingFinished.connect(self.onEditingFinished)
+        
+        # 清空模型中的现有项目
+        self.model.removeRows(0, self.model.rowCount())
+        
         ns = len(self.dataset.data["names"])
         for i in range(ns+1):  #最后一项 + 用于添加种类
             self.model.appendRow(QStandardItem(""))
@@ -265,11 +292,11 @@ class ClassesView(QObject):
     def show(self, cls):
         # 获取模型索引 
         index = self.model.index(cls,  0)
-        if not index.isValid():
-            return
-        # 设置选中并滚动到可视区域 
-        self.classes_lv.setCurrentIndex(index)
-        self.classes_lv.scrollTo(index,  QListView.ScrollHint.PositionAtCenter)
+        if index.isValid():
+            # 设置选中并滚动到可视区域 
+            self.classes_lv.setCurrentIndex(index)
+            self.classes_lv.scrollTo(index,  QListView.ScrollHint.PositionAtCenter)
+       
         if self.classes_lv.width() == 170:
             self.close_()
         elif 0 < self.classes_lv.width() < 150:

@@ -100,7 +100,7 @@ class DetectTransformerLabel(QFastSelectLabel):
             p2 = [self.ori_x, self.ori_y]
             box = twoPoints2box(p1, p2, self.label["instances"]._bboxes.format)
             self.label["instances"]._bboxes.setItem(self.index,box, self.label["instances"]._bboxes.format)
-            self.Change_Label_Signal.emit()
+            self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
         elif self.paint and not self.painting:
             #操作标签
             if event.buttons() == Qt.LeftButton and event.modifiers() != Qt.KeyboardModifier.ControlModifier:
@@ -121,7 +121,7 @@ class DetectTransformerLabel(QFastSelectLabel):
                             instance._bboxes.moveBox(0, event.x(), event.y())
                         self.getPixSizeInstance(instance)
                         self.label["instances"].setItem(self.index, instance)
-                        self.Change_Label_Signal.emit()
+                        self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
         self.update()
 
     def addBox(self, box, cls:int):
@@ -139,7 +139,7 @@ class DetectTransformerLabel(QFastSelectLabel):
         else:
             self.label["instances"]._bboxes = QBboxes(box,format="xywh")
         self.label["cls"].append(cls)
-        self.Change_Label_Signal.emit()
+        self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
 
     def removeBox(self, index):
         cat = getcat(self.label["instances"].bboxes)
@@ -224,7 +224,7 @@ class DetectTransformerLabel(QFastSelectLabel):
 
     def cancelPaint(self):
         self.painting = False
-        self.Change_Label_Signal.emit()
+        self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
         self.update()
 
     def contextMenuEvent(self, ev:QContextMenuEvent) -> None:
@@ -240,7 +240,7 @@ class DetectTransformerLabel(QFastSelectLabel):
             req = main_menu.exec_(self.mapToGlobal(ev.pos()))
             if req == delete_a:
                 self.removeBox(self.index)
-                self.Change_Label_Signal.emit()
+                self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
 
 class SegmentTransformerLabel(QFastSelectLabel):
     """分割标注label"""
@@ -392,7 +392,7 @@ class SegmentTransformerLabel(QFastSelectLabel):
 
     def saveMask(self):
         self.label["cls"], self.label["instances"].segments = self.maskToPolygons(self.mask)
-        self.Change_Label_Signal.emit()
+        self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
 
     def getPencilColor(self):
         if self.pencil_mode == "add":
@@ -488,7 +488,7 @@ class SegmentTransformerLabel(QFastSelectLabel):
             if len(self.label["cls"]) != len(self.label["instances"].segments):
                 self.label["cls"].append(cls)
             if len(segment) > 2:
-                self.Change_Label_Signal.emit()
+                self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
 
 
 
@@ -502,7 +502,7 @@ class SegmentTransformerLabel(QFastSelectLabel):
             self.label["instances"].segments.pop(seg)
             self.label["cls"].pop(seg)
             self.label["instances"].getBoundingRect()
-            self.Change_Label_Signal.emit()
+            self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
             self.update()
 
     def clearLabel(self):
@@ -512,7 +512,7 @@ class SegmentTransformerLabel(QFastSelectLabel):
         self.index = -1
         self.point_ind1 = -1
         self.point_ind2 = -1
-        self.Change_Label_Signal.emit()
+        self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
 
 
     def mousePressEvent(self, event:QMouseEvent):
@@ -530,7 +530,7 @@ class SegmentTransformerLabel(QFastSelectLabel):
                 self.addPoint(self.index, point)
             elif self.cursor().shape() == Qt.CursorShape.PointingHandCursor:  #插入点
                 self.insertPoint(self.index, self.point_ind2, point)
-                self.Change_Label_Signal.emit()
+                self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
             self.update()
 
 
@@ -590,7 +590,7 @@ class SegmentTransformerLabel(QFastSelectLabel):
                                 instance.segments[0][self.point_ind1, 1] += ty
                             self.getPixSizeInstance(instance)
                             self.label["instances"].setItem(self.index, instance)
-                            self.Change_Label_Signal.emit()
+                            self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
             self.update()
 
 
@@ -619,7 +619,7 @@ class SegmentTransformerLabel(QFastSelectLabel):
             self.update()
             return
         self.label["instances"].getBoundingRect()
-        self.Change_Label_Signal.emit()
+        self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
         self.update()
 
     def contextMenuEvent(self, ev: QContextMenuEvent) -> None:
@@ -635,10 +635,10 @@ class SegmentTransformerLabel(QFastSelectLabel):
             req = main_menu.exec_(self.mapToGlobal(ev.pos()))
             if req == delete_point_a:
                 self.removePoint(self.index, self.point_ind1)
-                self.Change_Label_Signal.emit()
+                self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
             elif req == delete_seg_a:
                 self.removeSegment(self.index)
-                self.Change_Label_Signal.emit()
+                self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
             self.update()
         else:
             super().contextMenuEvent(ev)
@@ -741,7 +741,7 @@ class KeypointsTransformerLabel(QTransformerLabel):
                 self.point_ind1 += 1
             if self.point_ind1 == self.label["nkpt"]:
                 self.painting = False
-            self.Change_Label_Signal.emit()
+            self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
 
 
     def mouseMoveEvent(self, event: QMouseEvent):
@@ -758,7 +758,7 @@ class KeypointsTransformerLabel(QTransformerLabel):
                     if self.label["instances"].keypoints is not None:
                         if self.cursor().shape() == Qt.CursorShape.SizeAllCursor:
                             self.setKeypoint(self.index, self.point_ind1, event.pos())
-                            self.Change_Label_Signal.emit()
+                            self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
         self.update()
 
     def keyPressEvent(self, ev:QKeyEvent):
@@ -776,7 +776,7 @@ class KeypointsTransformerLabel(QTransformerLabel):
     def cancelPaint(self):
         self.painting = False
         self.removeKeypoints(self.index)
-        self.Change_Label_Signal.emit()
+        self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
         self.update()
 
     def contextMenuEvent(self, ev: QContextMenuEvent) -> None:
@@ -795,10 +795,10 @@ class KeypointsTransformerLabel(QTransformerLabel):
             req = main_menu.exec_(self.mapToGlobal(ev.pos()))
             if req == visible_a:
                 self.label["instances"].keypoints[self.index, self.point_ind1, 2] = int(visible_a.isChecked())
-                self.Change_Label_Signal.emit()
+                self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
             elif req == delete_seg_a:
                 self.removeKeypoints(self.index)
-                self.Change_Label_Signal.emit()
+                self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
             self.update()
         else:
             super().contextMenuEvent(ev)
@@ -1010,10 +1010,10 @@ class ObbTransformerLabel(QTransformerLabel):
                 elif self.point_ind1 == self.point_ind2 == 4:
                     self.moveObb(self.index,self.start, event.pos()) #移动定向框
                     self.start = event.pos()
-                self.Change_Label_Signal.emit()
+                self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
             elif self.cursor().shape() == Qt.CursorShape.WaitCursor:
                 self.rotateObb(self.index, event.pos())   #旋转定向框
-                self.Change_Label_Signal.emit()
+                self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
         self.update()
 
 
@@ -1033,7 +1033,7 @@ class ObbTransformerLabel(QTransformerLabel):
         if self.point_ind1 in [0, 1]:
             self.removeObb(self.index)
         self.painting = False
-        self.Change_Label_Signal.emit()
+        self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
         self.update()
 
     def contextMenuEvent(self, ev: QContextMenuEvent):
@@ -1050,7 +1050,7 @@ class ObbTransformerLabel(QTransformerLabel):
             req = main_menu.exec_(self.mapToGlobal(ev.pos()))
             if req == delete_seg_a:
                 self.removeObb(self.index)
-                self.Change_Label_Signal.emit()
+                self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
             self.update()
         else:
             super().contextMenuEvent(ev)
@@ -1084,7 +1084,7 @@ class ClassifyTransformerLabel(QTransformerLabel):
         if self.paint:
             if ev.text() == "\r":
                 self.label["cls"] = self.cls
-                self.Change_Label_Signal.emit()
+                self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
             elif ev.key() == Qt.Key.Key_Escape:
                 self.label["cls"] = -1
             self.update()
@@ -1165,7 +1165,6 @@ class ConfusionMatrixLabel(QSizeLabel):
             flat_data = [item for row in matrix_data for item in row]
             self.max_value = max(flat_data) if flat_data else 1
             self.min_value = min(flat_data) if flat_data else 0
-        
         self.update()
         
 

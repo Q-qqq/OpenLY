@@ -443,7 +443,7 @@ class BaseTrainer:
                         self.plot_training_samples(batch, ni)
 
                 self.run_callbacks("on_train_batch_end")
-                if LOGGER.stop:
+                if not LOGGER.training:
                     self._clear_memory()
                     raise ProcessLookupError(f"Interrupt: Train interrupt success, trained {epoch} epoch")
 

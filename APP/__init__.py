@@ -83,14 +83,21 @@ class APPSetting(Setting):
         self.load(APP_ROOT / "SETTINGS.yaml")
         self.checkProjects()
 
-    def updateProject(self, project):
+    def addProject(self, project):
         project = str(Path(project))
-        """更新项目列表"""
-        self["projects"] = [str(Path(p)) for p in self["projects"]]
-        if project in self["projects"]:
-            self["projects"].remove(project)
         self["projects"].append(project)
         self["current_project"] = project
+        self.checkProjects()
+        self.save()
+    
+    def removeProject(self, project):
+        """从项目列表中删除一个项目"""
+        project = str(Path(project))
+        if project in self["projects"]:
+            self["projects"].remove(project)
+            if self["current_project"] == project:
+                self["current_project"] = ""
+        self.checkProjects()
         self.save()
     
     def checkProjects(self):
@@ -103,6 +110,13 @@ class APPSetting(Setting):
             if not Path(project).exists() or project == "":
                 self["projects"].remove(project)
         self.save()
+    
+    @property
+    def projects(self):
+        """返回所有存在的项目"""
+        self.checkProjects()
+        return copy.deepcopy(self["projects"])
+    
 
 class ProjectSetting(Setting):
     def __init__(self):
@@ -111,8 +125,10 @@ class ProjectSetting(Setting):
             "version": __version__,
             "time": time.strftime('%Y-%m-%d %H:%M:%S', time.localtime()),
             "save_time": time.strftime('%Y-%m-%d %H:%M:%S', time.localtime()),
+            "experiments": [],
             "current_experiment": "",
-            "task": "detect",
+            "init_task": "detect", # 初始任务
+            
         }
         super().__init__(copy.deepcopy(self.defaults))
 
@@ -129,8 +145,47 @@ class ProjectSetting(Setting):
     @property
     def dataset(self):
         root = Path(self["name"]) / "data" / "dataset"
-        return root / "dataset.yaml" if self["task"] != "classify" else root
-
+        return root / "dataset.yaml" if self["init_task"] != "classify" else root
+    
+    def addExperiment(self, experiment):
+        """向实验列表中添加一个实验"""
+        if experiment not in self["experiments"]:
+            self["experiments"].append(experiment)
+            self.save()
+    
+    def removeExperiment(self, experiment):
+        """从实验列表中删除一个实验"""
+        if experiment in self["experiments"]:
+            self["experiments"].remove(experiment)
+            if self["current_experiment"] == experiment:
+                self["current_experiment"] = ""
+            self.save()
+    
+    def renameExperiment(self, old_experiment, new_experiment):
+        """重命名实验"""
+        if old_experiment in self["experiments"]:
+            index = self["experiments"].index(old_experiment)
+            self["experiments"][index] = new_experiment
+            if self["current_experiment"] == old_experiment:
+                self["current_experiment"] = new_experiment
+            self.save()
+    
+    def checkExperiments(self):
+        project = PROJ_SETTINGS["name"]
+        experiments_path = Path(project) / "experiments"
+        checked_experiments = []
+        for experiment in self["experiments"]:
+            if experiment in checked_experiments:
+                continue
+            if (experiments_path / experiment).exists():
+                checked_experiments.append(experiment)
+        self["experiments"] = checked_experiments
+        self.save()
+    
+    @property
+    def experiments(self):
+        self.checkExperiments()
+        return copy.deepcopy(self["experiments"])
 
 
 class ExperimentSetting(Setting):
@@ -140,10 +195,9 @@ class ExperimentSetting(Setting):
             "version": __version__,
             "time": time.strftime('%Y-%m-%d %H:%M:%S', time.localtime()),
             "save_time": time.strftime('%Y-%m-%d %H:%M:%S', time.localtime()),
-            "scale": "n",
-            "slice": False,
-            "slice_size": "640*640",
-            "slice_overlap": "0.25*0.25",
+            "task": "detect",
+            "description": "暂无描述",
+            "confusion_matrix": {},
         }
         super().__init__(copy.deepcopy(self.defaults))
 
@@ -160,6 +214,9 @@ class ExperimentSetting(Setting):
         self.save()
         PROJ_SETTINGS["current_experiment"] = experiment
         PROJ_SETTINGS.save()
+    
+    def setDescription(self, des):
+        self.update({"description": des})
 
 
 APP_SETTINGS = APPSetting()

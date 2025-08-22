@@ -23,7 +23,7 @@ class Ui_Dialog(object):
     def setupUi(self, Dialog):
         if not Dialog.objectName():
             Dialog.setObjectName(u"Dialog")
-        Dialog.resize(702, 668)
+        Dialog.resize(702, 849)
         self.gridLayout = QGridLayout(Dialog)
         self.gridLayout.setObjectName(u"gridLayout")
         self.gridLayout.setContentsMargins(0, 0, 0, 0)
@@ -31,6 +31,7 @@ class Ui_Dialog(object):
         self.widget.setObjectName(u"widget")
         self.gridLayout_2 = QGridLayout(self.widget)
         self.gridLayout_2.setObjectName(u"gridLayout_2")
+        self.gridLayout_2.setHorizontalSpacing(20)
         self.gridLayout_2.setContentsMargins(9, 0, 9, 9)
         self.Args_f = QFrame(self.widget)
         self.Args_f.setObjectName(u"Args_f")
@@ -63,7 +64,7 @@ class Ui_Dialog(object):
         self.Dialog_head_f.setFrameShape(QFrame.Shape.StyledPanel)
         self.Dialog_head_f.setFrameShadow(QFrame.Shadow.Raised)
         self.Head_layout = QHBoxLayout(self.Dialog_head_f)
-        self.Head_layout.setSpacing(6)
+        self.Head_layout.setSpacing(15)
         self.Head_layout.setObjectName(u"Head_layout")
         self.Head_layout.setContentsMargins(0, 0, 0, 0)
         self.Dialog_logo_l = QLabel(self.Dialog_head_f)

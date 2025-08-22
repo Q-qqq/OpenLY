@@ -7,7 +7,8 @@ from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 from pathlib import Path
-from APP.Utils import getcat
+from APP.Utils import debounce, getcat
+from ultralytics.utils import threaded
 from ultralytics.utils.instance import Bboxes,Instances,_formats
 from ultralytics.utils.ops import resample_segments, segments2boxes, xyxy2xywh,xywh2xyxy
 from ultralytics.data.utils import img2label_paths, IMG_FORMATS
@@ -455,7 +456,7 @@ class QSizeLabel(QLabel):
         self.image_rect = None
         self.mouse_point = QPoint(0,0)
         self.zoom_zone = []
-        self.zoom_finish = QRhiTextureSubresourceUploadDescription
+        self.zoom_finish = True  # 修改默认值为True
 
 
     # region 焦点事件
@@ -568,7 +569,7 @@ class QSizeLabel(QLabel):
             self.zoom_zone[3] = y
             self.update()
         elif event.modifiers() != Qt.KeyboardModifier.AltModifier and event.buttons() == Qt.MouseButton.LeftButton and not self.zoom_finish:
-            self.finishZoom()
+            self.cancelZoom()
         elif event.buttons() == Qt.MouseButton.LeftButton and event.modifiers() == Qt.KeyboardModifier.ControlModifier:
             self.translate_x = x - self.start.x()
             self.translate_y = y - self.start.y()
@@ -583,6 +584,18 @@ class QSizeLabel(QLabel):
         if ev.button() == Qt.MouseButton.LeftButton and ev.modifiers() == Qt.KeyboardModifier.AltModifier:
             self.finishZoom()
 
+    def keyReleaseEvent(self, ev: QKeyEvent) -> None:
+        # 当Alt键被释放时，如果正在绘制缩放区域，则取消缩放
+        if ev.key() == Qt.Key.Key_Alt:
+            if not self.zoom_finish and self.zoom_zone:
+                self.cancelZoom()
+        super().keyReleaseEvent(ev)
+
+    def cancelZoom(self):
+        """取消缩放操作"""
+        self.zoom_zone = []
+        self.zoom_finish = True
+        self.update()
 
     def finishZoom(self):
         center_x = (self.zoom_zone[0] + self.zoom_zone[2]) / 2
@@ -654,15 +667,17 @@ class QSizeLabel(QLabel):
 
 class QTransformerLabel(QSizeLabel):
     """自定义的图像和标签显示，可新型数据集的绘制"""
-    Change_Label_Signal = Signal()  #标签改变信号
-    Next_Image_Signal = Signal()   #下一张图像
-    Last_Image_Signal = Signal()   #上一张图像
-    Create_Select_Signal = Signal()  #创建选区完成信号
-    Create_Mask_Signal = Signal()  #创建掩膜完成信号
-    Show_Status_Signal = Signal(str) #显示图像坐标信号
-    Show_Classes_Signal = Signal(int)  #显示种类信号
-    Compute_Levels_Signal = Signal()  #计算色阶信号
-    Show_Pred_Signal = Signal()
+    Change_Label_Signal = Signal(dict, dict)  # 标签改变信号
+    Next_Image_Signal = Signal()   # 下一张图像
+    Last_Image_Signal = Signal()   # 上一张图像
+    Create_Select_Signal = Signal()  # 创建选区完成信号
+    Create_Mask_Signal = Signal()  # 创建掩膜完成信号
+    Show_Status_Signal = Signal(str) # 显示图像坐标信号
+    Show_Classes_Signal = Signal(int)  # 显示种类信号
+    Compute_Levels_Signal = Signal()  # 计算色阶信号
+    Show_Pred_Signal = Signal()  #显示预测标签信号
+    Init_Signal = Signal()  # 初始化信号
+
     def __init__(self, parent):
         """
         Attriabute:
@@ -720,6 +735,7 @@ class QTransformerLabel(QSizeLabel):
         self.paint = False
         self.painting = False
         self.img_info = None
+        self.Init_Signal.emit()
         self.update()
 
     def generateColors(self):
@@ -757,7 +773,7 @@ class QTransformerLabel(QSizeLabel):
             super().load_image(image, img_info)
         else:
             self.init()
-        
+    
     
     def update_img_info(self, img_info):
         img_info.pop("ture_label", None)
@@ -1029,7 +1045,6 @@ class QTransformerLabel(QSizeLabel):
         elif ev.key() == Qt.Key.Key_Space:
             self.Show_Pred_Signal.emit()
 
-
     def contextMenuEvent(self, ev: QContextMenuEvent) -> None:
         if not self.pix:
             return
@@ -1037,7 +1052,6 @@ class QTransformerLabel(QSizeLabel):
         main_menu.setObjectName("right_menu")
         clear_all_a = QAction(text="清空", parent=main_menu)
         auto_fit_a = QAction(text="自适应", parent=main_menu)
-        paint_a = QAction(text="标注", parent=main_menu, checkable=True, checked=self.paint)
         bounding_rect_a = QAction(text="矩形框", parent=main_menu, checkable=True, checked=self.bounding_rect)
         show_cls_a = QAction(text="显示种类", parent=main_menu, checkable=True, checked=self.show_cls)
         show_area_a = QAction(text="显示面积", parent=main_menu, checkable=True)
@@ -1053,7 +1067,7 @@ class QTransformerLabel(QSizeLabel):
                 class_a.setCheckable(True)
                 class_a.setChecked(True if name == self.label["names"][self.cls] else False)
             main_menu.addMenu(class_menu)
-            main_menu.addActions([paint_a, bounding_rect_a, clear_all_a])
+            main_menu.addActions([ bounding_rect_a, clear_all_a])
             if self.task != "classify":
                 main_menu.addAction(show_cls_a)
                 if self.task == "segment":
@@ -1065,8 +1079,6 @@ class QTransformerLabel(QSizeLabel):
         req = main_menu.exec_(self.mapToGlobal(ev.pos()))
         if req == auto_fit_a:
             self.fit()
-        elif req == paint_a:
-            self.paint = paint_a.isChecked()
         elif req == bounding_rect_a:
             self.bounding_rect = bounding_rect_a.isChecked()
         elif req == show_cls_a:
@@ -1075,7 +1087,7 @@ class QTransformerLabel(QSizeLabel):
             self.show_area = show_area_a.isChecked()
         elif req == clear_all_a:
             self.clearLabel()
-            self.Change_Label_Signal.emit()
+            self.Change_Label_Signal.emit(copy.deepcopy(self.img_info), copy.deepcopy(self.label))
         elif req == cross_a:
             self.cross_cursor = cross_a.isChecked()
         elif req == clear_tips_a:

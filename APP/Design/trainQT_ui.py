@@ -80,7 +80,7 @@ class Ui_MainWindow(object):
         self.gridLayout_5 = QGridLayout(self.centralwidget)
         self.gridLayout_5.setSpacing(0)
         self.gridLayout_5.setObjectName(u"gridLayout_5")
-        self.gridLayout_5.setContentsMargins(3, 3, 3, 3)
+        self.gridLayout_5.setContentsMargins(0, 0, 0, 0)
         self.Head_f = QFrame(self.centralwidget)
         self.Head_f.setObjectName(u"Head_f")
         self.Head_f.setMinimumSize(QSize(0, 42))
@@ -178,11 +178,16 @@ class Ui_MainWindow(object):
         self.Show_f.setFrameShape(QFrame.Shape.StyledPanel)
         self.Show_f.setFrameShadow(QFrame.Shadow.Raised)
         self.gridLayout = QGridLayout(self.Show_f)
+        self.gridLayout.setSpacing(0)
         self.gridLayout.setObjectName(u"gridLayout")
-        self.Show_splitter = QSplitter(self.Show_f)
-        self.Show_splitter.setObjectName(u"Show_splitter")
-        self.Show_splitter.setOrientation(Qt.Orientation.Horizontal)
-        self.Panel_expriments_f = QFrame(self.Show_splitter)
+        self.gridLayout.setContentsMargins(0, 0, 0, 0)
+        self.Label_results_splitter = QSplitter(self.Show_f)
+        self.Label_results_splitter.setObjectName(u"Label_results_splitter")
+        self.Label_results_splitter.setOrientation(Qt.Orientation.Horizontal)
+        self.Label_expriment_splitter = QSplitter(self.Label_results_splitter)
+        self.Label_expriment_splitter.setObjectName(u"Label_expriment_splitter")
+        self.Label_expriment_splitter.setOrientation(Qt.Orientation.Horizontal)
+        self.Panel_expriments_f = QFrame(self.Label_expriment_splitter)
         self.Panel_expriments_f.setObjectName(u"Panel_expriments_f")
         self.Panel_expriments_f.setFrameShape(QFrame.Shape.Box)
         self.Panel_expriments_f.setFrameShadow(QFrame.Shadow.Raised)
@@ -207,6 +212,20 @@ class Ui_MainWindow(object):
 
         self.horizontalLayout_2.addItem(self.horizontalSpacer_5)
 
+        self.Panel_experiments_add_pb = QPushButton(self.frame_2)
+        self.Panel_experiments_add_pb.setObjectName(u"Panel_experiments_add_pb")
+        self.Panel_experiments_add_pb.setMinimumSize(QSize(20, 20))
+        self.Panel_experiments_add_pb.setMaximumSize(QSize(20, 20))
+
+        self.horizontalLayout_2.addWidget(self.Panel_experiments_add_pb)
+
+        self.Panel_experiments_sub_pb = QPushButton(self.frame_2)
+        self.Panel_experiments_sub_pb.setObjectName(u"Panel_experiments_sub_pb")
+        self.Panel_experiments_sub_pb.setMinimumSize(QSize(20, 20))
+        self.Panel_experiments_sub_pb.setMaximumSize(QSize(20, 20))
+
+        self.horizontalLayout_2.addWidget(self.Panel_experiments_sub_pb)
+
         self.Panel_experiments_close_pb = QPushButton(self.frame_2)
         self.Panel_experiments_close_pb.setObjectName(u"Panel_experiments_close_pb")
         self.Panel_experiments_close_pb.setMinimumSize(QSize(20, 20))
@@ -217,15 +236,18 @@ class Ui_MainWindow(object):
 
         self.verticalLayout.addWidget(self.frame_2)
 
-        self.Experiments_show_f = QFrame(self.Panel_expriments_f)
-        self.Experiments_show_f.setObjectName(u"Experiments_show_f")
-        self.Experiments_show_f.setFrameShape(QFrame.Shape.StyledPanel)
-        self.Experiments_show_f.setFrameShadow(QFrame.Shadow.Raised)
+        self.Experiments_show_lv = QListView(self.Panel_expriments_f)
+        self.Experiments_show_lv.setObjectName(u"Experiments_show_lv")
 
-        self.verticalLayout.addWidget(self.Experiments_show_f)
+        self.verticalLayout.addWidget(self.Experiments_show_lv)
 
-        self.Show_splitter.addWidget(self.Panel_expriments_f)
-        self.Label_tool_f = QFrame(self.Show_splitter)
+        self.Experimen_desc_l = QLabel(self.Panel_expriments_f)
+        self.Experimen_desc_l.setObjectName(u"Experimen_desc_l")
+
+        self.verticalLayout.addWidget(self.Experimen_desc_l)
+
+        self.Label_expriment_splitter.addWidget(self.Panel_expriments_f)
+        self.Label_tool_f = QFrame(self.Label_expriment_splitter)
         self.Label_tool_f.setObjectName(u"Label_tool_f")
         self.Label_tool_f.setFrameShape(QFrame.Shape.StyledPanel)
         self.Label_tool_f.setFrameShadow(QFrame.Shadow.Raised)
@@ -410,8 +432,9 @@ class Ui_MainWindow(object):
         self.gridLayout_2.addWidget(self.Source_show_f, 1, 0, 1, 1)
 
         self.gridLayout_2.setColumnStretch(0, 3)
-        self.Show_splitter.addWidget(self.Label_tool_f)
-        self.Panel_results_f = QFrame(self.Show_splitter)
+        self.Label_expriment_splitter.addWidget(self.Label_tool_f)
+        self.Label_results_splitter.addWidget(self.Label_expriment_splitter)
+        self.Panel_results_f = QFrame(self.Label_results_splitter)
         self.Panel_results_f.setObjectName(u"Panel_results_f")
         self.Panel_results_f.setMinimumSize(QSize(200, 0))
         self.Panel_results_f.setFrameShape(QFrame.Shape.Box)
@@ -464,9 +487,9 @@ class Ui_MainWindow(object):
 
         self.verticalLayout_3.addWidget(self.Results_splitter)
 
-        self.Show_splitter.addWidget(self.Panel_results_f)
+        self.Label_results_splitter.addWidget(self.Panel_results_f)
 
-        self.gridLayout.addWidget(self.Show_splitter, 0, 0, 1, 1)
+        self.gridLayout.addWidget(self.Label_results_splitter, 0, 0, 1, 1)
 
         self.Show_output_splitter.addWidget(self.Show_f)
         self.Output_tw = QTabWidget(self.Show_output_splitter)
@@ -508,13 +531,15 @@ class Ui_MainWindow(object):
         self.scrollArea.setWidgetResizable(True)
         self.scrollAreaWidgetContents = QWidget()
         self.scrollAreaWidgetContents.setObjectName(u"scrollAreaWidgetContents")
-        self.scrollAreaWidgetContents.setGeometry(QRect(0, 0, 958, 329))
+        self.scrollAreaWidgetContents.setGeometry(QRect(0, 0, 951, 333))
         self.gridLayout_3 = QGridLayout(self.scrollAreaWidgetContents)
         self.gridLayout_3.setSpacing(2)
         self.gridLayout_3.setObjectName(u"gridLayout_3")
         self.gridLayout_3.setContentsMargins(0, 0, 0, 0)
         self.widget = QWidget(self.scrollAreaWidgetContents)
         self.widget.setObjectName(u"widget")
+        self.widget.setMinimumSize(QSize(0, 35))
+        self.widget.setMaximumSize(QSize(16777215, 35))
         self.horizontalLayout = QHBoxLayout(self.widget)
         self.horizontalLayout.setObjectName(u"horizontalLayout")
         self.horizontalLayout.setContentsMargins(2, 2, 2, 2)
@@ -552,6 +577,8 @@ class Ui_MainWindow(object):
 
         self.Select_update_pb = QPushButton(self.widget)
         self.Select_update_pb.setObjectName(u"Select_update_pb")
+        self.Select_update_pb.setMinimumSize(QSize(30, 30))
+        self.Select_update_pb.setMaximumSize(QSize(30, 30))
 
         self.horizontalLayout.addWidget(self.Select_update_pb)
 
@@ -864,7 +891,7 @@ class Ui_MainWindow(object):
 
         self.retranslateUi(MainWindow)
 
-        self.Output_tw.setCurrentIndex(2)
+        self.Output_tw.setCurrentIndex(0)
 
 
         QMetaObject.connectSlotsByName(MainWindow)
@@ -966,7 +993,10 @@ class Ui_MainWindow(object):
         self.Restore_pb.setText("")
         self.Close_pb.setText("")
         self.Panel_title_experiment_l.setText(QCoreApplication.translate("MainWindow", u"\u5b9e\u9a8c\u9762\u677f", None))
+        self.Panel_experiments_add_pb.setText(QCoreApplication.translate("MainWindow", u"+", None))
+        self.Panel_experiments_sub_pb.setText(QCoreApplication.translate("MainWindow", u"-", None))
         self.Panel_experiments_close_pb.setText(QCoreApplication.translate("MainWindow", u"x", None))
+        self.Experimen_desc_l.setText("")
 #if QT_CONFIG(tooltip)
         self.Tool_paint_pb.setToolTip(QCoreApplication.translate("MainWindow", u"\u5141\u8bb8\u6807\u6ce8", None))
 #endif // QT_CONFIG(tooltip)
@@ -1015,7 +1045,7 @@ class Ui_MainWindow(object):
 #endif // QT_CONFIG(tooltip)
         self.Image_total_l.setText(QCoreApplication.translate("MainWindow", u"nn", None))
         self.Select_reset_pb.setText(QCoreApplication.translate("MainWindow", u"\u91cd\u7f6e", None))
-        self.Select_update_pb.setText(QCoreApplication.translate("MainWindow", u"\u5237\u65b0", None))
+        self.Select_update_pb.setText(QCoreApplication.translate("MainWindow", u"\u21ba", None))
         self.label_5.setText(QCoreApplication.translate("MainWindow", u"\u6570\u636e\u96c6\uff1a", None))
         self.label_7.setText(QCoreApplication.translate("MainWindow", u"\u65f6\u95f4\uff1a", None))
         self.label_9.setText(QCoreApplication.translate("MainWindow", u"id\uff1a", None))

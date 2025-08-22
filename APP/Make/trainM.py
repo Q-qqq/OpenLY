@@ -42,6 +42,7 @@ from APP.Ops.label_tool import PainterTool
 from APP.Utils.smooth_list_view import SmoothListView
 from APP.Frameless.main import MainWindow
 from APP.Make.argsconfigM import ArgsConfig
+from APP.Ops.experiments import ExperimentsTool
 
 class Train(MainWindow):
     def __init__(self, app):
@@ -72,6 +73,16 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.cfg_path = ""
         self.pred_labels = {}
         self.img_label = None
+        
+        self.setUI()
+        self.setPlot()
+        self.eventConnect()
+        # 将Start对话框设置为模态对话框，防止用户在显示时操作Train窗口
+        self.start_w.setWindowModality(Qt.ApplicationModal)
+        self.start_w.show()
+
+
+    def setUI(self):
         self.dataset = Dataset()
         self.painter_tool = PainterTool(self.parent(),
                                         self.Tool_show_pred_pb,
@@ -107,19 +118,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.classes_view = ClassesView(self.parent(),
                                         self.dataset,
                                         self.Classes_lv)
-        self.setUI()
-        self.setPlot()
-        self.eventConnect()
-        # 将Start对话框设置为模态对话框，防止用户在显示时操作Train窗口
-        self.start_w.setWindowModality(Qt.ApplicationModal)
-        self.start_w.show()
-
-
-    def setUI(self):
         self.setLabel()
-        self.setCfgsTree()
-        self.menu_tool = MenuTool(self.parent(), self.Head_layout)
-        self.start_w = Start(self.parent())
         self.run = RunMes(self.parent(),
                           self.Run_mes_te,
                           self.Batch_mes_le,
@@ -128,10 +127,22 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
                           self.confusion_label,
                           self.dataset,
                           )
-        self.Select_image_splitter.setSizes([self.parent().width() * 0.7, self.parent().width() * 0.3])
-        self.Show_splitter.setSizes([self.parent().width() * 0.25, self.parent().width() * 0.6, self.parent().width() * 0.25])
-        self.Show_output_splitter.setSizes([self.parent().height() * 0.6, self.parent().height() * 0.4])
-        self.Results_splitter.setSizes([self.parent().height() *0.5, self.parent().height() * 0.5])
+        self.experiments_tool = ExperimentsTool(self.parent(),
+                                                self.Experiments_show_lv,
+                                                self.Experimen_desc_l,
+                                                self.Panel_experiments_add_pb,
+                                                self.Panel_experiments_sub_pb,
+                                                self.dataset,
+                                                self.run)
+        self.menu_tool = MenuTool(self.parent(), self.Head_layout)
+        self.start_w = Start(self.parent())
+        width = self.parent().width()
+        height = self.parent().height()
+        self.Select_image_splitter.setSizes([width * 0.7, width * 0.3])
+        self.Label_expriment_splitter.setSizes([width * 0.2, width * 0.55])
+        self.Label_results_splitter.setSizes([width * 0.75, width * 0.25])
+        self.Show_output_splitter.setSizes([height * 0.6, height * 0.4])
+        self.Results_splitter.setSizes([height * 0.5, height * 0.5])
         
     def setSiftImagesLv(self):
         self.sift_gl = QGridLayout(self.Sift_images_f)
@@ -140,13 +151,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.Sift_images_lv.setSmoothScrollStep(horizontal_step=200)
         self.Sift_images_lv.setObjectName(u"sift_images_lv")
         self.sift_gl.addWidget(self.Sift_images_lv, 0 ,0 ,1, 1)
-    def setCfgsTree(self):
-        self.cfgs_gl = QGridLayout(self.Experiments_show_f)
-        self.cfgs_gl.setObjectName(u"cfgs_gl")
-        self.cfgs_gl.setContentsMargins(0,0,0,0)
-        self.cfgs_widget = CfgsTreeWidget(self.parent())
-        self.cfgs_widget.setObjectName(u"cfgs_widget")
-        self.cfgs_gl.addWidget(self.cfgs_widget, 0, 0, 1, 1)
+
 
     def setLabel(self):
         self.show_img_gl = QGridLayout(self.Source_show_f)
@@ -185,11 +190,9 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
     def eventConnect(self):
         """优化信号连接，集中管理"""
         # 启动信号
-        self.start_w.ui.Start_Signal.connect(self.openProject)
+        self.start_w.ui.Open_Project_Signal.connect(self.openProject)
         self.start_w.ui.Close_Signal.connect(self.parent().close)
         
-        # 配置变化信号
-        self.cfgs_widget.Task_Change_Signal.connect(self.changeTaskSlot)
 
         # 混淆矩阵信号
         self.confusion_label.Select_signal.connect(self.ConfusionImagesSlot)
@@ -204,11 +207,22 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         # 菜单栏信号
         self.menu_tool.New_Project_Signal.connect(self.start_w.ui.newProject)
         self.menu_tool.Open_Project_Signal.connect(self.start_w.ui.openProject)
-        self.menu_tool.Open_Exp_Signal.connect(self.openExperiment)
-        self.menu_tool.Save_Signal.connect(self.saveExperiment)
-        self.menu_tool.Save_As_Signal.connect(self.saveAsExperiment)
         self.menu_tool.Add_No_Labels_Signal.connect(lambda files, train_val="no_label": self.dataset.addData(files, train_val))
         self.menu_tool.Load_Dataset_Signal.connect(self.dataset.load_dataset)
+        width = self.parent().width()
+        height = self.parent().height()
+        self.menu_tool.open_experiment_a.triggered.connect(lambda: self.Label_expriment_splitter.setSizes([width * 0.2, width * 0.55]))
+        self.menu_tool.open_plot_a.triggered.connect(lambda: self.Label_results_splitter.setSizes([width * 0.75, width * 0.25]))
+        self.menu_tool.open_sift_images_a.triggered.connect(lambda: self.Output_tw.setCurrentIndex(0))
+        self.menu_tool.open_output_a.triggered.connect(lambda: self.Output_tw.setCurrentIndex(1))
+        self.menu_tool.open_train_progress_a.triggered.connect(lambda: self.Output_tw.setCurrentIndex(2))
+        
+        #小窗口关闭信号
+        self.Panel_experiments_close_pb.clicked.connect(lambda: self.Label_expriment_splitter.setSizes([0, width * 0.75]))
+        self.Panel_results_close_pb.clicked.connect(lambda: self.Label_results_splitter.setSizes([width, 0]))
+
+        #实验信号
+        self.experiments_tool.Change_Task_Signal.connect(self.changeTaskSlot)
         
         # 筛选工具信号
         self.connect_sift_tool_signals()
@@ -217,7 +231,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.Train_pb.clicked.connect(self.try_train)
     
     def try_train(self):
-        argm = ArgsConfig(self.parent(), ["train"], "", "detect")
+        argm = ArgsConfig(self.parent(), "train", EXPERIMENT_SETTINGS["name"], "detect")
         argm.exec()
         
     def connect_sift_tool_signals(self):
@@ -250,131 +264,131 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         return super().eventFilter(obj, event)
         
 
-    #region 训练
-    def getModel(self, weight, task):
-        if task == "rt-detr":
-            model = Rtdetr(weight)
-        else:
-            model = Yolo(weight, task)
+    # #region 训练
+    # def getModel(self, weight, task):
+    #     if task == "rt-detr":
+    #         model = Rtdetr(weight)
+    #     else:
+    #         model = Yolo(weight, task)
         
-        return model
+    #     return model
     
-    def checkPtModel(self, weight):
-        """检查模型是否pt模型"""
-        if not Path(weight).suffix in (".pt", ".pth"):
-            QMessageBox.information(self.parent(), "提示", "模型错误，请检查模型是否为pt模型")
-            return False
-        return True
+    # def checkPtModel(self, weight):
+    #     """检查模型是否pt模型"""
+    #     if not Path(weight).suffix in (".pt", ".pth"):
+    #         QMessageBox.information(self.parent(), "提示", "模型错误，请检查模型是否为pt模型")
+    #         return False
+    #     return True
 
-    def startTrain(self):
-        if self.Train_pb.text() == "训练":
-            if Path(getExperimentPath()).parent.name == "expcache":
-                QMessageBox.information(self.parent(), "提示", "检测到实验位于缓存区，请将实验保存至实验区再进行训练")
-                if not self.saveAsExperiment(True, True):
-                    return
+    # def startTrain(self):
+    #     if self.Train_pb.text() == "训练":
+    #         if Path(getExperimentPath()).parent.name == "expcache":
+    #             QMessageBox.information(self.parent(), "提示", "检测到实验位于缓存区，请将实验保存至实验区再进行训练")
+    #             if not self.saveAsExperiment(True, True):
+    #                 return
             
-            #核查恢复训练参数
-            if self.cfgs_widget.getValue("resume") and Path(self.cfgs_widget.getValue("model")).suffix not in (".pt", ".pth"):  
-                self.cfgs_widget.setValue("resume", False)
+    #         #核查恢复训练参数
+    #         if self.cfgs_widget.getValue("resume") and Path(self.cfgs_widget.getValue("model")).suffix not in (".pt", ".pth"):  
+    #             self.cfgs_widget.setValue("resume", False)
 
-            #设置额外参数  "data", "imgsz", "epoch", "model", "batch", "epoch"
-            extra_args = {}
-            if not self.cfgs_widget.args["resume"]:
-                ok, extra_args = ExtraArgs(self).exec()
-                if not ok:
-                    return
-            LOGGER.stop = False
-            self.cfgs_widget.save()
+    #         #设置额外参数  "data", "imgsz", "epoch", "model", "batch", "epoch"
+    #         extra_args = {}
+    #         if not self.cfgs_widget.args["resume"]:
+    #             ok, extra_args = ExtraArgs(self).exec()
+    #             if not ok:
+    #                 return
+    #         LOGGER.stop = False
+    #         self.cfgs_widget.save()
 
-            #获取模型
-            weight = extra_args.get("model", None) or self.cfgs_widget.args["model"]
-            task = self.cfgs_widget.args["task"]
-            model = self.getModel(weight, task)
+    #         #获取模型
+    #         weight = extra_args.get("model", None) or self.cfgs_widget.args["model"]
+    #         task = self.cfgs_widget.args["task"]
+    #         model = self.getModel(weight, task)
 
-            #是否覆盖实验
-            results = Path(getExperimentPath()) / "results.csv"
-            if results.exists():   #覆盖实验将删除前实验结果数据
-                data = pd.read_csv(results)
-                x = data.values[:, 0]
-                if not model.ckpt or ( model.ckpt and model.ckpt["epoch"] != int(x[-1])-1):  #ckpt为空 或 不为空且epoch与训练数据epoch不符合
-                    req = QMessageBox.question(self, "训练提示", "实验已存在训练结果，是否重新进行训练")
-                    if req == QMessageBox.StandardButton.Yes:
-                        os.remove(results)
-                    else:
-                        return
+    #         #是否覆盖实验
+    #         results = Path(getExperimentPath()) / "results.csv"
+    #         if results.exists():   #覆盖实验将删除前实验结果数据
+    #             data = pd.read_csv(results)
+    #             x = data.values[:, 0]
+    #             if not model.ckpt or ( model.ckpt and model.ckpt["epoch"] != int(x[-1])-1):  #ckpt为空 或 不为空且epoch与训练数据epoch不符合
+    #                 req = QMessageBox.question(self, "训练提示", "实验已存在训练结果，是否重新进行训练")
+    #                 if req == QMessageBox.StandardButton.Yes:
+    #                     os.remove(results)
+    #                 else:
+    #                     return
             
-            #保存实验路径
-            DEFAULT_CFG.save_dir = getExperimentPath()
+    #         #保存实验路径
+    #         DEFAULT_CFG.save_dir = getExperimentPath()
 
-            #加载预训练模型
-            if isinstance(self.cfgs_widget.args["pretrained"], str):
-                model.load(self.cfgs_widget.args["pretrained"])   
+    #         #加载预训练模型
+    #         if isinstance(self.cfgs_widget.args["pretrained"], str):
+    #             model.load(self.cfgs_widget.args["pretrained"])   
 
-            #恢复训练时恢复切图参数
-            if self.cfgs_widget.args["resume"]:  
-                #继承切图数据集
-                if EXPERIMENT_SETTINGS["slice"]:
-                    sd = Path(APP_SETTINGS["current_project"]) /"data" / "slice_data"/ "dataset.yaml"
-                    extra_args.update({"data", str(sd)})
-                    extra_args.update({"imgsz": int(EXPERIMENT_SETTINGS["slice_size"].split("*")[0])})
+    #         #恢复训练时恢复切图参数
+    #         if self.cfgs_widget.args["resume"]:  
+    #             #继承切图数据集
+    #             if EXPERIMENT_SETTINGS["slice"]:
+    #                 sd = Path(APP_SETTINGS["current_project"]) /"data" / "slice_data"/ "dataset.yaml"
+    #                 extra_args.update({"data", str(sd)})
+    #                 extra_args.update({"imgsz": int(EXPERIMENT_SETTINGS["slice_size"].split("*")[0])})
 
-            #将部分额外参数同步至训练参数
-            for arg in ("imgsz", "batch", "epochs"):
-                if extra_args.get(arg, None):
-                    self.cfgs_widget.setValue(arg, extra_args.pop(arg))
+    #         #将部分额外参数同步至训练参数
+    #         for arg in ("imgsz", "batch", "epochs"):
+    #             if extra_args.get(arg, None):
+    #                 self.cfgs_widget.setValue(arg, extra_args.pop(arg))
 
-            #训练补充参数
-            kwargs = {
-                "exist_ok": True,  #覆盖实验
-                **extra_args
-            }
+    #         #训练补充参数
+    #         kwargs = {
+    #             "exist_ok": True,  #覆盖实验
+    #             **extra_args
+    #         }
             
-            model.lyTrain(cfg=self.cfg_path, **kwargs)
-            self.Train_pb.setText("停止")
-            self.Train_pb.setEnabled(False)
-        else:
-            LOGGER.stop = True
-            self.Train_pb.setText("训练")
-            self.Train_pb.setEnabled(False)
+    #         model.lyTrain(cfg=self.cfg_path, **kwargs)
+    #         self.Train_pb.setText("停止")
+    #         self.Train_pb.setEnabled(False)
+    #     else:
+    #         LOGGER.stop = True
+    #         self.Train_pb.setText("训练")
+    #         self.Train_pb.setEnabled(False)
 
 
-    def startVal(self):
-        self.cfgs_widget.save()
-        weight = self.cfgs_widget.args["model"]
-        task = self.cfgs_widget.args["task"]
-        model = self.getModel(weight, task)
-        if not self.checkPtModel(weight): return
-        args = copy.deepcopy(self.cfgs_widget.args)
-        args["save_dir"] = getExperimentPath()
-        model.lyVal(**args)
+    # def startVal(self):
+    #     self.cfgs_widget.save()
+    #     weight = self.cfgs_widget.args["model"]
+    #     task = self.cfgs_widget.args["task"]
+    #     model = self.getModel(weight, task)
+    #     if not self.checkPtModel(weight): return
+    #     args = copy.deepcopy(self.cfgs_widget.args)
+    #     args["save_dir"] = getExperimentPath()
+    #     model.lyVal(**args)
 
-    def startPredict(self):
-        self.cfgs_widget.save()
-        weight = self.cfgs_widget.args["model"]
-        task = self.cfgs_widget.args["task"]
-        if self.cfgs_widget.args["source"] == "选中图像":
-            source = self.images_label.getSelectedImgs()
-        else:
-            source = self.cfgs_widget.args["source"]
-        model = self.getModel(weight, task)
-        if not self.checkPtModel(weight): return
-        model.overrides = {**self.cfgs_widget.args, **model.overrides}
-        self.pred_labels = model.lyPredict(source=source, stream=True, save_dir=getExperimentPath(),conf=self.cfgs_widget.args["conf"], iou=self.cfgs_widget.args["iou"])
-        if self.pred_labels is None:
-            self.pred_labels = {}
-        if self.img_label.im_file in self.pred_labels.keys():
-            self.img_label.loadPredLabel(self.pred_labels[self.img_label.im_file])
+    # def startPredict(self):
+    #     self.cfgs_widget.save()
+    #     weight = self.cfgs_widget.args["model"]
+    #     task = self.cfgs_widget.args["task"]
+    #     if self.cfgs_widget.args["source"] == "选中图像":
+    #         source = self.images_label.getSelectedImgs()
+    #     else:
+    #         source = self.cfgs_widget.args["source"]
+    #     model = self.getModel(weight, task)
+    #     if not self.checkPtModel(weight): return
+    #     model.overrides = {**self.cfgs_widget.args, **model.overrides}
+    #     self.pred_labels = model.lyPredict(source=source, stream=True, save_dir=getExperimentPath(),conf=self.cfgs_widget.args["conf"], iou=self.cfgs_widget.args["iou"])
+    #     if self.pred_labels is None:
+    #         self.pred_labels = {}
+    #     if self.img_label.im_file in self.pred_labels.keys():
+    #         self.img_label.loadPredLabel(self.pred_labels[self.img_label.im_file])
 
-    def startExport(self):
-        self.cfgs_widget.save()
-        weight = self.cfgs_widget.args["model"]
-        task = self.cfgs_widget.args["task"]
-        model = self.getModel(weight, task)
-        if not self.checkPtModel(weight): return
-        model.overrides = {**self.cfgs_widget.args, **model.overrides}
-        model.lyExport(device="cpu" if self.cfgs_widget.getValue("device").lower() == "cpu" else "cuda")
+    # def startExport(self):
+    #     self.cfgs_widget.save()
+    #     weight = self.cfgs_widget.args["model"]
+    #     task = self.cfgs_widget.args["task"]
+    #     model = self.getModel(weight, task)
+    #     if not self.checkPtModel(weight): return
+    #     model.overrides = {**self.cfgs_widget.args, **model.overrides}
+    #     model.lyExport(device="cpu" if self.cfgs_widget.getValue("device").lower() == "cpu" else "cuda")
 
-    #endregion
+    # #endregion
 
     #SLOT 外部槽
     def changeTaskSlot(self, task):
@@ -390,9 +404,11 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
             transformerLabel = ClassifyTransformerLabel
         else:
             transformerLabel = QTransformerLabel
+        self.dataset.changeTask(task)
         self.show_img_gl.removeWidget(self.img_label)
         self.setImgLabel(transformerLabel)
         self.painter_tool.updateImgLabel(self.img_label)
+        
 
 
 
@@ -405,62 +421,31 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
 
     def openProject(self, project):
         project = str(Path(project))
-        APP_SETTINGS.updateProject(project)
+        if not checkProject(project):
+            QMessageBox.warning(self.parent(), "警告", f"{project}不是一个完整的项目，请重新选择一个项目打开")
+            return
+        self.parent().setTitle(project)
         PROJ_SETTINGS.load(project)
         experiment = PROJ_SETTINGS["current_experiment"]   #实验名称
-        exp_cache_p = f"{project}\\experiments\\expcache"
         experiments = [Path(f).name for f in glob.glob(f"{project}\\experiments\\**", recursive=False)]
-        if "expcache" in experiments:
-            experiments.remove("expcache")
-        cache_experiments= ["expcache\\" + Path(f).name for f in glob.glob(f"{project}\\experiments\\expcache\\**")]
-        if experiment not in experiments and experiment not in cache_experiments:  # current实验不存在， 新建默认实验
-            if not experiments:  #不存在已保存实验
-                experiment_path = increment_path(f"{exp_cache_p}\\untitled", mkdir=True)
-                experiment = "expcache\\" +  Path(experiment_path).name
-                EXPERIMENT_SETTINGS.load(experiment)
-            else:  #存在其他实验
-                experiment = experiments[0]
+        if experiment not in experiments and experiments:  # current实验不存在， 但存在其他实验
+            experiment = experiments[0]
+        
         
         no_label_path = Path(project) / "data" / "no_label"
         if not no_label_path.exists():
             no_label_path.mkdir(parents=True, exist_ok=True)
         
+        self.dataset.init_project(PROJ_SETTINGS["name"], str(PROJ_SETTINGS.dataset), PROJ_SETTINGS["init_task"])
         self.sift_tool.init_project()
         self.classes_view.init_project()
-        self.openExperiment(experiment)
-        self.start_w.close()
+        self.experiments_tool.initProject(project)
 
-
-    def openExperiment(self, experiment):
-        experiment_path = Path(getExperimentPath(experiment))
-        cfg_path = experiment_path / "cfgs" / "cfg.yaml"
-        #检查实验是否存在,不存在则创建新实验
-        if not experiment_path.exists():
-            experiment_path.mkdir(parents=True,exist_ok=True)
-        if not (experiment_path / "cfgs"/ "cfg.yaml").exists():
-            (experiment_path / "cfgs").mkdir(parents=True, exist_ok=True)
-            if self.cfg_path != "": #复制前一个实验参数
-                shutil.copy(self.cfg_path, experiment_path / "cfgs")
-                shutil.copy(str(Path(self.cfg_path).parents[1] / "SETTINGS.yaml"), experiment_path)
-            else:  #新建默认参数
-                cfg = copy.deepcopy(DEFAULT_CFG_DICT)
-                cfg["task"] = PROJ_SETTINGS["task"]
-                yaml_save(cfg_path, cfg)
+        if experiment == "" or experiment not in experiments:
+            experiment = self.experiments_tool.addNewExperiment()
         else:
-            cfg = yaml_load(cfg_path)
-            models = guess_dataset_task(cfg["data"])
-            if cfg["task"] not in models:
-                QMessageBox.information(self.parent(), "提示", f"实验任务{cfg['task']}与数据集{cfg["data"]}不兼容，已自动更改实验任务为{models[0]}")
-                cfg["task"] = models[0]
-                yaml_save(cfg_path, cfg)
-        
-        EXPERIMENT_SETTINGS.load(experiment)
-        self.cfg_path = cfg_path
-        self.cfgs_widget.updateTrees(self.cfg_path)
-        self.changeTaskSlot(self.cfgs_widget.args["task"])
-        self.parent().setTitle(str(experiment_path))
-        self.run.updateConfusion()
-        self.run.updateLoss()
+            self.experiments_tool.selectExperimentByName(experiment)
+        self.start_w.close()
 
     def updateClassCbbSlot(self, classes):
         try:
@@ -505,13 +490,9 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.Select_tags_cbb.setCurrentText(taged)
         self.Select_tags_cbb.currentTextChanged.connect(self.sift_tool.siftImageSlot)
 
-
     def updateImageInfoSlot(self, img_info):
         self.img_label.update_img_info(img_info)
         self.painter_tool.setTrainVal(img_info["train_val"])
-
-
-        
 
     def selectImageSlot(self):
         index = self.Sift_images_lv.currentIndex()
@@ -617,7 +598,8 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         
     
     def saveExperiment(self):
-        self.cfgs_widget.save()
+        #self.cfgs_widget.save()
+        pass
     
     def saveAsExperiment(self, open=True, delete=False):
         """实验另存为
@@ -626,7 +608,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
             delete:是否删除旧实验
         Returns:
             (bool): 另存为成功返回True, 否则返回False"""
-        name, ok = QInputDialog.getText(self, "实验另存为", "实验名称：", text=Path(getExperimentPath()).name+"_1")
+        name, ok = QInputDialog.getText(self.parent(), "实验另存为", "实验名称：", text=Path(getExperimentPath()).name+"_1")
         if ok and name != "":
             exp_p = Path(getExperimentPath(name))
             if exp_p.exists():
@@ -651,18 +633,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
                 return True
             else:
                 return False
-        if getattr(self.cfgs_widget, "opt"):
-            self.saveExperiment()
-        if Path(getExperimentPath()).parent.name == "expcache":
-            ans = QMessageBox.information(self.parent(), "提示", "实验未保存，请问是否保存实验", QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
-            if ans == QMessageBox.Yes:
-                if not self.saveAsExperiment(False, True):
-                    return False
-            elif ans == QMessageBox.Cancel:
-                return False
-            else:
-                shutil.rmtree(getExperimentPath())
-                return True
+        return True
 
         
 

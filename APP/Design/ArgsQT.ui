@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>702</width>
-    <height>668</height>
+    <height>849</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -40,6 +40,9 @@
       </property>
       <property name="bottomMargin">
        <number>9</number>
+      </property>
+      <property name="horizontalSpacing">
+       <number>20</number>
       </property>
       <item row="1" column="0" colspan="4">
        <widget class="QFrame" name="Args_f">
@@ -95,7 +98,7 @@
         </property>
         <layout class="QHBoxLayout" name="Head_layout">
          <property name="spacing">
-          <number>6</number>
+          <number>15</number>
          </property>
          <property name="leftMargin">
           <number>0</number>

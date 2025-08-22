@@ -1,4 +1,5 @@
 
+import shutil
 from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
@@ -34,7 +35,7 @@ class Start(FramelessDialog):
 
 
 class Ui_Start(QObject, startQT_ui.Ui_Dialog):
-    Start_Signal = Signal(str)
+    Open_Project_Signal = Signal(str)
     Close_Signal = Signal()
     def __init__(self, parent):
         super().__init__(parent)
@@ -42,13 +43,15 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
         self.Proj_splitter.setSizes([self.parent().width()* 0.4, self.parent().width() * 0.6])
         self.start = False
         projects= APP_SETTINGS["projects"]
+        self.Projs_lw.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.Projs_lw.customContextMenuRequested.connect(self.show_context_menu)
         self.Projs_lw.addItems([p for p in projects if Path(p).exists()])
         self.eventConnect()
 
     def eventConnect(self):
-        self.Projs_lw.doubleClicked.connect(self.projsLwDoubleClicked)
+        self.Projs_lw.doubleClicked.connect(self.openProject)
         self.Create_proj_pb.clicked.connect(lambda :self.newProject(self.Proj_dir_le.text()))
-        self.Open_proj_pb.clicked.connect(lambda :self.openProject(self.Proj_dir_le.text()))
+        self.Open_proj_pb.clicked.connect(lambda :self.openExtraProject(self.Proj_dir_le.text()))
         self.Browse_proj_dir_pb.clicked.connect(self.browseNewDir)
 
     def browseNewDir(self):
@@ -63,20 +66,51 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
         elif text != Path(self.Proj_dir_le.text()).name:
             self.Proj_dir_le.setText(str(Path(self.Proj_dir_le.text()).parent / text))
 
+    def newProject(self, project):
+        sub_file = glob.glob(f"{project}\\*")
+        if len(sub_file):
+            QMessageBox.warning(self.parent(), "警告", f"{project}路径下存在其他文件，请重新选择一个空白的文件夹路径")
+            return
+        #选择初始任务
+        task, ok = QInputDialog.getItem(self.parent(), "初始任务", "选择项目任务", ["detect","v5detect", "obb","segment", "v5segment", "classify", "keypoint"], 0, False)
+        if not ok:
+            return
+        Path(project).mkdir(parents=True, exist_ok=True)
+        APP_SETTINGS.addProject(project)  # 添加新项目至系统列表
+        PROJ_SETTINGS.load(project)
+        PROJ_SETTINGS["init_task"] = task
+        PROJ_SETTINGS.save()
 
-
-    def projsLwDoubleClicked(self, selected_r):
-        item = self.Projs_lw.item(selected_r.row())
-        proj =item.text()
+        self.addProject(project)
+        self.start = True
+        self.Open_Project_Signal.emit(project)
+        
+    def openProject(self, index):
+        item = self.Projs_lw.item(index.row())
+        proj = item.text()
         if not checkProject(proj):
-            ans = QMessageBox.information(self.parent(), "提示", f"{proj}不是一个完整的项目，请问是否将其从列表中删移除？",
+            ans = QMessageBox.information(self.parent(), "提示", f"{proj}不是一个完整的项目，请问是否将其移除？",
                                           QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
             if ans is QMessageBox.Yes:
-                self.delectProject(item)
+                self.delectProject(index)
             return
-        self.openProject(proj)
-
-    def addItem(self, project):
+        self.start = True
+        self.Open_Project_Signal.emit(proj)  # 打开项目
+    
+    def openExtraProject(self, project):
+        """打开不在列表中的项目"""
+        if not Path(project).exists():
+            QMessageBox.warning(self.parent(), "警告", f"{project}路径不存在，请重新选择一个项目路径")
+            return
+        if not checkProject(project):
+            QMessageBox.warning(self.parent(), "警告", f"{project}不是一个完整的项目，请重新选择一个项目路径")
+            return
+        APP_SETTINGS.addProject(project)
+        self.addProject(project)
+        self.start = True
+        self.Open_Project_Signal.emit(project)
+        
+    def addProject(self, project):
         items = [Path(self.Projs_lw.item(i).text()) for i in range(self.Projs_lw.count())]
         items = [str(p) for p in items if p.exists()]
         project = str(Path(project))
@@ -84,41 +118,29 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
             return
         else:
             self.Projs_lw.addItem(project)
-
-
-    def newProject(self, project):
-        sub_file = glob.glob(f"{project}\\*")
-        if len(sub_file):
-            QMessageBox.warning(self.parent(), "警告", f"{project}路径下存在其他文件，请重新选择一个空白的文件夹路径")
-            return
-        self.createProject(project)
-        self.addItem(project)
-        self.openProject(project)
-
-    def createProject(self, project):
-        project_path = Path(project)
-        task, ok = QInputDialog.getItem(self.parent(), "选择任务", "选择项目任务", ["detect","v5detect", "obb","segment", "v5segment", "classify", "keypoint"], 0, False)
-        if not ok:
-            return
-        project_path.mkdir(parents=True, exist_ok=True)
-        APP_SETTINGS.updateProject(str(project_path))  # 添加新项目至系统列表
-        PROJ_SETTINGS.load(str(project_path))
-        PROJ_SETTINGS["task"] = task
-        PROJ_SETTINGS.save()
-
-    def openProject(self, project):
-        if not checkProject(project):
-            return
-        self.start = True
-        self.Start_Signal.emit(project)  # 打开项目
-        
-        
-
-    def delectProject(self, item):
+    def delectProject(self, index):
         """从列表中移除项目"""
-        r  = self.Projs_lw.row(item)
-        self.Projs_lw.takeItem(r)
-        APP_SETTINGS["projects"].pop(APP_SETTINGS["projects"].index(item.text()))
+        ans = QMessageBox.information(self.parent(), "提示", f"是否删除项目{index.data(Qt.ItemDataRole.DisplayRole)}? \n该操作将不可恢复",
+                                      QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if ans == QMessageBox.StandardButton.No:
+            return
+        proj = index.data(Qt.ItemDataRole.DisplayRole)
+        if Path(proj).exists():
+            shutil.rmtree(proj)
+            
+        self.Projs_lw.takeItem(index.row())
+        APP_SETTINGS.removeProject(proj)
+
+    def show_context_menu(self, pos):
+        index = self.Projs_lw.indexAt(pos)
+        if not index.isValid():
+            return
+        menu = QMenu(self.Projs_lw)
+        open_action = menu.addAction("打开项目")
+        delete_action = menu.addAction("删除项目")
+        open_action.triggered.connect(lambda: self.openProject(index))
+        delete_action.triggered.connect(lambda: self.delectProject(index))
+        menu.exec(self.Projs_lw.mapToGlobal(pos))
 
     def show(self) -> None:
         self.start = False

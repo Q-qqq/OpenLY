@@ -70,7 +70,10 @@ def guess_dataset_task(dataset):
     if dataset.is_dir():
         return ["classify"]
     elif dataset.suffix == ".yaml":
-        data = check_det_dataset(dataset)
+        try:
+            data = check_det_dataset(dataset)
+        except:
+            return ["classify","detect", "v5detect", "segment", "v5segment", "obb", "pose", "rt-detr"]
         train_path = data["train"]
         val_path = data["val"]
         with open(train_path) as f:

@@ -122,7 +122,6 @@ class RunMes(QObject):
 
     def trainFinishSlot(self, msg):
         self.training = False
-        LOGGER.stop = True
         # self.train_a.setText("训练")
         # self.train_a.setEnabled(True)
         self.run_mes_te.append(msg)

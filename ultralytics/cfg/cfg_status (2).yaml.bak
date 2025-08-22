@@ -1,55 +1,5 @@
-基础参数:
-  - task
-  - model
-  - data
-  - epochs
-  - batch
-  - imgsz
-  - device
-  - pretrained
-  - optimizer
-  - resume
-  - val
-  - split
-  - conf
-  - iou
-  - source
-  - format
-  - save_txt
-  - lr0
-  - lrf
-  - hsv_h
-  - hsv_s
-  - hsv_v
-  - degrees
-  - translate
-  - scale
-  - shear
-  - perspective
-  - flipud
-  - fliplr
-  - mosaic
-  - mixup
-  - copy_paste
-  - auto_augment
-  - erasing
-  - crop_fraction
-  - noautoanchor
-  - cls_pw
-  - obj
-  - obj_pw
-  - gr
-  - iou_t
-  - anchor_t
-  - fl_gamma
-
-可浏览参数:
-  - model
-  - data
-  - pretrained
-  - source
-
 初学者参数:
+  - slice
   - task
   - model
   - data
@@ -57,11 +7,11 @@
   - batch
   - imgsz
   - device
+  - resume
   - conf
   - iou
   - source
   - format
-  - save
   - val
   - split
   - show
@@ -74,6 +24,11 @@
   - line_width
 
 熟练参数:
+  - slice
+  - slice_w
+  - slice_h
+  - slice_overlap_w
+  - slice_overlap_h
   - task
   - model
   - data
@@ -140,6 +95,11 @@
   - warmup_bias_lr
 
 大师参数:
+  - slice
+  - slice_w
+  - slice_h
+  - slice_overlap_w
+  - slice_overlap_h
   - task
   - model
   - data
@@ -252,1011 +212,1404 @@
   - fl_gamma
   - label_smoothing
 
-全局参数:
-  任务: 
-    name: task
-    description: 训练任务，detect、v5detect、segment、v5segmet、classify、pose、obb、keypoint、rt-detr
-    widgetType: QComboBox
-    type: string
-    default: detect
-    edit: False
-    items: 
-      - detect
-      - v5detect
-      - segment
-      - v5segmet
-      - classify
-      - pose
-      - obb
-      - keypoint
-      - rt-detr
-
 训练参数:
-  模型: 
-    name: model
-    description: 模型文件，可以是后缀pt的模型文件（预训练权重），也可以是后缀yaml的模型结构参数文件（从0开始）
-    widgetType: QComboBox
-    type: string
-    default: ""
-    edit: True
+  - model
+  - data
+  - epochs
+  - time
+  - patience
+  - batch
+  - imgsz
+  - save
+  - save_period
+  - cache
+  - device
+  - workers
+  - pretrained
+  - optimizer
+  - verbose
+  - seed
+  - deterministic
+  - single_cls
+  - rect
+  - cos_lr
+  - close_mosaic
+  - resume
+  - amp
+  - fraction
+  - profile
+  - freeze
+  - multi_scale
+  - overlap_mask
+  - mask_ratio
+  - dropout
+  - lr0
+  - lrf
+  - momentum
+  - weight_decay
+  - warmup_epochs
+  - warmup_momentum
+  - warmup_bias_lr
+  - box
+  - cls
+  - dfl
+  - pose
+  - kobj
+  - nbs
+  - hsv_h
+  - hsv_s
+  - hsv_v
+  - degrees
+  - translate
+  - scale
+  - shear
+  - perspective
+  - flipud
+  - fliplr
+  - bgr
+  - mosaic
+  - mixup
+  - copy_paste
+  - copy_paste_mode
+  - auto_augment
+  - erasing
+  - crop_fraction
+  - noautoanchor
+  - v5_box
+  - v5_cls
+  - cls_pw
+  - obj
+  - obj_pw
+  - gr
+  - anchor_t
+  - fl_gamma
+  - label_smoothing
+  - val
 
-  数据集: 
-    name: data
-    description: 数据集参数配置文件（.yaml）,包含训练集、验证集/测试集文件路径、种类数量和种类名称等参数
-    widgetType: QLineEdit
-    type: string
-    default: ""
-
-  学习周期: 
-    name: epochs
-    description: 训练周期数
-    widgetType: QSpinBox
-    type: int
-    default: 300
-    min: 0
-    max: 10000
-
-  训练时间（h）: 
-    name: time
-    description: 学习周期和训练时间其中之一决定训练时长，训练时间的优先级高于学习周期
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0
-    min: 0.0
-    max: 10000.0
-    decimal: 3
-
-  早停周期数: 
-    name: patience
-    description: 当patience个周期模型效果没有明显提高触发早停，停止训练
-    widgetType: QSpinBox
-    type: int
-    default: 100
-    min: 0
-    max: 10000
-
-  批大小: 
-    name: batch
-    description: 每一次迭代的样本数量，增多可增强泛化能力，但太大会引起内存爆炸；过小的batch会使得模型梯度下降不准确，需要降低学习率
-    widgetType: QSpinBox
-    type: int
-    default: 8
-    min: -1
-    max: 10000
-
-  图像大小: 
-    name: imgsz
-    description: 模型输入图像的尺寸大小，不是导入图像的尺寸大小；尺寸分宽度和高度，当训练和验证时，尺寸大小取长边，推理和导出时尺寸正常使用（w,h）
-    widgetType: QLineEdit
-    type: int|list
-    default: 640
-
-  保存: 
-    name: save
-    description: 是否保存训练节点和推理结果
-    widgetType: QCheckBox
-    type: bool
-    default: True
-
-  保存周期: 
-    name: save_period
-    description: 保存周期，每save_period个学习周期单独保存一次训练节点，当小于-1时，不使能此功能。保存周期与每一次epoch保存是分开的
-    widgetType: QSpinBox
-    type: int
-    default: -1
-    min: -1
-    max: 10000
-
-  缓存: 
-    name: cache
-    description: 是否对数据集进行缓存，可提高训练速度，True等同ram；
-    widgetType: QComboBox
-    type: bool
-    default: True
-    edit: False
-    items: 
-      - False
-      - True
-      - ram
-      - disk
-
-  驱动: 
-    name: device
-    description: 运行驱动，可选GPU（0）或CPU，使用多GPU训练时也可自定义0,1,2,3..
-    widgetType: QComboBox
-    type: int | string | list
-    default: CUDA
-    edit: True
-    items: 
-      - CUDA
-      - CPU
-      - 0
-
-  加载线程数: 
-    name: workers
-    description: 数据加载线程数，如果是多GPU训练，则表示每个RANK的数据加载线程数，越大的workers需求内存越多
-    widgetType: QSpinBox
-    type: int
-    default: 0
-    min: 0
-    max: 10000
-
-  项目名称: 
-    name: project
-    description: 项目名称
-    widgetType: QLineEdit
-    type: string
-    default: ""
-    edit: False
-
-  实验名称: 
-    name: name
-    description: 实验名称，训练结果保存于目录'project/name'
-    widgetType: QLineEdit
-    type: string
-    default: ""
-    edit: False
-
-  预训练: 
-    name: pretrained
-    description: 是否进行预训练（bool），或者给定一个预训练模型进行训练（str）
-    widgetType: QComboBox
-    type: bool
-    default: False
-    edit: True
-    items: 
-      - False
-
-  优化器: 
-    name: optimizer
-    description: 优化器
-    widgetType: QComboBox
-    type: string
-    default: True
-    edit: False
-    items: 
-      - SGD
-      - Adam
-      - Adamax
-      - AdamW
-      - NAdam
-      - RAdam
-      - RMSProp
-      - auto
-
-  详细输出: 
-    name: verbose
-    description: 是否输出显示详细的训练过程
-    widgetType: QCheckBox
-    type: bool
-    default: True
-
-  随机种子: 
-    name: seed
-    description: 使用相同的随机种子，确保可再现性，随机种子固定随机器的初始状态，可获取相同的随机序列
-    widgetType: QSpinBox
-    type: int
-    default: 0
-    min: 0
-    max: 10000
-
-  确定性: 
-    name: deterministic
-    description: 确保在相同数据集和算法参数的情况下，得到同样的模型结果
-    widgetType: QCheckBox
-    type: bool
-    default: True
-
-  单一种类: 
-    name: single_cls
-    description: 使用单一种类，将所有种类都默认为种类0
-    widgetType: QCheckBox
-    type: bool
-    default: False
-
-  长边适应: 
-    name: rect
-    description: 训练时是否对图像缩放使用rect改进算法，不缩放为正方形图像，而是长边适应img_size和stirde，短边适应stride并少量填充
-    widgetType: QCheckBox
-    type: bool
-    default: False
-
-  学习率余弦化: 
-    name: cos_lr
-    description: 将学习率根据余弦的形状进行变化，使得训练初期学习率高，训练后期学习率低，可快速收敛，训练后期逐渐减低学习率细致调整模型参数
-    widgetType: QCheckBox
-    type: bool
-    default: True
-
-  数据增强关闭周期数: 
-    name: close_mosaic
-    description: 在最后m个训练周期内关闭数据增强
-    widgetType: QSpinBox
-    type: int
-    default: 10
-    min: 0
-    max: 10000
-
-  恢复训练: 
-    name: resume
-    description: 从最后一次训练节点中恢复训练，使用上一次训练参数，修改的参数将无效，除了imgsz和batch
-    widgetType: QCheckBox
-    type: bool
-    default: False
-
-  自动混合精度: 
-    name: amp
-    description: 自动混合精度训练，为True时将运行AMP检测，确保显卡可使用AMP
-    widgetType: QCheckBox
-    type: bool
-    default: False
-
-  数据集使用比例: 
-    name: fraction
-    description: 从数据集中取出fraction比例的数据进行训练
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 1
-    min: 0.0
-    max: 1.0
-    decimal: 3
-
-  推理分析: 
-    name: profile
-    description: 在训练过程中记录并分析onnx和tensorRT的速度
-    widgetType: QCheckBox
-    type: bool
-    default: False
-
-  冻结: 
-    name: freeze
-    description: 冻结前n网络层，或者指定索引列表进行冻结，backbone:10
-    widgetType: QLineEdit
-    type: int | list | optional
-    default: None
-
-  多尺度缩放: 
-    name: multi_scale
-    description: 训练时对输入图像进行随机多尺度缩放，缩放后尺寸为stride的倍数
-    widgetType: QCheckBox
-    type: bool
-    default: False
-
-  掩膜叠加(seg): 
-    name: overlap_mask
-    description: 只用于分割任务，指示数据集每一个样本的掩膜是否进行叠加至一副图像
-    widgetType: QCheckBox
-    type: bool
-    default: False
-
-  掩膜下采样(seg): 
-    name: mask_ratio
-    description: 掩膜下采样比例，只用于分割任务
-    widgetType: QSpinBox
-    type: int
-    default: 4
-    min: 0
-    max: 10000
-
-  随机失活(cls): 
-    name: dropout
-    description: 对分类网络层进行随机失活的概率，未失活的则会除以1-dropout，减少过拟合，只用于分类任务
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0
-    min: 0.0
-    max: 1.0
-    decimal: 3
-
-验证/测试参数:
-  验证: 
-    name: val
-    description: 是否使用验证集/测试集
-    widgetType: QCheckBox
-    type: bool
-    default: True
-
-  验证集名称: 
-    name: split
-    description: 从val、test、train的一部分中选择要验证的数据集，要确保数据集存在
-    widgetType: QComboBox
-    type: string
-    default: val
-    edit: False
-    items: 
-      - val
-      - train
-      - test
-
-  保存为JSON文件: 
-    name: save_json
-    description: 将验证结果保存至/predictions.json文件
-    widgetType: QCheckBox
-    type: bool
-    default: False
-
-  混合标签: 
-    name: save_hybrid
-    description: 验证时将真实目标标签和预测目标标签合并，并经过NMS计算，获得最终的结果；若为False，则只有预测目标标签结果
-    widgetType: QCheckBox
-    type: bool
-    default: False
-
-  置信度: 
-    name: conf
-    description: 置信度阈值，在YOLOv8中，也表示分类分数，大于conf的预测正确，小于conf的预测错误，用于验证模式(0.001)和预测模式(0.25)
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.001
-    min: 0.0
-    max: 1.0
-    decimal: 4
-
-  Iou: 
-    name: iou
-    description: NMS获取最终预测结果的Iou阈值，指示两个框之间得重叠程度，防止预测框出现重叠，用于验证模式和预测模式
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.7
-    min: 0.0
-    max: 1.0
-    decimal: 4
-
-  最大检测数量: 
-    name: max_det
-    description: 每张图像最大目标检测数量，用于验证模式和预测模式
-    widgetType: QSpinBox
-    type: int
-    default: 300
-    min: 0
-    max: 10000
-
-  半浮点精度: 
-    name: half
-    description: 使用半浮点精度进行推理（FP16）
-    widgetType: QCheckBox
-    type: bool
-    default: False
-
-  dnn推理: 
-    name: dnn
-    description: 使用OpenCV的DNN对ONNX模型进行推理
-    widgetType: QCheckBox
-    type: bool
-    default: False
-
-  保存结果曲线: 
-    name: plots
-    description: 保存训练和验证的指标曲线图像，包含损失、精确率、召回率、map50和map90等曲线
-    widgetType: QCheckBox
-    type: bool
-    default: False
+验证参数:
+  - model
+  - imgsz
+  - device
+  - split
+  - save_json
+  - save_hybrid
+  - conf
+  - iou
+  - max_det
+  - half
+  - dnn
+  - plots
 
 预测参数:
-  预测源: 
-    name: source
-    description: 指向需要预测的图像或视频的路径或指向USB相机的索引int或指向图像/视频网址的URL
-    widgetType: QComboBox
-    type: string
-    default: 选中图像
-    edit: True
-    items: 
-      - 选中图像
-
-  视频帧间隔: 
-    name: vid_stride
-    description: 视频源预测的帧间隔
-    widgetType: QSpinBox
-    type: int
-    default: 1
-    min: 0
-    max: 10000
-
-  流缓冲: 
-    name: stream_buffer
-    description: 是否对网址流和相机流进行图像缓存，避免突然卡顿
-    widgetType: QCheckBox
-    type: bool
-    default: False
-
-  可视化: 
-    name: visualize
-    description: 将模型每一个模块的输出进行图像可视化并存储于特定路径中
-    widgetType: QCheckBox
-    type: bool
-    default: False
-
-  增强: 
-    name: augment
-    description: 对预测源的图像进行增强后在预测
-    widgetType: QCheckBox
-    type: bool
-    default: False
-
-  NMS无视种类: 
-    name: agnostic_nms
-    description: 瞎了的NMS，不再对种类进行区分，用于不同种类不可重叠的情况
-    widgetType: QCheckBox
-    type: bool
-    default: False
-
-  使用种类: 
-    name: classes
-    description: NMS时只输出所指定的种类，i.e 0或 0,1,2,3
-    widgetType: QLineEdit
-    type: int | list[int],optional
-    default: None
-
-  高精度掩膜: 
-    name: retina_masks
-    description: 如果为True，将输出box和输出mask图像都填充缩放至输入图像大小，在裁剪mask在box内；如果为False，输出掩膜时，将输出box同比适应至输出mask图像大小，再裁剪mask在box内，然后缩放mask和box至输入图像大小
-    widgetType: QCheckBox
-    type: bool
-    default: False
-
-  指定层输出: 
-    name: embed
-    description: 预测时不直接输出结果，而是返回一个指定网络层输出的迭代器，每一次输出都是某层的平均池化图像
-    widgetType: QLineEdit
-    type: List[int]
-    default: None
+  - model
+  - imgsz
+  - device
+  - source
+  - vid_stride
+  - stream_buffer
+  - visualize
+  - augment
+  - agnostic_nms
+  - classes
+  - retina_masks
+  - embed
+  - show
+  - save_frames
+  - save_txt
+  - save_conf
+  - save_crop
+  - show_labels
+  - show_conf
+  - show_boxes
+  - line_width
 
 导出参数:
-  导出格式: 
-    name: format
-    description: 导出模型的格式，详情可见https://docs.ultralytics.com/modes/export/#export-formats
-    widgetType: QComboBox
-    type: string
-    default: ONNX
-    edit: False
-    items: 
-      - Pytorch
-      - TorchScript
-      - ONNX
-      - OpenVINO
-      - TensorRT
-      - CoreML
-      - TensorFlow SaveModel
-      - TensorFlow GraphDef
-      - TensorFlow Lite
-      - TensorFlow Edge TPU
-      - TensorFlow.js
-      - PaddlePaddle
+  - model
+  - imgsz
+  - format
+  - keras
+  - optimize
+  - int8
+  - dynamic
+  - simplify
+  - opset
+  - workspace
+  - nms
 
-  keras: 
-    name: keras
-    widgetType: QComboBox
-    type: bool
-    default: False
-    edit: False
+任务: 
+  name: task
+  decription: 训练任务类型，包括目标检测、实例分割、图像分类、姿态估计等
+  widgetType: QComboBox
+  type: string
+  default: detect
+  edit: False
+  items: 
+    - detect
+    - v5detect
+    - segment
+    - v5segmet
+    - classify
+    - pose
+    - obb
+    - keypoint
+    - rt-detr
+  task: All
 
-  optimize: 
-    name: optimize
-    description: optimize for mobile
-    widgetType: QCheckBox
-    type: bool
-    default: False
+切分:
+  name: slice
+  description: 是否对数据集图像进行切片处理，将大图像分割为多个小图像以提高检测小目标的性能
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: detect,segment
+  browsable: false
 
-  int8: 
-    name: int8
-    description: Core ML/TF INT8 quantization
-    widgetType: QCheckBox
-    type: bool
-    default: False
+小图宽度: 
+  name: slice_w
+  description: 切片后每个小图像的宽度（像素）
+  widgetType: QSpinBox
+  type: int
+  default: 320
+  min: 0
+  max: 10000
+  task: detect,segment
+  browsable: false
 
-  dynamic: 
-    name: dynamic
-    description: (ONNX/TF/TensorRT)dynamic axes
-    widgetType: QCheckBox
-    type: bool
-    default: False
+小图高度:
+  name: slice_h
+  description: 切片后每个小图像的高度（像素）
+  widgetType: QSpinBox
+  type: int
+  default: 320
+  min: 0
+  max: 10000
+  task: detect,segment
+  browsable: false
 
-  simplify: 
-    name: simplify
-    description: (ONNX)simplify model
-    widgetType: QCheckBox
-    type: bool
-    default: False
+重叠宽度:
+  name: slice_overlap_w
+  description: 相邻切片图像在水平方向的重叠比例，范围0~1，有助于减少边界效应
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.25
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: detect,segment
+  browsable: false
 
-  opset: 
-    name: opset
-    description: (ONNX)opset version
-    widgetType: QSpinBox
-    type: int
-    default: 10
-    min: 1
-    max: 20
+重叠高度:
+  name: slice_overlap_h
+  description: 相邻切片图像在垂直方向的重叠比例，范围0~1，有助于减少边界效应
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.25
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: detect,segment
+  browsable: false
 
-  workspace: 
-    name: workspace
-    description: (TensorRT)workspace size (GB)
-    widgetType: QSpinBox
-    type: int
-    default: 4
-    min: 0
-    max: 10000
 
-  nms: 
-    name: nms
-    description: (CoreML)add NMS
-    widgetType: QCheckBox
-    type: bool
-    default: False
+模型: 
+  name: model
+  description: 模型文件路径，支持预训练权重(.pt)或模型结构定义(.yaml)文件
+  widgetType: QComboBox
+  type: string
+  default: ""
+  edit: True
+  task: All
+  browsable: true
 
-可视化参数:
-  显示: 
-    name: show
-    description: 如果环境运行，显示预测的图像或者视频
-    widgetType: QCheckBox
-    type: bool
-    default: False
+数据集: 
+  name: data
+  description: 数据集配置文件(.yaml)，包含训练集、验证集路径及类别信息
+  widgetType: QLineEdit
+  type: string
+  default: ""
+  task: All
+  browsable: true
 
-  保存每帧: 
-    name: save_frames
-    description: 保存预测的每帧图像
-    widgetType: QCheckBox
-    type: bool
-    default: False
+学习周期: 
+  name: epochs
+  description: 训练总轮数，每个epoch表示模型遍历完整个训练数据集一次
+  widgetType: QSpinBox
+  type: int
+  default: 300
+  min: 0
+  max: 10000
+  task: All
+  browsable: false
 
-  保存结果文本: 
-    name: save_txt
-    description: 保存推理结果到txt文件detect（cls,x,y,w,h,id）seg/pose(cls,x,y,x,y,x,y...,id)
-    widgetType: QCheckBox
-    type: bool
-    default: False
+训练时间（h）: 
+  name: time
+  description: 最大训练时长（小时），达到设定时间后训练将自动停止，优先级高于epochs
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0
+  min: 0.0
+  max: 10000.0
+  decimal: 3
+  task: All
+  browsable: false
 
-  保存置信度: 
-    name: save_conf
-    description: 保存推理结果时附带置信度detect（cls,x,y,w,h,conf,id）seg/pose(cls,x,y,x,y,x,y...,conf,id)
-    widgetType: QCheckBox
-    type: bool
-    default: False
+早停周期数: 
+  name: patience
+  description: 早停机制的容忍周期数，若连续指定轮数验证指标无提升则提前终止训练
+  widgetType: QSpinBox
+  type: int
+  default: 100
+  min: 0
+  max: 10000
+  task: All
+  browsable: false
 
-  保存目标裁图: 
-    name: save_crop
-    description: 将预测到的目标从图像上裁取下来进行保存
-    widgetType: QCheckBox
-    type: bool
-    default: False
+批大小: 
+  name: batch
+  description: 批处理大小，每次迭代处理的样本数量，影响训练速度和模型性能
+  widgetType: QSpinBox
+  type: int
+  default: 8
+  min: -1
+  max: 10000
+  task: All
+  browsable: false
 
-  显示信息标签: 
-    name: show_labels
-    description: 在预测图像的每个目标上显示id name的标签
-    widgetType: QCheckBox
-    type: bool
-    default: True
+图像大小: 
+  name: imgsz
+  description: 模型输入图像尺寸，支持单个整数或宽高列表(w,h)，导出时将自动调整为指定尺寸
+  widgetType: QLineEdit
+  type: int | list
+  default: 640
+  task: All
+  browsable: false
 
-  显示置信度: 
-    name: show_conf
-    description: 在预测图像每个目标的信息标签上添加置信度-id name conf
-    widgetType: QCheckBox
-    type: bool
-    default: True
 
-  显示目标框: 
-    name: show_boxes
-    description: 显示预测的目标框
-    widgetType: QCheckBox
-    type: bool
-    default: True
+保存: 
+  name: save
+  description: 是否保存训练检查点和推理结果
+  widgetType: QCheckBox
+  type: bool
+  default: True
+  task: All
+  browsable: false
 
-  线宽: 
-    name: line_width
-    description: 目标框的线宽，为0时将自适应图像
-    widgetType: QSpinBox
-    type: int
-    default: 1
-    min: 0
-    max: 100
+保存周期: 
+  name: save_period
+  description: 模型保存间隔（epoch），每隔指定轮数保存一次模型，-1表示禁用定期保存
+  widgetType: QSpinBox
+  type: int
+  default: -1
+  min: -1
+  max: 10000
+  task: All
+  browsable: false
 
-超参数:
-  初始学习率: 
-    name: lr0
-    description: 初始学习率，表示训练开始的初始速率，例如SGD优化器初始学习率0.01，Adam优化器初始学习率0.001
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.01
-    min: 0.0
-    max: 1.0
-    decimal: 10
+缓存: 
+  name: cache
+  description: 是否缓存数据集，加速训练（True=内存，ram/disk=指定方式）
+  widgetType: QComboBox
+  type: bool | string
+  default: True
+  edit: true
+  items: 
+    - False
+    - True
+    - ram
+    - disk
+  task: All
+  browsable: false
 
-  最终学习率: 
-    name: lrf
-    description: 最终学习率为lr0*lrf，也决定了学习率的下降速率
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.01
-    min: 0.0
-    max: 1.0
-    decimal: 10
+驱动: 
+  name: device
+  description: 运行驱动，可选CUDA:0或CPU，使用多GPU训练时也可自定义0,1,2,3..
+  widgetType: QComboBox
+  type: string
+  default: CUDA:0
+  edit: True
+  items: 
+    - CUDA:0
+    - CPU
+  task: All
+  browsable: false
 
-  动量: 
-    name: momentum
-    description: 基于momentum的梯度下降算法。在梯度更新时，使用指数加权平均法对之前更新的梯度向量进行计算，获取新的平均梯度更新方向，可消除梯度摆动，加速收敛；为0时，将退化为没有momentum的梯度下降，收敛速度大幅度下降；为1时，表示完全没有摩擦，将是无效的训练；0.9是比较合适的值，因为0.9的60次方约等于0.001，相当于仅考虑最近60次迭代产生的梯度值
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.937
-    min: 0.0
-    max: 1.0
-    decimal: 3
+加载线程数: 
+  name: workers
+  description: 数据加载线程数，线程越多加载越快但占用内存. win系统建议0
+  widgetType: QSpinBox
+  type: int
+  default: 0
+  min: 0
+  max: 10000
+  task: All
+  browsable: false
 
-  权重衰减: 
-    name: weight_decay
-    description: 在损失函数上添加L2正则化项（loss+(wd*||w||^2)/2，其中wd为weight_decay）。当weight_decay接近于0时，前向传播将近似于0；反向传播时，将会对参数进行一个权重衰减（1-ŋ*wd）*w - ŋ*(dloss/dw)， 这可以抑制较大的权重，防止过拟合，且慢慢减小权重，使其保持在一个较小的范围内
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.0005
-    min: 0.0
-    max: 1.0
-    decimal: 10
+项目名称: 
+  name: project
+  description: 项目名称，用于组织和管理训练结果的根目录
+  widgetType: QLineEdit
+  type: string
+  default: ""
+  edit: False
+  task: All
+  browsable: false
 
-  预热周期: 
-    name: warmup_epochs
-    description: 进行预热训练的周期数，可以为小数，表示预热训练总batch数的百分比；注意
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 3
-    min: 0.0
-    max: 1000.0
-    decimal: 3
+实验名称: 
+  name: name
+  description: 实验名称，训练结果将保存在'project/name'目录下
+  widgetType: QLineEdit
+  type: string
+  default: ""
+  edit: False
+  task: All
+  browsable: false
 
-  预热动量: 
-    name: warmup_momentum
-    description: 预热初始动量，在预热过程中，动量将从warmuo_momentum逐渐增加至momentum
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.8
-    min: 0.0
-    max: 1.0
-    decimal: 3
+预训练: 
+  name: pretrained
+  description: 预训练模型设置，可选择是否使用预训练权重或指定预训练模型路径
+  widgetType: QComboBox
+  type: bool | string
+  default: False
+  edit: True
+  items: 
+    - False
+  task: All
+  browsable: true
 
-  预热bias学习率: 
-    name: warmup_bias_lr
-    description: 预热初始bias学习率，将在预热期间逐渐变化至lr0
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.1
-    min: 0.0
-    max: 1.0
-    decimal: 10
+优化器: 
+  name: optimizer
+  description: 优化器类型选择，不同优化器适用于不同训练场景
+  widgetType: QComboBox
+  type: string
+  default: auto
+  edit: true
+  items: 
+    - SGD
+    - Adam
+    - Adamax
+    - AdamW
+    - NAdam
+    - RAdam
+    - RMSProp
+    - auto
+  task: All
+  browsable: false
 
-  预测框Iou损失增益: 
-    name: box
-    description: 通过计算iou乘以预测分数获得预测框损失，预测框损失再乘以增益box即为最终的预测框损失（也用于分割掩膜损失）(v5默认值未0.05)
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 7.5
-    min: 0.0
-    max: 1000.0
-    decimal: 3
+详细输出: 
+  name: verbose
+  description: 是否输出详细训练日志信息
+  widgetType: QCheckBox
+  type: bool
+  default: True
+  task: All
+  browsable: false
 
-  种类损失增益: 
-    name: cls
-    description: 种类损失通过计算真实目标种类和预测目标种类的BCE损失获取，最终种类损失为种类损失乘以cls
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.5
-    min: 0.0
-    max: 1000.0
-    decimal: 3
+随机种子: 
+  name: seed
+  description: 使用相同的随机种子，确保可再现性，随机种子固定随机器的初始状态，可获取相同的随机序列
+  widgetType: QSpinBox
+  type: int
+  default: 0
+  min: 0
+  max: 10000
+  task: All
+  browsable: false
 
-  预测框dfl损失增益: 
-    name: dfl
-    description: 通过计算检测头预选点到目标框4条边的距离的损失为dfl损失，最终dfl损失为计算出的dfl损失乘以dfl增益
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 1.5
-    min: 0.0
-    max: 1000.0
-    decimal: 3
+确定性: 
+  name: deterministic
+  description: 确保在相同数据集和算法参数的情况下，得到同样的模型结果
+  widgetType: QCheckBox
+  type: bool
+  default: True
+  task: All
+  browsable: false
 
-  关键点位置损失增益: 
-    name: pose
-    description: 通过计算真实点和预测点的距离和真实点外接矩形的面积的公式获取关键点的位置损失，最终关键点位置损失为位置损失乘以poss增益
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 12
-    min: 0.0
-    max: 1000.0
-    decimal: 3
+单一种类: 
+  name: single_cls
+  description: 单类别模式开关，将所有类别视为同一类别进行训练
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
 
-  关键点可见性损失增益: 
-    name: kobj
-    description: 通过计算关键点的可见性BCE损失获取可见性损失，最终可见性损失为可见性损失乘以kobj增益
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 1.0
-    min: 0.0
-    max: 1000.0
-    decimal: 3
+长边适应: 
+  name: rect
+  description: 训练时是否对图像缩放使用长边适应缩放算法，保持图像长宽比例，长边适应img_size和stirde，短边适应stride并少量填充
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
 
-  标准批数量: 
-    name: nbs
-    description: 决定训练多少Batch后更新优化器的标准batch_size；
-    widgetType: QSpinBox
-    type: int
-    default: 64
-    min: 0
-    max: 10000
+学习率余弦化: 
+  name: cos_lr
+  description: 余弦退火学习率调度，训练初期学习率高，后期逐渐降低以精细调优
+  widgetType: QCheckBox
+  type: bool
+  default: True
+  task: All
+  browsable: false
 
-  随机色相: 
-    name: hsv_h
-    description: 对输入图像的色相空间进行[-hsv_h, hsv_h]的随机增益
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.015
-    min: 0.0
-    max: 1.0
-    decimal: 3
+数据增强关闭周期数: 
+  name: close_mosaic
+  description: 最后多少轮关闭数据增强
+  widgetType: QSpinBox
+  type: int
+  default: 10
+  min: 0
+  max: 10000
+  task: All
+  browsable: false
 
-  随机饱和度: 
-    name: hsv_s
-    description: 对输入图像的饱和度空间进行[-hsv_s, hsv_s]的随机增益
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.7
-    min: 0.0
-    max: 1.0
-    decimal: 3
+恢复训练: 
+  name: resume
+  description: 从最后一次训练节点中恢复训练，使用上一次训练参数，修改的参数将无效，除了imgsz和batch
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
 
-  随机色调: 
-    name: hsv_v
-    description: 对输入图像的色调空间进行[-hsv_v, hsv_v]的随机增益
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.4
-    min: 0.0
-    max: 1.0
-    decimal: 3
+自动混合精度: 
+  name: amp
+  description: 自动混合精度训练开关，可加速训练并减少显存占用（需硬件支持）
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
 
-  随机旋转角度: 
-    name: degrees
-    description: 对输入图像进行一个随机角度的旋转，范围[-180,180]
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0
-    min: 0.0
-    max: 180.0
-    decimal: 3
+数据集使用比例: 
+  name: fraction
+  description: 训练数据集使用比例，可用于快速验证训练流程
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 1
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: All
+  browsable: false
 
-  随机平移比例: 
-    name: translate
-    description: 对输入图像进行一个输入图像长宽比例大小的随机平移，平移范围[0.5-t, 0.5+t]
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.1
-    min: 0.0
-    max: 0.5
-    decimal: 3
+推理分析: 
+  name: profile
+  description: 推理性能分析开关，用于分析模型推理速度（ONNX/TensorRT）
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
 
-  随机缩放比例: 
-    name: scale
-    description: 对输入图像进行一个图像大小比例的随机缩放，范围[1-s. 1+s]
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.5
-    min: 0.0
-    max: 1.0
-    decimal: 3
+冻结: 
+  name: freeze
+  description: 网络层冻结设置，可冻结前n层或指定索引列表的层以进行微调
+  widgetType: QLineEdit
+  type: int | list | optional
+  default: None
+  task: All
+  browsable: false
 
-  随机斜切角度: 
-    name: shear
-    description: 对输入图像进行一个随机角度的斜切，范围[-180. 180]
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0
-    min: 0.0
-    max: 180.0
-    decimal: 3
+多尺度缩放: 
+  name: multi_scale
+  description: 训练时对输入图像进行随机多尺度缩放，缩放后尺寸为stride的倍数，可提高模型泛化能力
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
 
-  随机透视变换: 
-    name: perspective
-    description: 对输入图像进行一个随机透视变换，范围[0. 0.001]
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0
-    min: 0.0
-    max: 0.001
-    decimal: 5
+掩膜叠加(seg): 
+  name: overlap_mask
+  description: 分割任务掩膜叠加开关，将每个样本的所有掩膜叠加到单个图像中
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: segment
+  browsable: false
 
-  上下翻转概率: 
-    name: flipud
-    description: 对输入图像进行上下翻转的概率
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0
-    min: 0.0
-    max: 1.0
-    decimal: 3
+掩膜下采样(seg): 
+  name: mask_ratio
+  description: 分割任务掩膜下采样比例，用于控制掩膜分辨率
+  widgetType: QSpinBox
+  type: int
+  default: 4
+  min: 0
+  max: 10000
+  task: segment
+  browsable: false
 
-  BGR图像概率: 
-    name: bgr
-    description: 对输入RGB图像转换为BGR图像的概率
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0
-    min: 0.0
-    max: 1.0
-    decimal: 3
+随机失活(cls): 
+  name: dropout
+  description: 对分类网络层进行随机失活的概率，未失活的则会除以1-dropout，减少过拟合，只用于分类任务
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: classify
+  browsable: false
 
-  左右翻转概率: 
-    name: fliplr
-    description: 对输入图像进行左右翻转的概率
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.5
-    min: 0.0
-    max: 1.0
-    decimal: 3
+验证: 
+  name: val
+  description: 验证开关，是否在训练过程中使用验证集评估模型性能
+  widgetType: QCheckBox
+  type: bool
+  default: True
+  task: All
+  browsable: false
 
-  图像拼接概率: 
-    name: mosaic
-    description: 对输入图像进行随机4个图像拼接的概率
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 1
-    min: 0.0
-    max: 1.0
-    decimal: 3
+验证集名称: 
+  name: split
+  description: 从val、test、train的一部分中选择要验证的数据集，要确保数据集存在
+  widgetType: QComboBox
+  type: string
+  default: val
+  edit: true
+  items: 
+    - val
+    - train
+    - test
+  task: All
+  browsable: false
 
-  图像叠加概率: 
-    name: mixup
-    description: 将随机图像1乘以r加上随机图像2乘以1-r进行图像叠加，其中r为随机0-1
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0
-    min: 0.0
-    max: 1.0
-    decimal: 3
+保存为JSON文件: 
+  name: save_json
+  description: 是否将验证结果保存为COCO格式的JSON文件
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
 
-  复制黏贴模式: 
-    name: copy_paste_mode
-    description: 默认flip：只复制黏贴一张图的目标，若为mixup，则随机复制黏贴多张图像的目标
-    widgetType: QComboBox
-    type: string
-    default: flip
-    edit: False
-    items: 
-      - flip
-      - mixup
+混合标签: 
+  name: save_hybrid
+  description: 验证时将真实目标标签和预测目标标签合并，并经过NMS计算，获得最终的结果；若为False，则只有预测目标标签结果
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
 
-  复制黏贴概率: 
-    name: copy_paste
-    description: 随机获取k个不对称的标签，左右翻转后将标签范围的分割掩膜复制至另一边（左边复制至右边，右边复制至左边），只适用于分割任务
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0
-    min: 0.0
-    max: 1.0
-    decimal: 3
+置信度: 
+  name: conf
+  description: 置信度阈值，在YOLOv8以上，也表示分类分数，大于conf的预测正确，小于conf的预测错误，用于验证模式(0.001)和预测模式(0.25)
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.001
+  min: 0.0
+  max: 1.0
+  decimal: 4
+  task: All
+  browsable: false
 
-  分类自动增强: 
-    name: auto_augment
-    description: 只适用于分类任务的自动增强策略，自动随机选取多项增强方式对图像进行增强，有randaugment、augmix、autoaugment可选，（选用此项将取消hsv色彩空间增强）
-    widgetType: QComboBox
-    type: string
-    default: randaugment
-    edit: False
-    items: 
-      - randaugment
-      - augmix
-      - autoaugment
-      - False
+Iou: 
+  name: iou
+  description: IOU阈值，用于非极大值抑制(NMS)算法过滤重叠预测框
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.7
+  min: 0.0
+  max: 1.0
+  decimal: 4
+  task: All
+  browsable: false
 
-  随机擦除概率: 
-    name: erasing
-    description: 对输入图像进行随机擦除的概率，只适用于分类任务
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.4
-    min: 0.0
-    max: 1.0
-    decimal: 3
+最大检测数量: 
+  name: max_det
+  description: 每张图像最大检测目标数量限制
+  widgetType: QSpinBox
+  type: int
+  default: 300
+  min: 0
+  max: 10000
+  task: All
+  browsable: false
 
-  裁剪比例: 
-    name: crop_fraction
-    description: 对输入图像进行1/c比例的放大，再从中心出发裁剪出原输入图像大小的新图像，最后归一化处理，只适用于分类任务
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 1
-    min: 0.0
-    max: 1.0
-    decimal: 3
+半浮点精度: 
+  name: half
+  description: 半精度浮点数推理开关，可减少内存占用并加速推理（需硬件支持）
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
 
-V5参数:
-  自定义预选框: 
-    name: noautoanchor
-    description: 禁用自动预选框
-    widgetType: QCheckBox
-    type: bool
-    default: False
+dnn推理: 
+  name: dnn
+  description: OpenCV DNN后端推理开关，用于ONNX模型推理
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
 
-  box损失权值: 
-    name: v5_box
-    description: 通过计算iou获得预测框损失，预测框损失再乘以v5_box即为最终的预测框损失（也用于分割掩膜损失）
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.05
-    min: 0.0
-    max: 1000.0
-    decimal: 3
+保存结果曲线: 
+  name: plots
+  description: 训练曲线保存开关，保存损失、精度等指标的变化曲线图
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
 
-  种类损失权值: 
-    name: v5_cls
-    description: 种类损失通过计算真实目标种类和预测目标种类的BCE损失获取，最终种类损失为种类损失乘以v5_cls
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.3
-    min: 0.0
-    max: 1000.0
-    decimal: 3
+预测源: 
+  name: source
+  description: 预测数据源，支持图像、视频路径、USB摄像头索引或网络URL
+  widgetType: QComboBox
+  type: string
+  default: 选中图像
+  edit: True
+  items: 
+    - 选中图像
+  task: All
+  browsable: true
 
-  种类正例权值: 
-    name: cls_pw
-    description: 计算种类损失时，给到正样本目标的权重
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.8
-    min: 0.0
-    max: 1000.0
-    decimal: 3
+视频帧间隔: 
+  name: vid_stride
+  description: 视频源处理帧间隔，跳过指定数量的帧以提高处理速度
+  widgetType: QSpinBox
+  type: int
+  default: 1
+  min: 0
+  max: 10000
+  task: All
+  browsable: false
 
-  置信度损失权值: 
-    name: obj
-    description: 通过网络预测出的置信度计算该位置有无目标的损失，该损失再乘以此权值为最终置信度损失
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.7
-    min: 0.0
-    max: 1000.0
-    decimal: 3
+流缓冲: 
+  name: stream_buffer
+  description: 流缓冲开关，对网络流和摄像头流进行缓冲以避免卡顿
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
 
-  置信度正例权值: 
-    name: obj_pw
-    description: 计算置信度损失时，给到正样本目标的权重
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 1
-    min: 0.0
-    max: 1000.0
-    decimal: 3
+可视化: 
+  name: visualize
+  description: 特征图可视化开关，保存模型各层输出的特征图
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
 
-  置信度iou比值: 
-    name: gr
-    description: 置信度损失占iou比值 (1-gr) + gr*iou
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0.4
-    min: 0.0
-    max: 1.0
-    decimal: 3
+增强: 
+  name: augment
+  description: 数据增强预测开关，对输入图像进行增强后再预测以提高精度
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
 
-  先验框阈值: 
-    name: anchor_t
-    description: 通过计算真实框和先验框的长度比和宽度比，若最大的比小于此阈值，则该先验框属于此真实框
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 4
-    min: 0.0
-    max: 1000.0
-    decimal: 3
+NMS无视种类: 
+  name: agnostic_nms
+  description: 类别无关的NMS开关，不区分类别进行非极大值抑制
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
 
-  fl_gamma: 
-    name: fl_gamma
-    description: 当fl_gamma大于0时，计算种类和置信度损失的算法由BCELoss换成FocalLoss,FocalLoss通过使用alpha和gamma参数修改BCEWithLogitsLoss算法来克服类不平衡和难分样本问题，gamma值越大，难分样本损失重要性越大，大于0时默认值为1.5
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0
-    min: 0.0
-    max: 1000.0
-    decimal: 3
+使用种类: 
+  name: classes
+  description: 类别过滤设置，仅输出指定类别的预测结果
+  widgetType: QLineEdit
+  type: int | list[int] | optional
+  default: None
+  task: All
+  browsable: false
 
-  标签平滑: 
-    name: label_smoothing
-    description: 往真实种类分数的one-hot加入噪点，正常真实种类分数为0/1，当加入label_smoothing后，正例为1-0.5*label_smoothing，反例为0.5*smoothing
-    widgetType: QDoubleSpinBox
-    type: float
-    default: 0
-    min: 0.0
-    max: 1.0
-    decimal: 3
+高精度掩膜: 
+  name: retina_masks
+  description: 如果为True，将输出box和输出mask图像都填充缩放至输入图像大小，在裁剪mask在box内；如果为False，输出掩膜时，将输出box同比适应至输出mask图像大小，再裁剪mask在box内，然后缩放mask和box至输入图像大小
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: segment
+  browsable: false
+
+指定层输出: 
+  name: embed
+  description: 预测时不直接输出结果，而是返回一个指定网络层输出的迭代器，每一次输出都是某层的平均池化图像（特征向量）
+  widgetType: QLineEdit
+  type: List[int]
+  default: None
+  task: All
+  browsable: false
+
+导出格式: 
+  name: format
+  description: 模型导出格式，支持多种推理框架
+  widgetType: QComboBox
+  type: string
+  default: ONNX
+  edit: true
+  items: 
+    - Pytorch
+    - TorchScript
+    - ONNX
+    - OpenVINO
+    - TensorRT
+    - CoreML
+    - TensorFlow SaveModel
+    - TensorFlow GraphDef
+    - TensorFlow Lite
+    - TensorFlow Edge TPU
+    - TensorFlow.js
+    - PaddlePaddle
+  task: All
+  browsable: false
+
+keras: 
+  name: keras
+  widgetType: QComboBox
+  type: bool
+  default: False
+  edit: true
+  task: All
+  browsable: false
+
+optimize: 
+  name: optimize
+  description: 移动端优化开关，优化模型以适应移动设备部署
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
+
+int8: 
+  name: int8
+  description: INT8量化开关，减小模型大小并加速推理（Core ML/TensorFlow）
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
+
+dynamic: 
+  name: dynamic
+  description: 动态轴开关，支持动态输入尺寸（ONNX/TensorFlow/TensorRT）
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
+
+simplify: 
+  name: simplify
+  description: 模型简化开关，移除无用节点以减小ONNX模型大小
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
+
+opset: 
+  name: opset
+  description: ONNX操作集版本，影响模型兼容性
+  widgetType: QSpinBox
+  type: int
+  default: 10
+  min: 1
+  max: 20
+  task: All
+  browsable: false
+
+workspace: 
+  name: workspace
+  description: TensorRT工作空间大小（GB），影响模型优化程度
+  widgetType: QSpinBox
+  type: int
+  default: 4
+  min: 0
+  max: 10000
+  task: All
+  browsable: false
+
+nms: 
+  name: nms
+  description: NMS添加开关，为CoreML模型添加非极大值抑制层
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
+
+显示: 
+  name: show
+  description: 实时显示开关，在支持的环境中实时显示预测结果
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
+
+保存每帧: 
+  name: save_frames
+  description: 帧保存开关，保存预测过程中的每一帧图像
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
+
+保存结果文本: 
+  name: save_txt
+  description: 文本结果保存开关，将预测结果保存为文本文件
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
+
+保存置信度: 
+  name: save_conf
+  description: 置信度保存开关，保存预测结果时附带置信度信息
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
+
+保存目标裁图: 
+  name: save_crop
+  description: 目标裁剪保存开关，将检测到的目标从原图中裁剪并保存
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
+
+显示信息标签: 
+  name: show_labels
+  description: 在预测图像的每个目标上显示id name的标签
+  widgetType: QCheckBox
+  type: bool
+  default: True
+  task: All
+  browsable: false
+
+显示置信度: 
+  name: show_conf
+  description: 在预测图像每个目标的信息标签上添加置信度-id name conf
+  widgetType: QCheckBox
+  type: bool
+  default: True
+  task: All
+  browsable: false
+
+显示目标框: 
+  name: show_boxes
+  description: 检测框显示开关，控制是否显示目标边界框
+  widgetType: QCheckBox
+  type: bool
+  default: True
+  task: All
+  browsable: false
+
+线宽: 
+  name: line_width
+  description: 检测框线宽设置，为0时自动调整线宽
+  widgetType: QSpinBox
+  type: int
+  default: 1
+  min: 0
+  max: 100
+  task: All
+  browsable: false
+
+初始学习率: 
+  name: lr0
+  description: 初始学习率，表示训练开始的初始速率，例如SGD优化器初始学习率0.01，Adam优化器初始学习率0.001
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.01
+  min: 0.0
+  max: 1.0
+  decimal: 10
+  task: All
+  browsable: false
+
+最终学习率: 
+  name: lrf
+  description: 最终学习率比例，决定学习率衰减的最终值(lr0 * lrf)
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.01
+  min: 0.0
+  max: 1.0
+  decimal: 10
+  task: All
+  browsable: false
+
+动量: 
+  name: momentum
+  description: 基于momentum的梯度下降算法。在梯度更新时，使用指数加权平均法对之前更新的梯度向量进行计算，获取新的平均梯度更新方向，可消除梯度摆动，加速收敛；为0时，将退化为没有momentum的梯度下降，收敛速度大幅度下降；为1时，表示完全没有摩擦，将是无效的训练；0.9是比较合适的值，因为0.9的60次方约等于0.001，相当于仅考虑最近60次迭代产生的梯度值
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.937
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: All
+  browsable: false
+
+权重衰减: 
+  name: weight_decay
+  description: 在损失函数上添加L2正则化项（loss+(wd*||w||^2)/2，其中wd为weight_decay）。当weight_decay接近于0时，前向传播将近似于0；反向传播时，将会对参数进行一个权重衰减（1-ŋ*wd）*w - ŋ*(dloss/dw)， 这可以抑制较大的权重，防止过拟合，且慢慢减小权重，使其保持在一个较小的范围内
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.0005
+  min: 0.0
+  max: 1.0
+  decimal: 10
+  task: All
+  browsable: false
+
+预热周期: 
+  name: warmup_epochs
+  description: 学习率预热轮数，训练初期逐步增加学习率以稳定训练，可以为小数，表示预热训练总batch数的百分比
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 3
+  min: 0.0
+  max: 1000.0
+  decimal: 3
+  task: All
+  browsable: false
+
+预热动量: 
+  name: warmup_momentum
+  description: 预热初始动量，在预热阶段逐步调整动量值从warmuo_momentum逐渐增加至momentum
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.8
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: All
+  browsable: false
+
+预热bias学习率: 
+  name: warmup_bias_lr
+  description: 预热初始偏置学习率，在预热阶段逐步变化至lr0
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.1
+  min: 0.0
+  max: 1.0
+  decimal: 10
+  task: All
+  browsable: false
+
+预测框Iou损失增益: 
+  name: box
+  description: 边界框IOU损失增益系数，控制边界框损失在总损失中的权重（也用于分割掩膜损失）
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 7.5
+  min: 0.0
+  max: 1000.0
+  decimal: 3
+  task: All
+  browsable: false
+
+种类损失增益: 
+  name: cls
+  description: 分类损失增益系数，控制分类损失在总损失中的权重
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.5
+  min: 0.0
+  max: 1000.0
+  decimal: 3
+  task: All
+  browsable: false
+
+预测框dfl损失增益: 
+  name: dfl
+  description: 分布焦点损失增益系数，控制分布焦点损失在总损失中的权重;通过计算检测头预选点到目标框4条边的距离的损失为dfl损失
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 1.5
+  min: 0.0
+  max: 1000.0
+  decimal: 3
+  task: All
+  browsable: false
+
+关键点位置损失增益: 
+  name: pose
+  description: 关键点位置损失增益系数，控制关键点位置损失在总损失中的权重；通过计算真实点和预测点的距离和真实点外接矩形的面积的公式获取关键点的位置损失
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 12
+  min: 0.0
+  max: 1000.0
+  decimal: 3
+  task: pose
+  browsable: false
+
+关键点可见性损失增益: 
+  name: kobj
+  description: 关键点可见性损失增益系数，控制关键点可见性损失在总损失中的权重
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 1.0
+  min: 0.0
+  max: 1000.0
+  decimal: 3
+  task: pose
+  browsable: false
+
+标准批数量: 
+  name: nbs
+  description: 决定训练多少Batch后更新优化器的标准batch_size；
+  widgetType: QSpinBox
+  type: int
+  default: 64
+  min: 0
+  max: 10000
+  task: All
+  browsable: false
+
+随机色相: 
+  name: hsv_h
+  description: HSV色相增强强度，随机调整图像色相值
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.015
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: All
+  browsable: false
+
+随机饱和度: 
+  name: hsv_s
+  description: HSV饱和度增强强度，随机调整图像饱和度值
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.7
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: All
+  browsable: false
+
+随机色调: 
+  name: hsv_v
+  description: HSV明度增强强度，随机调整图像明度值
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.4
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: All
+  browsable: false
+
+随机旋转角度: 
+  name: degrees
+  description: 图像随机旋转角度范围，增强模型对旋转的鲁棒性，旋转范围[-180,180]
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0
+  min: 0.0
+  max: 180.0
+  decimal: 3
+  task: All
+  browsable: false
+
+随机平移比例: 
+  name: translate
+  description: 图像随机平移比例，沿水平和垂直方向随机平移图像，平移范围[0.5-t, 0.5+t]
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.1
+  min: 0.0
+  max: 0.5
+  decimal: 3
+  task: All
+  browsable: false
+
+随机缩放比例: 
+  name: scale
+  description: 图像随机缩放比例，随机缩放图像尺寸，缩放范围[1-s. 1+s]
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.5
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: All
+  browsable: false
+
+随机斜切角度: 
+  name: shear
+  description: 图像随机斜切角度，对图像进行斜切变换增强，斜切范围[-180. 180]
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0
+  min: 0.0
+  max: 180.0
+  decimal: 3
+  task: All
+  browsable: false
+
+随机透视变换: 
+  name: perspective
+  description: 图像随机透视变换强度，增加透视变换数据增强，透射范围[0. 0.001]
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0
+  min: 0.0
+  max: 0.001
+  decimal: 5
+  task: All
+  browsable: false
+
+上下翻转概率: 
+  name: flipud
+  description: 图像上下翻转概率，随机对图像进行上下翻转
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: All
+  browsable: false
+
+BGR图像概率: 
+  name: bgr
+  description: RGB转BGR概率，随机将RGB图像转换为BGR格式
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: All
+  browsable: false
+
+左右翻转概率: 
+  name: fliplr
+  description: 图像左右翻转概率，随机对图像进行左右翻转
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.5
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: All
+  browsable: false
+
+图像拼接概率: 
+  name: mosaic
+  description: 马赛克数据增强概率，将四张图像拼接成一张进行训练
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 1
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: All
+  browsable: false
+
+图像叠加概率: 
+  name: mixup
+  description: MixUp数据增强概率，将两张图像按权重叠加，权重随机
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: All
+  browsable: false
+
+复制黏贴模式: 
+  name: copy_paste_mode
+  description: 默认flip：只复制黏贴一张图的目标，若为mixup，则随机复制黏贴多张图像的目标
+  widgetType: QComboBox
+  type: string
+  default: flip
+  edit: true
+  items: 
+    - flip
+    - mixup
+  task: All
+  browsable: false
+
+复制黏贴概率: 
+  name: copy_paste
+  description: 随机获取k个不对称的标签，左右翻转后将标签范围的分割掩膜复制至另一边（左边复制至右边，右边复制至左边），只适用于分割任务
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.0
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: segment
+  browsable: false
+
+分类自动增强: 
+  name: auto_augment
+  description: 只适用于分类任务的自动增强策略，自动随机选取多项增强方式对图像进行增强，有randaugment、augmix、autoaugment可选，（选用此项将取消hsv色彩空间增强）
+  widgetType: QComboBox
+  type: string
+  default: randaugment
+  edit: true
+  items: 
+    - randaugment
+    - augmix
+    - autoaugment
+    - False
+  task: classify
+  browsable: false
+
+随机擦除概率: 
+  name: erasing
+  description: 随机擦除增强概率，随机遮挡图像部分区域（仅分类任务）
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.0
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: classify
+  browsable: false
+
+裁剪比例: 
+  name: crop_fraction
+  description: 图像裁剪比例，用于分类任务的中心裁剪增强
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 1
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: classify
+  browsable: false
+
+自定义预选框: 
+  name: noautoanchor
+  description: 禁用自动锚框开关，使用自定义锚框而非自动计算
+  widgetType: QCheckBox
+  type: bool
+  default: False
+  task: All
+  browsable: false
+
+box损失权值: 
+  name: v5_box
+  description: YOLOv5边界框损失权重，控制边界框损失在总损失中的比重（也用于分割掩膜损失）
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.05
+  min: 0.0
+  max: 1000.0
+  decimal: 3
+  task: All
+  browsable: false
+
+种类损失权值: 
+  name: v5_cls
+  description: YOLOv5分类损失权重，控制分类损失在总损失中的比重
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.3
+  min: 0.0
+  max: 1000.0
+  decimal: 3
+  task: All
+  browsable: false
+
+种类正例权值: 
+  name: cls_pw
+  description: 分类正样本权重，调整分类损失中正样本的权重
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.8
+  min: 0.0
+  max: 1000.0
+  decimal: 3
+  task: All
+  browsable: false
+
+置信度损失权值: 
+  name: obj
+  description: 置信度损失权重，控制置信度损失在总损失中的比重
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.7
+  min: 0.0
+  max: 1000.0
+  decimal: 3
+  task: All
+  browsable: false
+
+置信度正例权值: 
+  name: obj_pw
+  description: 置信度正样本权重，调整置信度损失中正样本的权重
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 1
+  min: 0.0
+  max: 1000.0
+  decimal: 3
+  task: All
+  browsable: false
+
+置信度iou比值: 
+  name: gr
+  description: 置信度IOU比率，控制置信度损失与IOU的平衡关系
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.4
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: All
+  browsable: false
+
+先验框阈值: 
+  name: anchor_t
+  description: 通过计算真实框和先验框的长度比和宽度比，若最大的比小于此阈值，则该先验框属于此真实框
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 4
+  min: 0.0
+  max: 1000.0
+  decimal: 3
+  task: All
+  browsable: false
+
+fl_gamma: 
+  name: fl_gamma
+  description: 当fl_gamma大于0时，计算种类和置信度损失的算法由BCELoss换成FocalLoss,FocalLoss通过使用alpha和gamma参数修改BCEWithLogitsLoss算法来克服类不平衡和难分样本问题，gamma值越大，难分样本损失重要性越大，大于0时默认值为1.5
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0
+  min: 0.0
+  max: 1000.0
+  decimal: 3
+  task: All
+  browsable: false
+
+标签平滑: 
+  name: label_smoothing
+  description: 往真实种类分数的one-hot加入噪点，正常真实种类分数为0/1，当加入label_smoothing后，正例为1-0.5*label_smoothing，反例为0.5*smoothing
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  task: All
+  browsable: false

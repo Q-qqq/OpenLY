@@ -47,17 +47,31 @@ class Dataset(QObject):
     def __init__(self):
         super().__init__()
         self.image_data_db = ImageDataDB()
+        self.task = ""
+        self.use_classify = False
+        self.use_detect = False
+        self.use_segments = False
+        self.use_keypoints = False
+        self.use_obb = False
+        self.root = ""
+        self.lock = threading.Lock()  # 修正：实例化Lock
     
-    def init_project(self,project_path, task, dataset):
+    def init_project(self,project_path, dataset, proj_task):
+        check_dataset(dataset, proj_task)
+        self.root = dataset
+        self.image_data_db.set_db_path(Path(project_path) / "data" / "data.db")
+        
+        
+    
+    def changeTask(self, task):
+        self.task = task
         self.use_detect = task in ["detect", "v5detect"]
         self.use_segments = task in ["segment", "v5segment"] 
         self.use_keypoints = task == "pose"
         self.use_obb = task == "obb"
         self.use_classify = task == "classify"
-        self.root = dataset
-        self.lock = threading.Lock()  # 修正：实例化Lock
-        self.image_data_db.set_db_path(Path(project_path) / "data" / "data.db")
-        check_dataset(dataset, task)
+        check_dataset(self.root, task)
+
 
     def img_infos(self):
         """获取图像信息列表"""
@@ -146,7 +160,7 @@ class Dataset(QObject):
                         "added_date": time.time(),
                         "tags": "",
                         "pred_label": "",
-                        "confusion_matrix": ""
+                        # 移除单个 confusion_matrix 字段，因为现在使用多个实验对应的混淆矩阵列
                     }
             return img_info
     
@@ -182,28 +196,12 @@ class Dataset(QObject):
             cv2.imwrite(thumbnail_path, img)
         return thumbnail_path, h, w
 
-    def get_ie_path(self, file):
-        """获取文件中第一个数据的路径"""
-        with open(file) as f:
-            ps = f.read().strip().splitlines()
-        if len(ps) > 0 and ps[0] != "":
-            p1 = Path(ps[0]).parent
-            p2 = Path(ps[1]).parent
-            if ps[0].startswith('./'):
-                return self.data["path"] / p2 / p1
-            else:
-                return Path(ps[0]).parent
-        return None
     @property
     def train_path(self):
         if self.use_classify:
-            return self.data["path"] / "train"
-        train_txt = self.data["path"] / self.data["train"]
-        if train_txt.exists():  # 检查是否存在训练集txt文件
-            train_path = self.get_ie_path(train_txt)
-            if train_path:
-                return train_path
-        train_path = self.data["path"] / "train" / "images"
+            train_path = self.data["path"] / "train"
+        else:
+            train_path = self.data["path"] / "train" / "images"
         if not train_path.exists():
             train_path.mkdir(parents=True, exist_ok=True)
         return train_path
@@ -223,14 +221,9 @@ class Dataset(QObject):
             val_set = dataset / "val"
             val_set.mkdir(parents=True, exist_ok=True)
         if self.use_classify:
-            return val_set
-        
-        val_txt = self.data["path"] / self.data["val"]
-        if val_txt.exists():  # 检查是否存在训练集txt文件
-            val_path = self.get_ie_path(val_txt)
-            if val_path:
-                return val_path
-        val_path = val_set / "images"
+            val_path = val_set
+        else:
+            val_path = val_set / "images"
         if not val_path.exists():
             val_path.mkdir(parents=True, exist_ok=True)
         return val_path
@@ -338,6 +331,16 @@ class Dataset(QObject):
 
         return true_label, pred_label
     
+    def update_imgs_path_txt(self, train_val):
+        parent_p = Path(self.root).parent
+        txt_p = parent_p / f"{train_val}.txt"
+        trian_p = self.train_path
+        im_files = glob.glob(str(trian_p / "**"), recursive=True)
+
+        im_files = ["." + f.replace(str(parent_p), "").replace("\\", "/") for f in im_files if Path(f).suffix.replace(".", "") in IMG_FORMATS]
+        with open(txt_p, "w") as f:
+            f.writelines(im_file + "\n" for im_file in im_files)
+
     def split_dataset(self, dataset):
         try:
             if not self.use_classify:
@@ -506,6 +509,9 @@ class Dataset(QObject):
                 PROGRESS_BAR.setValue(i+1, f"{im_file} \n-> {img_info["image_path"]}")
                 if PROGRESS_BAR.isStop():
                     break
+        if train_val != "no_label" and not self.use_classify:
+            self.update_imgs_path_txt(train_val)
+
         self.Add_Images_Signal.emit(img_infos)
         PROGRESS_BAR.close()
 
@@ -713,14 +719,24 @@ class Dataset(QObject):
             os.rename(self.train_path / old_name, self.train_path / cls_name)
             os.rename(self.val_path / old_name, self.val_path / cls_name)
 
+        # 更新图像的categories字段
         img_infos = self.image_data_db.queryImages(f"WHERE categories LIKE '%{old_name},%'")
         old_im_files = []
         for img_info in img_infos:
             old_im_files.append(img_info["image_path"])
             img_info["categories"] = img_info["categories"].replace(old_name, cls_name)
-            img_info["confusion_matrix"] = img_info["confusion_matrix"].replace(old_name, cls_name)
             self.image_data_db.changeImage(det_image_path=img_info["image_path"], **img_info)
         self.Update_Images_Signal.emit(old_im_files, img_infos, True)
+
+        #更新图像的混淆矩阵字段
+        experiments = [Path(f).name for f in glob.glob(os.path.join(PROJ_SETTINGS["name"], "experiments", "**"), recursive=False)]
+        if "expcache" in experiments:
+            experiments.remove("expcache")
+        for experiment in experiments:
+            img_infos = self.image_data_db.queryImages(f"WHERE confusion_matrix_{experiment} LIKE '%:{old_name}%'")
+            for img_info in img_infos:
+                img_info[f"confusion_matrix_{experiment}"] = img_info[f"confusion_matrix_{experiment}"].replace(f":{old_name}", f":{cls_name}")
+                self.image_data_db.changeImage(det_image_path=img_info["image_path"], **img_info)
 
     def changeClass(self, cls, clsed):
         """修改图像的类别索引

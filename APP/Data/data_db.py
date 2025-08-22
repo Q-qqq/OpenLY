@@ -50,6 +50,8 @@ class ImageDataDB(QObject):
         """
         conn = sqlite3.connect(self.db_path)
         c = conn.cursor()
+        # 启用自动清理空间功能
+        c.execute("PRAGMA auto_vacuum = FULL")
         # 主表
         c.execute('''CREATE TABLE IF NOT EXISTS IMAGES(
                   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -59,12 +61,11 @@ class ImageDataDB(QObject):
                   last_modified REAL,
                   width INTEGER,
                   height INTEGER,
-                  categories TEXT DEFAULT 'no_label',
+                  categories TEXT DEFAULT no_label,
                   train_val TEXT,
                   tags TEXT,
                   added_date REAL,
-                  pred_label TEXT,
-                  confusion_matrix TEXT
+                  pred_label TEXT
                   )''')
         # 索引
         c.execute("CREATE INDEX IF NOT EXISTS idx_image_path ON images (image_path)")
@@ -73,9 +74,207 @@ class ImageDataDB(QObject):
         c.execute("CREATE INDEX IF NOT EXISTS idx_train_val ON images (train_val)")
         c.execute("CREATE INDEX IF NOT EXISTS idx_tags ON images (tags)")
         c.execute("CREATE INDEX IF NOT EXISTS idx_added_date ON images (added_date)")
-        c.execute("CREATE INDEX IF NOT EXISTS idx_confution_matrix ON images (confusion_matrix)")
         conn.commit()
         conn.close()
+    
+    def add_experiment_column(self, experiment_name):
+        """
+        为指定实验添加混淆矩阵列
+        
+        参数:
+            experiment_name (str): 实验名称
+            
+        返回值:
+            bool: 操作成功返回 True，失败返回 False
+        """
+        conn = sqlite3.connect(self.db_path)
+        c = conn.cursor()
+        try:
+            # 检查列是否已存在
+            c.execute("PRAGMA table_info(images)")
+            columns = [info[1] for info in c.fetchall()]
+            column_name = f"confusion_matrix_{experiment_name}"
+            
+            if column_name not in columns:
+                # 添加新列
+                c.execute(f"ALTER TABLE images ADD COLUMN {column_name} TEXT")
+                conn.commit()
+                
+                # 执行VACUUM操作以减小数据库大小
+                c.execute("VACUUM")
+                
+                # 执行完整性检查
+                c.execute("PRAGMA integrity_check")
+                result = c.fetchone()
+                if result[0] != 'ok':
+                    LOGGER.warning(f"数据库完整性检查失败: {result[0]}")
+                
+            return True
+        except sqlite3.Error as e:
+            LOGGER.error(f"添加实验列时发生错误: {e}")
+            return False
+        finally:
+            conn.close()
+    
+    def remove_experiment_column(self, experiment_name):
+        """
+        删除指定实验的混淆矩阵列
+        
+        参数:
+            experiment_name (str): 实验名称
+            
+        返回值:
+            bool: 操作成功返回 True，失败返回 False
+        """
+        conn = sqlite3.connect(self.db_path)
+        try:
+            # SQLite不支持直接删除列，需要重建表
+            c = conn.cursor()
+            
+            # 获取当前表结构
+            c.execute("PRAGMA table_info(images)")
+            columns = c.fetchall()
+            
+            # 构建新表结构（排除要删除的列）
+            column_names = []
+            column_defs = []
+            column_name_to_remove = f"confusion_matrix_{experiment_name}"
+            
+            for col in columns:
+                col_name = col[1]
+                if col_name != column_name_to_remove:
+                    column_names.append(col_name)
+                    col_def = f"{col_name} {col[2]}"
+                    if col[3]:  # not null
+                        col_def += " NOT NULL"
+                    if col[4] is not None:  # default value
+                        if isinstance(col[4], str):
+                            col_def += f" DEFAULT '{col[4].replace("'", "''").strip("''")}'"
+                        else:
+                            col_def += f" DEFAULT {col[4]}"
+                    if col[5]:  # primary key
+                        col_def += " PRIMARY KEY"
+                    column_defs.append(col_def)
+            
+            # 创建新表
+            new_table_def = f"CREATE TABLE images_new ({', '.join(column_defs)})"
+            c.execute(new_table_def)
+            
+            # 复制数据
+            c.execute(f"INSERT INTO images_new ({', '.join(column_names)}) SELECT {', '.join(column_names)} FROM images")
+            
+            # 删除旧表并重命名新表
+            c.execute("DROP TABLE images")
+            c.execute("ALTER TABLE images_new RENAME TO images")
+            
+            # 重建索引
+            c.execute("CREATE INDEX IF NOT EXISTS idx_image_path ON images (image_path)")
+            c.execute("CREATE INDEX IF NOT EXISTS idx_filename ON images (filename)")
+            c.execute("CREATE INDEX IF NOT EXISTS idx_categories ON images (categories)")
+            c.execute("CREATE INDEX IF NOT EXISTS idx_train_val ON images (train_val)")
+            c.execute("CREATE INDEX IF NOT EXISTS idx_tags ON images (tags)")
+            c.execute("CREATE INDEX IF NOT EXISTS idx_added_date ON images (added_date)")
+            
+            conn.commit()
+            
+            # 执行VACUUM操作以减小数据库大小（必须在事务外执行）
+            c.execute("VACUUM")
+            
+            # 执行完整性检查
+            c.execute("PRAGMA integrity_check")
+            result = c.fetchone()
+            if result[0] != 'ok':
+                LOGGER.warning(f"数据库完整性检查失败: {result[0]}")
+            
+            return True
+        except sqlite3.Error as e:
+            LOGGER.error(f"删除实验列时发生错误: {e}")
+            return False
+        finally:
+            conn.close()
+    
+    def update_experiment_column(self, old_experiment_name, new_experiment_name):
+        """
+        更新实验列名（重命名实验）
+        
+        参数:
+            old_experiment_name (str): 旧实验名称
+            new_experiment_name (str): 新实验名称
+            
+        返回值:
+            bool: 操作成功返回 True，失败返回 False
+        """
+        conn = sqlite3.connect(self.db_path)
+        try:
+            # SQLite不支持直接重命名列，需要重建表
+            c = conn.cursor()
+            
+            # 获取当前表结构
+            c.execute("PRAGMA table_info(images)")
+            columns = c.fetchall()
+            
+            # 构建新表结构（重命名列）
+            column_names = []
+            column_defs = []
+            old_column_name = f"confusion_matrix_{old_experiment_name}"
+            new_column_name = f"confusion_matrix_{new_experiment_name}"
+            
+            for col in columns:
+                col_name = col[1]
+                if col_name == old_column_name:
+                    col_name = new_column_name
+                
+                column_names.append(col_name)
+                col_def = f"{col_name} {col[2]}"
+                if col[3]:  # not null
+                    col_def += " NOT NULL"
+                if col[4] is not None:  # default value
+                    if isinstance(col[4], str):
+                        col_def += f" DEFAULT '{col[4].replace("'", "''").strip("''")}'"
+                    else:
+                        col_def += f" DEFAULT {col[4]}"
+                if col[5]:  # primary key
+                    col_def += " PRIMARY KEY"
+                column_defs.append(col_def)
+            
+            # 创建新表
+            new_table_def = f"CREATE TABLE images_new ({', '.join(column_defs)})"
+            c.execute(new_table_def)
+            
+            # 复制数据，重命名列
+            old_cols = [col[1] for col in columns]
+            c.execute(f"INSERT INTO images_new ({', '.join(column_names)}) SELECT {', '.join(old_cols)} FROM images")
+            
+            # 删除旧表并重命名新表
+            c.execute("DROP TABLE images")
+            c.execute("ALTER TABLE images_new RENAME TO images")
+            
+            # 重建索引
+            c.execute("CREATE INDEX IF NOT EXISTS idx_image_path ON images (image_path)")
+            c.execute("CREATE INDEX IF NOT EXISTS idx_filename ON images (filename)")
+            c.execute("CREATE INDEX IF NOT EXISTS idx_categories ON images (categories)")
+            c.execute("CREATE INDEX IF NOT EXISTS idx_train_val ON images (train_val)")
+            c.execute("CREATE INDEX IF NOT EXISTS idx_tags ON images (tags)")
+            c.execute("CREATE INDEX IF NOT EXISTS idx_added_date ON images (added_date)")
+            
+            conn.commit()
+            
+            # 执行VACUUM操作以减小数据库大小（必须在事务外执行）
+            c.execute("VACUUM")
+            
+            # 执行完整性检查
+            c.execute("PRAGMA integrity_check")
+            result = c.fetchone()
+            if result[0] != 'ok':
+                LOGGER.warning(f"数据库完整性检查失败: {result[0]}")
+            
+            conn.commit()
+            return True
+        except sqlite3.Error as e:
+            LOGGER.error(f"更新实验列名时发生错误: {e}")
+            return False
+        finally:
+            conn.close()
 
     def addImage(self, 
                 image_path,
@@ -89,7 +288,7 @@ class ImageDataDB(QObject):
                 tags, 
                 added_date, 
                 pred_label,
-                confusion_matrix):
+                **kwargs):
             """
             向数据库中添加或更新图像记录
             
@@ -110,16 +309,52 @@ class ImageDataDB(QObject):
                 1. 如果图像不存在则插入新记录
                 2. 如果图像已存在则更新现有记录
             """
+            confusion_matrices = kwargs
             image_path = str(Path(image_path))
             conn = sqlite3.connect(self.db_path)
             c = conn.cursor()
             
+            # 处理混淆矩阵数据
+            update_fields = []
+            update_values = []
+            insert_columns = []
+            insert_values = []
+            
+            # 基本字段
+            basic_fields = [
+                ("image_path", image_path),
+                ("thumbnail_path", thumbnail_path),
+                ("filename", filename),
+                ("width", width),
+                ("height", height),
+                ("last_modified", last_modified),
+                ("categories", categories),
+                ("train_val", train_val),
+                ("tags", tags),
+                ("added_date", added_date),
+                ("pred_label", pred_label)
+            ]
+            
+            for field, value in basic_fields:
+                update_fields.append(f"{field} = ?")
+                update_values.append(value)
+                insert_columns.append(field)
+                insert_values.append(value)
+            
+            # 混淆矩阵字段
+            if confusion_matrices:
+                for column_name, matrix_data in confusion_matrices.items():
+                    update_fields.append(f"{column_name} = ?")
+                    update_values.append(matrix_data)
+                    insert_columns.append(column_name)
+                    insert_values.append(matrix_data)
+            
             # 尝试插入新记录
             try:
-                c.execute('''INSERT INTO IMAGES
-                          (image_path, thumbnail_path, filename, width, height, last_modified, categories, train_val, tags, added_date, pred_label, confusion_matrix)
-                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
-                          (image_path, thumbnail_path, filename, width, height, last_modified, categories, train_val, tags, added_date, pred_label, confusion_matrix))
+                insert_query = f'''INSERT INTO IMAGES
+                          ({', '.join(insert_columns)})
+                          VALUES ({', '.join(['?' for _ in insert_columns])})'''
+                c.execute(insert_query, insert_values)
                 image_id = c.lastrowid
                 conn.commit()
                 return image_id
@@ -127,10 +362,10 @@ class ImageDataDB(QObject):
             # 处理图像已存在的情况
             except sqlite3.IntegrityError:
                 # 更新现有记录的所有字段
-                c.execute('''UPDATE images
-                          SET image_path = ?, thumbnail_path = ?, filename =?, width = ?, height = ?, last_modified = ?, categories = ?, train_val = ?, tags = ?, added_date = ?, pred_label = ?, confusion_matrix = ?
-                          WHERE image_path = ?''',
-                          (image_path, thumbnail_path, filename, width, height, last_modified, categories, train_val,  tags, added_date, pred_label, confusion_matrix, image_path))
+                update_query = f'''UPDATE images
+                          SET {', '.join(update_fields)}
+                          WHERE image_path = ?'''
+                c.execute(update_query, update_values + [image_path])
                 conn.commit()
                 
                 # 查询并返回现有记录的ID
@@ -150,7 +385,7 @@ class ImageDataDB(QObject):
                     tags, 
                     added_date,
                     pred_label,
-                    confusion_matrix):
+                    **kwargs):
         """
         向数据库中添加或更新图像记录
 
@@ -171,6 +406,7 @@ class ImageDataDB(QObject):
                 1. 如果图像不存在则插入新记录
                 2. 如果图像已存在则更新现有记录
         """
+        confusion_matrices = kwargs
         det_image_path = str(Path(det_image_path))
         image_path = str(Path(image_path))
 
@@ -181,12 +417,41 @@ class ImageDataDB(QObject):
             c.execute('SELECT id FROM images WHERE image_path = ?', (det_image_path,))
             result = c.fetchone()
             
+            # 处理混淆矩阵数据
+            update_fields = []
+            update_values = []
+            
+            # 基本字段
+            basic_fields = [
+                ("image_path", image_path),
+                ("thumbnail_path", thumbnail_path),
+                ("filename", filename),
+                ("width", width),
+                ("height", height),
+                ("last_modified", last_modified),
+                ("categories", categories),
+                ("train_val", train_val),
+                ("tags", tags),
+                ("added_date", added_date),
+                ("pred_label", pred_label)
+            ]
+            
+            for field, value in basic_fields:
+                update_fields.append(f"{field} = ?")
+                update_values.append(value)
+            
+            # 混淆矩阵字段
+            if confusion_matrices:
+                for column_name, matrix_data in confusion_matrices.items():
+                    update_fields.append(f"{column_name} = ?")
+                    update_values.append(matrix_data)
+            
             if result:
                 # 更新现有记录的所有字段
-                c.execute('''UPDATE images
-                          SET image_path = ?, thumbnail_path = ?, filename = ?, width = ?, height = ?, last_modified = ?, categories = ?, train_val = ?, tags = ?, added_date = ?,  pred_label = ?, confusion_matrix = ?
-                          WHERE image_path = ?''',
-                          (image_path, thumbnail_path, filename, width, height, last_modified, categories, train_val, tags, added_date, pred_label, confusion_matrix, det_image_path))
+                update_query = f'''UPDATE images
+                          SET {', '.join(update_fields)}
+                          WHERE image_path = ?'''
+                c.execute(update_query, update_values + [det_image_path])
                 conn.commit()
                 
                 # 查询并返回现有记录的ID
@@ -194,10 +459,19 @@ class ImageDataDB(QObject):
                 return c.fetchone()[0]
             else:
                 # 插入新记录
-                c.execute('''INSERT INTO images
-                          (image_path, thumbnail_path, filename, width, height, last_modified, categories, train_val, tags, added_date, pred_label, confusion_matrix)
-                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
-                          (image_path, thumbnail_path, filename, width, height, last_modified, categories, train_val, tags, added_date, pred_label, confusion_matrix))
+                insert_columns = [field for field, _ in basic_fields]
+                insert_values = [value for _, value in basic_fields]
+                
+                # 添加混淆矩阵字段
+                if confusion_matrices:
+                    for column_name, matrix_data in confusion_matrices.items():
+                        insert_columns.append(column_name)
+                        insert_values.append(matrix_data)
+                
+                insert_query = f'''INSERT INTO images
+                          ({', '.join(insert_columns)})
+                          VALUES ({', '.join(['?' for _ in insert_columns])})'''
+                c.execute(insert_query, insert_values)
                 conn.commit()
                 return c.lastrowid
         except Exception as e:
@@ -247,8 +521,13 @@ class ImageDataDB(QObject):
         conn = sqlite3.connect(self.db_path)
         c = conn.cursor()
 
+        # 获取表的所有列名
+        c.execute("PRAGMA table_info(images)")
+        columns_info = c.fetchall()
+        column_names = [col[1] for col in columns_info]
+        
         query = f"""
-        SELECT id, image_path, thumbnail_path, filename, width, height, last_modified, categories, train_val, tags, added_date, pred_label, confusion_matrix
+        SELECT {', '.join(column_names)}
         FROM images {conditions}
         ORDER BY added_date DESC
         LIMIT {load_count} OFFSET {start_row}
@@ -257,21 +536,10 @@ class ImageDataDB(QObject):
         c.execute(query)
         new_data = []
         for row in c.fetchall():
-            new_data.append({
-                "id": row[0],
-                "image_path": row[1],
-                "thumbnail_path": row[2],
-                "filename": row[3],
-                "width": row[4],
-                "height": row[5],
-                "last_modified": row[6],
-                "categories": row[7],
-                "train_val": row[8],
-                "tags": row[9],
-                "added_date": row[10],
-                "pred_label": row[11],
-                "confusion_matrix": row[12]
-                })
+            row_data = {}
+            for i, col_name in enumerate(column_names):
+                row_data[col_name] = row[i]
+            new_data.append(row_data)
         conn.close()
         return new_data
     
@@ -293,3 +561,81 @@ class ImageDataDB(QObject):
         conn.close()
         return count
 
+    def updateConfusionMatrix(self, image_path, experiment_name, confusion_matrix_data):
+        """
+        更新特定图像的特定实验混淆矩阵数据
+
+        参数:
+            image_path (str): 图像路径
+            experiment_name (str): 实验名称
+            confusion_matrix_data (str): 混淆矩阵数据
+
+        返回值:
+            bool: 更新成功返回 True，失败返回 False
+        """
+        image_path = str(Path(image_path))
+        conn = sqlite3.connect(self.db_path)
+        c = conn.cursor()
+        try:
+            column_name = f"confusion_matrix_{experiment_name}"
+            query = f"UPDATE images SET {column_name} = ? WHERE image_path = ?"
+            c.execute(query, (confusion_matrix_data, image_path))
+            conn.commit()
+            return c.rowcount > 0
+        except sqlite3.Error as e:
+            LOGGER.error(f"更新混淆矩阵数据时发生错误: {e}")
+            return False
+        finally:
+            conn.close()
+
+    def copy_experiment_column(self, source_experiment_name, target_experiment_name):
+        """
+        复制一个实验列的数据到另一个实验列
+        
+        参数:
+            source_experiment_name (str): 源实验名称
+            target_experiment_name (str): 目标实验名称
+            
+        返回值:
+            bool: 操作成功返回 True，失败返回 False
+        """
+        conn = sqlite3.connect(self.db_path)
+        try:
+            c = conn.cursor()
+            
+            # 构造列名
+            source_column_name = f"confusion_matrix_{source_experiment_name}"
+            target_column_name = f"confusion_matrix_{target_experiment_name}"
+            
+            # 检查源列是否存在
+            c.execute("PRAGMA table_info(images)")
+            columns = [info[1] for info in c.fetchall()]
+            
+            if source_column_name not in columns:
+                LOGGER.error(f"源列 {source_column_name} 不存在")
+                return False
+            
+            # 如果目标列不存在，则添加目标列
+            if target_column_name not in columns:
+                c.execute(f"ALTER TABLE images ADD COLUMN {target_column_name} TEXT")
+            
+            # 执行复制操作
+            query = f"UPDATE images SET {target_column_name} = {source_column_name}"
+            c.execute(query)
+            conn.commit()
+            # 执行VACUUM操作以减小数据库大小（必须在事务外执行）
+            c.execute("VACUUM")
+            
+            # 执行完整性检查
+            c.execute("PRAGMA integrity_check")
+            result = c.fetchone()
+            if result[0] != 'ok':
+                LOGGER.warning(f"数据库完整性检查失败: {result[0]}")
+            
+            conn.commit()
+            return True
+        except sqlite3.Error as e:
+            LOGGER.error(f"复制实验列时发生错误: {e}")
+            return False
+        finally:
+            conn.close()
