@@ -1122,7 +1122,7 @@ class ConfusionMatrixLabel(QSizeLabel):
             im_paths = yaml_load(matrix_yaml)
             # 从文件中获取矩阵维度
             nc = int(math.sqrt(len(im_paths.keys()))) if im_paths.keys() else 0
-            matrix_data = [[0 for _ in range(nc)] for _ in range(nc)]
+            self.matrix_data = [[0 for _ in range(nc)] for _ in range(nc)]
             self.max_value = 0
             self.min_value = float('inf') if im_paths else 0
             
@@ -1130,7 +1130,7 @@ class ConfusionMatrixLabel(QSizeLabel):
                 spl = key.split("-")
                 pred_i = cls_names.index(spl[0].split(":")[1])
                 gt_i = cls_names.index(spl[1].split(":")[1])
-                matrix_data[gt_i][pred_i] = len(value)
+                self.matrix_data[gt_i][pred_i] = len(value)
                 if len(value) > self.max_value:
                     self.max_value = len(value)
                 if len(value) < self.min_value:

@@ -17,7 +17,7 @@ def test_yaml_list_performance():
         print(f"测试列表长度: {length}")
         
         # 创建测试数据 - 字符串列表
-        test_data = [f"item_{i}" for i in range(length)]
+        test_data = [f"item_qwdasdascaascascasdasdaasd{i}" for i in range(length)]
         
         # 测试写入性能
         start_time = time.time()

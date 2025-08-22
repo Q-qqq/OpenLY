@@ -127,6 +127,7 @@ def plot(self, normalize=True, save_dir="", names=(), on_plot=None):
     ...
     if normalize:   #save once for im_files
         self.saveImageFiles(save_dir, names)
+        LOGGER.setConfusion(self.matrix, self.im_files)
     if on_plot:
         on_plot(plot_fname)
 
@@ -619,18 +620,23 @@ CFG_OTHER_KEYS = frozenset(
 _LOGGER = set_logging(LOGGING_NAME, verbose=VERBOSE)  # define globally (used in train.py, val.py, predict.py, etc.)
 class Logger(QObject):
     """信息显示"""
-    Show_Mes_Signal = Signal(str, str)
-    Start_Train_Signal = Signal(list)
-    Batch_Finish_Signal = Signal(str)
-    Epoch_Finish_Signal = Signal(list)
-    Train_Finish_Signal = Signal(str)
-    interrupt_error_Signal = Signal(str)
-    Start_Val_Signal = Signal(str)
-    Val_Finish_Signal = Signal(str)
-    Error_Signal = Signal(str)
+    Show_Mes_Signal = Signal(str, str)  #显示信息信号
+    Start_Train_Signal = Signal(list)   #开始训练信号
+    Batch_Finish_Signal = Signal(str)   #训练一个batch信号
+    Epoch_Finish_Signal = Signal(list)  #训练一个epoch信号
+    Train_Finish_Signal = Signal(str)   #训练完成信号
+    Start_Val_Signal = Signal(str)       #开始验证信号
+    Val_Finish_Signal = Signal(str)      #验证完成信号
+    Update_Confusion_Signal = Signal(list)  #更新混淆矩阵信号
+    interrupt_error_Signal = Signal(str)  #中断信号
+    Error_Signal = Signal(str)           #出错信号
+
+
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.stop = False  #停止训练
+        self.training = False  #停止训练
+        self.numeric_matrix = [] # 数值混淆矩阵
+        self.files_matrix = []  # 文件混淆矩阵
 
 
     def error(self,msg):
@@ -652,6 +658,7 @@ class Logger(QObject):
     def startTrain(self, msg_epochs):
         """开始训练信号"""
         _LOGGER.info(msg_epochs[0])
+        self.training = True
         self.Start_Train_Signal.emit(msg_epochs)
 
     def batchFinish(self, msg):
@@ -667,7 +674,10 @@ class Logger(QObject):
     def trainFinish(self, msg):
         """训练结束信号"""
         _LOGGER.info(msg)
+        self.training = False
         self.Train_Finish_Signal.emit(msg)
+        self.Update_Confusion_Signal.emit(self.files_matrix)
+
 
     def interruptError(self, msg):
         """中断信号"""
@@ -682,6 +692,11 @@ class Logger(QObject):
         """验证结束信号"""
         _LOGGER.info(msg)
         self.Val_Finish_Signal.emit(msg)
+        self.Update_Confusion_Signal.emit(self.numeric_matrix)
+    
+    def setConfusion(self, numeric_matrix, files_matrix):
+        self.numeric_matrix = numeric_matrix
+        self.files_matrix = files_matrix
 
 LOGGER  = Logger()
 ```

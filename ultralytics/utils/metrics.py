@@ -482,6 +482,7 @@ class ConfusionMatrix:
         plt.close(fig)
         if normalize:   #save once for im_files
             self.saveImageFiles(save_dir, names)
+            LOGGER.setConfusion(self.matrix, self.im_files)
         if on_plot:
             on_plot(plot_fname)
             
