@@ -1,4 +1,3 @@
-
 from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
@@ -31,8 +30,10 @@ class ProgressBar(FramelessDialog):
     def start(self, title, head_txt, range):
         """显示进度条"""
         if self.ui.start(title, head_txt, range):
+            # 设置窗口置顶
+            self.setWindowFlags(self.windowFlags() | Qt.WindowStaysOnTopHint)
+            self.setModal(True)
             self.show()
-
 
 
 class UI_ProgressBar(QObject, progressbarQT_ui.Ui_Dialog):

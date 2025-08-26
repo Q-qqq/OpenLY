@@ -72,7 +72,7 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
             QMessageBox.warning(self.parent(), "警告", f"{project}路径下存在其他文件，请重新选择一个空白的文件夹路径")
             return
         #选择初始任务
-        task, ok = QInputDialog.getItem(self.parent(), "初始任务", "选择项目任务", ["detect","v5detect", "obb","segment", "v5segment", "classify", "keypoint"], 0, False)
+        task, ok = QInputDialog.getItem(self.parent(), "初始任务", "选择项目任务", ["detect", "obb","segment",  "classify", "pose"], 0, False)
         if not ok:
             return
         Path(project).mkdir(parents=True, exist_ok=True)

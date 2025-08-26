@@ -15,9 +15,9 @@ from pathlib import Path
 import threading
 from multiprocessing.pool import ThreadPool
 
-from ultralytics.utils import threaded, yaml_load,NUM_THREADS, PROGRESS_BAR
+from ultralytics.utils import threaded, yaml_load,NUM_THREADS, PROGRESS_BAR, LOGGER
 
-from APP  import  FILL_RULE
+from APP  import  FILL_RULE, EXPERIMENT_SETTINGS
 from APP.Utils import debounce, getcat
 from APP.Label.base import QBboxes, QInstances, QTransformerLabel, QSizeLabel, QFastSelectLabel
 from APP.Label.utils import *
@@ -87,7 +87,7 @@ class DetectTransformerLabel(QFastSelectLabel):
 
     def mouseMoveEvent(self, event: QMouseEvent):
         super().mouseMoveEvent(event)
-        if self.pix == None or self.fastCreate or self.resizing(event):
+        if self.pix == None or self.fastCreate or self.resizing(event) or not self.image_rect.contains(event.pos()):
             return
         if self.painting and event.buttons() == Qt.LeftButton and len(self.label["instances"]._bboxes) == self.index: #未添加框
             p = self.getPixSizePoint(event.x(), event.y())
@@ -563,7 +563,7 @@ class SegmentTransformerLabel(QFastSelectLabel):
 
     def mouseMoveEvent(self, event: QMouseEvent):
         super().mouseMoveEvent(event)
-        if self.pix == None or self.fastCreate or self.resizing(event):
+        if self.pix == None or self.fastCreate or self.resizing(event) or not self.image_rect.contains(event.pos()):
             return
         if self.paint:
             if self.use_pencil and event.buttons() == Qt.MouseButton.LeftButton:  # 铅笔绘制
@@ -576,7 +576,7 @@ class SegmentTransformerLabel(QFastSelectLabel):
                 else:
                     self.setPoint(self.index, -1, point)
                 self.update()
-            else:
+            else:  #修改中
                 if event.buttons() == Qt.MouseButton.LeftButton and event.modifiers() != Qt.KeyboardModifier.ControlModifier:
                     tx = event.x() - self.start.x()  # 鼠标位置移动X距离
                     ty = event.y() - self.start.y()  # 鼠标位置移动Y距离
@@ -747,7 +747,7 @@ class KeypointsTransformerLabel(QTransformerLabel):
     def mouseMoveEvent(self, event: QMouseEvent):
         """鼠标移动事件"""
         super().mouseMoveEvent(event)
-        if self.pix == None or self.resizing(event):
+        if self.pix == None or self.resizing(event) or not self.image_rect.contains(event.pos()):
             return
         if self.painting:
             self.setKeypoint(self.index, self.point_ind1, self.mouse_point)
@@ -997,6 +997,8 @@ class ObbTransformerLabel(QTransformerLabel):
 
     def mouseMoveEvent(self, event: QMouseEvent):
         super().mouseMoveEvent(event)
+        if not self.image_rect.contains(event.pos()):
+            return
         if self.painting:
             if self.point_ind1 == self.point_ind2 in (0, 1):
                 p = self.getPixSizePoint(event.x(), event.y())
@@ -1116,36 +1118,31 @@ class ConfusionMatrixLabel(QSizeLabel):
         
         # 颜色映射
         self.color_map = {}
-
+        
     def load_from_yaml(self, matrix_yaml, cls_names):
         if Path(matrix_yaml).exists():
-            im_paths = yaml_load(matrix_yaml)
             # 从文件中获取矩阵维度
-            nc = int(math.sqrt(len(im_paths.keys()))) if im_paths.keys() else 0
-            self.matrix_data = [[0 for _ in range(nc)] for _ in range(nc)]
-            self.max_value = 0
-            self.min_value = float('inf') if im_paths else 0
-            
-            for key, value in im_paths.items():
-                spl = key.split("-")
-                pred_i = cls_names.index(spl[0].split(":")[1])
-                gt_i = cls_names.index(spl[1].split(":")[1])
-                self.matrix_data[gt_i][pred_i] = len(value)
-                if len(value) > self.max_value:
-                    self.max_value = len(value)
-                if len(value) < self.min_value:
-                    self.min_value = len(value)
-                    
-            if self.min_value == float('inf'):
-                self.min_value = 0
-                
-            self.load_confusion_matrix(matrix_data, cls_names)
+            confusion_matrix = yaml_load(matrix_yaml)
+            if not confusion_matrix:
+                return
+            self.matrix_data = [[[] for _ in range(len(confusion_matrix))] for _ in range(len(confusion_matrix))]
+            for P_cls, T in confusion_matrix.items():
+                for T_cls, im_files in T.items():
+                    if pi not in cls_names or ti not in cls_names:
+                        QMessageBox.warning(self.parent(), "警告", "混淆矩阵文件种类与当前种类不匹配")
+                        return
+                    pi = cls_names.index(P_cls)
+                    ti = cls_names.index(T_cls)
+                    self.matrix_data[pi][ti] = len(im_files)
+
+            self.load_confusion_matrix(self.matrix_data, cls_names)
         else:
             self.nc = 0
             self.matrix_data = None
 
+
         
-    def load_confusion_matrix(self, matrix_data, cls_names=None):
+    def load_confusion_matrix(self, matrix_data, cls_names):
         """
         加载混淆矩阵数据
         Args:
@@ -1158,7 +1155,9 @@ class ConfusionMatrixLabel(QSizeLabel):
         self.select_rect = None
         self.pred_i = -1
         self.gt_i = -1
-        self.cls_names = cls_names if cls_names is not None else []
+        self.cls_names = cls_names
+        self.max_value = 0
+        self.min_value = float('inf')
         
         # 计算最大值和最小值用于颜色映射
         if matrix_data:
@@ -1184,7 +1183,7 @@ class ConfusionMatrixLabel(QSizeLabel):
                     # 设置悬停信息
                     pred_name = self.cls_names[self.pred_i] if self.cls_names and self.pred_i < len(self.cls_names) else str(self.pred_i)
                     gt_name = self.cls_names[self.gt_i] if self.cls_names and self.gt_i < len(self.cls_names) else str(self.gt_i)
-                    value = self.matrix_data[self.gt_i][self.pred_i] if self.matrix_data else 0
+                    value = self.matrix_data[self.pred_i][self.gt_i] if self.matrix_data else 0
                     hover_info = f"Predicted: {pred_name}\nActual: {gt_name}\nCount: {value}"
                     self.setToolTip(hover_info)
                     return
@@ -1268,7 +1267,7 @@ class ConfusionMatrixLabel(QSizeLabel):
                     
                     # 根据值获取颜色（热力图）
                     if self.matrix_data is not None and gt_i < len(self.matrix_data) and pred_i < len(self.matrix_data[gt_i]):
-                        value = self.matrix_data[gt_i][pred_i]
+                        value = self.matrix_data[pred_i][gt_i]
                         color = self.get_color_for_value(gt_i, pred_i, value)
                     else:
                         # 根据预测正确性设置颜色
@@ -1286,9 +1285,9 @@ class ConfusionMatrixLabel(QSizeLabel):
                     
                     # 绘制单元格文本
                     painter.setPen(QPen(Qt.GlobalColor.white))
-                    if self.matrix_data is not None and gt_i < len(self.matrix_data) and pred_i < len(self.matrix_data[gt_i]):
+                    if self.matrix_data is not None and gt_i < len(self.matrix_data) and pred_i < len(self.matrix_data[pred_i]):
                         # 显示值
-                        value_text = str(int(self.matrix_data[gt_i][pred_i]))
+                        value_text = str(int(self.matrix_data[pred_i][gt_i]))
                         painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, value_text)
         
         # 绘制选中单元格

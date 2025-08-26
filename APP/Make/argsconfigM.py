@@ -2,7 +2,9 @@ import sys
 from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
+from APP.Data.sahi import createSliceDataset
 from ultralytics.utils import ROOT, yaml_load, yaml_save
+from APP import APP_ROOT, APP_SETTINGS, PROJ_SETTINGS
 from APP.Design.ArgsQT_ui import Ui_Dialog
 from APP.Utils import get_models, getExperimentPath
 from APP.Frameless import FramelessDialog
@@ -21,25 +23,35 @@ class WheelEventFilter(QObject):
 
 
 class ArgsConfig(FramelessDialog):
-    def __init__(self, parent, param_group, experiment_name, task):
+    def __init__(self, parent, param_group, experiment_name, task, dataset):
         super().__init__(parent)
-        self.ui = Ui_ArgsConfig(self, param_group=param_group, experiment_name=experiment_name, task=task)
+        self.ui = Ui_ArgsConfig(self, param_group=param_group, experiment_name=experiment_name, task=task, dataset=dataset)
         self.init_ui()
+        self.eventConnect()
         self.ui.Dialog_title_l.setText(f"{task}: 参数配置{param_group}")
+    
+    def eventConnect(self):
+        self.ui.Close_Signal.connect(lambda: self.done(1))
 
+    def exec(self):
+        super().exec()
+        return self.ui.ok, self.ui.get_values()
 
-class Ui_ArgsConfig(Ui_Dialog):
-    def __init__(self, parent, param_group, experiment_name, task):
+class Ui_ArgsConfig(QObject, Ui_Dialog):
+    Close_Signal = Signal()
+    def __init__(self, parent, param_group, experiment_name, task, dataset):
         super().__init__()
         if parent:
             self.setupUi(parent)
-        self.config = yaml_load(ROOT / 'cfg/cfg_status.yaml')
+        self.config = yaml_load(APP_ROOT /"APP" / "resources" / "cfg" / "cfg_status.yaml")
         self.widgets = {}
         self.group_boxes = {}
         self.param_group = param_group  # 指定要显示的参数组
         self.level_params = {}  # 存储各等级对应的参数列表
         self.experiment_name = experiment_name  # 实验名称
         self.task = task  # 任务类型参数
+        self.ok = False
+        self.dataset = dataset
         self.wheel_event_filter = WheelEventFilter()  # 创建滚轮事件过滤器实例
         
         # 初始化等级参数映射
@@ -228,7 +240,8 @@ class Ui_ArgsConfig(Ui_Dialog):
         
         # 创建参数标签，使用参数的name属性作为显示名称
         label = QLabel(param_display_name)
-        label.setMinimumWidth(120)
+        label.setToolTip(param_name)
+        label.setMinimumWidth(160)
         h_layout.addWidget(label)
         
         # 根据widgetType创建对应的控件
@@ -294,11 +307,18 @@ class Ui_ArgsConfig(Ui_Dialog):
             
             items = param_config.get('items', [])
             if items:
-                widget.addItems([str(item) for item in items])
+                if isinstance(items, (list, tuple)):
+                    widget.addItems([str(item) for item in items])
+                elif isinstance(items, dict):
+                    if param_name == "task":
+                        ind = self.task
+                        if ind in items:
+                            widget.addItems([str(item) for item in items[ind]])
             if param_name == "model" and self.param_group == "train":
                 models = get_models(self.task)
                 widget.clear()
                 widget.addItems(models)
+            
                 
             if default_value is not None:
                 if str(default_value) in [str(item) for item in items]:
@@ -312,9 +332,7 @@ class Ui_ArgsConfig(Ui_Dialog):
                         widget.setCurrentText(str(default_value))
                     elif param_config.get('edit', False):
                         widget.setEditText(str(default_value))
-            # 根据edit属性设置是否可编辑
-            if not param_config.get('edit', True) and not widget.isEditable():
-                widget.setEnabled(False)
+                        
             if param_config.get('browsable', False):
                 widget.setMinimumWidth(200)
             else:
@@ -324,7 +342,6 @@ class Ui_ArgsConfig(Ui_Dialog):
         
         if widget:
             widget.setObjectName(param_name)
-            widget.setToolTip(param_name)
             widget.setStyleSheet("""
                                 font: 12px;
                                  """)
@@ -500,15 +517,13 @@ class Ui_ArgsConfig(Ui_Dialog):
         """
         # 获取当前所有参数值
         config_values = self.get_values()
-        
+
         # 保存参数到实验配置文件
         self.save_experiment_config(config_values)
         
+        self.ok = True
         # 关闭对话框
-        if hasattr(self, 'parent') and self.parent:
-            self.parent.close()
-        elif hasattr(self.Ok_pb, 'window'):
-            self.Ok_pb.window().close()
+        self.Close_Signal.emit()
     
     def on_reset_clicked(self):
         """
@@ -527,10 +542,7 @@ class Ui_ArgsConfig(Ui_Dialog):
         直接关闭对话框，不保存任何更改
         """
         # 直接关闭对话框
-        if hasattr(self, 'parent') and self.parent:
-            self.parent.close()
-        elif hasattr(self.Cancel_pb, 'window'):
-            self.Cancel_pb.window().close()
+        self.Close_Signal.emit()
     
 
     
@@ -610,3 +622,5 @@ class Ui_ArgsConfig(Ui_Dialog):
             yaml_save(global_path, existing_global)
         except Exception as e:
             print(f"保存配置文件失败: {e}")
+    
+    

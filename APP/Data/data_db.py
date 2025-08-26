@@ -588,6 +588,56 @@ class ImageDataDB(QObject):
         finally:
             conn.close()
 
+    def updatePredLabel(self, image_path, pred_label_data):
+        """
+        更新特定图像的特定实验混淆矩阵数据
+
+        参数:
+            image_path (str): 图像路径
+            pred_label_data (str): 预测标签 数据
+
+        返回值:
+            bool: 更新成功返回 True，失败返回 False
+        """
+        image_path = str(Path(image_path))
+        conn = sqlite3.connect(self.db_path)
+        c = conn.cursor()
+        try:
+            query = f"UPDATE images SET pred_label = ? WHERE image_path = ?"
+            c.execute(query, (pred_label_data, image_path))
+            conn.commit()
+            return c.rowcount > 0
+        except sqlite3.Error as e:
+            LOGGER.error(f"更新预测标签数据时发生错误: {e}")
+            return False
+        finally:
+            conn.close()
+
+    def updateTag(self, image_path, tag):
+        """
+        更新特定图像的特定实验混淆矩阵数据
+
+        参数:
+            image_path (str): 图像路径
+            tag (str): 样本标签
+
+        返回值:
+            bool: 更新成功返回 True，失败返回 False
+        """
+        image_path = str(Path(image_path))
+        conn = sqlite3.connect(self.db_path)
+        c = conn.cursor()
+        try:
+            query = f"UPDATE images SET tags = ? WHERE image_path = ?"
+            c.execute(query, (tag, image_path))
+            conn.commit()
+            return c.rowcount > 0
+        except sqlite3.Error as e:
+            LOGGER.error(f"更新预测标签数据时发生错误: {e}")
+            return False
+        finally:
+            conn.close()
+
     def copy_experiment_column(self, source_experiment_name, target_experiment_name):
         """
         复制一个实验列的数据到另一个实验列

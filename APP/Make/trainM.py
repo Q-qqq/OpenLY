@@ -43,6 +43,7 @@ from APP.Utils.smooth_list_view import SmoothListView
 from APP.Frameless.main import MainWindow
 from APP.Make.argsconfigM import ArgsConfig
 from APP.Ops.experiments import ExperimentsTool
+from APP.DeepLearning.yolo import Yolo
 
 class Train(MainWindow):
     def __init__(self, app):
@@ -210,7 +211,6 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.menu_tool.Add_No_Labels_Signal.connect(lambda files, train_val="no_label": self.dataset.addData(files, train_val))
         self.menu_tool.Load_Dataset_Signal.connect(self.dataset.load_dataset)
         width = self.parent().width()
-        height = self.parent().height()
         self.menu_tool.open_experiment_a.triggered.connect(lambda: self.Label_expriment_splitter.setSizes([width * 0.2, width * 0.55]))
         self.menu_tool.open_plot_a.triggered.connect(lambda: self.Label_results_splitter.setSizes([width * 0.75, width * 0.25]))
         self.menu_tool.open_sift_images_a.triggered.connect(lambda: self.Output_tw.setCurrentIndex(0))
@@ -228,11 +228,13 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.connect_sift_tool_signals()
 
         #训练信号
-        self.Train_pb.clicked.connect(self.try_train)
+        self.Train_pb.clicked.connect(self.train_clicked)
+
+        #运行中更新信号
+        
+        self.run.Update_confusion_Signal.connect( self.confusion_label.load_confusion_matrix)
     
-    def try_train(self):
-        argm = ArgsConfig(self.parent(), "train", EXPERIMENT_SETTINGS["name"], "detect")
-        argm.exec()
+ 
         
     def connect_sift_tool_signals(self):
         """集中管理筛选工具信号连接"""
@@ -263,7 +265,17 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
             return True
         return super().eventFilter(obj, event)
         
-
+    def train_clicked(self):
+        if self.Train_pb.text() == "训练":
+            argm = ArgsConfig(self.parent(), "train", EXPERIMENT_SETTINGS["name"], EXPERIMENT_SETTINGS["task"], self.dataset)
+            ok, configs = argm.exec()
+            if ok:
+                yolo = Yolo(configs, self.dataset)
+                yolo.train()
+                self.Train_pb.setText("停止")
+        else:
+            self.Train_pb.setText("训练")
+            
     # #region 训练
     # def getModel(self, weight, task):
     #     if task == "rt-detr":

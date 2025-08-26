@@ -33,6 +33,7 @@
   - perspective
   - flipud
   - fliplr
+  
 
 熟练参数:
   - slice
@@ -104,6 +105,7 @@
   - warmup_epochs
   - warmup_momentum
   - warmup_bias_lr
+  - model_scale
 
 大师参数:
   - slice
@@ -222,8 +224,11 @@
   - anchor_t
   - fl_gamma
   - label_smoothing
+  - model_scale
 
 全局参数:
+  任务参数:
+    - task
   切分参数:
     - slice
     - slice_w
@@ -306,6 +311,8 @@
     - label_smoothing
   验证参数:
     - val
+  模型参数:
+    - model_scale
 
 验证参数:
   基础参数:
@@ -372,15 +379,34 @@ task:
   default: detect
   edit: False
   items: 
-    - detect
-    - v5detect
-    - segment
-    - v5segmet
-    - classify
-    - pose
-    - obb
-    - keypoint
-    - rt-detr
+    detect:
+      - detect
+      - v5detect
+      - rt-detr
+    segment:
+      - segment
+      - v5segmet
+    classify:
+      - classify
+    obb:
+      - obb
+    pose:
+      - pose
+  task: All
+
+model_scale:
+  name: 模型尺寸
+  decription: 选择适合的模型尺寸以平衡精度和速度
+  widgetType: QComboBox
+  type: string
+  default: n
+  edit: False
+  items:
+    - n
+    - s
+    - m
+    - l
+    - x
   task: All
 
 slice: 
@@ -397,7 +423,7 @@ slice_w:
   description: 切片后每个小图像的宽度（像素）
   widgetType: QSpinBox
   type: int
-  default: 320
+  default: 256
   min: 0
   max: 10000
   task: detect,segment
@@ -408,7 +434,7 @@ slice_h:
   description: 切片后每个小图像的高度（像素）
   widgetType: QSpinBox
   type: int
-  default: 320
+  default: 256
   min: 0
   max: 10000
   task: detect,segment
@@ -438,6 +464,19 @@ slice_overlap_h:
   decimal: 3
   step: 0.1
   task: detect,segment
+  browsable: false
+
+bg_scale:
+  name: 背景样本比例
+  description: 切分样本时，切分出来的小样本存在大量的无标签样本，只取指定比例数量的背景样本
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.5
+  min: 0.0
+  max: 1.0
+  deciomal: 3
+  step: 0.1
+  task: detect, segment
   browsable: false
 
 
@@ -695,7 +734,7 @@ close_mosaic:
 
 resume: 
   name: 恢复训练
-  description: 从最后一次训练节点中恢复训练，使用上一次训练参数，修改的参数将无效，除了imgsz和batch
+  description: 从所选的pt模型训练节点中恢复训练（模型需指定pt模型），使用上一次训练参数，修改的参数将无效，除了imgsz、batch、device和close_mosaic
   widgetType: QCheckBox
   type: bool
   default: False

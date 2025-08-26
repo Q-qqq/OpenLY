@@ -133,7 +133,7 @@ class Dataset(QObject):
                 lb = label
             # 提取类别索引并转换为类别名称
             cls = [l[0] for l in lb]
-            names = self.data["names"]
+            names = self.classes
             return ",".join([names[int(c)] for c in np.unique(cls).reshape(-1).tolist()]) + "," if len(cls) else ""
         else:  # 分类模式下的处理
             cls_name = Path(label).parent.name
@@ -166,20 +166,24 @@ class Dataset(QObject):
     
     @property
     def data(self):
-        if not self.use_classify:
-            data = yaml_load(self.root)
-            data["path"] = Path(data["path"])
-            if not data["path"].is_absolute():
-                data["path"] = (Path(self.root).parent / data["path"]).resolve()  # make path absolute
-            return data
-        else:
-            names =[x.name for x in (Path(self.root) / "train").iterdir() if x.is_dir()]  #种类名称 训练集目录下文件夹名称
-            names = sorted(names)
-            return {
-                "path": Path(self.root),
-                "names": names,
-                "nc": len(names),
-            }
+        with self.lock:
+            if not self.use_classify:
+                data = yaml_load(self.root)
+                data["path"] = Path(data["path"])
+                if not data["path"].is_absolute():
+                    data["path"] = (Path(self.root).parent / data["path"]).resolve()  # make path absolute
+                return data
+            else:
+                names =[x.name for x in (Path(self.root) / "train").iterdir() if x.is_dir()]  #种类名称 训练集目录下文件夹名称
+                names = sorted(names)
+                return {
+                    "path": Path(self.root),
+                    "names": names,
+                    "nc": len(names),
+                }
+    @property
+    def classes(self):
+        return self.data["names"]
 
     def save_data(self, data):
         """保存数据集信息到yaml文件"""
@@ -246,7 +250,7 @@ class Dataset(QObject):
                 "'kpt_shape' in data.yaml missing or incorrect. Should be a list with [number of "
                 "keypoints, number of dims (2 for x,y or 3 for x,y,visible)], i.e. 'kpt_shape: [17, 3]'"
             )
-        im_file_, lb, shape, segments, keypoint, nm, nf, ne, nc, msg = verify_image_label((im_file, label_file, "", self.use_keypoints, len(self.data["names"]), nkpt, ndim))
+        im_file_, lb, shape, segments, keypoint, nm, nf, ne, nc, msg = verify_image_label((im_file, label_file, "", self.use_keypoints, len(self.classes), nkpt, ndim))
 
         label = {
                     "im_file": im_file,
@@ -270,7 +274,7 @@ class Dataset(QObject):
                 "'kpt_shape' in data.yaml missing or incorrect. Should be a list with [number of "
                 "keypoints, number of dims (2 for x,y or 3 for x,y,visible)], i.e. 'kpt_shape: [17, 3]'"
             )
-        lb, segments, keypoint, msg = verify_pred_label(im_file, pred_label,len(self.data["names"]), self.use_keypoints, nkpt, ndim, "pred_label:")
+        lb, segments, keypoint, msg = verify_pred_label(im_file, pred_label,len(self.classes), self.use_keypoints, nkpt, ndim, "pred_label:")
         pred_label = {
             "im_file": im_file,
             "conf": lb[:,0:1] if lb is not None else None,
@@ -314,8 +318,8 @@ class Dataset(QObject):
             true_label = self.read_label(im_file)
             #assert true_label["ori_shape"][0] == height and true_label["ori_shape"][1] == width, f"图像{im_file}的尺寸与数据库存储尺寸不符"
             true_label["instances"] = self.create_instances(true_label)
-        true_label["names"] = check_class_names(self.data["names"])
-        true_label["cls"] = true_label["cls"].reshape(-1).tolist() if not self.use_classify else self.data["names"].index(category)
+        true_label["names"] = check_class_names(self.classes)
+        true_label["cls"] = true_label["cls"].reshape(-1).tolist() if not self.use_classify else self.classes.index(category)
         true_label["ori_shape"] = (height, width)
         
         pred_label = None
@@ -355,7 +359,7 @@ class Dataset(QObject):
                 data = check_det_dataset(dataset)
             else:
                 data = check_cls_dataset(dataset)
-            current_names = self.data["names"]
+            current_names = self.classes
             load_names = data["names"]
             assert len(load_names) <= len(current_names), f"加载数据集种类数量{len(load_names)}需小于或等于现有数据集种类数量{len(current_names)}"
             assert np.array([current_names[c]== load_names[c] for c in load_names]).all(), "加载数据集种类名称需与现有数据集种类名称一一对应"
@@ -625,7 +629,7 @@ class Dataset(QObject):
             cls(int):将删除的种类的索引
             no_label_path(str):被删除的种类图像将移动至未标注路径内"""
         old_data = self.data
-        cls_name = self.data["names"][cls]
+        cls_name = self.classes[cls]
         PROGRESS_BAR.start("删除种类", "开始", [0, 2], False)
         PROGRESS_BAR.setValue(0, f"正在删除种类{cls_name}...")
         data = self.data
@@ -783,7 +787,7 @@ class Dataset(QObject):
 
             
             # 更新预测标签
-            names = self.data["names"]
+            names = self.classes
             for c in range(min(cls, clsed), max(cls, clsed)+1):
                 img_infos = self.image_data_db.queryImages(f"WHERE pred_categories LIKE '%{names[c]},%'")
                 im_files = [img_info["image_path"] for img_info in img_infos]
@@ -870,9 +874,7 @@ class Dataset(QObject):
                     modified_tags.append(img_info["tags"])
                 img_info.update({"tags": tags})
                 im_files.append(img_info["image_path"])
-                id = img_info.pop("id")
-                self.image_data_db.changeImage(det_image_path=img_info["image_path"], **img_info)
-                img_info["id"] = id
+                self.image_data_db.updateTag(img_info["image_path"], tags)
             self.Update_Images_Signal.emit(im_files, img_infos, False)
             for modified_tag in modified_tags:
                 images = self.image_data_db.queryImages(f"WHERE tags = '{modified_tag}'")
@@ -883,6 +885,37 @@ class Dataset(QObject):
                 data["tags"] = current_tags
                 self.save_data(data)
                 self.Update_Tags_Signal.emit(current_tags)
+
+    def setConfusion(self, experiment_name, confusion_matrix):
+        """设置实验对应的混淆矩阵
+        Args:
+            experiment_name(str): 实验名称
+            files_confusion(dict): 图像文件对应的混淆矩阵
+        """
+        if not experiment_name or not confusion_matrix:
+            return
+        PROGRESS_BAR.start(f"设置混淆矩阵：{experiment_name}", "Start...", [0,0], True)
+
+        if isinstance(confusion_matrix, (str, Path)):
+            confusion_matrix = yaml_load(confusion_matrix)
+        files_confusion = {}
+        numeric_confusion_data = [[] for _ in range(len(self.classes))] if self.use_classify else \
+            [[] for _ in range(len(self.classes) + 1)]
+        for pi, (P_cls, T) in enumerate(confusion_matrix.items()):
+            for ti, (T_cls, im_files) in enumerate(T.items()):
+                numeric_confusion_data[pi, ti] = len(im_files)
+                for im_file in im_files:
+                    if im_file not in files_confusion:
+                        files_confusion[im_file] = ""
+                    files_confusion[im_file] += f"T:{T_cls}-P:{P_cls},"
+                    if PROGRESS_BAR.isStop():
+                        PROGRESS_BAR.close()
+                        return
+        for im_file, confusion_data in files_confusion.items():
+            self.image_data_db.updateConfusionMatrix(im_file, experiment_name, confusion_data)
+        PROGRESS_BAR.close()
+        return numeric_confusion_data
+
     
 
 

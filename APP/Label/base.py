@@ -722,6 +722,7 @@ class QTransformerLabel(QSizeLabel):
         self.levels_img = None
         self.colors = []
         self.img_info = None
+        self.modify_patint = False
         self.tips = []  # 用于存储多行提示信息
 
 
@@ -992,7 +993,7 @@ class QTransformerLabel(QSizeLabel):
         super().mouseMoveEvent(event)
         #显示种类
         rect = QRect(self.width()- 5, 0, 5, self.height())
-        if rect.contains(event.pos()):
+        if rect.contains(event.pos()) and not self.painting and self.cursor().shape() == Qt.CursorShape.CrossCursor:
             self.Show_Classes_Signal.emit(self.cls)
         #显示像素值
         if self.img is not None:

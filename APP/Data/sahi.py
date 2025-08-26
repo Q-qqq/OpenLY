@@ -234,12 +234,12 @@ def oneImageSlice(args):
     对单张图片进行切片处理
     """
     img_info, dataset, slice_imgs_dir, slice_labels_dir, slice_w, slice_h, overlap_w_r, overlap_h_r = args
-    label = dataset.getLabel(img_info["image_path"], img_info["pred_label"], img_info["width"], img_info["height"], img_info["categories"])
+    label = dataset.getLabel(img_info["image_path"], img_info["pred_label"], img_info["width"], img_info["height"], img_info["categories"])[0]
     im_h, im_w = label["ori_shape"]
     slices = get_sahi_slices(im_w, im_h, slice_w, slice_h, overlap_w_r, overlap_h_r)
 
     slice_img_ps, slice_label_ps, bg_img_ps, bg_label_ps, bg_imgs = slice_apply_label(copy.deepcopy(label["instances"]), 
-                                                                                        label["img_file"],
+                                                                                        label["im_file"],
                                                                                         im_w,
                                                                                         im_h,
                                                                                         label["cls"], 
@@ -256,15 +256,15 @@ def ParseToDataset(dataset:Dataset, slice_w, slice_h, overlap_w_r, overlap_h_r, 
     """
     对数据集进行切割操作，并保存到指定数据集中
     """
-    slice_imgs_dir = Path(slice_dir) / "images" / train_val
-    slice_labels_dir = Path(slice_dir) / "labels" / train_val
+    slice_imgs_dir = Path(slice_dir) /  train_val / "images"
+    slice_labels_dir = Path(slice_dir) / train_val / "labels"
     slice_imgs_dir.mkdir(parents=True, exist_ok=True)
     slice_labels_dir.mkdir(parents=True, exist_ok=True)
     
     # 生成slice数据集
     PROGRESS_BAR.start(f"切图", "Start...", range=[0, 0], permit_stop=True)
     
-    img_infos = dataset.image_data_db.queryImages(f"WHERE train_val = {train_val}",)
+    img_infos = dataset.image_data_db.queryImages(f"WHERE train_val = '{train_val}'",)
 
     PROGRESS_BAR.start(f"切图:{train_val}", "Start...", range=[0, len(img_infos)], permit_stop=True)
     slice_img_ps = []
@@ -338,7 +338,12 @@ def createSliceDataset(dataset:Dataset, slice_w, slice_h, overlap_w_r, overlap_h
         "names": dataset.data["names"],
         "path": './',
         "train": "train.txt",
-        "val": "val.txt"
+        "val": "val.txt",
+        "slice_w": slice_w,
+        "slice_h": slice_h,
+        "overlap_w_r": overlap_w_r,
+        "overlap_h_r": overlap_h_r,
+        "bg_scale": bg_scale,
     }
     yaml_save( Path(slice_dir) / "dataset.yaml", dataset)
     PROGRESS_BAR.close()

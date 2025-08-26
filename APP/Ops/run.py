@@ -10,12 +10,13 @@ from PySide6.QtWidgets import *
 from ultralytics.utils import LOGGER
 
 from APP.Utils import append_formatted_text, get_widget,getExperimentPath
-from APP  import PROJ_SETTINGS
+from APP  import PROJ_SETTINGS, EXPERIMENT_SETTINGS
 from APP.Data.datasets import Dataset
 
 
 class RunMes(QObject):
     Update_Loss_Signal = Signal()
+    Update_confusion_Signal = Signal(list, list)
     def __init__(self, 
                  parent,
                  run_mes_te: QTextEdit,
@@ -52,6 +53,7 @@ class RunMes(QObject):
         LOGGER.Show_Mes_Signal.connect(self.showMesSlot)
         LOGGER.Error_Signal.connect(self.errorShowSlot)
         LOGGER.interrupt_error_Signal.connect(self.interruptSlot)
+
 
     def clean033Color(self, msg):
         if "\033[0m" in msg: #end      \033[54m\033[1mmsg\0330m
@@ -116,17 +118,17 @@ class RunMes(QObject):
     def startValSlot(self, msg):
         self.infoAppend(msg)
 
-    def valFinishSlot(self, msg):
+    def valFinishSlot(self, msg, confusion_matrix_num):
         if not self.training:
-            self.updateConfusion()
+            self.updateConfusion(confusion_matrix_num)
 
-    def trainFinishSlot(self, msg):
+    def trainFinishSlot(self, msg, confusion_matrix_files):
         self.training = False
         # self.train_a.setText("训练")
         # self.train_a.setEnabled(True)
         self.run_mes_te.append(msg)
         self.run_mes_te.moveCursor(QTextCursor.End)
-        self.updateConfusion()
+        self.updateConfusion(confusion_matrix_files)
 
     def interruptSlot(self, msg):
         """训练、验证、预测、加载等中断信息显示"""
@@ -134,8 +136,20 @@ class RunMes(QObject):
         if msg.startswith("Train"):
             self.trainFinishSlot(msg)
 
-    def updateConfusion(self):
-        self.confusion_label.load_from_yaml(Path(getExperimentPath()) / "Confusion_Matrix_Imfiles.yaml", self.dataset.data["names"])
+    def updateConfusion(self, confusion_matrix=None):
+        classes = self.dataset.classes if self.dataset.use_classify else self.dataset.classes.append("null")
+        if confusion_matrix is None:
+            confusion_path = Path(getExperimentPath()) / "Confusion_Matrix_Imfiles.yaml"
+            if not confusion_path.exists():
+                return
+            matrix_data = self.dataset.setConfusion(EXPERIMENT_SETTINGS["name"], confusion_path)
+        elif isinstance(confusion_matrix, list):
+            matrix_data = confusion_matrix
+        elif isinstance(confusion_matrix, dict):
+            matrix_data = self.dataset.setConfusion(EXPERIMENT_SETTINGS["name"], confusion_matrix)
+        self.Update_confusion_Signal.emit(matrix_data, classes)
+
+            
 
     def updateLoss(self):
         self.Update_Loss_Signal.emit()
