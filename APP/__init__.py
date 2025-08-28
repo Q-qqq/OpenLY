@@ -77,7 +77,7 @@ class APPSetting(Setting):
             "default_dir": "C://",
             "default_file": "C://",
             "style": "technology",
-            "level": "初学者"
+            
         }
         super().__init__(copy.deepcopy(self.defaults))  # 创建字典
         self.load(APP_ROOT / "SETTINGS.yaml")
@@ -197,7 +197,9 @@ class ExperimentSetting(Setting):
             "save_time": time.strftime('%Y-%m-%d %H:%M:%S', time.localtime()),
             "task": "detect",
             "description": "暂无描述",
-            "confusion_matrix": {},
+            "confusion_matrix": [],
+            "slice": False,
+            "level": "初学者",
         }
         super().__init__(copy.deepcopy(self.defaults))
 

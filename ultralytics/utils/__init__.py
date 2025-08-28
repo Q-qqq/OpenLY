@@ -148,6 +148,8 @@ class Progress(QObject):
         self._stop = False    #停止进度条对应的加载
         self.permit_stop = False  #允许中断进度
         self.loading = False   #进度条加载中
+        self.lsat_update_time = None
+        self.max_value = -1
 
 
     def stop(self):
@@ -165,10 +167,16 @@ class Progress(QObject):
         self._stop = False
         self.loading = True
         self.permit_stop = permit_stop
+        self.lsat_update_time = time.time()
+        self.max_value = range[1]
         self.Start_Signal.emit( title, head_txt, range)
 
     def setValue(self, value, text):
         """设置进度条的值"""
+        current_time = time.time() # 获取当前时间戳
+        if current_time - self.lsat_update_time < 0.1 and value != self.max_value:  # 计算时间差,控制更新频率
+            return
+        self.lsat_update_time = current_time  # 更新上一次更新时间
         self.Set_Value_Signal.emit(value, text)
     
 
@@ -471,9 +479,9 @@ for logger in "sentry_sdk", "urllib3.connectionpool":
 class Logger(QObject):
     """信息显示"""
     Show_Mes_Signal = Signal(str, str)  #显示信息信号
-    Start_Train_Signal = Signal(list)   #开始训练信号
+    Start_Train_Signal = Signal(str, int, int)   #开始训练信号
     Batch_Finish_Signal = Signal(str)   #训练一个batch信号
-    Epoch_Finish_Signal = Signal(list)  #训练一个epoch信号
+    Epoch_Finish_Signal = Signal(int)  #训练一个epoch信号
     Train_Finish_Signal = Signal(str, dict)   #训练完成信号
     Start_Val_Signal = Signal(str)       #开始验证信号
     Val_Finish_Signal = Signal(str, list)      #验证完成信号
@@ -504,20 +512,19 @@ class Logger(QObject):
         _LOGGER.info(msg)
         self.Show_Mes_Signal.emit("info", msg)
 
-    def startTrain(self, msg_epochs):
+    def startTrain(self, tabel_head, strat_epoch, end_epoch):
         """开始训练信号"""
-        _LOGGER.info(msg_epochs[0])
+        _LOGGER.info(tabel_head)
         self.training = True
-        self.Start_Train_Signal.emit(msg_epochs)
+        self.Start_Train_Signal.emit(tabel_head,strat_epoch, end_epoch)
 
     def batchFinish(self, msg):
         """完成一个batch信号"""
         self.Batch_Finish_Signal.emit(msg)
 
-    def epochFinish(self, msg_epoch):
+    def epochFinish(self, epoch):
         """完成一个epoch信号"""
-        _LOGGER.info(msg_epoch[0])
-        self.Epoch_Finish_Signal.emit(msg_epoch)
+        self.Epoch_Finish_Signal.emit(epoch)
 
 
     def trainFinish(self, msg):
@@ -1072,8 +1079,8 @@ class TryExcept(contextlib.ContextDecorator):
         """Defines behavior when exiting a 'with' block, prints error message if necessary."""
         if value:
             value = str(value).replace("：", ":")
-            if value.startswith("Interrupt"):
-                LOGGER.interruptError(value.split(":")[1].strip())
+            if isinstance(value, ProcessLookupError): # 处理训练中断异常
+                LOGGER.interruptError(str(value))
             elif self.verbose:
                 LOGGER.error(f"{self.msg}{': ' if self.msg else ''}{value}")
             if PROGRESS_BAR.loading:

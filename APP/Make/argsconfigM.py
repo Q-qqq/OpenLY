@@ -4,7 +4,7 @@ from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 from APP.Data.sahi import createSliceDataset
 from ultralytics.utils import ROOT, yaml_load, yaml_save
-from APP import APP_ROOT, APP_SETTINGS, PROJ_SETTINGS
+from APP import APP_ROOT, APP_SETTINGS, PROJ_SETTINGS, EXPERIMENT_SETTINGS
 from APP.Design.ArgsQT_ui import Ui_Dialog
 from APP.Utils import get_models, getExperimentPath
 from APP.Frameless import FramelessDialog
@@ -78,6 +78,7 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
             "熟练参数": self.config.get("熟练参数", []),
             "大师参数": self.config.get("大师参数", [])
         }
+        self.Level_cbb.setCurrentText(EXPERIMENT_SETTINGS["level"])
         
     def init_config_widgets(self, param_groups=None):
         """
@@ -421,6 +422,7 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
         """
         # 重新初始化配置控件，根据新的等级筛选参数
         self.init_config_widgets()
+        EXPERIMENT_SETTINGS.update({"level": level_text})
     
     
     def get_values(self):

@@ -13,7 +13,7 @@ import torch
 from PIL import Image
 from torch.utils.data import ConcatDataset
 
-from ultralytics.utils import LOCAL_RANK, NUM_THREADS, PROGRESS_BAR, TQDM, colorstr
+from ultralytics.utils import LOCAL_RANK, NUM_THREADS, TQDM, colorstr, PROGRESS_BAR
 from ultralytics.utils.ops import resample_segments
 from ultralytics.utils.torch_utils import TORCHVISION_0_18
 
@@ -108,7 +108,8 @@ class YOLODataset(BaseDataset):
                 "'kpt_shape' in data.yaml missing or incorrect. Should be a list with [number of "
                 "keypoints, number of dims (2 for x,y or 3 for x,y,visible)], i.e. 'kpt_shape: [17, 3]'"
             )
-        PROGRESS_BAR.start("DataLoader", "Start...", [0, total], False)
+        LOGGER.info(desc)
+        PROGRESS_BAR.start("数据集加载", "Start", [0, len(self.im_files)], True)
         with ThreadPool(NUM_THREADS) as pool:
             results = pool.imap(
                 func=verify_image_label,
@@ -143,8 +144,11 @@ class YOLODataset(BaseDataset):
                     )
                 if msg:
                     msgs.append(msg)
-                PROGRESS_BAR.setValue(i+1, f"Dataset loading...{im_file if im_file else msg}")
                 pbar.desc = f"{desc} {nf} images, {nm + ne} backgrounds, {nc} corrupt"
+                PROGRESS_BAR.setValue(i+1, pbar.desc)
+                if PROGRESS_BAR.isStop():
+                    PROGRESS_BAR.close()
+                    raise ProcessLookupError("load dataset interrupt")
             pbar.close()
             PROGRESS_BAR.close()
         if msgs:
@@ -663,7 +667,8 @@ class ClassificationDataset:
         except (FileNotFoundError, AssertionError, AttributeError):
             # Run scan if *.cache retrieval failed
             nf, nc, msgs, samples, x = 0, 0, [], [], {}
-            PROGRESS_BAR.start("Classify dataset Load", "Start", [0,len(self.samples)], False)
+            LOGGER.info("Classify dataset load...")
+            PROGRESS_BAR.start("Classift dataset load...", "Start", [0, len(self.samples)], True)
             with ThreadPool(NUM_THREADS) as pool:
                 results = pool.imap(func=verify_image, iterable=zip(self.samples, repeat(self.prefix)))
                 pbar = TQDM(enumerate(results), desc=desc, total=len(self.samples))
@@ -675,12 +680,14 @@ class ClassificationDataset:
                     nf += nf_f
                     nc += nc_f
                     pbar.desc = f"{desc} {nf} images, {nc} corrupt"
-                    PROGRESS_BAR.setValue(i+1, f"数据集加载中...{sample[0]}, {sample[1]}")
-                    time.sleep(0.001)
+                    PROGRESS_BAR.setValue(i+1, pbar.desc)
+                    if PROGRESS_BAR.isStop():
+                        PROGRESS_BAR.close()
+                        raise ProcessLookupError("Classify verify images interrupt!")
                 pbar.close()
+                PROGRESS_BAR.close()
             if msgs:
                 LOGGER.info("\n".join(msgs))
-            PROGRESS_BAR.close()
             x["hash"] = get_hash([x[0] for x in self.samples])
             x["results"] = nf, nc, len(samples), samples
             x["msgs"] = msgs  # warnings

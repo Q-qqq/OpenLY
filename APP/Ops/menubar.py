@@ -57,16 +57,6 @@ class MenuTool(QObject):
         self.dataset_menu.addActions([self.add_no_labels_a, self.load_dataset_a])
         self.edit_menu.addMenu(self.dataset_menu)
 
-        self.level_menu = QMenu("熟练度", parent=self.edit_menu)
-        self.beginner_a = QAction(text="初学者", parent=self.level_menu, toolTip="初学者", checkable=True, checked=APP_SETTINGS["level"]=="初学者")
-        self.skilled_a = QAction(text="熟练", parent=self.level_menu, toolTip="熟练", checkable=True, checked=APP_SETTINGS["level"]=="熟练")
-        self.master_a = QAction(text="大师", parent=self.level_menu, toolTip="大师", checkable=True, checked=APP_SETTINGS["level"]=="大师")
-        self.level_menu.addActions([self.beginner_a, self.skilled_a, self.master_a])
-        self.edit_menu.addMenu(self.level_menu)
-        
-        self.init_args_a = QAction(text="参数初始化", parent=self.edit_menu, toolTip="参数初始化")
-        self.edit_menu.addActions([self.init_args_a])
-
         #视图
         self.view_menu = QMenu("视图", parent=self.parent())
         self.open_experiment_a = QAction(text="实验操作面板", parent=self.view_menu, toolTip="打开实验操作面板")

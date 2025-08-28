@@ -191,9 +191,9 @@ def slice_apply_label(instances:QInstances,
         if len(instance):
             instance.clipMinMax(slice[0], slice[2], slice[1], slice[3])
             instance, good = compare_ori_clip_instances(instances, instance, ori_w, ori_h)
-            slice_label_path  = im_name.split(".")[0] + f"_{overlap_w_r}_{overlap_h_r}_{i}.txt"
+            slice_label_path  = im_name.split(".")[0] + f"_{i}.txt"
             slice_label_path = Path(slice_labels_dir) / slice_label_path
-            slice_img_path = im_name.split(".")[0] + f"_{overlap_w_r}_{overlap_h_r}_{i}.{im_name.split(".")[1]}"
+            slice_img_path = im_name.split(".")[0] + f"_{i}.{im_name.split(".")[1]}"
             slice_img_path = Path(slice_imgs_dir) / slice_img_path
             if good:   # 存在标注
                 # cls
@@ -218,14 +218,12 @@ def deleteExtraFiles(ori_dir, files):
     """
     删除指定文件夹内非指定的的文件
     """
-    PROGRESS_BAR.start(f"切图：删除额外数据", "Start...", range=[0, len(files)], permit_stop=True)
     all_files = glob.glob(str(ori_dir / "*"), recursive=True)
     all_files = [Path(f) for f in all_files]
     for i, f in enumerate(all_files):
         delete = f not in files
         if delete:
             Path(f).unlink()
-        PROGRESS_BAR.setValue(i+1, f"{f}" + "：删除"* delete)
     
 
 
@@ -262,8 +260,7 @@ def ParseToDataset(dataset:Dataset, slice_w, slice_h, overlap_w_r, overlap_h_r, 
     slice_labels_dir.mkdir(parents=True, exist_ok=True)
     
     # 生成slice数据集
-    PROGRESS_BAR.start(f"切图", "Start...", range=[0, 0], permit_stop=True)
-    
+    PROGRESS_BAR.start(f"切图:{train_val}", "Start...", range=[0, 0], permit_stop=True)
     img_infos = dataset.image_data_db.queryImages(f"WHERE train_val = '{train_val}'",)
 
     PROGRESS_BAR.start(f"切图:{train_val}", "Start...", range=[0, len(img_infos)], permit_stop=True)
@@ -302,7 +299,7 @@ def ParseToDataset(dataset:Dataset, slice_w, slice_h, overlap_w_r, overlap_h_r, 
     #保存无标签背景图像
     bg_num = int(bg_scale * len(slice_img_ps))
     bg_num = bg_num if len(bg_img_ps) > bg_num else len(bg_img_ps)
-    PROGRESS_BAR.start("无标签背景:train", "start save...", [0, bg_num], True)
+    PROGRESS_BAR.start(f"无标签背景:{train_val}", "save...", [0, 0], True)
     for img_p in sample(bg_img_ps, bg_num):
         idx = bg_img_ps.index(img_p)
         label_p = bg_label_ps[idx]
@@ -319,6 +316,7 @@ def ParseToDataset(dataset:Dataset, slice_w, slice_h, overlap_w_r, overlap_h_r, 
     
 
     # 删除多余数据
+    PROGRESS_BAR.start(f"删除多余样本:{train_val}", "delete...", [0, 0], True)
     deleteExtraFiles(slice_imgs_dir, slice_img_ps)
     deleteExtraFiles(slice_labels_dir, slice_label_ps)
     # 生成数据集总路径

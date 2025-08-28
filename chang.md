@@ -240,6 +240,8 @@ class Progress(QObject):
         self._stop = False    #停止进度条对应的加载
         self.permit_stop = False  #允许中断进度
         self.loading = False   #进度条加载中
+        self.lsat_update_time = None
+        self.max_value = -1
 
 
     def stop(self):
@@ -257,12 +259,19 @@ class Progress(QObject):
         self._stop = False
         self.loading = True
         self.permit_stop = permit_stop
+        self.lsat_update_time = time.time()
+        self.max_value = range[1]
         self.Start_Signal.emit( title, head_txt, range)
 
     def setValue(self, value, text):
         """设置进度条的值"""
+        current_time = time.time() # 获取当前时间戳
+        if current_time - self.lsat_update_time < 0.1 and value != self.max_value:  # 计算时间差,控制更新频率
+            return
+        self.lsat_update_time = current_time  # 更新上一次更新时间
         self.Set_Value_Signal.emit(value, text)
     
+
     def reset(self):
         """重置进度条"""
         self._stop = False
@@ -326,64 +335,146 @@ class TryExcept(contextlib.ContextDecorator):
 ```python
 def cache_labels(self, path=Path("./labels.cache")):
     ...
-    ...
-    PROGRESS_BAR.start("DataLoader", "Start...", [0, total], False)
-    with ThreadPool(NUM_THREADS) as pool:
-        results = pool.imap(
-            ...
-            ...
-        )
-        pbar = TQDM(results, desc=desc, total=total)
-        for i, (im_file, lb, shape, segments, keypoint, nm_f, nf_f, ne_f, nc_f, msg) in enumerate(pbar):
-            ...
-            ...
-            if msg:
-                msgs.append(msg)
-            PROGRESS_BAR.setValue(i+1, f"Dataset loading...{im_file if im_file else msg}")
-            pbar.desc = f"{desc} {nf} images, {nm + ne} backgrounds, {nc} corrupt"
-            LOGGER.info(pbar.desc)
-        pbar.close()
-        PROGRESS_BAR.close()
-    ...
-    ...
-    return x
+     """
+        Cache dataset labels, check images and read shapes.
+
+        Args:
+            path (Path): Path where to save the cache file.
+
+        Returns:
+            (dict): Dictionary containing cached labels and related information.
+        """
+        x = {"labels": []}
+        nm, nf, ne, nc, msgs = 0, 0, 0, 0, []  # number missing, found, empty, corrupt, messages
+        desc = f"{self.prefix}Scanning {path.parent / path.stem}..."
+        total = len(self.im_files)
+        nkpt, ndim = self.data.get("kpt_shape", (0, 0))
+        if self.use_keypoints and (nkpt <= 0 or ndim not in {2, 3}):
+            raise ValueError(
+                "'kpt_shape' in data.yaml missing or incorrect. Should be a list with [number of "
+                "keypoints, number of dims (2 for x,y or 3 for x,y,visible)], i.e. 'kpt_shape: [17, 3]'"
+            )
+        LOGGER.info(desc)
+        PROGRESS_BAR.start("数据集加载", "Start", [0, len(self.im_files)], True)
+        with ThreadPool(NUM_THREADS) as pool:
+            results = pool.imap(
+                func=verify_image_label,
+                iterable=zip(
+                    self.im_files,
+                    self.label_files,
+                    repeat(self.prefix),
+                    repeat(self.use_keypoints),
+                    repeat(len(self.data["names"])),
+                    repeat(nkpt),
+                    repeat(ndim),
+                ),
+            )
+            pbar = TQDM(results, desc=desc, total=total)
+            for i, (im_file, lb, shape, segments, keypoint, nm_f, nf_f, ne_f, nc_f, msg) in enumerate(pbar):
+                nm += nm_f
+                nf += nf_f
+                ne += ne_f
+                nc += nc_f
+                if im_file:
+                    x["labels"].append(
+                        {
+                            "im_file": im_file,
+                            "shape": shape,
+                            "cls": lb[:, 0:1],  # n, 1
+                            "bboxes": lb[:, 1:],  # n, 4
+                            "segments": segments,
+                            "keypoints": keypoint,
+                            "normalized": True,
+                            "bbox_format": "xywh",
+                        }
+                    )
+                if msg:
+                    msgs.append(msg)
+                pbar.desc = f"{desc} {nf} images, {nm + ne} backgrounds, {nc} corrupt"
+                PROGRESS_BAR.setValue(i+1, pbar.desc)
+                if PROGRESS_BAR.isStop():
+                    PROGRESS_BAR.close()
+                    raise ProcessLookupError("load dataset interrupt")
+            pbar.close()
+            PROGRESS_BAR.close()
+        if msgs:
+            LOGGER.info("\n".join(msgs))
+        if nf == 0:
+            LOGGER.warning(f"{self.prefix}WARNING ⚠️ No labels found in {path}. {HELP_URL}")
+        x["hash"] = get_hash(self.label_files + self.im_files)
+        x["results"] = nf, nm, ne, nc, len(self.im_files)
+        x["msgs"] = msgs  # warnings
+        save_dataset_cache_file(self.prefix, path, x, DATASET_CACHE_VERSION)
+        return x
 ```
 
 + ClassifyDataset类中verify_images进行图像的检测，对其进行进度条显示
 
 ```python
- def verify_images(self):
-    ...
-    ...
+def verify_images(self):
+    """
+    Verify all images in dataset.
+
+    Returns:
+        (List): List of valid samples after verification.
+    """
+    desc = f"{self.prefix}Scanning {self.root}..."
+    path = Path(self.root).with_suffix(".cache")  # *.cache file path
+
+    try:
+        cache = load_dataset_cache_file(path)  # attempt to load a *.cache file
+        assert cache["version"] == DATASET_CACHE_VERSION  # matches current version
+        assert cache["hash"] == get_hash([x[0] for x in self.samples])  # identical hash
+        nf, nc, n, samples = cache.pop("results")  # found, missing, empty, corrupt, total
+        if LOCAL_RANK in {-1, 0}:
+            d = f"{desc} {nf} images, {nc} corrupt"
+            TQDM(None, desc=d, total=n, initial=n)
+            if cache["msgs"]:
+                LOGGER.info("\n".join(cache["msgs"]))  # display warnings
+        return samples
+
     except (FileNotFoundError, AssertionError, AttributeError):
         # Run scan if *.cache retrieval failed
         nf, nc, msgs, samples, x = 0, 0, [], [], {}
-        PROGRESS_BAR.start("Classify dataset Load", "Start", [0,len(self.samples)], False)
+        LOGGER.info("Classify dataset load...")
+        PROGRESS_BAR.start("Classift dataset load...", "Start", [0, len(self.samples)], True)
         with ThreadPool(NUM_THREADS) as pool:
             results = pool.imap(func=verify_image, iterable=zip(self.samples, repeat(self.prefix)))
             pbar = TQDM(enumerate(results), desc=desc, total=len(self.samples))
-            for i, sample, nf_f, nc_f, msg,_ in pbar:
-                ...
+            for i, (sample, nf_f, nc_f, msg) in pbar:
+                if nf_f:
+                    samples.append(sample)
+                if msg:
+                    msgs.append(msg)
+                nf += nf_f
+                nc += nc_f
                 pbar.desc = f"{desc} {nf} images, {nc} corrupt"
-                PROGRESS_BAR.setValue(i+1, f"数据集加载中...{sample[0]}, {sample[1]}")
+                PROGRESS_BAR.setValue(i+1, pbar.desc)
+                if PROGRESS_BAR.isStop():
+                    PROGRESS_BAR.close()
+                    raise ProcessLookupError("Classify verify images interrupt!")
             pbar.close()
+            PROGRESS_BAR.close()
         if msgs:
             LOGGER.info("\n".join(msgs))
-        PROGRESS_BAR.close()
-        ...
-        ...
+        x["hash"] = get_hash([x[0] for x in self.samples])
+        x["results"] = nf, nc, len(samples), samples
+        x["msgs"] = msgs  # warnings
+        save_dataset_cache_file(self.prefix, path, x, DATASET_CACHE_VERSION)
+        return samples
 ```
 
 ### ultralytics.data.base
 
 + BaseDataset类中cache_images进行图像的缓存，对其进行进度条显示
 
-```python
+``` python
 def cache_images(self):
     """Cache images to memory or disk."""
     b, gb = 0, 1 << 30  # bytes of cached images, bytes per gigabytes
     fcn, storage = (self.cache_images_to_disk, "Disk") if self.cache == "disk" else (self.load_image, "RAM")
-    PROGRESS_BAR.start("Cache images", "Start...", [0, self.ni], False)
+    LOGGER.info("Cache images...")
+    PROGRESS_BAR.start(f"缓存图像：{self.cache}", "Cache images...", [0, self.ni], True)
     with ThreadPool(NUM_THREADS) as pool:
         results = pool.imap(fcn, range(self.ni))
         pbar = TQDM(enumerate(results), total=self.ni, disable=LOCAL_RANK > 0)
@@ -395,8 +486,11 @@ def cache_images(self):
                 b += self.ims[i].nbytes
             pbar.desc = f"{self.prefix}Caching images ({b / gb:.1f}GB {storage})"
             PROGRESS_BAR.setValue(i+1, pbar.desc)
-        PROGRESS_BAR.close()
+            if PROGRESS_BAR.isStop():
+                PROGRESS_BAR.close()
+                raise ProcessLookupError("Cache image intterrupt!")
         pbar.close()
+        PROGRESS_BAR.close()
 ```
 
 ### ultralytics.engine.validator
@@ -621,13 +715,12 @@ _LOGGER = set_logging(LOGGING_NAME, verbose=VERBOSE)  # define globally (used in
 class Logger(QObject):
     """信息显示"""
     Show_Mes_Signal = Signal(str, str)  #显示信息信号
-    Start_Train_Signal = Signal(list)   #开始训练信号
+    Start_Train_Signal = Signal(str, int, int)   #开始训练信号
     Batch_Finish_Signal = Signal(str)   #训练一个batch信号
-    Epoch_Finish_Signal = Signal(list)  #训练一个epoch信号
-    Train_Finish_Signal = Signal(str)   #训练完成信号
+    Epoch_Finish_Signal = Signal(str, int)  #训练一个epoch信号
+    Train_Finish_Signal = Signal(str, dict)   #训练完成信号
     Start_Val_Signal = Signal(str)       #开始验证信号
-    Val_Finish_Signal = Signal(str)      #验证完成信号
-    Update_Confusion_Signal = Signal(list)  #更新混淆矩阵信号
+    Val_Finish_Signal = Signal(str, list)      #验证完成信号
     interrupt_error_Signal = Signal(str)  #中断信号
     Error_Signal = Signal(str)           #出错信号
 
@@ -635,8 +728,8 @@ class Logger(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.training = False  #停止训练
-        self.numeric_matrix = [] # 数值混淆矩阵
-        self.files_matrix = []  # 文件混淆矩阵
+        self.confusion_matrix_num = [] # 数值混淆矩阵
+        self.confusion_matrix_files = []  # 文件混淆矩阵
 
 
     def error(self,msg):
@@ -655,28 +748,26 @@ class Logger(QObject):
         _LOGGER.info(msg)
         self.Show_Mes_Signal.emit("info", msg)
 
-    def startTrain(self, msg_epochs):
+    def startTrain(self, tabel_head, strat_epoch, end_epoch):
         """开始训练信号"""
-        _LOGGER.info(msg_epochs[0])
+        _LOGGER.info(tabel_head)
         self.training = True
-        self.Start_Train_Signal.emit(msg_epochs)
+        self.Start_Train_Signal.emit(tabel_head,strat_epoch, end_epoch)
 
     def batchFinish(self, msg):
         """完成一个batch信号"""
         self.Batch_Finish_Signal.emit(msg)
 
-    def epochFinish(self, msg_epoch):
+    def epochFinish(self, epoch):
         """完成一个epoch信号"""
-        _LOGGER.info(msg_epoch[0])
-        self.Epoch_Finish_Signal.emit(msg_epoch)
+        self.Epoch_Finish_Signal.emit( epoch)
 
 
     def trainFinish(self, msg):
         """训练结束信号"""
         _LOGGER.info(msg)
         self.training = False
-        self.Train_Finish_Signal.emit(msg)
-        self.Update_Confusion_Signal.emit(self.files_matrix)
+        self.Train_Finish_Signal.emit(msg, self.confusion_matrix_files)
 
 
     def interruptError(self, msg):
@@ -691,12 +782,11 @@ class Logger(QObject):
     def valFinish(self, msg):
         """验证结束信号"""
         _LOGGER.info(msg)
-        self.Val_Finish_Signal.emit(msg)
-        self.Update_Confusion_Signal.emit(self.numeric_matrix)
+        self.Val_Finish_Signal.emit(msg, self.confusion_matrix_num)
     
-    def setConfusion(self, numeric_matrix, files_matrix):
-        self.numeric_matrix = numeric_matrix
-        self.files_matrix = files_matrix
+    def setConfusion(self, confusion_matrix_num, confusion_matrix_files):
+        self.confusion_matrix_num = confusion_matrix_num
+        self.confusion_matrix_files = confusion_matrix_files
 
 LOGGER  = Logger()
 ```
@@ -716,7 +806,7 @@ def _do_train(self, world_size=1):
         f"Starting training for " + (f"{self.args.time} hours..." if self.args.time else f"{self.epochs} epochs...")
     )
     if RANK in (-1, 0):
-        LOGGER.startTrain([self.progress_string(), self.start_epoch, self.epochs]) #start train sinal
+        LOGGER.startTrain(self.progress_string(), self.start_epoch, self.epochs) #start train sinal
         LOGGER.startVal(self.validator.get_desc())
     ....
     ....
@@ -759,7 +849,7 @@ def _do_train(self, world_size=1):
         if RANK in {-1, 0}:
             ...
             ...
-            LOGGER.epochFinish([loss_mes, epoch+1])
+            LOGGER.epochFinish(epoch+1)
 
         ....
         ...

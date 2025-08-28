@@ -33,14 +33,15 @@
   - perspective
   - flipud
   - fliplr
+  - model_scale
   
 
 熟练参数:
   - slice
   - slice_w
   - slice_h
-  - slice_overlap_w
-  - slice_overlap_h
+  - slice_overlap_w_r
+  - slice_overlap_h_r
   - task
   - model
   - data
@@ -111,8 +112,8 @@
   - slice
   - slice_w
   - slice_h
-  - slice_overlap_w
-  - slice_overlap_h
+  - slice_overlap_w_r
+  - slice_overlap_h_r
   - task
   - model
   - data
@@ -233,8 +234,8 @@
     - slice
     - slice_w
     - slice_h
-    - slice_overlap_w
-    - slice_overlap_h
+    - slice_overlap_w_r
+    - slice_overlap_h_r
   
 训练参数:
   基础参数:
@@ -440,7 +441,7 @@ slice_h:
   task: detect,segment
   browsable: false
 
-slice_overlap_w: 
+slice_overlap_w_r: 
   name: 重叠宽度
   description: 相邻切片图像在水平方向的重叠比例，范围0~1，有助于减少边界效应
   widgetType: QDoubleSpinBox
@@ -453,7 +454,7 @@ slice_overlap_w:
   task: detect,segment
   browsable: false
 
-slice_overlap_h: 
+slice_overlap_h_r: 
   name: 重叠高度
   description: 相邻切片图像在垂直方向的重叠比例，范围0~1，有助于减少边界效应
   widgetType: QDoubleSpinBox

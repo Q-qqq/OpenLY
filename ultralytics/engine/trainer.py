@@ -351,7 +351,7 @@ class BaseTrainer:
             f"Starting training for " + (f"{self.args.time} hours..." if self.args.time else f"{self.epochs} epochs...")
         )
         if RANK in (-1, 0):
-            LOGGER.startTrain([self.progress_string(), self.start_epoch, self.epochs]) #start train sinal
+            LOGGER.startTrain(self.progress_string(), self.start_epoch, self.epochs) #start train sinal
             LOGGER.startVal(self.validator.get_desc())
         if self.args.close_mosaic:
             base_idx = (self.epochs - self.args.close_mosaic) * nb
@@ -465,7 +465,7 @@ class BaseTrainer:
                 if self.args.save or final_epoch:
                     self.save_model()
                     self.run_callbacks("on_model_save")
-                LOGGER.epochFinish([loss_mes, epoch+1])
+                LOGGER.epochFinish(epoch+1)
 
             # Scheduler
             t = time.time()

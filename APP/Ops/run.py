@@ -9,9 +9,71 @@ from PySide6.QtWidgets import *
 
 from ultralytics.utils import LOGGER
 
-from APP.Utils import append_formatted_text, get_widget,getExperimentPath
+from APP.Utils import getExperimentPath
 from APP  import PROJ_SETTINGS, EXPERIMENT_SETTINGS
 from APP.Data.datasets import Dataset
+
+class TextEditTable:
+    def __init__(self, text_edit: QTextEdit):
+        self.text_edit = text_edit
+        self.table = None
+
+    def cretaTable(self, table_head):
+        # 创建表格格式
+        table_format = QTextTableFormat()
+        table_format.setBorder(1)
+        table_format.setBorderStyle(QTextFrameFormat.BorderStyle_Solid)
+        table_format.setCellPadding(4)
+        table_format.setCellSpacing(0)
+        table_format.setAlignment(Qt.AlignLeft)
+        
+        # 在文档中插入表格
+        cursor = self.text_edit.textCursor()
+        cursor.movePosition(QTextCursor.End)
+        
+        # 根据表头内容创建表格（假设表头用空格分隔）
+        self.table = cursor.insertTable(1, len(table_head), table_format)
+        
+        # 设置表头
+        header_char_format = QTextCharFormat()
+        header_char_format.setFontWeight(QFont.Weight.Bold)
+        header_char_format.setFontPointSize(10)
+        
+        for i, header in enumerate(table_head):
+            cell = self.table.cellAt(0, i)
+            cell_cursor = cell.firstCursorPosition()
+            cell_cursor.insertText(header, header_char_format)
+    
+    def addRow(self, row_data=None):
+        self.table.appendRows(1)
+        if row_data:
+            row = self.table.rows() - 1
+            
+            # 填充数据
+            cols = min(len(row_data), self.table.columns())
+            for i in range(cols):
+                cell = self.table.cellAt(row, i)
+                cell_cursor = cell.firstCursorPosition()
+                cell_cursor.insertText(row_data[i])
+    
+    def changeRow(self, row, row_data):
+        # 指定行，小于0则倒数第几行
+        row = self.table.rows() + row if row < 0 else row
+        if row >= 0:  # 确保有行存在
+            # 如果列数不匹配，只更新能匹配的列
+            cols = min(len(row_data), self.table.columns())
+            for i in range(cols):
+                cell = self.table.cellAt(row, i)
+                # 获取单元格的开始和结束光标位置
+                cell_cursor = cell.firstCursorPosition()
+                # 选择整个单元格的内容
+                cell_cursor.movePosition(QTextCursor.StartOfBlock)
+                cell_cursor.movePosition(QTextCursor.EndOfBlock, QTextCursor.KeepAnchor)
+                # 删除选中的内容
+                cell_cursor.removeSelectedText()
+                # 插入新内容
+                cell_cursor.insertText(row_data[i])
+    
 
 
 class RunMes(QObject):
@@ -41,6 +103,7 @@ class RunMes(QObject):
         self.epoch_time = 0
         self.epoch_start_time = 0
         self.training = False
+        self.loss_table = TextEditTable(self.run_mes_te)
         self.eventConnect()
 
     def eventConnect(self):
@@ -63,15 +126,35 @@ class RunMes(QObject):
         return msg
             
 
-    
+    def append_formatted_text(self, text_edit:QTextEdit, text, font_size, color=None, bold=False, keep=False):
+        # 获取当前光标并移动到文档末尾
+        cursor = text_edit.textCursor()
+        cursor.movePosition(QTextCursor.End)
+        
+        # 创建格式并设置属性
+        fmt = QTextCharFormat()
+        fmt.setFont(QFont("Consolas", font_size))  # 字体大小
+        if color:
+            fmt.setForeground(color)
+        if bold:
+            fmt.setFontWeight(QFont.Weight.Bold)       # 粗体
+        
+        # 插入带格式的文本并换行
+        cursor.insertText("\n" *(text_edit.toPlainText() != "") + text, fmt)
+        
+        # 更新光标位置
+        text_edit.setTextCursor(cursor)
+        text_edit.ensureCursorVisible()
+        
+
     def infoAppend(self,msg):
-        append_formatted_text(self.tip_te, msg, 11)
+        self.append_formatted_text(self.tip_te, msg, 11)
     
     def warningAppend(self, msg):
-        append_formatted_text(self.tip_te, msg, 13, QColor(255, 165, 0))
+        self.append_formatted_text(self.tip_te, msg, 13, QColor(255, 165, 0))
     
     def errorAppend(self, msg):
-        append_formatted_text(self.tip_te, msg, 15, QColor(Qt.GlobalColor.red), True)
+        self.append_formatted_text(self.tip_te, msg, 15, QColor(Qt.GlobalColor.red), True)
 
     def showMesSlot(self, level, msg):
         msg = self.clean033Color(msg)
@@ -82,25 +165,23 @@ class RunMes(QObject):
         else:
             self.errorAppend(msg)
 
-    def startTrainSlot(self, mes_epochs):
-        #self.train_a.setEnabled(True)
-        mes = mes_epochs[0]
-        self.start_epoch = mes_epochs[1]
-        self.end_epoch = mes_epochs[2]
+    def startTrainSlot(self, table_head, start_epoch, end_epoch):
+        self.start_epoch = start_epoch
+        self.end_epoch = end_epoch
         self.run_mes_te.clear()
-        append_formatted_text(self.run_mes_te, mes, 10)
+        self.loss_table.cretaTable(table_head.split())
+        self.loss_table.addRow()
         self.train_progressbar.setRange(self.start_epoch, self.end_epoch)
         self.epoch_start_time = time.time()
         self.training = True
 
-    def batchFinishSlot(self, mes):
-        self.batch_mes_le.setText(mes)
-
-    def epochFinishSlot(self, mes_epoch):
-        mes = mes_epoch[0]
-        self.current_epoch = mes_epoch[1]
+    def batchFinishSlot(self, loss_msg):
+        self.batch_mes_le.setText(loss_msg)
+        self.loss_table.changeRow(-1, loss_msg.split())
+        
+    def epochFinishSlot(self, epoch):
+        self.current_epoch = epoch
         self.batch_mes_le.clear()
-        append_formatted_text(self.run_mes_te, mes, 10)
         self.updateLoss()
         t = time.time()
         self.epoch_time = t - self.epoch_start_time
@@ -113,14 +194,15 @@ class RunMes(QObject):
         left_time = f"{h}:{m}:{s}"    #剩下的时间
         self.train_progressbar.setValue(self.current_epoch)
         self.train_progressbar.setFormat(f"%p%   {left_time}")
-
+        self.loss_table.addRow()
 
     def startValSlot(self, msg):
         self.infoAppend(msg)
 
     def valFinishSlot(self, msg, confusion_matrix_num):
+        self.updateConfusion(confusion_matrix_num)
         if not self.training:
-            self.updateConfusion(confusion_matrix_num)
+            self.updateConfusion()
 
     def trainFinishSlot(self, msg, confusion_matrix_files):
         self.training = False
@@ -137,16 +219,18 @@ class RunMes(QObject):
             self.trainFinishSlot(msg)
 
     def updateConfusion(self, confusion_matrix=None):
-        classes = self.dataset.classes if self.dataset.use_classify else self.dataset.classes.append("null")
+        classes = self.dataset.classes
+        if not self.dataset.use_classify:
+            classes.append("null")
         if confusion_matrix is None:
             confusion_path = Path(getExperimentPath()) / "Confusion_Matrix_Imfiles.yaml"
             if not confusion_path.exists():
                 return
-            matrix_data = self.dataset.setConfusion(EXPERIMENT_SETTINGS["name"], confusion_path)
+            matrix_data = self.dataset.setConfusion(EXPERIMENT_SETTINGS["name"], confusion_path, True)
         elif isinstance(confusion_matrix, list):
             matrix_data = confusion_matrix
         elif isinstance(confusion_matrix, dict):
-            matrix_data = self.dataset.setConfusion(EXPERIMENT_SETTINGS["name"], confusion_matrix)
+            matrix_data = self.dataset.setConfusion(EXPERIMENT_SETTINGS["name"], confusion_matrix, True)
         self.Update_confusion_Signal.emit(matrix_data, classes)
 
             

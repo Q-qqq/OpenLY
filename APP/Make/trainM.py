@@ -33,7 +33,6 @@ from APP.Ops.classes_show import ClassesView
 from APP.Utils.scroll import ImageScroll
 from APP.Utils.plotting import PgPlotLossWidget
 from APP.Ops import MenuTool, RunMes
-from APP.Utils.ultralytics_enginer import Yolo, Rtdetr
 from APP.Utils import checkProject, guess_pt_task, guess_yaml_task, guess_dataset_task, getExperimentPath, getOpenFileName, get_models
 from APP.Ops.sift import SiftTool
 from ultralytics.utils.files import increment_path
@@ -203,7 +202,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.Classes_lv.selectionModel().currentChanged.connect(self.classesChangedSlot)
 
         #训练信号
-        self.run.Update_Loss_Signal.connect(self.loss_plot.plot)
+        self.run.Update_Loss_Signal.connect(self.loss_plot.loss_plot)
 
         # 菜单栏信号
         self.menu_tool.New_Project_Signal.connect(self.start_w.ui.newProject)
@@ -264,17 +263,23 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         if obj in sift_cbb and event.type() == QEvent.Type.Wheel:
             return True
         return super().eventFilter(obj, event)
-        
+    def train_interrupted(self, msg):
+        LOGGER.training = False
+        QMessageBox.critical(self.parent(), "训练中断", msg)
+
     def train_clicked(self):
-        if self.Train_pb.text() == "训练":
+        if LOGGER.training:
+            QMessageBox.information(self.parent(), "提示", "训练进行中")
+            return
+        else:
             argm = ArgsConfig(self.parent(), "train", EXPERIMENT_SETTINGS["name"], EXPERIMENT_SETTINGS["task"], self.dataset)
             ok, configs = argm.exec()
             if ok:
                 yolo = Yolo(configs, self.dataset)
+                yolo.Train_Interrupt_Signal.connect(self.train_interrupted)
                 yolo.train()
-                self.Train_pb.setText("停止")
-        else:
-            self.Train_pb.setText("训练")
+                
+
             
     # #region 训练
     # def getModel(self, weight, task):
@@ -426,7 +431,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
 
     def ConfusionImagesSlot(self, key):
         """往scoll加载图像集"""
-        self.Select_dataset_cbb.setCurrentText(key)
+        self.Select_confusion_cbb.setCurrentText(key)
 
     def showStatusMessage(self, str):
         self.parent().statusBar().showMessage(str)

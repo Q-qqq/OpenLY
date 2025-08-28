@@ -886,7 +886,7 @@ class Dataset(QObject):
                 self.save_data(data)
                 self.Update_Tags_Signal.emit(current_tags)
 
-    def setConfusion(self, experiment_name, confusion_matrix):
+    def setConfusion(self, experiment_name, confusion_matrix, update=False):
         """设置实验对应的混淆矩阵
         Args:
             experiment_name(str): 实验名称
@@ -894,13 +894,11 @@ class Dataset(QObject):
         """
         if not experiment_name or not confusion_matrix:
             return
-        PROGRESS_BAR.start(f"设置混淆矩阵：{experiment_name}", "Start...", [0,0], True)
-
         if isinstance(confusion_matrix, (str, Path)):
             confusion_matrix = yaml_load(confusion_matrix)
         files_confusion = {}
-        numeric_confusion_data = [[] for _ in range(len(self.classes))] if self.use_classify else \
-            [[] for _ in range(len(self.classes) + 1)]
+        classes_num = len(self.classes) if self.use_classify else len(self.classes) + 1
+        numeric_confusion_data = np.zeros((classes_num, classes_num))
         for pi, (P_cls, T) in enumerate(confusion_matrix.items()):
             for ti, (T_cls, im_files) in enumerate(T.items()):
                 numeric_confusion_data[pi, ti] = len(im_files)
@@ -908,12 +906,10 @@ class Dataset(QObject):
                     if im_file not in files_confusion:
                         files_confusion[im_file] = ""
                     files_confusion[im_file] += f"T:{T_cls}-P:{P_cls},"
-                    if PROGRESS_BAR.isStop():
-                        PROGRESS_BAR.close()
-                        return
-        for im_file, confusion_data in files_confusion.items():
-            self.image_data_db.updateConfusionMatrix(im_file, experiment_name, confusion_data)
-        PROGRESS_BAR.close()
+        
+        if update:
+            for im_file, confusion_data in files_confusion.items():
+                self.image_data_db.updateConfusionMatrix(im_file, experiment_name, confusion_data)
         return numeric_confusion_data
 
     

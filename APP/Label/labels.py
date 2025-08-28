@@ -1092,14 +1092,17 @@ class ClassifyTransformerLabel(QTransformerLabel):
             self.update()
 
 
-class ConfusionMatrixLabel(QSizeLabel):
+class ConfusionMatrixLabel(QLabel):
     """
-    增强版混淆矩阵可视化标签，支持更多交互功能
+    混淆矩阵可视化标签，不支持缩放功能
     """
     Select_signal = Signal(str)
     
     def __init__(self, parent):
         super().__init__(parent)
+        self.setMouseTracking(True)  # 鼠标在窗口内时刻触发鼠标移动事件
+        self.setFocusPolicy(Qt.FocusPolicy.WheelFocus)
+        
         self.select_rect = None
         self.rects = None
         self.pred_i = -1
@@ -1110,11 +1113,11 @@ class ConfusionMatrixLabel(QSizeLabel):
         self.min_value = 0  # 用于颜色映射的最小值
         self.matrix_data = None
         
-        # 边距设置
-        self.left_margin = 100
-        self.right_margin = 50
-        self.top_margin = 50
-        self.bottom_margin = 100
+        # 边距设置，优化边距以更好地适应只显示索引的情况
+        self.left_margin = 30
+        self.right_margin = 10
+        self.top_margin = 10
+        self.bottom_margin = 30
         
         # 颜色映射
         self.color_map = {}
@@ -1168,7 +1171,6 @@ class ConfusionMatrixLabel(QSizeLabel):
         
 
     def mouseMoveEvent(self, ev: QMouseEvent):
-        super().mouseMoveEvent(ev)
         self.setRectFocus(ev.pos())
         self.update()
 
@@ -1205,14 +1207,14 @@ class ConfusionMatrixLabel(QSizeLabel):
             return
             
         # 计算单元格尺寸
-        available_width = self.image_rect.width() - self.left_margin - self.right_margin
-        available_height = self.image_rect.height() - self.top_margin - self.bottom_margin
+        available_width = self.width() - self.left_margin - self.right_margin
+        available_height = self.height() - self.top_margin - self.bottom_margin
         cell_width = available_width / self.nc
         cell_height = available_height / self.nc
         
         # 计算起始点
-        start_x = self.image_rect.x() + self.left_margin
-        start_y = self.image_rect.y() + self.top_margin
+        start_x = self.left_margin
+        start_y = self.top_margin
         
         # 生成网格矩形
         for gt_i in range(self.nc):
@@ -1249,6 +1251,14 @@ class ConfusionMatrixLabel(QSizeLabel):
             
         alpha = int(100 + 155 * normalized)  # 根据值调整透明度
         return QColor(r, g, b, alpha)
+                
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        try:
+            self.draw(painter)
+        except Exception as e:
+            QMessageBox.warning(None, "警告", str(e))
+        painter.end()
                 
     def draw(self, painter):
         self.getClsRects()
@@ -1296,23 +1306,6 @@ class ConfusionMatrixLabel(QSizeLabel):
             painter.setBrush(QBrush(QColor(0, 0, 255, 100)))
             painter.drawRect(self.select_rect)
             
-            # if self.hover_info:
-            #     # 获取鼠标位置
-            #     mouse_pos = self.mapFromGlobal(QCursor.pos())
-            #     if self.rect().contains(mouse_pos):
-            #         # 绘制提示信息背景
-            #         info_rect = QRect(mouse_pos.x() + 10, mouse_pos.y() - 60, 150, 55)
-            #         painter.setBrush(QBrush(QColor(0, 0, 0, 200)))
-            #         painter.setPen(QPen(Qt.GlobalColor.black))
-            #         painter.drawRect(info_rect)
-                    
-            #         # 绘制提示信息文本
-            #         painter.setFont(QFont("Arial", base_font_size))
-            #         painter.setPen(QPen(Qt.GlobalColor.white))
-            #         painter.drawText(info_rect, 
-            #                     Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
-            #                     self.hover_info)
-        
         # 绘制坐标轴标签
         self._draw_axis_labels(painter, base_font_size)
         
@@ -1326,53 +1319,53 @@ class ConfusionMatrixLabel(QSizeLabel):
             
         painter.setFont(QFont("Arial", font_size))
         
+        # 获取调色板中的文本颜色
+        text_color = self.palette().color(QPalette.ColorRole.Text)
+        painter.setPen(text_color)
+        
         # 计算单元格尺寸
-        available_width = self.image_rect.width() - self.left_margin - self.right_margin
-        available_height = self.image_rect.height() - self.top_margin - self.bottom_margin
+        available_width = self.width() - self.left_margin - self.right_margin
+        available_height = self.height() - self.top_margin - self.bottom_margin
         cell_width = available_width / self.nc if self.nc > 0 else 0
         cell_height = available_height / self.nc if self.nc > 0 else 0
         
-        start_x = self.image_rect.x() + self.left_margin
-        start_y = self.image_rect.y() + self.top_margin
+        start_x = self.left_margin
+        start_y = self.top_margin
         
-        # 绘制X轴标签（真实标签）
-        painter.setPen(QPen(Qt.GlobalColor.white))
+        # 绘制X轴标签（真实标签）- 只显示索引
         for i in range(self.nc):
             x = start_x + i * cell_width + cell_width / 2
-            y = start_y + available_height + 20
+            y = start_y + available_height  # 紧贴矩阵底部
             
-            label = self.cls_names[i] if i < len(self.cls_names) else str(i)
-            # 简化标签文本，如果太长
-            if len(label) > 10:
-                label = label[:7] + "..."
+            # 只显示类别索引，不显示名称
+            label = str(i)
                 
-            painter.drawText(QRect(int(x - 50), int(y), 100, 20), 
+            painter.drawText(QRect(int(x - 10), int(y), 20, 20), 
                            Qt.AlignmentFlag.AlignCenter, label)
         
-        # 绘制Y轴标签（预测标签）
+        # 绘制Y轴标签（预测标签）- 只显示索引
         for i in range(self.nc):
-            x = start_x - 60
+            x = start_x - 25  # 调整位置避免进入矩阵内部
             y = start_y + i * cell_height + cell_height / 2
             
-            label = self.cls_names[i] if i < len(self.cls_names) else str(i)
-            # 简化标签文本，如果太长
-            if len(label) > 10:
-                label = label[:7] + "..."
+            # 只显示类别索引，不显示名称
+            label = str(i)
                 
-            painter.drawText(QRect(int(x), int(y - 10), 50, 20), 
+            painter.drawText(QRect(int(x), int(y - 10), 20, 20), 
                            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, label)
         
         # 绘制轴标题
-        painter.setFont(QFont("Arial", font_size + 2, QFont.Weight.Bold))
+        painter.setFont(QFont("Arial", font_size + 1, QFont.Weight.Bold))
         painter.drawText(QRect(start_x, 
-                              self.image_rect.y() + self.top_margin + available_height + 50,
+                              self.top_margin + available_height + 10,  # 调整位置更靠近x轴标签
                               int(available_width), 20),
-                        Qt.AlignmentFlag.AlignCenter, "Actual Class")
+                        Qt.AlignmentFlag.AlignCenter, "Actual")
         
         # 绘制Y轴标题（旋转绘制）
         painter.save()
-        painter.translate(self.image_rect.x() + 20, start_y + available_height / 2)
+        painter.translate(10, start_y + available_height / 2)  # 调整位置避免进入矩阵内部
         painter.rotate(-90)
-        painter.drawText(QRect(-50, -20, 100, 40), 
-                        Qt.AlignmentFlag.AlignCenter, "Predicted Class")
+        painter.drawText(QRect(-50, -15, 100, 20),  # 调整尺寸和位置
+                        Qt.AlignmentFlag.AlignCenter, "Predicted")
         painter.restore()
+

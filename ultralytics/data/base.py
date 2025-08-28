@@ -15,7 +15,7 @@ import psutil
 from torch.utils.data import Dataset
 
 from ultralytics.data.utils import FORMATS_HELP_MSG, HELP_URL, IMG_FORMATS, cv2_readimg
-from ultralytics.utils import DEFAULT_CFG, LOCAL_RANK, LOGGER, NUM_THREADS, PROGRESS_BAR, TQDM
+from ultralytics.utils import DEFAULT_CFG, LOCAL_RANK, LOGGER, NUM_THREADS, TQDM, PROGRESS_BAR
 
 
 class BaseDataset(Dataset):
@@ -254,7 +254,8 @@ class BaseDataset(Dataset):
         """Cache images to memory or disk for faster training."""
         b, gb = 0, 1 << 30  # bytes of cached images, bytes per gigabytes
         fcn, storage = (self.cache_images_to_disk, "Disk") if self.cache == "disk" else (self.load_image, "RAM")
-        PROGRESS_BAR.start("Cache images", "Start...", [0, self.ni], False)
+        LOGGER.info("Cache images...")
+        PROGRESS_BAR.start(f"缓存图像：{self.cache}", "Cache images...", [0, self.ni], True)
         with ThreadPool(NUM_THREADS) as pool:
             results = pool.imap(fcn, range(self.ni))
             pbar = TQDM(enumerate(results), total=self.ni, disable=LOCAL_RANK > 0)
@@ -266,8 +267,11 @@ class BaseDataset(Dataset):
                     b += self.ims[i].nbytes
                 pbar.desc = f"{self.prefix}Caching images ({b / gb:.1f}GB {storage})"
                 PROGRESS_BAR.setValue(i+1, pbar.desc)
-            PROGRESS_BAR.close()
+                if PROGRESS_BAR.isStop():
+                    PROGRESS_BAR.close()
+                    raise ProcessLookupError("Cache image intterrupt!")
             pbar.close()
+            PROGRESS_BAR.close()
 
     def cache_images_to_disk(self, i):
         """Save an image as an *.npy file for faster loading."""
