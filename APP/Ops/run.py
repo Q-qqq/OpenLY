@@ -1,15 +1,15 @@
 from pathlib import Path
 import math
 import time
-
+import threading
 
 from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 
-from ultralytics.utils import LOGGER
+from ultralytics.utils import LOGGER, threaded, yaml_save
 
-from APP.Utils import getExperimentPath
+from APP.Utils import debounce, getExperimentPath
 from APP  import PROJ_SETTINGS, EXPERIMENT_SETTINGS
 from APP.Data.datasets import Dataset
 
@@ -102,8 +102,8 @@ class RunMes(QObject):
         self.current_epoch = -1
         self.epoch_time = 0
         self.epoch_start_time = 0
-        self.training = False
         self.loss_table = TextEditTable(self.run_mes_te)
+        self.lock = threading.Lock()
         self.eventConnect()
 
     def eventConnect(self):
@@ -173,7 +173,6 @@ class RunMes(QObject):
         self.loss_table.addRow()
         self.train_progressbar.setRange(self.start_epoch, self.end_epoch)
         self.epoch_start_time = time.time()
-        self.training = True
 
     def batchFinishSlot(self, loss_msg):
         self.batch_mes_le.setText(loss_msg)
@@ -199,15 +198,12 @@ class RunMes(QObject):
     def startValSlot(self, msg):
         self.infoAppend(msg)
 
-    def valFinishSlot(self, msg, confusion_matrix_num):
-        self.updateConfusion(confusion_matrix_num)
-        if not self.training:
-            self.updateConfusion()
+    def valFinishSlot(self, msg, confusion_matrix):
+        self.updateConfusion(self.saveConfusion(confusion_matrix))
+        if not LOGGER.training:
+            self.updateConfusion(confusion_matrix)
 
     def trainFinishSlot(self, msg, confusion_matrix_files):
-        self.training = False
-        # self.train_a.setText("训练")
-        # self.train_a.setEnabled(True)
         self.run_mes_te.append(msg)
         self.run_mes_te.moveCursor(QTextCursor.End)
         self.updateConfusion(confusion_matrix_files)
@@ -217,23 +213,32 @@ class RunMes(QObject):
         QMessageBox.information(self.parent(), "Interrupt", msg)
         if msg.startswith("Train"):
             self.trainFinishSlot(msg)
-
+    @threaded
     def updateConfusion(self, confusion_matrix=None):
-        classes = self.dataset.classes
-        if not self.dataset.use_classify:
-            classes.append("null")
-        if confusion_matrix is None:
-            confusion_path = Path(getExperimentPath()) / "Confusion_Matrix_Imfiles.yaml"
-            if not confusion_path.exists():
-                return
-            matrix_data = self.dataset.setConfusion(EXPERIMENT_SETTINGS["name"], confusion_path, True)
-        elif isinstance(confusion_matrix, list):
-            matrix_data = confusion_matrix
-        elif isinstance(confusion_matrix, dict):
-            matrix_data = self.dataset.setConfusion(EXPERIMENT_SETTINGS["name"], confusion_matrix, True)
-        self.Update_confusion_Signal.emit(matrix_data, classes)
+        with self.lock:
+            classes = self.dataset.classes
+            if not self.dataset.use_classify:
+                classes.append("null")
+            if not confusion_matrix:
+                confusion_path = Path(getExperimentPath()) / "Confusion_Matrix_Imfiles.yaml"
+                if not confusion_path.exists():
+                    matrix_data = []
+                else:
+                    matrix_data = self.dataset.setConfusion(EXPERIMENT_SETTINGS["name"], confusion_path)
+            elif isinstance(confusion_matrix, list):
+                matrix_data = confusion_matrix 
+            elif isinstance(confusion_matrix, dict):
+                matrix_data = self.dataset.setConfusion(EXPERIMENT_SETTINGS["name"], confusion_matrix)
+            self.Update_confusion_Signal.emit(matrix_data, classes)
 
-            
+    def saveConfusion(self, confusion_matrix):
+        confusion_matrix_num = [[[] for _ in range(len(confusion_matrix))] for _ in range(len(confusion_matrix))]
+        for pi in range(len(confusion_matrix)):
+            for ti in range(len(confusion_matrix)):
+                confusion_matrix_num[pi][ti] = len(confusion_matrix[pi][ti])
+        EXPERIMENT_SETTINGS.update({"confusion": confusion_matrix_num})
+        yaml_save(Path(getExperimentPath()) /"Confusion_Matrix_Imfiles.yaml",confusion_matrix)
+        return confusion_matrix_num
 
     def updateLoss(self):
         self.Update_Loss_Signal.emit()

@@ -1175,10 +1175,10 @@ class ConfusionMatrixLabel(QLabel):
         self.update()
 
     def setRectFocus(self, pos):
-        for gt_i in range(self.nc):
-            for pred_i in range(self.nc):
-                if self.rects[gt_i][pred_i] and self.rects[gt_i][pred_i].contains(pos):
-                    self.select_rect = self.rects[gt_i][pred_i]
+        for pred_i in range(self.nc):
+            for gt_i in range(self.nc):
+                if self.rects[pred_i][gt_i] and self.rects[pred_i][gt_i].contains(pos):
+                    self.select_rect = self.rects[pred_i][gt_i]
                     self.pred_i = pred_i
                     self.gt_i = gt_i
                     
@@ -1217,11 +1217,11 @@ class ConfusionMatrixLabel(QLabel):
         start_y = self.top_margin
         
         # 生成网格矩形
-        for gt_i in range(self.nc):
-            for pred_i in range(self.nc):
+        for pred_i in range(self.nc):
+            for gt_i in range(self.nc):
                 x = start_x + gt_i * cell_width
                 y = start_y + pred_i * cell_height
-                self.rects[gt_i][pred_i] = QRect(int(x), int(y), int(cell_width), int(cell_height))
+                self.rects[pred_i][gt_i] = QRect(int(x), int(y), int(cell_width), int(cell_height))
                 
     def get_color_for_value(self, gt_i, pred_i, value):
         """
@@ -1270,13 +1270,13 @@ class ConfusionMatrixLabel(QLabel):
         painter.setFont(QFont("Arial", base_font_size))
         
         # 绘制矩阵单元格
-        for gt_i in range(self.nc):
-            for pred_i in range(self.nc):
-                if self.rects[gt_i][pred_i]:
-                    rect = self.rects[gt_i][pred_i]
+        for pred_i in range(self.nc):
+            for gt_i in range(self.nc):
+                if self.rects[pred_i][gt_i]:
+                    rect = self.rects[pred_i][gt_i]
                     
                     # 根据值获取颜色（热力图）
-                    if self.matrix_data is not None and gt_i < len(self.matrix_data) and pred_i < len(self.matrix_data[gt_i]):
+                    if self.matrix_data is not None and pred_i < len(self.matrix_data) and gt_i < len(self.matrix_data[pred_i]):
                         value = self.matrix_data[pred_i][gt_i]
                         color = self.get_color_for_value(gt_i, pred_i, value)
                     else:
@@ -1295,7 +1295,7 @@ class ConfusionMatrixLabel(QLabel):
                     
                     # 绘制单元格文本
                     painter.setPen(QPen(Qt.GlobalColor.white))
-                    if self.matrix_data is not None and gt_i < len(self.matrix_data) and pred_i < len(self.matrix_data[pred_i]):
+                    if self.matrix_data is not None and pred_i < len(self.matrix_data) and gt_i < len(self.matrix_data[pred_i]):
                         # 显示值
                         value_text = str(int(self.matrix_data[pred_i][gt_i]))
                         painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, value_text)
@@ -1314,7 +1314,7 @@ class ConfusionMatrixLabel(QLabel):
         """
         绘制坐标轴标签
         """
-        if not self.cls_names:
+        if not self.matrix_data:
             return
             
         painter.setFont(QFont("Arial", font_size))
@@ -1339,6 +1339,8 @@ class ConfusionMatrixLabel(QLabel):
             
             # 只显示类别索引，不显示名称
             label = str(i)
+            if i == self.nc - 1 and self.cls_names[i] == "null":
+                label = "null"
                 
             painter.drawText(QRect(int(x - 10), int(y), 20, 20), 
                            Qt.AlignmentFlag.AlignCenter, label)
@@ -1350,7 +1352,9 @@ class ConfusionMatrixLabel(QLabel):
             
             # 只显示类别索引，不显示名称
             label = str(i)
-                
+            if i == self.nc - 1 and self.cls_names[i] == "null":
+                label = "null"
+            
             painter.drawText(QRect(int(x), int(y - 10), 20, 20), 
                            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, label)
         

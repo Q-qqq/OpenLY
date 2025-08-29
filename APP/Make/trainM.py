@@ -269,7 +269,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
 
     def train_clicked(self):
         if LOGGER.training:
-            QMessageBox.information(self.parent(), "提示", "训练进行中")
+            QMessageBox.information(self.parent(), "提示", "训练进行中,")
             return
         else:
             argm = ArgsConfig(self.parent(), "train", EXPERIMENT_SETTINGS["name"], EXPERIMENT_SETTINGS["task"], self.dataset)

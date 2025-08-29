@@ -379,6 +379,8 @@ task:
   type: string
   default: detect
   edit: False
+  items_index:
+    - self.task
   items: 
     detect:
       - detect
@@ -393,6 +395,14 @@ task:
       - obb
     pose:
       - pose
+  changed:
+    if: 
+      expression: not self.get_value("resume")
+      ops1: self.widgets["model"].clear()
+      ops2: self.widgets["model"].addItems(self.config["model"]["items"][self.param_group][self.get_value("task")])
+      if:
+        expression: self.get_value("model") not in [self.widgets["model"].itemText(i) for i in self.widgets["model"].count()]
+        ops1: self.widgets["model"].setCurrentIndex(0)
   task: All
 
 model_scale:
@@ -488,6 +498,85 @@ model:
   type: string
   default: ""
   edit: True
+  items_index: 
+    - self.param_group
+    - self.get_value("task")
+  items:
+    train:
+      detect:
+        - yolov3-spp.yaml
+        - yolov3-tiny.yaml
+        - yolov3.yaml
+        - yolov5-p6.yaml
+        - yolov5.yaml
+        - yolov6.yaml
+        - yolov8-ghost-p2.yaml
+        - yolov8-ghost-p6.yaml
+        - yolov8-ghost.yaml
+        - yolov8-p2.yaml
+        - yolov8-p6.yaml
+        - yolov8.yaml
+        - yolov9c.yaml
+        - yolov9e.yaml
+        - yolov9m.yaml
+        - yolov9s.yaml
+        - yolov9t.yaml
+        - yolov10b.yaml
+        - yolov10l.yaml
+        - yolov10m.yaml
+        - yolov10n.yaml
+        - yolov10s.yaml
+        - yolov10x.yaml
+        - yolo11.yaml
+        - yolo12.yaml
+        - yolov12.yaml
+      v5detect:
+        - yolov5-anchors.yaml
+      segment:
+        - yolov8-seg-p6.yaml
+        - yolov8-seg.yaml
+        - yolov9c-seg.yaml
+        - yolov9e-seg.yaml
+        - yolo11-seg.yaml
+        - yolo12-seg.yaml
+      v5segment:
+        - yolov5-seg-anchors.yaml
+      pose:
+        - yolov8-pose-p6.yaml
+        - yolov8-pose.yaml
+        - yolo11-pose.yaml
+        - yolo12-pose.yaml
+      classify:
+        - yolov8-cls-resnet50.yaml
+        - yolov8-cls-resnet101.yaml
+        - yolo11-cls-resnet18.yaml
+        - yolo11-cls.yaml
+        - yolo12-cls.yaml
+      obb:
+        - yolov8-obb.yaml
+        - yolo11-obb.yaml
+        - yolo12-obb.yaml
+      rt-detr:
+        - rtdetr-l.yaml
+        - rtdetr-resnet50.yaml
+        - rtdetr-resnet101.yaml
+        - rtdetr-x.yaml
+        - yolov8-rtdetr.yaml
+      world:
+        - yolov8-world.yaml
+        - yolov8-worldv2.yaml
+      resume:
+        - last.pt
+        - best.pt
+    val:
+      - last.pt
+      - best.pt
+    predict:
+      - last.pt
+      - best.pt
+    export:
+      - last.pt
+      - best.pt
   task: All
   browsable: true
 
@@ -550,7 +639,7 @@ imgsz:
   name: 图像大小
   description: 模型输入图像尺寸，支持单个整数或宽高列表(w,h)，导出时将自动调整为指定尺寸
   widgetType: QLineEdit
-  type: int | list
+  type: int | list[int]
   default: 640
   task: All
   browsable: false
@@ -741,6 +830,21 @@ resume:
   default: False
   task: All
   browsable: false
+  changed:
+    if1:
+      expression: self.get_value("resume")
+      ops1: self.widgets["model"].clear()
+      ops2: self.widgets["model"].addItems(self.config["model"]["items"][self.param_group]["resume"])
+      if1:
+          expression: self.get_value("model") not in [self.widgets["model"].itemText(i) for i in self.widgets["model"].count()]
+          ops1: self.widgets["model"].setCurrentIndex(0)
+    if2:
+      expression: not self.get_value("resume")
+      ops1: self.widgets["model"].clear()
+      ops2: self.widgets["model"].addItems(self.config["model"]["items"][self.param_group][self.get_value("task")])
+      if1:
+        expression: self.get_value("model") not in [self.widgets["model"].itemText(i) for i in self.widgets["model"].count()]
+        ops1: self.widgets["model"].setCurrentIndex(0)
 
 amp: 
   name: 自动混合精度
@@ -777,7 +881,7 @@ freeze:
   name: 冻结
   description: 网络层冻结设置，可冻结前n层或指定索引列表的层以进行微调
   widgetType: QLineEdit
-  type: int | list | optional
+  type: int | list[int] | optional
   default: None
   task: All
   browsable: false

@@ -480,25 +480,10 @@ class ConfusionMatrix:
         plot_fname = Path(save_dir) / f"{title.lower().replace(' ', '_')}.png"
         fig.savefig(plot_fname, dpi=150)
         plt.close(fig)
-        if normalize:   #save once for im_files
-            self.saveImageFiles(save_dir, names)
-            LOGGER.setConfusion(self.matrix, self.im_files)
+        if not normalize:   #save once for im_files
+            LOGGER.setConfusion(self.im_files)
         if on_plot:
             on_plot(plot_fname)
-            
-    def saveImageFiles(self, save_dir, names):
-        save_dict = {}
-        names = list(names)
-        if self.task != "classify":
-            names.append("null")
-        
-        for pred_c in range(len(self.im_files)):
-            save_dict[names[pred_c]] = {}
-            for gt_c in range(len(self.im_files[pred_c])):
-                if len(self.im_files[pred_c][gt_c]) == 0:
-                    continue
-                save_dict[names[pred_c]][names[gt_c]] = self.im_files[pred_c][gt_c]
-        yaml_save(Path(save_dir) /"Confusion_Matrix_Imfiles.yaml",save_dict)
 
     def print(self):
         """Print the confusion matrix to the console."""

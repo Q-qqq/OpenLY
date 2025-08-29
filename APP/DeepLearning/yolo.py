@@ -11,7 +11,7 @@ import pandas as pd
 
 from APP.Utils import getExperimentPath
 from ultralytics import YOLO,RTDETR
-from ultralytics.nn.tasks import guess_model_scale
+from ultralytics.nn.tasks import guess_model_scale, torch_safe_load
 from ultralytics.utils import LOGGER, threaded, yaml_load, yaml_save
 from APP.DeepLearning.base import Model
 
@@ -59,8 +59,17 @@ class Yolo(Model):
         # try:
         LOGGER.training = True
         self.configs["data"] = str(Path(PROJ_SETTINGS["name"]) / "data" / "dataset" / "dataset.yaml")
+        #恢复训练
         if self.configs["resume"]:
+            if self.configs["model"] in ("last.pt", "best.pt"):
+                self.configs["model"] = str(Path(getExperimentPath()) / self.configs["model"])
+            assert Path(self.configs["model"]).exists(), f"模型{self.configs["model"]}不存在"
             assert Path(self.configs["model"]).suffix in (".pt", ".pth"), "恢复训练时必须选择一个恢复训练的pt模型"
+            ckpt = torch_safe_load(self.configs["model"])
+            if "save_dir" in ckpt["train_args"]:
+                save_dir = Path(self.configs["project"]) / self.configs["name"]
+                assert save_dir == str(Path(ckpt["train_args"]["save_dir"])), f"需要恢复训练的模型{self.configs["model"]}与当前实验路径不符，请选择当前实验训练的模型"
+        
         # check val
         val_path = Path(self.configs["data"]).parent / "val"
         vals = glob.glob(str(val_path / "**"/ "**.txt"), recursive=True)
@@ -72,6 +81,8 @@ class Yolo(Model):
         self.configs["model"] = self.get_model_path(model, scale)
 
         model = self.load_model(self.configs.get("model", ""), self.configs.get("task", "detect"))
+
+        
 
         #预训练模型
         if isinstance(self.configs["pretrained"], str) and Path(self.configs["pretrained"]).exists():

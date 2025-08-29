@@ -23,7 +23,7 @@ from ultralytics.nn.autobackend import check_class_names
 from ultralytics.utils import PROGRESS_BAR,  yaml_save, yaml_load,NUM_THREADS
 
 
-from APP import APP_ROOT, PROJ_SETTINGS
+from APP import APP_ROOT, PROJ_SETTINGS, EXPERIMENT_SETTINGS
 from APP.Label.base import QInstances
 from APP.Data import format_im_files
 from APP.Data.utils import get_im_files, readLabelFile, writeLabelFile, get_label_txt, split_label_txt,verify_pred_label, check_dataset
@@ -886,7 +886,7 @@ class Dataset(QObject):
                 self.save_data(data)
                 self.Update_Tags_Signal.emit(current_tags)
 
-    def setConfusion(self, experiment_name, confusion_matrix, update=False):
+    def setConfusion(self, experiment_name, confusion_matrix):
         """设置实验对应的混淆矩阵
         Args:
             experiment_name(str): 实验名称
@@ -902,14 +902,19 @@ class Dataset(QObject):
         for pi, (P_cls, T) in enumerate(confusion_matrix.items()):
             for ti, (T_cls, im_files) in enumerate(T.items()):
                 numeric_confusion_data[pi, ti] = len(im_files)
+                confusion = f"T:{T_cls}-P:{P_cls},"
                 for im_file in im_files:
+                    if EXPERIMENT_SETTINGS["slice"]:
+                        im_file = str(Path(im_file).with_stem(Path(im_file).stem.rsplit("_", -1)[0]))
+                    if im_file in files_confusion and confusion in files_confusion[im_file]:
+                        continue
                     if im_file not in files_confusion:
                         files_confusion[im_file] = ""
-                    files_confusion[im_file] += f"T:{T_cls}-P:{P_cls},"
+                    files_confusion[im_file] += confusion
+
         
-        if update:
-            for im_file, confusion_data in files_confusion.items():
-                self.image_data_db.updateConfusionMatrix(im_file, experiment_name, confusion_data)
+        for im_file, confusion_data in files_confusion.items():
+            self.image_data_db.updateConfusionMatrix(im_file, experiment_name, confusion_data)
         return numeric_confusion_data
 
     

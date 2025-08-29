@@ -264,7 +264,9 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
             if default_value is not None:
                 widget.setText(str(default_value))
             widget.setMinimumWidth(200)
-                
+            widget.editingFinished.connect(lambda: widget.setText(str(self.parse_value(param_name, widget)).replace("(", "").replace(")", "").replace("[", "").replace("]", "")))
+            if param_config.get("changed", None):
+                widget.editingFinished.connect(lambda: self.value_changed(param_name))
         elif widget_type == 'QSpinBox':
             widget = QSpinBox()
             # 根据edit属性设置是否可编辑
@@ -276,6 +278,8 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
             widget.setMinimumWidth(120)
             # 安装滚轮事件过滤器
             widget.installEventFilter(self.wheel_event_filter)
+            if param_config.get("changed", None):
+                widget.valueChanged.connect(lambda: self.value_changed(param_name))
             
         elif widget_type == 'QDoubleSpinBox':
             widget = QDoubleSpinBox()
@@ -291,6 +295,8 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
             widget.setMinimumWidth(120)
             # 安装滚轮事件过滤器
             widget.installEventFilter(self.wheel_event_filter)
+            if param_config.get("changed", None):
+                widget.valueChanged.connect(lambda: self.value_changed(param_name))
             
         elif widget_type == 'QCheckBox':
             widget = QCheckBox()
@@ -300,25 +306,30 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
                 widget.setEnabled(False)
             widget.setMinimumSize(QSize(28,28))
             widget.setMaximumSize(QSize(28,28))
+            if param_config.get("changed", None):
+                widget.checkStateChanged.connect(lambda: self.value_changed(param_name))
             
         elif widget_type == 'QComboBox':
             widget = QComboBox()
             if param_config.get('edit', False):
                 widget.setEditable(True)
-            
+                widget.lineEdit().editingFinished.connect(lambda: widget.setEditText(str(self.parse_value(param_name, widget)).replace("(", "").replace(")", "").replace("[", "").replace("]", "")))
             items = param_config.get('items', [])
             if items:
                 if isinstance(items, (list, tuple)):
                     widget.addItems([str(item) for item in items])
                 elif isinstance(items, dict):
-                    if param_name == "task":
-                        ind = self.task
-                        if ind in items:
-                            widget.addItems([str(item) for item in items[ind]])
-            if param_name == "model" and self.param_group == "train":
-                models = get_models(self.task)
-                widget.clear()
-                widget.addItems(models)
+                    items_ind = param_config.get("items_index", None)
+                    if items_ind:
+                        try:
+                            for ind in items_ind:   #多层索引数组
+                                ind = eval(ind)
+                                if ind:
+                                    items = items[ind]
+                            widget.addItems([str(item) for item in items])
+                        except Exception as e:
+                                QMessageBox.critical(self.parent(), "参数解析错误", f"参数{param_display_name}在解析items_index时出错：\n{e}")
+
             
                 
             if default_value is not None:
@@ -340,6 +351,7 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
                 widget.setMinimumWidth(120)
             # 为所有组合框安装滚轮事件过滤器
             widget.installEventFilter(self.wheel_event_filter)
+            
         
         if widget:
             widget.setObjectName(param_name)
@@ -425,37 +437,102 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
         EXPERIMENT_SETTINGS.update({"level": level_text})
     
     
+
+    def value_changed(self, name):
+        def ops_handle(self, ops):
+            eval(ops)
+        
+        def if_handle(self, if_ops):
+            if eval(if_ops["expression"]):
+                for name, ops in if_ops.items():
+                    if name.startswith("if"):
+                        if_handle(self, ops)
+                    elif name.startswith("ops"):
+                        ops_handle(self, ops)
+                
+
+        param_config = self.config[name]
+        if param_config.get("changed", None):
+            for name, ops in param_config["changed"].items():
+                if name.startswith("if"):
+                    if_handle(self, ops)
+                elif name.startswith("ops"):
+                    ops_handle(self, ops)
+                
+            
+
+    def parse_value(self,name, widget):
+        if isinstance(widget, QLineEdit):
+            value = widget.text()
+        elif isinstance(widget, QComboBox):
+            value = widget.currentText()
+        types = [t.strip() for t in self.config[name]["type"].split("|")]
+        convert_value = None
+        msg = ""
+        if "optional" in types and value in ("", "None"):
+            return None
+        for t in types:
+            try:
+                if t == "bool":
+                    assert value.lower() in ("false", "true"), f"{value}应是False、 True其中之一"
+                    convert_value = eval(value.capitalize())
+                if t == "int":
+                    assert "." not in value, f"{value}存在."
+                    convert_value = int(value)
+                elif t == "float":
+                    assert "." in value, f"{value}不存在."
+                    convert_value = float(value)
+                elif t == "string":
+                    assert value.lower() not in ("false", "true"), f"{value}应不属于False / True"
+                    convert_value = str(value)
+                elif t.startswith("list"):
+                    assert "," in value or "，" in value, "输入列表格式不存在逗号"
+                    if t == "list[bool]":
+                        convert_value = []
+                        for v in value.replace("，", ",").split(","):
+                            assert value.lower() in ("false", "true"), f"{value}应是False、 True其中之一"
+                            convert_value.append(eval(value.capitalize()))
+                    elif t == "list[int]":
+                        convert_value = [int(v) for v in value.replace("，", ",").split(",")]
+                    elif t == "list[float]":
+                        convert_value = [float(v) for v in value.replace("，", ",").split(",")]
+                    elif t == "list[string]":
+                        for v in value.replace("，", ",").split(","):
+                            assert value.lower() not in ("false", "true"), f"{value}应不属于False / True"
+                        convert_value = [str(v) ]
+                return convert_value
+            except Exception as e:
+                convert_value = None
+                msg += f"{t}:{e}\n"
+        QMessageBox.critical(self.parent(), "参数错误", f"参数{name}格式错误：\n{msg}")
+        return None
+        
+            
+    
+    def get_value(self, name):
+        widget = self.widgets[name]
+        param_config = self.config.get(name, None)
+        if not param_config:
+            return None
+        if isinstance(widget, QLineEdit):
+            value = self.parse_value(name, widget)
+        elif isinstance(widget, QSpinBox):
+            value = widget.value()
+        elif isinstance(widget, QDoubleSpinBox):
+            value = widget.value()
+        elif isinstance(widget, QCheckBox):
+            value = widget.isChecked()
+        elif isinstance(widget, QComboBox):
+            value = self.parse_value(name, widget)
+        return value
+    
     def get_values(self):
         """
         获取所有参数的当前值
         """
         values = {}
-        for name, widget in self.widgets.items():
-            param_config = self.config[name]
-            if not param_config:
-                continue
-            if isinstance(widget, QLineEdit):
-                if param_config["type"] != "string":
-                    try:
-                        values[name] = eval(widget.text())
-                    except:
-                        values[name] = widget.text()
-                else:
-                    values[name] = widget.text()
-            elif isinstance(widget, QSpinBox):
-                values[name] = widget.value()
-            elif isinstance(widget, QDoubleSpinBox):
-                values[name] = widget.value()
-            elif isinstance(widget, QCheckBox):
-                values[name] = widget.isChecked()
-            elif isinstance(widget, QComboBox):
-                if param_config["type"] != "string":
-                    try:
-                        values[name] = eval(widget.currentText())
-                    except:
-                        values[name] = widget.currentText()
-                else:
-                    values[name] = widget.currentText()
+        for name in self.widgets.keys():
+            values[name] = self.get_value(name)
         return values
     
     def set_values(self, values):

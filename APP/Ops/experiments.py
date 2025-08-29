@@ -382,7 +382,7 @@ class ExperimentsTool(QObject):
         self.model.set_experiment_task(experiment, EXPERIMENT_SETTINGS["task"])
         if self.dataset.task != EXPERIMENT_SETTINGS["task"]:
             self.Change_Task_Signal.emit(EXPERIMENT_SETTINGS["task"])
-        self.run.updateConfusion()
+        self.run.updateConfusion(EXPERIMENT_SETTINGS["confusion"])
         self.run.updateLoss()
 
     def on_experiment_selected(self, index):

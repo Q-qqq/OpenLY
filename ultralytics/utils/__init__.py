@@ -492,8 +492,7 @@ class Logger(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.training = False  #停止训练
-        self.confusion_matrix_num = [] # 数值混淆矩阵
-        self.confusion_matrix_files = []  # 文件混淆矩阵
+        self.confusion_matrix = {} # 数值混淆矩阵
 
 
     def error(self,msg):
@@ -531,7 +530,7 @@ class Logger(QObject):
         """训练结束信号"""
         _LOGGER.info(msg)
         self.training = False
-        self.Train_Finish_Signal.emit(msg, self.confusion_matrix_files)
+        self.Train_Finish_Signal.emit(msg, self.confusion_matrix)
 
 
     def interruptError(self, msg):
@@ -546,11 +545,10 @@ class Logger(QObject):
     def valFinish(self, msg):
         """验证结束信号"""
         _LOGGER.info(msg)
-        self.Val_Finish_Signal.emit(msg, self.confusion_matrix_num)
+        self.Val_Finish_Signal.emit(msg, self.confusion_matrix)
     
-    def setConfusion(self, confusion_matrix_num, confusion_matrix_files):
-        self.confusion_matrix_num = confusion_matrix_num
-        self.confusion_matrix_files = confusion_matrix_files
+    def setConfusion(self, confusion_matrix):
+        self.confusion_matrix = confusion_matrix
 
 LOGGER  = Logger()
 

@@ -197,7 +197,7 @@ class ExperimentSetting(Setting):
             "save_time": time.strftime('%Y-%m-%d %H:%M:%S', time.localtime()),
             "task": "detect",
             "description": "暂无描述",
-            "confusion_matrix": [],
+            "confusion": [],
             "slice": False,
             "level": "初学者",
         }
