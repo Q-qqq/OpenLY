@@ -62,10 +62,10 @@ class Yolo(Model):
         #恢复训练
         if self.configs["resume"]:
             if self.configs["model"] in ("last.pt", "best.pt"):
-                self.configs["model"] = str(Path(getExperimentPath()) / self.configs["model"])
+                self.configs["model"] = str(Path(getExperimentPath()) / "weights" / self.configs["model"])
             assert Path(self.configs["model"]).exists(), f"模型{self.configs["model"]}不存在"
             assert Path(self.configs["model"]).suffix in (".pt", ".pth"), "恢复训练时必须选择一个恢复训练的pt模型"
-            ckpt = torch_safe_load(self.configs["model"])
+            ckpt = torch_safe_load(self.configs["model"])[0]
             if "save_dir" in ckpt["train_args"]:
                 save_dir = Path(self.configs["project"]) / self.configs["name"]
                 assert save_dir == str(Path(ckpt["train_args"]["save_dir"])), f"需要恢复训练的模型{self.configs["model"]}与当前实验路径不符，请选择当前实验训练的模型"
@@ -87,19 +87,6 @@ class Yolo(Model):
         #预训练模型
         if isinstance(self.configs["pretrained"], str) and Path(self.configs["pretrained"]).exists():
             model.load(self.configs["pretrained"])
-
-        #是否覆盖实验
-        results = Path(getExperimentPath()) / "results.csv"
-        if results.exists():   #覆盖实验将删除前实验结果数据
-            data = pd.read_csv(results)
-            x = data.values[:, 0]
-            if not model.ckpt or ( model.ckpt and model.ckpt["epoch"] != int(x[-1])-1):  #ckpt为空 或 不为空且epoch与训练数据epoch不符合
-                req = QMessageBox.question(self, "训练提示", "实验已存在训练结果，是否重新进行训练")
-                if req == QMessageBox.StandardButton.Yes:
-                    os.remove(results)
-                else:
-                    return
-
 
         #切分
         if self.configs["slice"]: # 切分

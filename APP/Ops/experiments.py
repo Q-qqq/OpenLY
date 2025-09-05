@@ -382,8 +382,7 @@ class ExperimentsTool(QObject):
         self.model.set_experiment_task(experiment, EXPERIMENT_SETTINGS["task"])
         if self.dataset.task != EXPERIMENT_SETTINGS["task"]:
             self.Change_Task_Signal.emit(EXPERIMENT_SETTINGS["task"])
-        self.run.updateConfusion(EXPERIMENT_SETTINGS["confusion"])
-        self.run.updateLoss()
+        self.run.updateMetrics()
 
     def on_experiment_selected(self, index):
         """当实验项被选中时，显示其描述"""

@@ -708,6 +708,29 @@ class BaseTrainer:
         t = time.time() - self.train_time_start
         with open(self.csv, "a", encoding="utf-8") as f:
             f.write(s + ("%.6g," * n % tuple([self.epoch + 1, t] + vals)).rstrip(",") + "\n")
+        loss = {}
+        pr = {}
+        map = {}
+        loss_train_num = 0
+        loss_val_num = 0
+        for key, val in metrics.items():
+            key = key.lower()
+            if "loss" in key:
+                if "train" in key:
+                    loss["train"]  += val
+                    loss_train_num += 1
+                elif "val" in key:
+                    loss["val"] += val
+                    loss_val_num += 1
+            elif "precision" in key or "recall" in key:
+                pr[key] = val
+            elif "map" in key:
+                map[key] = val
+        loss["train"] /= loss_train_num
+        loss["val"] /= loss_val_num
+        LOGGER.setLoss(self.epoch+1, loss)
+        LOGGER.setPR(self.epoch+1, pr)
+        LOGGER.setMAP(self.epoch+1, map)
 
     def plot_metrics(self):
         """Plot and display metrics visually."""

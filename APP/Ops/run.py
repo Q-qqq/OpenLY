@@ -7,6 +7,7 @@ from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 
+from APP.Utils.plotting import PgPlotWidget
 from ultralytics.utils import LOGGER, threaded, yaml_save
 
 from APP.Utils import debounce, getExperimentPath
@@ -77,8 +78,7 @@ class TextEditTable:
 
 
 class RunMes(QObject):
-    Update_Loss_Signal = Signal()
-    Update_confusion_Signal = Signal(list, list)
+    Update_Loss_Signal = Signal(int, dict)
     def __init__(self, 
                  parent,
                  run_mes_te: QTextEdit,
@@ -86,6 +86,9 @@ class RunMes(QObject):
                  tip_te: QTextEdit,
                  train_progressbar: QProgressBar,
                  confusion_label: QLabel,
+                 loss_tab:  QWidget,
+                 pr_tab: QWidget,
+                 map_tab: QWidget,
                  dataset: Dataset,
                  ):
         """paren： trainM"""
@@ -95,8 +98,10 @@ class RunMes(QObject):
         self.tip_te = tip_te
         self.train_progressbar = train_progressbar
         self.confusion_label = confusion_label
+        self.loss_plot = PgPlotWidget(loss_tab, background=QColor(255, 255, 243, 0))
+        self.pr_plot = PgPlotWidget(pr_tab, background=QColor(255, 255, 243, 0))
+        self.map_plot = PgPlotWidget(map_tab, background=QColor(255, 255, 243, 0))
         self.dataset = dataset
-        #self.train_a = get_widget(parent, "Train_a")
         self.start_epoch = -1
         self.end_epoch = -1
         self.current_epoch = -1
@@ -116,6 +121,10 @@ class RunMes(QObject):
         LOGGER.Show_Mes_Signal.connect(self.showMesSlot)
         LOGGER.Error_Signal.connect(self.errorShowSlot)
         LOGGER.interrupt_error_Signal.connect(self.interruptSlot)
+        LOGGER.Metrics_Confusion_Signal.connect(self.updateConfusionSlot)
+        LOGGER.Metrics_Loss_Signal.connect(self.updateLossSlot)
+        LOGGER.Metrics_PR_Signal.connect(self.updatePRSlot)
+        LOGGER.Metrics_MAP_Signal.connect(self.updateMapSlot)
 
 
     def clean033Color(self, msg):
@@ -198,29 +207,39 @@ class RunMes(QObject):
     def startValSlot(self, msg):
         self.infoAppend(msg)
 
-    def valFinishSlot(self, msg, confusion_matrix):
-        self.updateConfusion(self.saveConfusion(confusion_matrix))
-        if not LOGGER.training:
-            self.updateConfusion(confusion_matrix)
+    def valFinishSlot(self, msg):
+        self.infoAppend(msg)
+    
 
-    def trainFinishSlot(self, msg, confusion_matrix_files):
+
+    def trainFinishSlot(self, msg):
         self.run_mes_te.append(msg)
         self.run_mes_te.moveCursor(QTextCursor.End)
-        self.updateConfusion(confusion_matrix_files)
 
     def interruptSlot(self, msg):
         """训练、验证、预测、加载等中断信息显示"""
         QMessageBox.information(self.parent(), "Interrupt", msg)
         if msg.startswith("Train"):
             self.trainFinishSlot(msg)
+
+    def updateMetrics(self):
+        loss_path = Path(getExperimentPath()) / "metrics" / "loss.csv"
+        pr_path = Path(getExperimentPath()) / "metrics" / "PR.csv"
+        map_path = Path(getExperimentPath()) / "metrics" / "map.csv"
+        self.updateConfusionSlot(EXPERIMENT_SETTINGS["confusion"])
+        self.loss_plot.load_initial_data(loss_path, title="Loss", x_label="epoch", y_label="loss")
+        self.pr_plot.load_initial_data(pr_path, title="Precision & Recall", x_label="epoch", y_label="value")
+        self.map_plot.load_initial_data(map_path, title="mAP", x_label="epoch", y_label="mAP")
+        
+        
     @threaded
-    def updateConfusion(self, confusion_matrix=None):
+    def updateConfusionSlot(self, confusion_matrix=None):
         with self.lock:
             classes = self.dataset.classes
             if not self.dataset.use_classify:
                 classes.append("null")
             if not confusion_matrix:
-                confusion_path = Path(getExperimentPath()) / "Confusion_Matrix_Imfiles.yaml"
+                confusion_path = Path(getExperimentPath()) / "metrics" / "Confusion_Matrix_Imfiles.yaml"
                 if not confusion_path.exists():
                     matrix_data = []
                 else:
@@ -228,8 +247,9 @@ class RunMes(QObject):
             elif isinstance(confusion_matrix, list):
                 matrix_data = confusion_matrix 
             elif isinstance(confusion_matrix, dict):
+                confusion_matrix = self.saveConfusion(confusion_matrix)
                 matrix_data = self.dataset.setConfusion(EXPERIMENT_SETTINGS["name"], confusion_matrix)
-            self.Update_confusion_Signal.emit(matrix_data, classes)
+            self.confusion_label.load_confusion_matrix(matrix_data, classes)
 
     def saveConfusion(self, confusion_matrix):
         confusion_matrix_num = [[[] for _ in range(len(confusion_matrix))] for _ in range(len(confusion_matrix))]
@@ -237,11 +257,44 @@ class RunMes(QObject):
             for ti in range(len(confusion_matrix)):
                 confusion_matrix_num[pi][ti] = len(confusion_matrix[pi][ti])
         EXPERIMENT_SETTINGS.update({"confusion": confusion_matrix_num})
-        yaml_save(Path(getExperimentPath()) /"Confusion_Matrix_Imfiles.yaml",confusion_matrix)
+        yaml_save(Path(getExperimentPath()) / "metrics" /"Confusion_Matrix_Imfiles.yaml",confusion_matrix)
         return confusion_matrix_num
 
-    def updateLoss(self):
-        self.Update_Loss_Signal.emit()
+    def updateLossSlot(self, epoch, loss):
+        loss_path = Path(getExperimentPath()) / "metrics" / "loss.csv"
+        self.saveMetrics(epoch, loss, loss_path)
+        if epoch == 0:
+            self.loss_plot.load_initial_data(loss_path, title="Loss", x_label="epoch", y_label="loss")
+        else:
+            self.loss_plot.addData(epoch, loss)
+    
+    def updatePRSlot(self, epoch, pr):
+        pr_path = Path(getExperimentPath()) / "metrics" / "PR.csv"
+        self.saveMetrics(epoch, pr, pr_path)
+        if epoch == 0:
+            self.pr_plot.load_initial_data(pr_path, title="Precision & Recall", x_label="epoch", y_label="value")
+        else:
+            self.loss_plot.addData(epoch, pr)
+    
+    def updateMapSlot(self, epoch, map):
+        map_path = Path(getExperimentPath()) / "metrics" / "map.csv"
+        self.saveMetrics(epoch, map, map_path)
+        if epoch == 0:
+            self.map_plot.load_initial_data(map_path, title="mAP", x_label="epoch", y_label="mAP")
+        else:
+            self.loss_plot.addData(epoch, map)
+
+    def saveMetrics(self, epoch, metrics, metrics_path):
+        keys, vals = list(metrics.keys()), list(metrics.values())
+        n = len(metrics) + 1  # number of cols
+        if epoch == 0:
+            head =("%s," * n % tuple(["epoch"] + keys)).rstrip(",") + "\n"  # header
+            with open(metrics_path, "w") as f:
+                f.write(head)
+            
+        with open(metrics_path, "a") as f:
+            f.write(("%.6g," * n % tuple([epoch + 1] + vals)).rstrip(",") + "\n")
+
 
     def errorShowSlot(self, msg):
         if msg.startswith("Interrupt"):

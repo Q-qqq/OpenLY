@@ -147,6 +147,12 @@ QLabel[objectName^="OpenLY_"] {    /* 星舰级标题 */
     /* 引力透镜光晕 */
 }
 
+QLabel[objectName^="type_"]{
+    color: gray; 
+    font-size: 12px; 
+    padding-left: 5px;
+}
+
 QLabel[objectName^="i_e_"]{
     color: gray; 
     font-size: 11px; 

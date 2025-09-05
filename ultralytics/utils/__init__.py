@@ -482,11 +482,15 @@ class Logger(QObject):
     Start_Train_Signal = Signal(str, int, int)   #开始训练信号
     Batch_Finish_Signal = Signal(str)   #训练一个batch信号
     Epoch_Finish_Signal = Signal(int)  #训练一个epoch信号
-    Train_Finish_Signal = Signal(str, dict)   #训练完成信号
+    Train_Finish_Signal = Signal(str)   #训练完成信号
     Start_Val_Signal = Signal(str)       #开始验证信号
-    Val_Finish_Signal = Signal(str, list)      #验证完成信号
+    Val_Finish_Signal = Signal(str)      #验证完成信号
     interrupt_error_Signal = Signal(str)  #中断信号
     Error_Signal = Signal(str)           #出错信号
+    Metrics_Loss_Signal = Signal(int, dict)  #每个epoch的loss信号
+    Metrics_PR_Signal = Signal(int, dict)    #每个epoch的P.R信号
+    Metrics_MAP_Signal = Signal(int, dict)   #每个epoch的mAP信号
+    Metrics_Confusion_Signal = Signal(list)  #每个epoch的混淆矩阵信号
 
 
     def __init__(self, parent=None):
@@ -545,10 +549,23 @@ class Logger(QObject):
     def valFinish(self, msg):
         """验证结束信号"""
         _LOGGER.info(msg)
-        self.Val_Finish_Signal.emit(msg, self.confusion_matrix)
-    
+        
     def setConfusion(self, confusion_matrix):
-        self.confusion_matrix = confusion_matrix
+        self.Metrics_Confusion_Signal.emit(confusion_matrix)
+    
+    def setLoss(self, epoch, loss_dict):
+        """每个epoch的loss信号"""
+        self.Metrics_Loss_Signal.emit(epoch, loss_dict)
+    
+    def setPR(self, epoch, pr_dict):
+        """每个epoch的P.R信号"""
+        self.Metrics_PR_Signal.emit(epoch, pr_dict)
+    
+    def setMAP(self, epoch, map_dict):
+        """每个epoch的mAP信号"""
+        self.Metrics_MAP_Signal.emit(epoch, map_dict)
+    
+
 
 LOGGER  = Logger()
 

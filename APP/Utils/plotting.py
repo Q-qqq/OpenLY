@@ -83,20 +83,15 @@ class LossFigure(QFigure):
 
 
 
-class PgPlotLossWidget(pg.PlotWidget):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.train_line = None
-        self.val_line = None
-
-        font = QFont("Times", 12)
-        self.getAxis("left").setTickFont(font)
-        self.getAxis("bottom").setTickFont(font)
-
-        styles = {'color': 'k', 'font-size': '15px'}
-        self.setLabel("bottom", "epoch", **styles, blod=True)
-        self.setLabel("left", "loss", **styles, blod=True)
-        self.setTitle("Average Loss of train/val",color="k", size="20px", bold=True)
+class PgPlotWidget(pg.PlotWidget):
+    def __init__(self, parent=None, background='default', plotItem=None, **kargs):
+        super().__init__(parent, background, plotItem, **kargs)
+        self.lines = {}  # 存储所有线条的字典
+        self.x_data = []  # 存储x轴数据
+        self.y_data = {}  # 存储y轴数据，按列名分组
+        self.pen_colors = ((255, 0, 0), (0, 255, 0), (0, 0, 255),
+                            (255, 165, 0), (128, 0, 128), (0, 255, 255),
+                            (255, 192, 203), (128, 128, 128))
 
         pg.setConfigOption("leftButtonPan", False)
         pg.setConfigOption("antialias", False)
@@ -104,46 +99,88 @@ class PgPlotLossWidget(pg.PlotWidget):
         self.showGrid(x=True, y=True)
         self.addLegend()
 
-    @TryExcept(msg="损失值出现错误，绘制损失曲线失败")
-    def loss_plot(self, metrics_csv=f"results.csv"):
-        metrics_csv = Path(getExperimentPath()) / metrics_csv
+    def load_initial_data(self, metrics_csv, title, x_label="x", y_label="y"):
+        """初始化时从CSV文件加载数据"""
+        # 即使文件不存在也清空绘图
+        self.clear()  # 清空当前绘图
+        self.lines = {}  # 清空线条字典
+        self.x_data = []  # 清空x轴数据
+        self.y_data = {}  # 清空y轴数据
+        
         if not metrics_csv.exists():
             return
+        
+        font = QFont("Times", 12)
+        self.getAxis("left").setTickFont(font)
+        self.getAxis("bottom").setTickFont(font)
+
+        styles = {'color': 'k', 'font-size': '15px'}
+        self.setLabel("bottom", x_label, **styles)
+        self.setLabel("left", y_label, **styles)
+        self.setTitle(title, color="k", size="20px")
+            
         data = pd.read_csv(metrics_csv)
         s = [x.strip() for x in data.columns]
-        x = data.values[:, 0]
-        train_loss_y = np.zeros(len(x), dtype=np.float32)
-        val_loss_y = np.zeros(len(x), dtype=np.float32)
-        len_t = 0
-        len_v = 0
-        for i, s in enumerate(s[1:]):
-            s = s.lower()
-            if s.endswith("loss"):
-                y = np.array(data.values[:, i+1].astype("float"), dtype=np.float32)
-                if s.startswith("train"):
-                    train_loss_y += y
-                    len_t += 1
-                elif s.startswith("val"):
-                    val_loss_y += y
-                    len_v += 1
-        #损失均值
-        train_loss_y /= len_t
-        val_loss_y /= len_v
-        if self.train_line is None:
-            self.train_line = self.plot(x, train_loss_y.tolist(),pen=pg.mkPen((255,0,0), width=2),name="train")
-        else:
-            self.train_line.setData(x, train_loss_y.tolist())
-        if self.val_line is None:
-            self.val_line = self.plot(x, val_loss_y.tolist(), pen=pg.mkPen((0,255,0), width=2), name="val")
-        else:
-            self.val_line.setData(x, val_loss_y.tolist())
-        #self.setXRange(1, x[-1]+2)
-        #self.setYRange(0, max(train_loss_y.max(), val_loss_y.max()))
+        self.x_data = data.values[:, 0].tolist()
+        
+        # 清空之前的y数据
+        self.y_data = {}
+        self.lines = {}
+        
+        # 为每列创建数据和线条
+        for i, col_name in enumerate(s[1:]):
+            col_name = col_name.lower()
+            y = np.array(data.values[:, i+1].astype("float"), dtype=np.float32)
+            self.y_data[col_name] = y.tolist()
+            
+            # 使用随机颜色而不是根据col_name设置
+            pen_color = self.pen_colors[i%len(self.pen_colors)] 
+            if col_name not in self.lines:
+                self.lines[col_name] = self.plot(
+                    self.x_data, 
+                    self.y_data[col_name], 
+                    pen=pg.mkPen(pen_color, width=2), 
+                    name=col_name
+                )
+            else:
+                self.lines[col_name].setData(self.x_data, self.y_data[col_name])
+
+    def addData(self, epoch, new_data):
+        """
+        添加新数据并更新图表
+        new_data: dict, 包含新数据点的字典，例如 {"epoch": 5, "train_loss": 0.5, "val_loss": 0.6}
+        """
+        # 添加新数据点
+        self.x_data.append(epoch)
+        
+        # 更新每条线的数据
+        for key, value in new_data.items():
+            key = key.lower()
+            # 初始化y数据列表（如果不存在）
+            if key not in self.y_data:
+                self.y_data[key] = [None] * (len(self.x_data) - 1)
+            
+            # 添加新数据点
+            self.y_data[key].append(value)
+            
+            # 创建新线条（如果不存在）
+            if key not in self.lines:
+                # 使用随机颜色而不是根据key设置
+                pen_color = self.pen_colors[i%len(self.pen_colors)]
+                self.lines[key] = self.plot(
+                    self.x_data, 
+                    self.y_data[key], 
+                    pen=pg.mkPen(pen_color, width=2), 
+                    name=key
+                )
+            else:
+                # 更新现有线条数据
+                self.lines[key].setData(self.x_data, self.y_data[key])
 
 
 
 class HistFigure(QFigure):
-
+    """绘制直方图"""
     @threaded
     @plt_settings( backend="QtAgg")
     def plot(self, img, c):

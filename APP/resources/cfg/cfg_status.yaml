@@ -1,5 +1,9 @@
 初学者参数:
   - slice
+  - slice_w
+  - slice_h
+  - slice_overlap_w_r
+  - slice_overlap_h_r
   - task
   - model
   - data
@@ -371,6 +375,9 @@
     - opset
     - workspace
     - nms
+  
+参数变化连接事件:
+  - task::model::resume
 
 task: 
   name: 任务
@@ -379,7 +386,7 @@ task:
   type: string
   default: detect
   edit: False
-  items_index:
+  items_index: 
     - self.task
   items: 
     detect:
@@ -395,14 +402,6 @@ task:
       - obb
     pose:
       - pose
-  changed:
-    if: 
-      expression: not self.get_value("resume")
-      ops1: self.widgets["model"].clear()
-      ops2: self.widgets["model"].addItems(self.config["model"]["items"][self.param_group][self.get_value("task")])
-      if:
-        expression: self.get_value("model") not in [self.widgets["model"].itemText(i) for i in self.widgets["model"].count()]
-        ops1: self.widgets["model"].setCurrentIndex(0)
   task: All
 
 model_scale:
@@ -500,7 +499,7 @@ model:
   edit: True
   items_index: 
     - self.param_group
-    - self.get_value("task")
+    - task
   items:
     train:
       detect:
@@ -565,9 +564,8 @@ model:
       world:
         - yolov8-world.yaml
         - yolov8-worldv2.yaml
-      resume:
+      resume_check:
         - last.pt
-        - best.pt
     val:
       - last.pt
       - best.pt
@@ -830,21 +828,6 @@ resume:
   default: False
   task: All
   browsable: false
-  changed:
-    if1:
-      expression: self.get_value("resume")
-      ops1: self.widgets["model"].clear()
-      ops2: self.widgets["model"].addItems(self.config["model"]["items"][self.param_group]["resume"])
-      if1:
-          expression: self.get_value("model") not in [self.widgets["model"].itemText(i) for i in self.widgets["model"].count()]
-          ops1: self.widgets["model"].setCurrentIndex(0)
-    if2:
-      expression: not self.get_value("resume")
-      ops1: self.widgets["model"].clear()
-      ops2: self.widgets["model"].addItems(self.config["model"]["items"][self.param_group][self.get_value("task")])
-      if1:
-        expression: self.get_value("model") not in [self.widgets["model"].itemText(i) for i in self.widgets["model"].count()]
-        ops1: self.widgets["model"].setCurrentIndex(0)
 
 amp: 
   name: 自动混合精度
@@ -1829,3 +1812,4 @@ label_smoothing:
   step: 0.1
   task: All
   browsable: false
+        

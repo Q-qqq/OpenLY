@@ -107,39 +107,61 @@ def process_batch(self, detections, gt_bboxes, gt_cls, im_file):
             self.addImFile(dc, self.nc, im_file)  #add
 ```
 
-+ 最后在绘制混淆矩阵的时候进行保存，并修改显示只显示种类序号，修改xy轴字体大小, 并添加保存结果的函数
++ 最后在绘制混淆矩阵的时候进行保存，并修改显示只显示种类序号，修改xy轴字体大小
 
 ```python
 @TryExcept("WARNING ⚠️ ConfusionMatrix plot failure")
 @plt_settings()
 def plot(self, normalize=True, save_dir="", names=(), on_plot=None):
-    ...
-    ...
+    """
+    Plot the confusion matrix using seaborn and save it to a file.
+
+    Args:
+        normalize (bool): Whether to normalize the confusion matrix.
+        save_dir (str): Directory where the plot will be saved.
+        names (tuple): Names of classes, used as labels on the plot.
+        on_plot (func): An optional callback to pass plots path and data when they are rendered.
+    """
+    import seaborn  # scope for faster 'import ultralytics'
+
+    array = self.matrix / ((self.matrix.sum(0).reshape(1, -1) + 1e-9) if normalize else 1)  # normalize columns
+    array[array < 0.005] = np.nan  # don't annotate (would appear as 0.00)
+
+    fig, ax = plt.subplots(1, 1, figsize=(4, 3), tight_layout=True)
+    nc, nn = self.nc, len(names)  # number of classes, names
+    seaborn.set_theme(font_scale=0.6 if nc < 50 else 0.3)  # for label size
+    labels = (0 < nn < 99) and (nn == nc)  # apply names to ticklabels
     ticklabels = [str(i) for i in range(nn + 1)] if labels else "auto" #only class number
     if self.task == "classify":
-            ticklabels.pop(-1)
+        ticklabels.pop(-1)
     #ticklabels = (list(names) + ["background"]) if labels else "auto"
-    ...
-    ...
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # suppress empty matrix RuntimeWarning: All-NaN slice encountered
+        seaborn.heatmap(
+            array,
+            ax=ax,
+            annot=nc < 30,
+            annot_kws={"size": 8},
+            cmap="Blues",
+            fmt=".2f" if normalize else ".0f",
+            square=True,
+            vmin=0.0,
+            xticklabels=ticklabels,
+            yticklabels=ticklabels,
+        ).set_facecolor((1, 1, 1))
+    title = "Confusion Matrix" + " Normalized" * normalize
+    ax.set_xlabel("True")
+    ax.set_ylabel("Predicted")
+    ax.set_title(title)
     plt.xticks(fontsize=8)
     plt.yticks(fontsize=8)
-    ...
-    ...
-    if normalize:   #save once for im_files
-        self.saveImageFiles(save_dir, names)
-        LOGGER.setConfusion(self.matrix, self.im_files)
+    plot_fname = Path(save_dir) / f"{title.lower().replace(' ', '_')}.png"
+    fig.savefig(plot_fname, dpi=150)
+    plt.close(fig)
+    if not normalize:   #save once for im_files
+        LOGGER.setConfusion(self.im_files)
     if on_plot:
         on_plot(plot_fname)
-
-def saveImageFiles(self, save_dir, names):
-        save_dict = {}
-        names = list(names)
-        if self.task != "classify":
-            names.append("null")
-        for pred_c in range(len(self.im_files)):
-            for gt_c in range(len(self.im_files[pred_c])):
-                save_dict[f"P:{names[pred_c]}-T:{names[gt_c]}"] = self.im_files[pred_c][gt_c]
-        yaml_save(Path(save_dir) /"Confusion_Matrix_Imfiles.yaml",save_dict)
 ```
 
 ### ultralytics.models.yolo.classify.val
@@ -717,19 +739,22 @@ class Logger(QObject):
     Show_Mes_Signal = Signal(str, str)  #显示信息信号
     Start_Train_Signal = Signal(str, int, int)   #开始训练信号
     Batch_Finish_Signal = Signal(str)   #训练一个batch信号
-    Epoch_Finish_Signal = Signal(str, int)  #训练一个epoch信号
-    Train_Finish_Signal = Signal(str, dict)   #训练完成信号
+    Epoch_Finish_Signal = Signal(int)  #训练一个epoch信号
+    Train_Finish_Signal = Signal(str)   #训练完成信号
     Start_Val_Signal = Signal(str)       #开始验证信号
-    Val_Finish_Signal = Signal(str, list)      #验证完成信号
+    Val_Finish_Signal = Signal(str)      #验证完成信号
     interrupt_error_Signal = Signal(str)  #中断信号
     Error_Signal = Signal(str)           #出错信号
+    Metrics_Loss_Signal = Signal(int, dict)  #每个epoch的loss信号
+    Metrics_PR_Signal = Signal(int, dict)    #每个epoch的P.R信号
+    Metrics_MAP_Signal = Signal(int, dict)   #每个epoch的mAP信号
+    Metrics_Confusion_Signal = Signal(list)  #每个epoch的混淆矩阵信号
 
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.training = False  #停止训练
-        self.confusion_matrix_num = [] # 数值混淆矩阵
-        self.confusion_matrix_files = []  # 文件混淆矩阵
+        self.confusion_matrix = {} # 数值混淆矩阵
 
 
     def error(self,msg):
@@ -760,14 +785,14 @@ class Logger(QObject):
 
     def epochFinish(self, epoch):
         """完成一个epoch信号"""
-        self.Epoch_Finish_Signal.emit( epoch)
+        self.Epoch_Finish_Signal.emit(epoch)
 
 
     def trainFinish(self, msg):
         """训练结束信号"""
         _LOGGER.info(msg)
         self.training = False
-        self.Train_Finish_Signal.emit(msg, self.confusion_matrix_files)
+        self.Train_Finish_Signal.emit(msg, self.confusion_matrix)
 
 
     def interruptError(self, msg):
@@ -782,11 +807,21 @@ class Logger(QObject):
     def valFinish(self, msg):
         """验证结束信号"""
         _LOGGER.info(msg)
-        self.Val_Finish_Signal.emit(msg, self.confusion_matrix_num)
+        
+    def setConfusion(self, confusion_matrix):
+        self.Metrics_Confusion_Signal.emit(confusion_matrix)
     
-    def setConfusion(self, confusion_matrix_num, confusion_matrix_files):
-        self.confusion_matrix_num = confusion_matrix_num
-        self.confusion_matrix_files = confusion_matrix_files
+    def setLoss(self, epoch, loss_dict):
+        """每个epoch的loss信号"""
+        self.Metrics_Loss_Signal.emit(epoch, loss_dict)
+    
+    def setPR(self, epoch, pr_dict):
+        """每个epoch的P.R信号"""
+        self.Metrics_PR_Signal.emit(epoch, pr_dict)
+    
+    def setMAP(self, epoch, map_dict):
+        """每个epoch的mAP信号"""
+        self.Metrics_MAP_Signal.emit(epoch, map_dict)
 
 LOGGER  = Logger()
 ```
@@ -2530,4 +2565,99 @@ def write_results(self, i, p, im, s):
     ...
     ...
     return string + f" {p}"
+```
+## 修改十六： 训练更新confusion、loss、precision、recall、map
+
+### ultralytics.engine.trainer
+
++ 修改BaseTrainer.save_metrics函数
+
+```python
+    def save_metrics(self, metrics):
+        """Save training metrics to a CSV file."""
+        keys, vals = list(metrics.keys()), list(metrics.values())
+        n = len(metrics) + 2  # number of cols
+        s = "" if self.csv.exists() else (("%s," * n % tuple(["epoch", "time"] + keys)).rstrip(",") + "\n")  # header
+        t = time.time() - self.train_time_start
+        with open(self.csv, "a", encoding="utf-8") as f:
+            f.write(s + ("%.6g," * n % tuple([self.epoch + 1, t] + vals)).rstrip(",") + "\n")
+        loss = {}
+        pr = {}
+        map = {}
+        loss_train_num = 0
+        loss_val_num = 0
+        for key, val in metrics.items():
+            key = key.lower()
+            if "loss" in key:
+                if "train" in key:
+                    loss["train"]  += val
+                    loss_train_num += 1
+                elif "val" in key:
+                    loss["val"] += val
+                    loss_val_num += 1
+            elif "precision" in key or "recall" in key:
+                pr[key] = val
+            elif "map" in key:
+                map[key] = val
+        loss["train"] /= loss_train_num
+        loss["val"] /= loss_val_num
+        LOGGER.setLoss(self.epoch+1, loss)
+        LOGGER.setPR(self.epoch+1, pr)
+        LOGGER.setMAP(self.epoch+1, map)
+```
+
+### 在ultralytics.utils.metrics
+
++ 在ConfusionMatrix.plot添加更新混淆矩阵
+```python
+    def plot(self, normalize=True, save_dir="", names=(), on_plot=None):
+        """
+        Plot the confusion matrix using seaborn and save it to a file.
+
+        Args:
+            normalize (bool): Whether to normalize the confusion matrix.
+            save_dir (str): Directory where the plot will be saved.
+            names (tuple): Names of classes, used as labels on the plot.
+            on_plot (func): An optional callback to pass plots path and data when they are rendered.
+        """
+        import seaborn  # scope for faster 'import ultralytics'
+
+        array = self.matrix / ((self.matrix.sum(0).reshape(1, -1) + 1e-9) if normalize else 1)  # normalize columns
+        array[array < 0.005] = np.nan  # don't annotate (would appear as 0.00)
+
+        fig, ax = plt.subplots(1, 1, figsize=(4, 3), tight_layout=True)
+        nc, nn = self.nc, len(names)  # number of classes, names
+        seaborn.set_theme(font_scale=0.6 if nc < 50 else 0.3)  # for label size
+        labels = (0 < nn < 99) and (nn == nc)  # apply names to ticklabels
+        ticklabels = [str(i) for i in range(nn + 1)] if labels else "auto" #only class number
+        if self.task == "classify":
+            ticklabels.pop(-1)
+        #ticklabels = (list(names) + ["background"]) if labels else "auto"
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # suppress empty matrix RuntimeWarning: All-NaN slice encountered
+            seaborn.heatmap(
+                array,
+                ax=ax,
+                annot=nc < 30,
+                annot_kws={"size": 8},
+                cmap="Blues",
+                fmt=".2f" if normalize else ".0f",
+                square=True,
+                vmin=0.0,
+                xticklabels=ticklabels,
+                yticklabels=ticklabels,
+            ).set_facecolor((1, 1, 1))
+        title = "Confusion Matrix" + " Normalized" * normalize
+        ax.set_xlabel("True")
+        ax.set_ylabel("Predicted")
+        ax.set_title(title)
+        plt.xticks(fontsize=8)
+        plt.yticks(fontsize=8)
+        plot_fname = Path(save_dir) / f"{title.lower().replace(' ', '_')}.png"
+        fig.savefig(plot_fname, dpi=150)
+        plt.close(fig)
+        if not normalize:   #save once for im_files
+            LOGGER.setConfusion(self.im_files)
+        if on_plot:
+            on_plot(plot_fname)
 ```

@@ -921,23 +921,8 @@
               <property name="frameShadow">
                <enum>QFrame::Shadow::Raised</enum>
               </property>
-              <layout class="QVBoxLayout" name="verticalLayout_3">
-               <property name="spacing">
-                <number>0</number>
-               </property>
-               <property name="leftMargin">
-                <number>0</number>
-               </property>
-               <property name="topMargin">
-                <number>0</number>
-               </property>
-               <property name="rightMargin">
-                <number>0</number>
-               </property>
-               <property name="bottomMargin">
-                <number>0</number>
-               </property>
-               <item>
+              <layout class="QGridLayout" name="gridLayout_7">
+               <item row="0" column="0">
                 <widget class="QFrame" name="frame_4">
                  <property name="maximumSize">
                   <size>
@@ -967,7 +952,7 @@
                   <item>
                    <widget class="QLabel" name="Panel_title_results_l">
                     <property name="text">
-                     <string>结果面板</string>
+                     <string>指标面板</string>
                     </property>
                    </widget>
                   </item>
@@ -1006,21 +991,30 @@
                  </layout>
                 </widget>
                </item>
-               <item>
+               <item row="1" column="0">
                 <widget class="QSplitter" name="Results_splitter">
                  <property name="orientation">
                   <enum>Qt::Orientation::Vertical</enum>
                  </property>
-                 <widget class="QFrame" name="Show_loss_f">
-                  <property name="styleSheet">
-                   <string notr="true"/>
+                 <widget class="QTabWidget" name="tabWidget">
+                  <property name="currentIndex">
+                   <number>2</number>
                   </property>
-                  <property name="frameShape">
-                   <enum>QFrame::Shape::Box</enum>
-                  </property>
-                  <property name="frameShadow">
-                   <enum>QFrame::Shadow::Raised</enum>
-                  </property>
+                  <widget class="QWidget" name="Loss_tab">
+                   <attribute name="title">
+                    <string>loss</string>
+                   </attribute>
+                  </widget>
+                  <widget class="QWidget" name="PR_tab">
+                   <attribute name="title">
+                    <string>PR</string>
+                   </attribute>
+                  </widget>
+                  <widget class="QWidget" name="Map_tab">
+                   <attribute name="title">
+                    <string>map</string>
+                   </attribute>
+                  </widget>
                  </widget>
                  <widget class="QFrame" name="Show_confusion_f">
                   <property name="frameShape">
@@ -1040,7 +1034,7 @@
          </widget>
          <widget class="QTabWidget" name="Output_tw">
           <property name="currentIndex">
-           <number>0</number>
+           <number>1</number>
           </property>
           <property name="movable">
            <bool>true</bool>

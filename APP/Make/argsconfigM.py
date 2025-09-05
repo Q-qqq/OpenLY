@@ -1,3 +1,4 @@
+import copy
 import sys
 from PySide6.QtCore import *
 from PySide6.QtGui import *
@@ -22,6 +23,7 @@ class WheelEventFilter(QObject):
         return super().eventFilter(obj, event)
 
 
+
 class ArgsConfig(FramelessDialog):
     def __init__(self, parent, param_group, experiment_name, task, dataset):
         super().__init__(parent)
@@ -32,6 +34,17 @@ class ArgsConfig(FramelessDialog):
     
     def eventConnect(self):
         self.ui.Close_Signal.connect(lambda: self.done(1))
+    
+    def keyPressEvent(self, event):
+        """
+        重写keyPressEvent方法，阻止回车键关闭对话框的默认行为
+        """
+        # 拦截回车键和小键盘回车键事件
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter):
+            # 不处理回车键事件，直接返回，避免触发默认按钮行为
+            return
+        # 对于其他按键，调用父类的处理方法
+        super().keyPressEvent(event)
 
     def exec(self):
         super().exec()
@@ -49,10 +62,17 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
         self.param_group = param_group  # 指定要显示的参数组
         self.level_params = {}  # 存储各等级对应的参数列表
         self.experiment_name = experiment_name  # 实验名称
+        self.experiment_config = {}
         self.task = task  # 任务类型参数
         self.ok = False
         self.dataset = dataset
         self.wheel_event_filter = WheelEventFilter()  # 创建滚轮事件过滤器实例
+        
+        # 禁用按钮的自动默认行为，防止按回车键触发确定按钮
+        self.Ok_pb.setAutoDefault(False)
+        self.Ok_pb.setDefault(False)
+        self.Reset_pb.setAutoDefault(False)
+        self.Cancel_pb.setAutoDefault(False)
         
         # 初始化等级参数映射
         self.init_level_params()
@@ -65,8 +85,12 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
         self.Reset_pb.clicked.connect(self.on_reset_clicked)
         self.Cancel_pb.clicked.connect(self.on_cancel_clicked)
         
+        
         # 初始化配置控件
         self.init_config_widgets()
+
+        # 创建连接事件
+        self.create_change_connect_event()
         
     def init_level_params(self):
         """
@@ -146,13 +170,12 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
                         filtered_section[group_name].append(param_name)
         
         # 如果提供了实验名称，则从实验配置文件加载参数值
-        experiment_config = {}
         if self.experiment_name is not None:
-            experiment_config = self.load_experiment_config(self.param_group)
+            self.experiment_config = self.load_experiment_config(self.param_group)
         
         for group_name, param_name_list in filtered_section.items():
             # 根据参数组名称列表创建GroupBox
-            group_box = self._create_group_box(group_name, param_name_list, experiment_config)
+            group_box = self._create_group_box(group_name, param_name_list)
             if group_box:
                 self.group_boxes[group_name] = group_box
                 layout.addWidget(group_box)
@@ -188,7 +211,7 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
             self.args_scroll_area.deleteLater()
             delattr(self, 'args_scroll_area')
     
-    def _create_group_box(self, group_name, group_configs, experiment_config=None):
+    def _create_group_box(self, group_name, group_configs):
         """
         创建单个GroupBox用于参数分组
         """
@@ -213,14 +236,21 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
             if self.task and param_task != 'All' and self.task not in param_task:
                 continue
                 
-            widget = self._create_param_widget(param_name, param_config, experiment_config)
+            widget = self._create_param_widget(param_name, param_config)
             if widget:
                 layout.addWidget(widget)
         
         group_box.setLayout(layout)
         return group_box
+
+    def get_default_value(self, name):
+        if self.experiment_config and name in self.experiment_config:
+            return self.experiment_config[name]
+        else:
+            return self.config.get('default', '')
+        
     
-    def _create_param_widget(self, param_name, param_config, experiment_config=None):
+    def _create_param_widget(self, param_name, param_config):
         """
         根据参数配置创建对应的控件，使用Frame包装参数控件
         """
@@ -245,16 +275,15 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
         label.setMinimumWidth(160)
         h_layout.addWidget(label)
         
+        
+        
         # 根据widgetType创建对应的控件
         widget_type = param_config.get('widgetType', '')
         widget = None
         
         
         # 从实验配置中获取参数值，如果不存在则使用默认值
-        if experiment_config and param_name in experiment_config:
-            default_value = experiment_config[param_name]
-        else:
-            default_value = param_config.get('default', '')
+        default_value = self.get_default_value(param_name)
         
         if widget_type == 'QLineEdit':
             widget = QLineEdit()
@@ -265,8 +294,6 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
                 widget.setText(str(default_value))
             widget.setMinimumWidth(200)
             widget.editingFinished.connect(lambda: widget.setText(str(self.parse_value(param_name, widget)).replace("(", "").replace(")", "").replace("[", "").replace("]", "")))
-            if param_config.get("changed", None):
-                widget.editingFinished.connect(lambda: self.value_changed(param_name))
         elif widget_type == 'QSpinBox':
             widget = QSpinBox()
             # 根据edit属性设置是否可编辑
@@ -278,8 +305,6 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
             widget.setMinimumWidth(120)
             # 安装滚轮事件过滤器
             widget.installEventFilter(self.wheel_event_filter)
-            if param_config.get("changed", None):
-                widget.valueChanged.connect(lambda: self.value_changed(param_name))
             
         elif widget_type == 'QDoubleSpinBox':
             widget = QDoubleSpinBox()
@@ -295,8 +320,6 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
             widget.setMinimumWidth(120)
             # 安装滚轮事件过滤器
             widget.installEventFilter(self.wheel_event_filter)
-            if param_config.get("changed", None):
-                widget.valueChanged.connect(lambda: self.value_changed(param_name))
             
         elif widget_type == 'QCheckBox':
             widget = QCheckBox()
@@ -306,8 +329,7 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
                 widget.setEnabled(False)
             widget.setMinimumSize(QSize(28,28))
             widget.setMaximumSize(QSize(28,28))
-            if param_config.get("changed", None):
-                widget.checkStateChanged.connect(lambda: self.value_changed(param_name))
+
             
         elif widget_type == 'QComboBox':
             widget = QComboBox()
@@ -322,16 +344,17 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
                     items_ind = param_config.get("items_index", None)
                     if items_ind:
                         try:
-                            for ind in items_ind:   #多层索引数组
-                                ind = eval(ind)
+                            for ind in items_ind:
+                                if ind.startswith("self"):
+                                    ind = getattr(self, ind.split(".")[1])
+                                elif ind in self.config:
+                                    ind = self.get_default_value(ind)
                                 if ind:
                                     items = items[ind]
                             widget.addItems([str(item) for item in items])
                         except Exception as e:
                                 QMessageBox.critical(self.parent(), "参数解析错误", f"参数{param_display_name}在解析items_index时出错：\n{e}")
 
-            
-                
             if default_value is not None:
                 if str(default_value) in [str(item) for item in items]:
                     widget.setCurrentText(str(default_value))
@@ -370,12 +393,20 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
                 browse_button.clicked.connect(lambda _, w=widget, p=param_name: self._browse_file(w, p))
                 h_layout.addWidget(browse_button)
 
+             # 创建类型标签
+            type_label = QLabel(f"({param_config.get('type', '')})")
+            type_label.setObjectName(f"type_{param_name}")
+            type_label.setMinimumWidth(80)
+            h_layout.addWidget(type_label)
+
             # 添加显示默认值的标签
             default_val = param_config.get('default', '')
             if default_val is not None and default_val != '':
                 default_label = QLabel(f"i.e.   {default_val}")
                 default_label.setObjectName(f"i_e_{param_name}")
                 h_layout.addWidget(default_label)
+
+           
             
             h_layout.addStretch(1)
             layout.addLayout(h_layout)
@@ -388,9 +419,36 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
                 desc_label.setWordWrap(True)
                 layout.addWidget(desc_label)
             
+            
+            
             return frame
             
         return None
+    
+    def create_change_connect_event(self):
+        """
+        创建参数变化连接事件
+        
+        为配置中的参数变化连接事件建立信号槽连接。主要处理三组件组合：
+        ComboBox1::ComboBox2::CheckBox，当ComboBox1的文本改变或者CheckBox状态改变时，
+        触发cbb_cbb_cb_changed函数更新ComboBox2的内容。
+        
+        该函数会遍历配置文件中定义的所有参数变化连接事件，并为有效的组件组合建立连接。
+        只有当三个组件都存在且类型匹配时（ComboBox+ComboBox+CheckBox），才会建立连接。
+        """
+        connects = self.config["参数变化连接事件"]
+        for connect in connects:
+            widgets_name = connect.split("::")
+            if not all([widget_name in self.widgets for widget_name in widgets_name]):
+                continue #有控件不存在
+            if len(widgets_name) == 3:
+                widget1 = self.widgets[widgets_name[0]]
+                widget2 = self.widgets[widgets_name[1]]
+                widget3 = self.widgets[widgets_name[2]]
+                if isinstance(widget1, QComboBox) and isinstance(widget2, QComboBox) and isinstance(widget3, QCheckBox):
+                    widget1.currentTextChanged.connect(lambda: self.cbb_cbb_cb_changed(widgets_name[0], widgets_name[1], widgets_name[2]))
+                    widget3.checkStateChanged.connect(lambda: self.cbb_cbb_cb_changed(widgets_name[0], widgets_name[1], widgets_name[2]))
+                    self.cbb_cbb_cb_changed(widgets_name[0], widgets_name[1], widgets_name[2])
     
     def _browse_file(self, widget, param_name):
         """
@@ -436,32 +494,82 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
         self.init_config_widgets()
         EXPERIMENT_SETTINGS.update({"level": level_text})
     
-    
+    def parse_eval(self, eval_value):
+        """解析字符串变量， 如self.task"""
+        value = None
+        if eval_value.startswith("self"):
+            value = getattr(self, eval_value.split(".")[1])
+        elif eval_value in self.widgets:
+            value = self.get_value(eval_value)
+        return value
 
-    def value_changed(self, name):
-        def ops_handle(self, ops):
-            eval(ops)
+    def cbb_cbb_cb_changed(self, changed_cbb_name, change_cbb_name, limit_cb_name):
+        """
+        处理ComboBox联动变化的函数
         
-        def if_handle(self, if_ops):
-            if eval(if_ops["expression"]):
-                for name, ops in if_ops.items():
-                    if name.startswith("if"):
-                        if_handle(self, ops)
-                    elif name.startswith("ops"):
-                        ops_handle(self, ops)
-                
-
-        param_config = self.config[name]
-        if param_config.get("changed", None):
-            for name, ops in param_config["changed"].items():
-                if name.startswith("if"):
-                    if_handle(self, ops)
-                elif name.startswith("ops"):
-                    ops_handle(self, ops)
-                
+        当一个ComboBox的选项发生变化时，根据配置和限制条件更新另一个ComboBox的选项列表。
+        此函数实现了三个控件之间的联动逻辑：
+        1. 被改变的ComboBox（changed_cbb_name）
+        2. 待改变的ComboBox（change_cbb_name）
+        3. 限制是否改变的checkbox（limit_cb_name）
+        
+        Args:
+            changed_cbb_name (str): 触发变化的ComboBox控件名称
+            change_cbb_name (str): 需要被更新的ComboBox控件名称
+            limit_cb_name (str): 限制条件复选框的名称
             
-
-    def parse_value(self,name, widget):
+        Returns:
+            None: 此函数不返回任何值
+        """
+        changed_cbb = self.widgets.get(changed_cbb_name, None)   #被改变的ComBoBox
+        change_cbb = self.widgets.get(change_cbb_name, None)  #待改变的ComboBox
+        limit_cb = self.widgets.get(limit_cb_name, None)   #限制是否改变的checkbox
+        if changed_cbb is None or change_cbb is None or limit_cb is None:
+            return
+        parame_config = self.config[change_cbb_name]
+        items_index = parame_config.get("items_index", None)
+        # 检查连接关系是否正确
+        if changed_cbb_name not in items_index:
+            QMessageBox.critical(self.parent(), "错误", f"连接关系错误：{change_cbb_name}的索引{items_index}不包含{changed_cbb_name}")
+            return
+        items = copy.deepcopy(parame_config["items"])
+        # 根据索引配置处理联动逻辑
+        for ind in items_index:
+            if ind != changed_cbb_name:
+                ind = self.parse_eval(ind)
+                if ind:
+                    items = items[ind]
+                continue
+            # 根据限制条件复选框的状态更新目标ComboBox的选项
+            if not limit_cb.isChecked():
+                cb_index = limit_cb_name +"_nocheck"
+                change_cbb.clear()
+                if cb_index in items:
+                    change_cbb.addItems(items[cb_index])
+                else:
+                    change_cbb.addItems(items[changed_cbb.currentText()])
+            elif limit_cb.isChecked():
+                cb_index = limit_cb_name +"_check"
+                change_cbb.clear()
+                if cb_index in items:
+                    change_cbb.addItems(items[cb_index])
+                else:
+                    change_cbb.addItems(items[change_cbb.currentText()])
+        
+    def parse_value(self, name, widget):
+        """
+        解析并转换控件的值为指定的数据类型
+        
+        根据控件类型获取文本值，然后根据配置中的类型信息将文本值转换为相应的数据类型。
+        支持的数据类型包括：bool、int、float、string以及各种list类型。
+        
+        Args:
+            name (str): 参数名称
+            widget (QLineEdit|QComboBox): 控件对象，可以是文本输入框或下拉框
+            
+        Returns:
+            转换后的值，如果转换失败或值为空则返回None
+        """
         if isinstance(widget, QLineEdit):
             value = widget.text()
         elif isinstance(widget, QComboBox):
@@ -469,8 +577,10 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
         types = [t.strip() for t in self.config[name]["type"].split("|")]
         convert_value = None
         msg = ""
+        # 处理可选参数的特殊情况
         if "optional" in types and value in ("", "None"):
             return None
+        # 尝试按配置中的类型逐一转换值
         for t in types:
             try:
                 if t == "bool":
@@ -505,10 +615,8 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
                 convert_value = None
                 msg += f"{t}:{e}\n"
         QMessageBox.critical(self.parent(), "参数错误", f"参数{name}格式错误：\n{msg}")
-        return None
-        
-            
-    
+        return self.get_default_value(name)
+
     def get_value(self, name):
         widget = self.widgets[name]
         param_config = self.config.get(name, None)
@@ -622,9 +730,7 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
         """
         # 直接关闭对话框
         self.Close_Signal.emit()
-    
 
-    
     def load_experiment_config(self, param_group):
         """
         从实验配置文件加载参数值并返回配置字典
@@ -701,5 +807,3 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
             yaml_save(global_path, existing_global)
         except Exception as e:
             print(f"保存配置文件失败: {e}")
-    
-    

@@ -31,7 +31,7 @@ from APP.Label.labels import (DetectTransformerLabel,
 from APP.Ops.cfgs import CfgsTreeWidget
 from APP.Ops.classes_show import ClassesView
 from APP.Utils.scroll import ImageScroll
-from APP.Utils.plotting import PgPlotLossWidget
+from APP.Utils.plotting import PgPlotWidget
 from APP.Ops import MenuTool, RunMes
 from APP.Utils import checkProject, guess_pt_task, guess_yaml_task, guess_dataset_task, getExperimentPath, getOpenFileName, get_models
 from APP.Ops.sift import SiftTool
@@ -75,7 +75,6 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.img_label = None
         
         self.setUI()
-        self.setPlot()
         self.eventConnect()
         # 将Start对话框设置为模态对话框，防止用户在显示时操作Train窗口
         self.start_w.setWindowModality(Qt.ApplicationModal)
@@ -125,6 +124,9 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
                           self.Tip_te,
                           self.Train_progressbar,
                           self.confusion_label,
+                          self.Loss_tab,
+                          self.PR_tab,
+                          self.Map_tab,
                           self.dataset,
                           )
         self.experiments_tool = ExperimentsTool(self.parent(),
@@ -178,13 +180,6 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.dataset.Tip_Signal.connect(self.img_label.addTip)
         self.img_label.Next_Image_Signal.connect(self.nextImageSlot)
         self.img_label.Last_Image_Signal.connect(self.lastImageSlot)
-            
-    def setPlot(self):
-        self.loss_plot = PgPlotLossWidget(self.Show_loss_f, background=QColor(255, 255, 243, 0))
-        self.show_loss_gl = QGridLayout(self.Show_loss_f)
-        self.show_loss_gl.setObjectName(u"show_loss_gl")
-        self.show_loss_gl.setContentsMargins(0,0,5,0)
-        self.show_loss_gl.addWidget(self.loss_plot, 0, 0)
 
 
     def eventConnect(self):
@@ -202,7 +197,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.Classes_lv.selectionModel().currentChanged.connect(self.classesChangedSlot)
 
         #训练信号
-        self.run.Update_Loss_Signal.connect(self.loss_plot.loss_plot)
+        #self.run.Update_Loss_Signal.connect(self.loss_plot.loss_plot)
 
         # 菜单栏信号
         self.menu_tool.New_Project_Signal.connect(self.start_w.ui.newProject)
@@ -229,9 +224,6 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         #训练信号
         self.Train_pb.clicked.connect(self.train_clicked)
 
-        #运行中更新信号
-        
-        self.run.Update_confusion_Signal.connect( self.confusion_label.load_confusion_matrix)
     
  
         

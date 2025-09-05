@@ -116,4 +116,17 @@ class SmoothListView(QListView):
         self.horizontal_animation.setEndValue(target_value)
         self.horizontal_animation.start()
 
-            
+    def keyPressEvent(self, event):
+        """
+        重写键盘事件处理方法，使上下箭头键和左右箭头键有相同的行为
+        """
+        key = event.key()
+        if key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            # 将上下箭头键映射为左右箭头键的行为
+            if key == Qt.Key.Key_Up:
+                event = type(event)(event.type(), Qt.Key.Key_Left, event.modifiers())
+            elif key == Qt.Key.Key_Down:
+                event = type(event)(event.type(), Qt.Key.Key_Right, event.modifiers())
+        
+        # 调用父类的键盘事件处理方法
+        super().keyPressEvent(event)
