@@ -7,8 +7,6 @@ from PySide6.QtWidgets import *
 import cv2
 import numpy as np
 
-from ultralytics.data.utils import cv2_readimg
-
 from APP.Design import levels_augmentQT_ui
 from APP.Utils.plotting import HistFigure
 from APP import APP_ROOT

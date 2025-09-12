@@ -479,11 +479,12 @@ for logger in "sentry_sdk", "urllib3.connectionpool":
 class Logger(QObject):
     """信息显示"""
     Show_Mes_Signal = Signal(str, str)  #显示信息信号
-    Start_Train_Signal = Signal(str, int, int)   #开始训练信号
-    Batch_Finish_Signal = Signal(str)   #训练一个batch信号
-    Epoch_Finish_Signal = Signal(int)  #训练一个epoch信号
+    Start_Train_Signal = Signal(str, int, int, int)   #开始训练信号
+    Train_Batch_Signal = Signal(int, str)   #训练一个batch信号
+    Train_Epoch_Signal = Signal(int, str)  #训练一个epoch信号
     Train_Finish_Signal = Signal(str)   #训练完成信号
-    Start_Val_Signal = Signal(str)       #开始验证信号
+    Start_Val_Signal = Signal(str, int)       #开始验证信号
+    Val_Batch_Signal = Signal(int, str)       #验证一个batch信号
     Val_Finish_Signal = Signal(str)      #验证完成信号
     interrupt_error_Signal = Signal(str)  #中断信号
     Error_Signal = Signal(str)           #出错信号
@@ -496,6 +497,8 @@ class Logger(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.training = False  #停止训练
+        self.valing = False
+        self.predicting = False
         self.confusion_matrix = {} # 数值混淆矩阵
 
 
@@ -515,40 +518,42 @@ class Logger(QObject):
         _LOGGER.info(msg)
         self.Show_Mes_Signal.emit("info", msg)
 
-    def startTrain(self, tabel_head, strat_epoch, end_epoch):
+    def startTrain(self, msg, strat_epoch, end_epoch, batch_num):
         """开始训练信号"""
-        _LOGGER.info(tabel_head)
         self.training = True
-        self.Start_Train_Signal.emit(tabel_head,strat_epoch, end_epoch)
+        self.Start_Train_Signal.emit(msg, strat_epoch, end_epoch, batch_num)
 
-    def batchFinish(self, msg):
+    def trainBatchFinish(self, batch_i, msg):
         """完成一个batch信号"""
-        self.Batch_Finish_Signal.emit(msg)
+        self.Train_Batch_Signal.emit(batch_i, msg)
 
-    def epochFinish(self, epoch):
+    def trainEpochFinish(self, epoch_i, epoch_msg):
         """完成一个epoch信号"""
-        self.Epoch_Finish_Signal.emit(epoch)
+        self.Train_Epoch_Signal.emit(epoch_i, epoch_msg)
 
 
     def trainFinish(self, msg):
         """训练结束信号"""
-        _LOGGER.info(msg)
         self.training = False
-        self.Train_Finish_Signal.emit(msg, self.confusion_matrix)
+        self.Train_Finish_Signal.emit(msg)
 
 
     def interruptError(self, msg):
         """中断信号"""
         self.interrupt_error_Signal.emit(msg)
 
-    def startVal(self, msg):
+    def startVal(self, msg, batch_num):
         """开始验证信号"""
-        _LOGGER.info(msg)
-        self.Start_Val_Signal.emit(msg)
+        self.valing = True
+        self.Start_Val_Signal.emit(msg, batch_num)
+
+    def valBatchFinish(self,batch_i, msg):
+        self.Val_Batch_Signal.emit(batch_i, msg)
 
     def valFinish(self, msg):
         """验证结束信号"""
-        _LOGGER.info(msg)
+        self.valing = False
+        self.Val_Finish_Signal.emit(msg)
         
     def setConfusion(self, confusion_matrix):
         self.Metrics_Confusion_Signal.emit(confusion_matrix)

@@ -334,8 +334,7 @@ class ConfusionMatrix:
         """
         if isinstance(gt_cls, torch.Tensor):
             gt_cls = gt_cls.item()
-        if im_file not in self.im_files[pred_cls][gt_cls]:
-            self.im_files[pred_cls][gt_cls].append(im_file)
+        self.im_files[pred_cls][gt_cls].append(im_file)
 
     def process_cls_preds(self, preds, targets, im_files):
         """

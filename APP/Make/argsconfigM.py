@@ -247,7 +247,7 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
         if self.experiment_config and name in self.experiment_config:
             return self.experiment_config[name]
         else:
-            return self.config.get('default', '')
+            return self.config[name].get('default', '')
         
     
     def _create_param_widget(self, param_name, param_config):
@@ -349,7 +349,7 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
                                     ind = getattr(self, ind.split(".")[1])
                                 elif ind in self.config:
                                     ind = self.get_default_value(ind)
-                                if ind:
+                                if ind and ind in items:
                                     items = items[ind]
                             widget.addItems([str(item) for item in items])
                         except Exception as e:
@@ -541,20 +541,23 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
                     items = items[ind]
                 continue
             # 根据限制条件复选框的状态更新目标ComboBox的选项
+            old_param_name = change_cbb.currentText()
+            change_cbb.clear()
             if not limit_cb.isChecked():
                 cb_index = limit_cb_name +"_nocheck"
-                change_cbb.clear()
                 if cb_index in items:
                     change_cbb.addItems(items[cb_index])
                 else:
                     change_cbb.addItems(items[changed_cbb.currentText()])
-            elif limit_cb.isChecked():
+            else:
                 cb_index = limit_cb_name +"_check"
-                change_cbb.clear()
                 if cb_index in items:
                     change_cbb.addItems(items[cb_index])
                 else:
                     change_cbb.addItems(items[change_cbb.currentText()])
+            if old_param_name in [change_cbb.itemText(i) for i in range(change_cbb.count())]:
+                change_cbb.setCurrentText(old_param_name)
+            
         
     def parse_value(self, name, widget):
         """
@@ -765,9 +768,10 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
             return
         
         global_values = {}
-        for global_group in self.config["全局参数"].keys():
-            if global_group in config_values:
-                global_values[global_group] = config_values.pop(global_group)
+        for global_group, group_args in self.config["全局参数"].items():
+            for arg in group_args:
+                if arg in config_values:
+                    global_values[arg] = config_values.pop(arg)
             
         # 获取实验路径
         experiment_path = getExperimentPath(self.experiment_name)

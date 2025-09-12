@@ -3,9 +3,8 @@ import numpy as np
 import torch
 from PIL import Image, ImageOps
 
-from ultralytics.utils import LOGGER, yaml_load
-from ultralytics.data.utils import IMG_FORMATS, check_det_dataset, exif_size
-from ultralytics.data.utils import img2label_paths
+from ultralytics.data.utils import IMG_FORMATS, exif_size
+
 from APP  import PROJ_SETTINGS
 
 def getDefaultDataset(root, task):

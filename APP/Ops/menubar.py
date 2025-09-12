@@ -63,10 +63,9 @@ class MenuTool(QObject):
         self.open_plot_a = QAction(text="结果绘图面板", parent=self.view_menu, toolTip="打开结果绘图面板")
         self.open_sift_images_a = QAction(text="筛选图像面板", parent=self.view_menu, toolTip="打开筛选图像面板")
         self.open_output_a = QAction(text="输出面板", parent=self.view_menu, toolTip="打开输出面板")
-        self.open_train_progress_a = QAction(text="训练进度面板", parent=self.view_menu, toolTip="打开训练进度面板")
         self.view_menu.addActions([self.open_experiment_a, self.open_plot_a])
         self.view_menu.addSeparator()
-        self.view_menu.addActions([self.open_sift_images_a, self.open_output_a, self.open_train_progress_a])
+        self.view_menu.addActions([self.open_sift_images_a, self.open_output_a])
 
         #工具
         self.tool_menu = QMenu("工具", parent=self.parent())

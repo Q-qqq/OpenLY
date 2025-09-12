@@ -46,6 +46,7 @@
   - slice_h
   - slice_overlap_w_r
   - slice_overlap_h_r
+  - bg_scale
   - task
   - model
   - data
@@ -118,6 +119,7 @@
   - slice_h
   - slice_overlap_w_r
   - slice_overlap_h_r
+  - bg_scale
   - task
   - model
   - data
@@ -240,6 +242,7 @@
     - slice_h
     - slice_overlap_w_r
     - slice_overlap_h_r
+    - bg_scale
   
 训练参数:
   基础参数:
@@ -377,7 +380,7 @@
     - nms
   
 参数变化连接事件:
-  - task::model::resume
+  - task::model::resume   #cbb_cbb_cb   改变任务类型时，模型参数联动变化，并受到恢复训练影响，恢复训练时模型不可更改
 
 task: 
   name: 任务
@@ -386,7 +389,7 @@ task:
   type: string
   default: detect
   edit: False
-  items_index: 
+  items_index:   #项索引，依次对应items的多级字典
     - self.task
   items: 
     detect:
@@ -503,67 +506,67 @@ model:
   items:
     train:
       detect:
-        - yolov3-spp.yaml
-        - yolov3-tiny.yaml
-        - yolov3.yaml
-        - yolov5-p6.yaml
-        - yolov5.yaml
-        - yolov6.yaml
-        - yolov8-ghost-p2.yaml
-        - yolov8-ghost-p6.yaml
-        - yolov8-ghost.yaml
-        - yolov8-p2.yaml
-        - yolov8-p6.yaml
-        - yolov8.yaml
-        - yolov9c.yaml
-        - yolov9e.yaml
-        - yolov9m.yaml
-        - yolov9s.yaml
-        - yolov9t.yaml
-        - yolov10b.yaml
-        - yolov10l.yaml
-        - yolov10m.yaml
-        - yolov10n.yaml
-        - yolov10s.yaml
-        - yolov10x.yaml
-        - yolo11.yaml
-        - yolo12.yaml
         - yolov12.yaml
+        - yolo12.yaml
+        - yolo11.yaml
+        - yolov10x.yaml
+        - yolov10s.yaml
+        - yolov10n.yaml
+        - yolov10m.yaml
+        - yolov10l.yaml
+        - yolov10b.yaml
+        - yolov9t.yaml
+        - yolov9s.yaml
+        - yolov9m.yaml
+        - yolov9e.yaml
+        - yolov9c.yaml
+        - yolov8.yaml
+        - yolov8-p6.yaml
+        - yolov8-p2.yaml
+        - yolov8-ghost.yaml
+        - yolov8-ghost-p6.yaml
+        - yolov8-ghost-p2.yaml
+        - yolov6.yaml
+        - yolov5.yaml
+        - yolov5-p6.yaml
+        - yolov3.yaml
+        - yolov3-tiny.yaml
+        - yolov3-spp.yaml
       v5detect:
         - yolov5-anchors.yaml
       segment:
-        - yolov8-seg-p6.yaml
-        - yolov8-seg.yaml
-        - yolov9c-seg.yaml
-        - yolov9e-seg.yaml
-        - yolo11-seg.yaml
         - yolo12-seg.yaml
+        - yolo11-seg.yaml
+        - yolov9e-seg.yaml
+        - yolov9c-seg.yaml
+        - yolov8-seg.yaml
+        - yolov8-seg-p6.yaml
       v5segment:
         - yolov5-seg-anchors.yaml
       pose:
-        - yolov8-pose-p6.yaml
-        - yolov8-pose.yaml
-        - yolo11-pose.yaml
         - yolo12-pose.yaml
+        - yolo11-pose.yaml
+        - yolov8-pose.yaml
+        - yolov8-pose-p6.yaml
       classify:
-        - yolov8-cls-resnet50.yaml
-        - yolov8-cls-resnet101.yaml
-        - yolo11-cls-resnet18.yaml
-        - yolo11-cls.yaml
         - yolo12-cls.yaml
+        - yolo11-cls.yaml
+        - yolo11-cls-resnet18.yaml
+        - yolov8-cls-resnet101.yaml
+        - yolov8-cls-resnet50.yaml
       obb:
-        - yolov8-obb.yaml
-        - yolo11-obb.yaml
         - yolo12-obb.yaml
+        - yolo11-obb.yaml
+        - yolov8-obb.yaml
       rt-detr:
-        - rtdetr-l.yaml
-        - rtdetr-resnet50.yaml
-        - rtdetr-resnet101.yaml
-        - rtdetr-x.yaml
         - yolov8-rtdetr.yaml
+        - rtdetr-x.yaml
+        - rtdetr-resnet101.yaml
+        - rtdetr-resnet50.yaml
+        - rtdetr-l.yaml
       world:
-        - yolov8-world.yaml
         - yolov8-worldv2.yaml
+        - yolov8-world.yaml
       resume_check:
         - last.pt
     val:
@@ -883,7 +886,7 @@ overlap_mask:
   description: 分割任务掩膜叠加开关，将每个样本的所有掩膜叠加到单个图像中
   widgetType: QCheckBox
   type: bool
-  default: False
+  default: True
   task: segment
   browsable: false
 
@@ -1456,7 +1459,7 @@ hsv_h:
   description: HSV色相增强强度，随机调整图像色相值
   widgetType: QDoubleSpinBox
   type: float
-  default: 0.015
+  default: 0.0
   min: 0.0
   max: 1.0
   decimal: 3
@@ -1469,7 +1472,7 @@ hsv_s:
   description: HSV饱和度增强强度，随机调整图像饱和度值
   widgetType: QDoubleSpinBox
   type: float
-  default: 0.7
+  default: 0.0
   min: 0.0
   max: 1.0
   decimal: 3
@@ -1482,7 +1485,7 @@ hsv_v:
   description: HSV明度增强强度，随机调整图像明度值
   widgetType: QDoubleSpinBox
   type: float
-  default: 0.4
+  default: 0.0
   min: 0.0
   max: 1.0
   decimal: 3
@@ -1495,7 +1498,7 @@ degrees:
   description: 图像随机旋转角度范围，增强模型对旋转的鲁棒性，旋转范围[-180,180]
   widgetType: QDoubleSpinBox
   type: float
-  default: 0
+  default: 0.0
   min: 0.0
   max: 180.0
   decimal: 3
@@ -1521,7 +1524,7 @@ scale:
   description: 图像随机缩放比例，随机缩放图像尺寸，缩放范围[1-s. 1+s]
   widgetType: QDoubleSpinBox
   type: float
-  default: 0.5
+  default: 0.2
   min: 0.0
   max: 1.0
   decimal: 3
@@ -1534,7 +1537,7 @@ shear:
   description: 图像随机斜切角度，对图像进行斜切变换增强，斜切范围[-180. 180]
   widgetType: QDoubleSpinBox
   type: float
-  default: 0
+  default: 0.0
   min: 0.0
   max: 180.0
   decimal: 3
@@ -1547,7 +1550,7 @@ perspective:
   description: 图像随机透视变换强度，增加透视变换数据增强，透射范围[0. 0.001]
   widgetType: QDoubleSpinBox
   type: float
-  default: 0
+  default: 0.0
   min: 0.0
   max: 0.001
   decimal: 5
@@ -1560,7 +1563,20 @@ flipud:
   description: 图像上下翻转概率，随机对图像进行上下翻转
   widgetType: QDoubleSpinBox
   type: float
-  default: 0
+  default: 0.1
+  min: 0.0
+  max: 1.0
+  decimal: 3
+  step: 0.1
+  task: All
+  browsable: false
+
+fliplr: 
+  name: 左右翻转概率
+  description: 图像左右翻转概率，随机对图像进行左右翻转
+  widgetType: QDoubleSpinBox
+  type: float
+  default: 0.1
   min: 0.0
   max: 1.0
   decimal: 3
@@ -1574,19 +1590,6 @@ bgr:
   widgetType: QDoubleSpinBox
   type: float
   default: 0
-  min: 0.0
-  max: 1.0
-  decimal: 3
-  step: 0.1
-  task: All
-  browsable: false
-
-fliplr: 
-  name: 左右翻转概率
-  description: 图像左右翻转概率，随机对图像进行左右翻转
-  widgetType: QDoubleSpinBox
-  type: float
-  default: 0.5
   min: 0.0
   max: 1.0
   decimal: 3
@@ -1805,7 +1808,7 @@ label_smoothing:
   description: 往真实种类分数的one-hot加入噪点，正常真实种类分数为0/1，当加入label_smoothing后，正例为1-0.5*label_smoothing，反例为0.5*smoothing
   widgetType: QDoubleSpinBox
   type: float
-  default: 0
+  default: 0.0
   min: 0.0
   max: 1.0
   decimal: 3

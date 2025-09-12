@@ -96,8 +96,10 @@ class _RepeatSampler:
     def __iter__(self):
         """Iterate over the sampler indefinitely, yielding its contents."""
         while True:
-            yield from iter(self.sampler)
-
+            try:
+                yield from iter(self.sampler)
+            except GeneratorExit:
+                return
 
 
 def seed_worker(worker_id):  # noqa

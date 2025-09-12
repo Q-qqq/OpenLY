@@ -8,7 +8,6 @@ from pathlib import Path
 
 from ultralytics.utils import yaml_load, yaml_save
 from ultralytics.nn.tasks import yaml_model_load
-from ultralytics.cfg import get_cfg
 
 from APP.Design import extra_argsQT_ui
 from APP.Data.sahi import createSliceDataset

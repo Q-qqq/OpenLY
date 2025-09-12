@@ -10,7 +10,7 @@ from PySide6.QtWidgets import *
 from APP import EXPERIMENT_SETTINGS, PROJ_SETTINGS, ExperimentSetting
 from APP.Data.datasets import Dataset
 from APP.Utils import getExperimentPath, guess_dataset_task
-from ultralytics.utils import yaml_load, yaml_save
+from ultralytics.utils import yaml_load, yaml_save, LOGGER
 from ultralytics.utils.files import increment_path
 
 class ExperimentsModel(QAbstractListModel):
@@ -382,10 +382,18 @@ class ExperimentsTool(QObject):
         self.model.set_experiment_task(experiment, EXPERIMENT_SETTINGS["task"])
         if self.dataset.task != EXPERIMENT_SETTINGS["task"]:
             self.Change_Task_Signal.emit(EXPERIMENT_SETTINGS["task"])
-        self.run.updateMetrics()
+        self.run.plot_metrics.init_metrics()
 
     def on_experiment_selected(self, index):
         """当实验项被选中时，显示其描述"""
+        # 检查是否正在训练中，如果正在训练则禁止切换实验
+        if LOGGER.training:
+            QMessageBox.warning(self.parent(), "警告", "训练正在进行中，无法切换实验！")
+            # 重新选择当前实验
+            if self.current_selected_index is not None:
+                self.experiments_show_lv.setCurrentIndex(self.current_selected_index)
+            return
+            
         self.current_selected_index = index
         experiment_name = self.model.experiments[index.row()]
         if not self.desc_editing:  # 只有在描述未编辑时才更新显示
@@ -448,7 +456,7 @@ class ExperimentsTool(QObject):
     
     def copyExperiment(self, experimented):
         """复制experimented实验"""
-        experiment_path = Path(self.project) / "experiments" / "copy_experiment"
+        experiment_path = Path(self.project) / "experiments" / f"copy_{experimented}"
         copy_experiment_path = increment_path(experiment_path, sep="_")
         copy_experiment_name = Path(copy_experiment_path).name
         experimented_path = getExperimentPath(experimented)
@@ -644,6 +652,11 @@ class ExperimentsTool(QObject):
         if not experiment_name or experiment_name not in self.model.experiments:
             return False
             
+        # 检查是否正在训练中，如果正在训练则禁止切换实验
+        if LOGGER.training:
+            QMessageBox.warning(self.parent(), "警告", "训练正在进行中，无法切换实验！")
+            return False
+            
         # 获取实验在列表中的索引
         row = self.model.experiments.index(experiment_name)
         index = self.model.index(row)
@@ -678,7 +691,20 @@ class ExperimentsTool(QObject):
                     action.setChecked(False)
                 action.triggered.connect(lambda checked, t=task: self.change_task(t))
             menu.addMenu(change_task_menu)
+            
+            # 添加"在文件资源管理器中显示"选项
+            show_in_explorer_a = menu.addAction("在文件资源管理器中显示")
+            show_in_explorer_a.triggered.connect(lambda checked, exp=experiment_name: self.showInExplorer(exp))
         menu.exec(self.experiments_show_lv.mapToGlobal(pos))
+
+    def showInExplorer(self, experiment_name):
+        """在文件资源管理器中显示实验文件夹"""
+        experiment_path = Path(self.project) / "experiments" / experiment_name
+        if experiment_path.exists():
+            # 使用QDesktopServices在文件管理器中打开路径
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(experiment_path)))
+        else:
+            QMessageBox.warning(self.parent(), "警告", f"实验路径不存在: {experiment_path}")
 
     def change_task(self, task):
         """更改当前选中实验的任务"""

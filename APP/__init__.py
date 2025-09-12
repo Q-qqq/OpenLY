@@ -7,7 +7,6 @@ from PySide6.QtWidgets import *
 
 from pathlib import Path
 from ultralytics.utils import yaml_load, yaml_save, LOGGER
-from ultralytics.utils.checks import check_version, check_yaml
 
 
 import time
@@ -219,6 +218,26 @@ class ExperimentSetting(Setting):
     
     def setDescription(self, des):
         self.update({"description": des})
+    
+    @property
+    def path(self):
+        return Path(PROJ_SETTINGS["name"]) / "experiments" / self["name"]
+    
+    @property
+    def loss_path(self):
+        return self.path / "metrics" / "loss.csv"
+    
+    @property
+    def pr_path(self):
+        return self.path / "metrics" / "PR.csv"
+    
+    @property
+    def map_path(self):
+        return self.path / "metrics" / "map.csv"
+
+    @property
+    def confusion_path(self):
+        return self.path / "metrics" / "Confusion_Matrix_Imfiles.yaml"
 
 
 APP_SETTINGS = APPSetting()

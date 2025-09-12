@@ -338,8 +338,11 @@ class Dataset(QObject):
     def update_imgs_path_txt(self, train_val):
         parent_p = Path(self.root).parent
         txt_p = parent_p / f"{train_val}.txt"
-        trian_p = self.train_path
-        im_files = glob.glob(str(trian_p / "**"), recursive=True)
+        if train_val == "train":
+            imgs_p = self.train_path
+        elif train_val == "val":
+            imgs_p = self.val_path
+        im_files = glob.glob(str(imgs_p / "**"), recursive=True)
 
         im_files = ["." + f.replace(str(parent_p), "").replace("\\", "/") for f in im_files if Path(f).suffix.replace(".", "") in IMG_FORMATS]
         with open(txt_p, "w") as f:
@@ -582,6 +585,8 @@ class Dataset(QObject):
                 if PROGRESS_BAR.isStop():
                     break
         PROGRESS_BAR.close()
+        self.update_imgs_path_txt("train")
+        self.update_imgs_path_txt("val")
         self.Update_Images_Signal.emit(old_im_files, new_img_infos, reselect)
         return new_im_files
 
@@ -886,35 +891,49 @@ class Dataset(QObject):
                 self.save_data(data)
                 self.Update_Tags_Signal.emit(current_tags)
 
-    def setConfusion(self, experiment_name, confusion_matrix):
-        """设置实验对应的混淆矩阵
+    def saveConfusion(self, experiment_name, confusion_matrix):
+        """
+        保存实验的混淆矩阵数据
+        
+        该函数处理混淆矩阵数据，将其保存到数据库和YAML文件中，并返回数值型混淆矩阵
+        
         Args:
-            experiment_name(str): 实验名称
-            files_confusion(dict): 图像文件对应的混淆矩阵
+            experiment_name (str): 实验名称
+            confusion_matrix (list): 混淆矩阵数据，二维列表，表示真实标签和预测标签的对应关系
+            
+        Returns:
+            numpy.ndarray: 数值型混淆矩阵，表示每个类别对的计数
         """
         if not experiment_name or not confusion_matrix:
             return
-        if isinstance(confusion_matrix, (str, Path)):
-            confusion_matrix = yaml_load(confusion_matrix)
         files_confusion = {}
+        classes_name = self.classes if self.use_classify else self.classes + ["null"]
         classes_num = len(self.classes) if self.use_classify else len(self.classes) + 1
         numeric_confusion_data = np.zeros((classes_num, classes_num))
-        for pi, (P_cls, T) in enumerate(confusion_matrix.items()):
-            for ti, (T_cls, im_files) in enumerate(T.items()):
-                numeric_confusion_data[pi, ti] = len(im_files)
-                confusion = f"T:{T_cls}-P:{P_cls},"
-                for im_file in im_files:
+        confusion_matrix_imfiles = {}
+        
+        # 遍历混淆矩阵，构建按文件分类的混淆数据和数值型混淆矩阵
+        for pi in range(len(confusion_matrix)):
+            confusion_matrix_imfiles[classes_name[pi]] = {}
+            for ti in range(len(confusion_matrix[pi])):
+                confusion_matrix_imfiles[classes_name[pi]][classes_name[ti]] = confusion_matrix[pi][ti]
+                numeric_confusion_data[pi, ti] = len(confusion_matrix[pi][ti])
+                confusion = f"T:{classes_name[ti]}-P:{classes_name[pi]},"
+                for im_file in confusion_matrix[pi][ti]:
                     if EXPERIMENT_SETTINGS["slice"]:
                         im_file = str(Path(im_file).with_stem(Path(im_file).stem.rsplit("_", -1)[0]))
-                    if im_file in files_confusion and confusion in files_confusion[im_file]:
+                    if im_file in files_confusion and confusion in files_confusion[im_file]:  
                         continue
                     if im_file not in files_confusion:
                         files_confusion[im_file] = ""
                     files_confusion[im_file] += confusion
-
         
+        # 将混淆矩阵数据更新到图像数据库中
         for im_file, confusion_data in files_confusion.items():
             self.image_data_db.updateConfusionMatrix(im_file, experiment_name, confusion_data)
+            
+        EXPERIMENT_SETTINGS.update({"confusion": numeric_confusion_data.tolist()})
+        yaml_save(EXPERIMENT_SETTINGS.confusion_path, confusion_matrix_imfiles)
         return numeric_confusion_data
 
     

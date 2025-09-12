@@ -15,10 +15,10 @@ import torch
 import numpy as np
 import pandas as pd
 
-from ultralytics.utils import yaml_load, yaml_save, DEFAULT_CFG_DICT, DEFAULT_CFG, LOGGER
+from ultralytics.utils import LOGGER, PROGRESS_BAR
 
 
-from APP  import  APP_SETTINGS, PROJ_SETTINGS, EXPERIMENT_SETTINGS, APP_ROOT
+from APP import PROJ_SETTINGS, EXPERIMENT_SETTINGS
 from APP.Make.startM import Start
 from APP.Make.extraargsM import ExtraArgs
 from APP.Label.base import QInstances, QTransformerLabel
@@ -28,11 +28,9 @@ from APP.Label.labels import (DetectTransformerLabel,
                              ClassifyTransformerLabel,
                              ObbTransformerLabel,
                              ConfusionMatrixLabel)
-from APP.Ops.cfgs import CfgsTreeWidget
 from APP.Ops.classes_show import ClassesView
-from APP.Utils.scroll import ImageScroll
 from APP.Utils.plotting import PgPlotWidget
-from APP.Ops import MenuTool, RunMes
+from APP.Ops import MenuTool, RunMes, PlotMetrics
 from APP.Utils import checkProject, guess_pt_task, guess_yaml_task, guess_dataset_task, getExperimentPath, getOpenFileName, get_models
 from APP.Ops.sift import SiftTool
 from ultralytics.utils.files import increment_path
@@ -41,6 +39,7 @@ from APP.Ops.label_tool import PainterTool
 from APP.Utils.smooth_list_view import SmoothListView
 from APP.Frameless.main import MainWindow
 from APP.Make.argsconfigM import ArgsConfig
+from APP.Make.message_dialogM import MessageDialog
 from APP.Ops.experiments import ExperimentsTool
 from APP.DeepLearning.yolo import Yolo
 
@@ -118,15 +117,27 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
                                         self.dataset,
                                         self.Classes_lv)
         self.setLabel()
+        
+        # 为Metrics_tw添加关闭按钮
+        self.Output_close_btn = QPushButton("x")
+        self.Output_close_btn.setFixedSize(25, 25)
+        self.Output_close_btn.setObjectName("Panel_output_close_pb")
+        self.Output_close_btn.clicked.connect(lambda: self.Show_output_splitter.setSizes([self.parent().width(), 0]))
+
+        
+        # 将按钮添加到Metrics_tw的右上角
+        self.Output_tw.setCornerWidget(self.Output_close_btn, Qt.TopRightCorner)
+        
+        self.plot_metrics = PlotMetrics(self.parent(),
+                                        self.Loss_tab,
+                                        self.PR_tab,
+                                        self.Map_tab,
+                                        self.Show_confusion_f,
+                                        self.dataset)
         self.run = RunMes(self.parent(),
-                          self.Run_mes_te,
-                          self.Batch_mes_le,
                           self.Tip_te,
                           self.Train_progressbar,
-                          self.confusion_label,
-                          self.Loss_tab,
-                          self.PR_tab,
-                          self.Map_tab,
+                          self.plot_metrics,
                           self.dataset,
                           )
         self.experiments_tool = ExperimentsTool(self.parent(),
@@ -161,12 +172,6 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.show_img_gl.setContentsMargins(2,2,2,2)
         self.setImgLabel(QTransformerLabel)
 
-        self.show_confusion_gl = QGridLayout(self.Show_confusion_f)
-        self.show_confusion_gl.setObjectName(u"show_confusion_gl")
-        self.confusion_label = ConfusionMatrixLabel(self.Show_confusion_f)
-        self.confusion_label.setObjectName(u"confusion_label")
-        self.show_confusion_gl.addWidget(self.confusion_label, 0, 0, 1, 1)
-
 
     def setImgLabel(self, transformerLabel):
         if self.img_label:
@@ -190,14 +195,12 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         
 
         # 混淆矩阵信号
-        self.confusion_label.Select_signal.connect(self.ConfusionImagesSlot)
+        self.plot_metrics.confusion_label.Select_signal.connect(self.ConfusionImagesSlot)
 
         #种类变化信号
         self.classes_view.classesChanged.connect(self.updateClassCbbSlot)
         self.Classes_lv.selectionModel().currentChanged.connect(self.classesChangedSlot)
 
-        #训练信号
-        #self.run.Update_Loss_Signal.connect(self.loss_plot.loss_plot)
 
         # 菜单栏信号
         self.menu_tool.New_Project_Signal.connect(self.start_w.ui.newProject)
@@ -207,9 +210,8 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         width = self.parent().width()
         self.menu_tool.open_experiment_a.triggered.connect(lambda: self.Label_expriment_splitter.setSizes([width * 0.2, width * 0.55]))
         self.menu_tool.open_plot_a.triggered.connect(lambda: self.Label_results_splitter.setSizes([width * 0.75, width * 0.25]))
-        self.menu_tool.open_sift_images_a.triggered.connect(lambda: self.Output_tw.setCurrentIndex(0))
-        self.menu_tool.open_output_a.triggered.connect(lambda: self.Output_tw.setCurrentIndex(1))
-        self.menu_tool.open_train_progress_a.triggered.connect(lambda: self.Output_tw.setCurrentIndex(2))
+        self.menu_tool.open_sift_images_a.triggered.connect(lambda: self.show_output_tw(0))
+        self.menu_tool.open_output_a.triggered.connect(lambda: self.show_output_tw(1))
         
         #小窗口关闭信号
         self.Panel_experiments_close_pb.clicked.connect(lambda: self.Label_expriment_splitter.setSizes([0, width * 0.75]))
@@ -223,6 +225,13 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
 
         #训练信号
         self.Train_pb.clicked.connect(self.train_clicked)
+        self.Val_pb.clicked.connect(self.val_clicked)
+        self.Predict_pb.clicked.connect(self.predict_clicked)
+        self.Export_pb.clicked.connect(self.export_clicked)
+
+    def show_output_tw(self, index):
+        self.Show_output_splitter.setSizes([self.parent().height() * 0.6, self.parent().height() * 0.4])
+        self.Output_tw.setCurrentIndex(index)
 
     
  
@@ -255,24 +264,77 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         if obj in sift_cbb and event.type() == QEvent.Type.Wheel:
             return True
         return super().eventFilter(obj, event)
-    def train_interrupted(self, msg):
-        LOGGER.training = False
-        QMessageBox.critical(self.parent(), "训练中断", msg)
+    
+    def _interrupted(self, msg):
+            LOGGER.training = False
+            LOGGER.valing = False
+            LOGGER.predicting = False
+            QMessageBox.critical(self.parent(), "中断", msg)
 
     def train_clicked(self):
         if LOGGER.training:
-            QMessageBox.information(self.parent(), "提示", "训练进行中,")
+            req = MessageDialog.information(self.parent(), "提示", "训练进行中，是否中断训练?", QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+            if req == QDialog.DialogCode.Accepted:
+                LOGGER.training = False
             return
         else:
             argm = ArgsConfig(self.parent(), "train", EXPERIMENT_SETTINGS["name"], EXPERIMENT_SETTINGS["task"], self.dataset)
             ok, configs = argm.exec()
             if ok:
                 yolo = Yolo(configs, self.dataset)
-                yolo.Train_Interrupt_Signal.connect(self.train_interrupted)
+                yolo.Interrupt_Signal.connect(self._interrupted)
                 yolo.train()
+                self.show_output_tw(1)
+                self.run.is_training = True
+
+    def val_clicked(self):
+        if LOGGER.training:
+            QMessageBox.information(self.parent(), "提示", "训练进行中，请等待训练结束后再进行验证")
+            return
+        argm = ArgsConfig(self.parent(), "val", EXPERIMENT_SETTINGS["name"], EXPERIMENT_SETTINGS["task"], self.dataset)
+        ok, configs = argm.exec()
+        if ok:
+            yolo = Yolo(configs, self.dataset)
+            yolo.Interrupt_Signal.connect(self._interrupted)
+            yolo.val()
+            self.show_output_tw(1)
+    
+    def predict_clicked(self):
+        def predict_finished(labels):
+            self.pred_labels = labels
+            if self.pred_labels is None:
+                self.pred_labels = {}
+            if self.img_label.im_file in self.pred_labels.keys():
+                self.img_label.load_pred_label(self.pred_labels[self.img_label.im_file])
+
+        if LOGGER.training:
+            QMessageBox.information(self.parent(), "提示", "训练进行中，请等待训练结束后再进行预测")
+            return
+        argm = ArgsConfig(self.parent(), "predict", EXPERIMENT_SETTINGS["name"], EXPERIMENT_SETTINGS["task"], self.dataset)
+        ok, configs = argm.exec()
+        if ok:
+            yolo = Yolo(configs, self.dataset)
+            imgs_info = self.sift_tool.get_selected_images()
+            yolo.Interrupt_Signal.connect(self._interrupted)
+            yolo.Predict_Finish_Signal.connect(predict_finished)
+            yolo.predict([img_info["image_path"] for img_info in imgs_info])
+            self.show_output_tw(1)
+            
+    
+    def export_clicked(self):
+        if LOGGER.training:
+            QMessageBox.information(self.parent(), "提示", "训练进行中，请等待训练结束后再进行模型导出")
+            return
+        argm = ArgsConfig(self.parent(), "export", EXPERIMENT_SETTINGS["name"], EXPERIMENT_SETTINGS["task"], self.dataset)
+        ok, configs = argm.exec()
+        if ok:
+            yolo = Yolo(configs, self.dataset)
+            yolo.Interrupt_Signal.connect(self._interrupted)
+            yolo.export()
+            self.show_output_tw(1)
                 
 
-            
+
     # #region 训练
     # def getModel(self, weight, task):
     #     if task == "rt-detr":
@@ -417,6 +479,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.show_img_gl.removeWidget(self.img_label)
         self.setImgLabel(transformerLabel)
         self.painter_tool.updateImgLabel(self.img_label)
+        QTimer.singleShot(100,lambda: self.selectImageSlot())
         
 
 

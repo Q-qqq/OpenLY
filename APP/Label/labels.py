@@ -15,7 +15,7 @@ from pathlib import Path
 import threading
 from multiprocessing.pool import ThreadPool
 
-from ultralytics.utils import threaded, yaml_load,NUM_THREADS, PROGRESS_BAR, LOGGER
+from ultralytics.utils import yaml_load
 
 from APP  import  FILL_RULE, EXPERIMENT_SETTINGS
 from APP.Utils import debounce, getcat
@@ -1163,7 +1163,7 @@ class ConfusionMatrixLabel(QLabel):
         self.min_value = float('inf')
         
         # 计算最大值和最小值用于颜色映射
-        if matrix_data:
+        if matrix_data is not None:
             flat_data = [item for row in matrix_data for item in row]
             self.max_value = max(flat_data) if flat_data else 1
             self.min_value = min(flat_data) if flat_data else 0
@@ -1185,7 +1185,7 @@ class ConfusionMatrixLabel(QLabel):
                     # 设置悬停信息
                     pred_name = self.cls_names[self.pred_i] if self.cls_names and self.pred_i < len(self.cls_names) else str(self.pred_i)
                     gt_name = self.cls_names[self.gt_i] if self.cls_names and self.gt_i < len(self.cls_names) else str(self.gt_i)
-                    value = self.matrix_data[self.pred_i][self.gt_i] if self.matrix_data else 0
+                    value = self.matrix_data[self.pred_i][self.gt_i] if self.matrix_data is not None else 0
                     hover_info = f"Predicted: {pred_name}\nActual: {gt_name}\nCount: {value}"
                     self.setToolTip(hover_info)
                     return
@@ -1314,7 +1314,7 @@ class ConfusionMatrixLabel(QLabel):
         """
         绘制坐标轴标签
         """
-        if not self.matrix_data:
+        if self.matrix_data is None:
             return
             
         painter.setFont(QFont("Arial", font_size))

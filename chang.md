@@ -55,8 +55,7 @@ def addImFile(self, pred_cls, gt_cls, im_file):
     """
     if isinstance(gt_cls, torch.Tensor):
         gt_cls = gt_cls.item()
-    if im_file not in self.im_files[pred_cls][gt_cls]:
-        self.im_files[pred_cls][gt_cls].append(im_file)
+    self.im_files[pred_cls][gt_cls].append(im_file)
 ```
 
 + 对于分类任务，在process_cls_preds函数中增加输入参数im_files，并使用addImFile将对应路径添加到self.im_files中
@@ -792,7 +791,7 @@ class Logger(QObject):
         """训练结束信号"""
         _LOGGER.info(msg)
         self.training = False
-        self.Train_Finish_Signal.emit(msg, self.confusion_matrix)
+        self.Train_Finish_Signal.emit(msg)
 
 
     def interruptError(self, msg):
@@ -870,7 +869,7 @@ def _do_train(self, world_size=1):
                         batch["img"].shape[-1],  # imgsz, i.e 640
                     )
                 pbar.set_description(loss_mes)
-                LOGGER.batchFinish(loss_mes)
+                LOGGER.trainBatchFinish(loss_mes)
                 self.run_callbacks("on_batch_end")
                 if self.args.plots and ni in self.plot_idx:
                     self.plot_training_samples(batch, ni)
@@ -884,7 +883,7 @@ def _do_train(self, world_size=1):
         if RANK in {-1, 0}:
             ...
             ...
-            LOGGER.epochFinish(epoch+1)
+            LOGGER.trainEpochFinish(epoch+1)
 
         ....
         ...
@@ -985,7 +984,7 @@ def _do_train(self, world_size=1):
                         batch["img"].shape[-1],  # imgsz, i.e 640
                     )
                 pbar.set_description(loss_mes)
-                LOGGER.batchFinish(loss_mes)
+                LOGGER.trainBatchFinish(loss_mes)
                 self.run_callbacks("on_batch_end")
                 if self.args.plots and ni in self.plot_idx:
                     self.plot_training_samples(batch, ni)
@@ -2484,6 +2483,29 @@ class InfiniteDataLoader(dataloader.DataLoader):
     def reset(self):
         """Reset the iterator to allow modifications to the dataset during training."""
         self.iterator = self._get_iterator()
+
+class _RepeatSampler:
+    """
+    Sampler that repeats forever.
+
+    This sampler wraps another sampler and yields its contents indefinitely, allowing for infinite iteration
+    over a dataset.
+
+    Attributes:
+        sampler (Dataset.sampler): The sampler to repeat.
+    """
+
+    def __init__(self, sampler):
+        """Initialize the _RepeatSampler with a sampler to repeat indefinitely."""
+        self.sampler = sampler
+
+    def __iter__(self):
+        """Iterate over the sampler indefinitely, yielding its contents."""
+        while True:
+            try:
+                yield from iter(self.sampler)
+            except GeneratorExit:
+                return
 ```
 
 ## 修改十四： 分类数据集填充图像
@@ -2566,6 +2588,7 @@ def write_results(self, i, p, im, s):
     ...
     return string + f" {p}"
 ```
+
 ## 修改十六： 训练更新confusion、loss、precision、recall、map
 
 ### ultralytics.engine.trainer

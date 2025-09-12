@@ -191,6 +191,7 @@ class BaseValidator:
 
             model.eval()
             model.warmup(imgsz=(1 if pt else self.args.batch, 3, imgsz, imgsz))  # warmup
+            
 
         self.run_callbacks("on_val_start")
         dt = (
@@ -199,11 +200,11 @@ class BaseValidator:
             Profile(device=self.device),
             Profile(device=self.device),
         )
+        
         bar = TQDM(self.dataloader, desc=self.get_desc(), total=len(self.dataloader))
         self.init_metrics(de_parallel(model))
         self.jdict = []  # empty before each val
-        if not self.training:
-            PROGRESS_BAR.start("Validator", "Start val...", [0, len(self.dataloader)], True)
+        LOGGER.startVal(self.get_desc(), len(self.dataloader))
         for batch_i, batch in enumerate(bar):
             self.run_callbacks("on_val_batch_start")
             self.batch_i = batch_i
@@ -230,21 +231,16 @@ class BaseValidator:
                 self.plot_predictions(batch, preds, batch_i)
 
             self.run_callbacks("on_val_batch_end")
-            
-            if not self.training:
-                PROGRESS_BAR.setValue(batch_i+1, str(len(batch["img"])))
-                if PROGRESS_BAR.isStop():
-                    PROGRESS_BAR.close()
-                    raise ProcessLookupError("Interrupt：Val interrupt successful")
+            LOGGER.valBatchFinish(batch_i+1, "")
+            if not LOGGER.valing:
+                raise ProcessLookupError("Interrupt: Val interrupt successful")
         stats = self.get_stats()
         self.check_stats(stats)
         self.speed = dict(zip(self.speed.keys(), (x.t / len(self.dataloader.dataset) * 1e3 for x in dt)))
         self.finalize_metrics()
         self.print_results()
         self.run_callbacks("on_val_end")
-        LOGGER.valFinish("")
-        if not self.training:
-            PROGRESS_BAR.close()
+        LOGGER.valFinish("验证完成")
         if self.training:
             model.float()
             results = {**stats, **trainer.label_loss_items(self.loss.cpu() / len(self.dataloader), prefix="val")}

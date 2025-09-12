@@ -345,7 +345,7 @@ class DetectionValidator(BaseValidator):
             names=self.names,
             on_plot=self.on_plot,
         )
-
+    
     def plot_predictions(self, batch, preds, ni):
         """
         Plot predicted bounding boxes on input images and save the result.

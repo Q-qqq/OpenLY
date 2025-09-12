@@ -8,10 +8,9 @@ from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 from pathlib import Path
 from APP.Utils import debounce, getcat
-from ultralytics.utils import threaded
-from ultralytics.utils.instance import Bboxes,Instances,_formats
-from ultralytics.utils.ops import resample_segments, segments2boxes, xyxy2xywh,xywh2xyxy
-from ultralytics.data.utils import img2label_paths, IMG_FORMATS
+from ultralytics.utils.instance import Bboxes,Instances
+from ultralytics.utils.ops import  segments2boxes, xyxy2xywh,xywh2xyxy
+from ultralytics.data.utils import IMG_FORMATS
 import numpy as np
 import copy
 import torch
@@ -774,7 +773,11 @@ class QTransformerLabel(QSizeLabel):
             super().load_image(image, img_info)
         else:
             self.init()
-    
+
+    def load_pred_label(self, pred_label):
+        self.pred_label = pred_label
+        self.pred_label["cls"] = [int(c) for c in self.pred_label["cls"]] if isinstance(self.pred_label["cls"], (list, tuple, torch.Tensor, np.ndarray)) else int(self.pred_label["cls"])
+        self.update()
     
     def update_img_info(self, img_info):
         img_info.pop("ture_label", None)

@@ -12,9 +12,8 @@ import os
 from pathlib import Path
 import numpy as np
 
-from ultralytics.data.utils import img2label_paths,IMG_FORMATS
-from ultralytics.utils import PROGRESS_BAR, yaml_load, ThreadingLocked, threaded, TryExcept
-from ultralytics.data.augment import classify_transforms
+from ultralytics.data.utils import img2label_paths
+from ultralytics.utils import threaded
 
 
 

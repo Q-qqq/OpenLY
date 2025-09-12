@@ -1,3 +1,4 @@
+import copy
 import glob
 import os
 from pathlib import Path
@@ -8,21 +9,90 @@ from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 
 import pandas as pd
+import torch
+from torchvision.ops import nms
 
+from APP.Data.sahi import get_sahi_slices
+from APP.Label.base import QInstances
 from APP.Utils import getExperimentPath
 from ultralytics import YOLO,RTDETR
+from ultralytics.data.utils import cv2_readimg
 from ultralytics.nn.tasks import guess_model_scale, torch_safe_load
-from ultralytics.utils import LOGGER, threaded, yaml_load, yaml_save
+from ultralytics.utils import LOGGER, PROGRESS_BAR, threaded, yaml_load, yaml_save
 from APP.DeepLearning.base import Model
 
 from APP import PROJ_SETTINGS, EXPERIMENT_SETTINGS
 from ultralytics.utils.checks import check_yaml
+from ultralytics.utils.ops import xywh2xyxy
+
+class SliceResults:
+    def __init__(self, bboxes=None, segments=None, conf=None, cls=None, slice_box=None):
+        """
+        bboxes(torch.Tensor | np.ndarray): 预测结果框 xywh
+        segments(torch.Tensor |np.adarray): 预测结果分割 xyxyxy
+        conf(torch.Tensor | np.ndarray): 置信度
+        cls(torch.Tensor | np.ndarray): 种类
+        slice_box(torch.Tensor | np.ndarray): 切片框 x1, y1, x2, y2
+        """
+        self._bboxes = bboxes
+        self._segments = segments
+        self.conf = conf
+        self.cls = cls
+        self.slice_box = slice_box
+    
+    @property
+    def bboxes(self):
+        boxes = copy.deepcopy(self._bboxes)
+        if self.slice_box is not None:
+            boxes[:, 0] = boxes[:, 0] + self.slice_box[0]
+            boxes[:, 1] = boxes[:, 1] + self.slice_box[1]
+        return boxes
+    
+    @property
+    def segments(self):
+        segs = copy.deepcopy(self._segments)
+        if self.slice_box is not None and self._segments is not None:
+            for seg in segs:
+                seg[..., 0] = seg[..., 0] + self.slice_box[0]
+                seg[..., 1] = seg[..., 1] + self.slice_box[1]
+        return segs
+    
+    @staticmethod
+    def concate(slice_results, iou_thres):
+        bboxes = []
+        segs = []
+        conf = []
+        cls = []
+        for result in slice_results:
+            if result.bboxes is not None:
+                bboxes.append(result.bboxes)
+            if result.segments is not None:
+                segs.append(result.segments)
+            if result.conf is not None:
+                conf.append(result.conf)
+            if result.cls is not None:
+                cls.append(result.cls)
+        bboxes = torch.cat(bboxes, 0) if len(bboxes) > 0 else None
+        segs = [s for seg in segs for s in seg]  if segs else None
+        conf = torch.cat(conf, 0) if len(conf) > 0 else None
+        cls = torch.cat(cls, 0) if len(cls) > 0 else None
+        if len(bboxes):
+            _bboxes = xywh2xyxy(bboxes) + cls[:,None] * 7680
+            i = nms(_bboxes, conf, iou_thres)
+            bboxes = bboxes[i]
+            segs = [segs[ind] for ind in i] if segs else None
+            conf = conf[i]
+            cls = cls[i]
+        return SliceResults(bboxes, segs, conf, cls)
+        
+        
 
 
 class Yolo(Model):
     def __init__(self, configs, dataset):
         super().__init__(configs, dataset)
         self.configs["exist_ok"] = True
+        self.pred_labels = {}
 
     def load_model(self, model, task):
         if task == "rt_detr":
@@ -54,67 +124,272 @@ class Yolo(Model):
             return str(new_model_path)
         return model
 
+
     @threaded
     def train(self):
-        # try:
-        LOGGER.training = True
-        self.configs["data"] = str(Path(PROJ_SETTINGS["name"]) / "data" / "dataset" / "dataset.yaml")
-        #恢复训练
-        if self.configs["resume"]:
-            if self.configs["model"] in ("last.pt", "best.pt"):
-                self.configs["model"] = str(Path(getExperimentPath()) / "weights" / self.configs["model"])
-            assert Path(self.configs["model"]).exists(), f"模型{self.configs["model"]}不存在"
-            assert Path(self.configs["model"]).suffix in (".pt", ".pth"), "恢复训练时必须选择一个恢复训练的pt模型"
-            ckpt = torch_safe_load(self.configs["model"])[0]
-            if "save_dir" in ckpt["train_args"]:
-                save_dir = Path(self.configs["project"]) / self.configs["name"]
-                assert save_dir == str(Path(ckpt["train_args"]["save_dir"])), f"需要恢复训练的模型{self.configs["model"]}与当前实验路径不符，请选择当前实验训练的模型"
-        
-        # check val
-        val_path = Path(self.configs["data"]).parent / "val"
-        vals = glob.glob(str(val_path / "**"/ "**.txt"), recursive=True)
-        assert vals, "数据集中不存在验证样本，请至少添加一个验证集样本再开始训练"
-        
-        # 设置模型尺寸
-        scale = self.configs.pop("model_scale", "n")
-        model = self.configs["model"]
-        self.configs["model"] = self.get_model_path(model, scale)
+        try:
+            LOGGER.training = True
+            train_configs = self.configs.copy()
+            train_configs["data"] = str(Path(PROJ_SETTINGS["name"]) / "data" / "dataset" / "dataset.yaml")
+            #恢复训练
+            if train_configs["resume"]:
+                if train_configs["model"] in ("last.pt", "best.pt"):
+                    train_configs["model"] = str(EXPERIMENT_SETTINGS.path / "weights" / train_configs["model"])
+                assert Path(train_configs["model"]).exists(), f"模型{train_configs["model"]}不存在"
+                assert Path(train_configs["model"]).suffix in (".pt", ".pth"), "恢复训练时必须选择一个恢复训练的pt模型"
+                ckpt = torch_safe_load(train_configs["model"])[0]
+                if "save_dir" in ckpt["train_args"]:
+                    save_dir = str(Path(train_configs["project"]) / train_configs["name"])
+                    assert save_dir == str(Path(ckpt["train_args"]["save_dir"])), f"需要恢复训练的模型{train_configs["model"]}与当前实验路径不符，请选择当前实验训练的模型"
+            
+            # check val
+            val_path = Path(train_configs["data"]).parent / "val"
+            vals = glob.glob(str(val_path / "**"/ "**.txt"), recursive=True)
+            assert vals, "数据集中不存在验证样本，请至少添加一个验证集样本再开始训练"
+            
+            # 设置模型尺寸
+            scale = train_configs.pop("model_scale", "n")
+            model = train_configs["model"]
+            train_configs["model"] = self.get_model_path(model, scale)
 
-        model = self.load_model(self.configs.get("model", ""), self.configs.get("task", "detect"))
+            #加载模型
+            model = self.load_model(train_configs.get("model", ""), train_configs.get("task", "detect"))
 
-        
+            
 
-        #预训练模型
-        if isinstance(self.configs["pretrained"], str) and Path(self.configs["pretrained"]).exists():
-            model.load(self.configs["pretrained"])
+            #预训练模型
+            if isinstance(train_configs["pretrained"], str) and Path(train_configs["pretrained"]).exists():
+                model.load(train_configs["pretrained"])
 
-        #切分
-        if self.configs["slice"]: # 切分
-            if self.configs["resume"]:
+            #切分
+            slice = train_configs.pop("slice", False)
+            slice_w = train_configs.pop("slice_w", max(256, train_configs["imgsz"]))
+            slice_h = train_configs.pop("slice_h", max(256, train_configs["imgsz"]))
+            slice_overlap_w_r = train_configs.pop("slice_overlap_w_r", 0.25)
+            slice_overlap_h_r = train_configs.pop("slice_overlap_h_R", 0.25)
+            bg_scale = train_configs.pop("bg_scale", 0.5)
+            if slice: # 切分
+                if train_configs["resume"]:
+                    slice_data = yaml_load(self.slice_dataset)
+                    slice_sz = max(slice_data.get("slice_w", 256), slice_data.get("slice_h", 256))
+                    train_configs["imgsz"] = slice_sz
+                    train_configs["data"] = self.slice_dataset
+                else:
+                    #切分数据集
+                    if self.sliceDataset(slice_w, slice_h, slice_overlap_w_r, slice_overlap_h_r, bg_scale):
+                        train_configs["imgsz"] = max(slice_w, slice_h)
+                        train_configs["data"] = self.slice_dataset
+                    else:
+                        LOGGER.warning(self.parent(), "提示", "切分数据集失败，将默认不使用切分数据集")
+                        train_configs["slice"] = False
+
+            model.train(**train_configs)
+        except ProcessLookupError:
+            pass
+        except Exception as ex:
+            # 获取详细的异常信息，包括堆栈跟踪
+            detailed_error = f"错误类型: {type(ex).__name__}\n错误信息: {str(ex)}\n\n堆栈跟踪:\n{traceback.format_exc()}"
+            self.Interrupt_Signal.emit(detailed_error)
+
+    @threaded
+    def val(self):
+        """
+        执行模型验证
+        """
+        try:
+            val_configs = self.configs.copy()
+            # 检查模型文件
+            model_path = val_configs.get("model", "")
+            if model_path in ("last.pt", "best.pt"):
+                model_path = str(EXPERIMENT_SETTINGS.path / "weights" / model_path)
+            if not Path(model_path).exists():
+                raise FileNotFoundError(f"模型文件 {model_path} 不存在")
+            
+            if Path(model_path).suffix not in (".pt", ".pth"):
+                raise ValueError("验证时必须选择一个有效的pt模型文件")
+            
+            # 加载模型
+            model = self.load_model(model_path, val_configs.pop("task", "detect"))
+            
+            # 设置数据集路径
+            val_configs["data"] = str(Path(PROJ_SETTINGS["name"]) / "data" / "dataset" / "dataset.yaml")
+            
+            # 切分处理
+            if val_configs.get("slice", False):
                 slice_data = yaml_load(self.slice_dataset)
                 slice_sz = max(slice_data.get("slice_w", 256), slice_data.get("slice_h", 256))
-                self.configs["imgsz"] = slice_sz
-                self.configs["data"] = self.slice_dataset
+                val_configs["imgsz"] = slice_sz
+                val_configs["data"] = self.slice_dataset
+            
+            # 移除非ultralytics参数
+            for k in ("slice", "slice_w", "slice_h", "slice_overlap_w_r", "slice_overlap_h_r", "bg_scale", "model_scale"):
+                if k in val_configs:
+                    val_configs.pop(k, None)
+            
+            # 执行验证
+            model.val(**val_configs)
+        except Exception as ex:
+            # 获取详细的异常信息，包括堆栈跟踪
+            detailed_error = f"错误类型: {type(ex).__name__}\n错误信息: {str(ex)}\n\n堆栈跟踪:\n{traceback.format_exc()}"
+            self.Interrupt_Signal.emit(detailed_error)
+
+    @threaded
+    def predict(self, source=None):
+        """
+        执行模型预测
+        """
+        try:
+            predict_configs = self.configs.copy()
+            # 检查模型文件
+            model_path = predict_configs.get("model", "")
+            if model_path in ("last.pt", "best.pt"):
+                model_path = str(EXPERIMENT_SETTINGS.path / "weights" / model_path)
+            if not Path(model_path).exists():
+                raise FileNotFoundError(f"模型文件 {model_path} 不存在")
+            
+            if Path(model_path).suffix not in (".pt", ".pth"):
+                raise ValueError("预测时必须选择一个有效的pt模型文件")
+            
+            # 加载模型
+            model = self.load_model(model_path, predict_configs.get("task", "detect"))
+            
+            # 处理源数据
+            source = source if predict_configs.get("source", None) == "选中图像" else predict_configs.get("source", None)
+            
+            # 移除非ultralytics参数
+            for k in ("slice", "slice_w", "slice_h", "slice_overlap_w_r", "slice_overlap_h_r", "bg_scale", "model_scale", "source"):
+                if k in predict_configs:
+                    predict_configs.pop(k, None)
+            
+            # 执行预测
+            if predict_configs.get("slice", False):
+                slice_data = yaml_load(self.slice_dataset)
+                slice_w = slice_data.get("slice_w", 256)
+                slice_h = slice_data.get("slice_h", 256)
+                slice_overlap_w_r = slice_data.get("slice_overlap_w_r", 0.25)
+                slice_overlap_h_r = slice_data.get("slice_overlap_h_r", 0.25)
+                slice_sz = max(slice_w, slice_h)
+                predict_configs["imgsz"] = slice_sz
+                
+                labels = self.sahiPredict(model, source, slice_w, slice_h, slice_overlap_w_r, slice_overlap_h_r, **predict_configs)
             else:
-                #切分数据集
-                if self.sliceDataset():
-                    self.configs["imgsz"] = max(self.configs.get("slice_w", 256), self.configs.get("slice_h", 256))
-                    self.configs["data"] = self.slice_dataset
-                else:
-                    LOGGER.warning(self.parent(), "提示", "切分数据集失败，将默认不使用切分数据集")
-                    self.configs["slice"] = False
-        
-        
-        #去除yolo外参数
-        for k in ("slice", "slice_w", "slice_h", "slice_overlap_w_r", "slice_overlap_h_r", "bg_scale"):
-            if k in self.configs:
-                self.configs.pop(k, None)
+                results = model.predict(source=source, stream=True, **predict_configs)
+                labels = self.results2labels(results, source)
+            self.Predict_Finish_Signal.emit(labels)
+        except Exception as ex:
+            # 获取详细的异常信息，包括堆栈跟踪
+            detailed_error = f"错误类型: {type(ex).__name__}\n错误信息: {str(ex)}\n\n堆栈跟踪:\n{traceback.format_exc()}"
+            self.Interrupt_Signal.emit(detailed_error)
 
-        model.train(**self.configs)
-        # except Exception as ex:
-        #     # 获取详细的异常信息，包括堆栈跟踪
-        #     detailed_error = f"错误类型: {type(ex).__name__}\n错误信息: {str(ex)}\n\n堆栈跟踪:\n{traceback.format_exc()}"
-        #     self.Train_Interrupt_Signal.emit(detailed_error)
+    @threaded
+    def export(self):
+        """
+        导出模型
+        """
+        try:
+            LOGGER.training = True
+            # 检查模型文件
+            model_path = self.configs.get("model", "")
+            if not Path(model_path).exists():
+                raise FileNotFoundError(f"模型文件 {model_path} 不存在")
+            
+            # 加载模型
+            model = self.load_model(model_path, self.configs.get("task", "detect"))
+            
+            # 设置导出参数
+            export_configs = self.configs.copy()
+            # 移除非ultralytics参数
+            for k in ("slice", "slice_w", "slice_h", "slice_overlap_w_r", "slice_overlap_h_r", "bg_scale", "model_scale", "source", "conf", "iou"):
+                if k in export_configs:
+                    export_configs.pop(k, None)
+            
+            # 设置设备
+            device = "cpu" if export_configs.get("device", "").lower() == "cpu" else "cuda"
+            export_configs["device"] = device
+            
+            # 执行导出
+            model.export(**export_configs)
+        except Exception as ex:
+            # 获取详细的异常信息，包括堆栈跟踪
+            detailed_error = f"错误类型: {type(ex).__name__}\n错误信息: {str(ex)}\n\n堆栈跟踪:\n{traceback.format_exc()}"
+            self.Interrupt_Signal.emit(detailed_error)
 
-    def val(self):
-        pass
+    def results2labels(self, results, source):
+        """将预测的结果转换为可显示的label"""
+        labels = {}
+        
+        for i, result in enumerate(results):
+            if i==0:
+                PROGRESS_BAR.start("Infrence", "Start...", [0, len(source) if isinstance(source, (list,tuple)) else 0], True)
+            boxes = result.boxes.xywhn if result.boxes is not None else None
+            segments = result.masks.xyn if result.masks is not None else None
+            keypoints = result.keypoints.xyn if result.keypoints is not None else None
+            obbs = result.obb.xyxyxyxyn if result.obb is not None else None
+            prob = result.probs.top1 if result.probs is not None else None
+            if boxes is not None:
+                conf = result.boxes.conf
+                cls = result.boxes.cls
+            elif obbs is not None:
+                conf = result.obb.conf
+                cls = result.obb.cls
+            elif prob is not None:
+                conf = result.probs.top1conf
+                cls = prob
+            else:
+                raise SyntaxError("置信度缺失")
+
+            nkpt = 0
+            ndim = 0
+            if keypoints:
+                nkpt, ndim = keypoints.shape[1:]
+                visiable = result.keypoints.conf  # 可见性
+                if result.keypoints.has_visible:
+                    keypoints = torch.cat([keypoints, visiable], -1) if isinstance(keypoints, torch.Tensor) else np.concatenate(
+                        [keypoints, visiable], -1)
+
+            instances = QInstances(boxes, segments or obbs, keypoints, "xywh", normalized=True)
+            label = {"names": result.names,
+                        "cls": cls,
+                        "conf": conf,
+                        "nkpt": nkpt,
+                        "ndim": ndim,
+                        "instances": instances}
+            labels[str(Path(result.path))] = label
+            PROGRESS_BAR.setValue(i+1, f"{result.path}: {result.speed['inference']:.1f}ms")
+            if PROGRESS_BAR.isStop():
+                break
+        PROGRESS_BAR.close()
+        return labels
+    
+    def sahiPredict(self, model, source, slice_w, slice_h, slice_overlap_w_r, slice_overlap_h_r, **kwargs):
+        PROGRESS_BAR.start("Inference", "Start...", [0, len(source) if isinstance(source, (list,tuple)) else 0], True)
+        labels = {}
+        for i,img_p in enumerate(source):
+            img = cv2_readimg(img_p)
+            ori_h, ori_w = img.shape[:2]
+            slices = get_sahi_slices(ori_w, ori_h, slice_w, slice_h, slice_overlap_w_r, slice_overlap_h_r)
+            slice_results = []
+            speed = 0
+            for slice in slices:
+                slice_img = img[slice[1]:slice[3], slice[0]:slice[2]]
+                result = model.predict(slice_img, stream=False, predictor=None, **kwargs)[0]
+                boxes = result.boxes.xywh if result.boxes is not None else None
+                segments = result.masks.xy if result.masks is not None else None
+                conf = result.boxes.conf
+                cls = result.boxes.cls
+                slice_results.append(SliceResults(boxes, segments, conf, cls, slice))
+                speed += result.speed["inference"]
+            results = SliceResults.concate(slice_results, kwargs["iou"])
+            instance = QInstances(results.bboxes, results.segments, None, "xywh", False)
+            label = {
+                "names": result.names,
+                "cls": results.cls,
+                "conf": results.conf,
+                "instances": instance,
+            }
+            labels[img_p] = label
+            PROGRESS_BAR.setValue(i+1, f"{img_p}: {speed:.1f}ms")
+            if PROGRESS_BAR.isStop():
+                break
+        PROGRESS_BAR.close()
+        return labels

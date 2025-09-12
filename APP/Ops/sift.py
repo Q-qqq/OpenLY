@@ -15,8 +15,7 @@ from multiprocessing.pool import ThreadPool
 from itertools import repeat
 
 from APP.Label.labels import SegmentTransformerLabel
-from ultralytics.data.utils import img2label_paths,IMG_FORMATS
-from ultralytics.utils import PROGRESS_BAR, ThreadingLocked, TryExcept, threaded, yaml_load, NUM_THREADS, LOGGER
+from ultralytics.utils import PROGRESS_BAR, threaded, LOGGER
 
 
 
@@ -815,6 +814,7 @@ class SiftTool(QObject):
             self.select_date_cbb.setCurrentText(date)
             # 手动触发筛选操作，确保界面更新
             self.siftImageSlot()
+            
     def updateOpsSlot(self):
         """更新操作"""
         dataset = self.select_dataset_cbb.currentText()
@@ -828,13 +828,18 @@ class SiftTool(QObject):
             items = ["删除", "转训练集",  "转验证集","转未标注集", "设置标签"]
         self.select_ops_cbb.clear()
         self.select_ops_cbb.addItems(items)
-    def batchOps(self):
-        ops = self.select_ops_cbb.currentText()
+
+    def get_selected_images(self):
         indexs = self.sift_images_lv.selectedIndexes()
         if len(indexs) == self.lv_model.rowCount():
             img_infos = self.dataset.image_data_db.queryImages(self.lv_model.filter_conditions, 0, self.lv_model.rowCount())
         else:
             img_infos = [index.data(Qt.ItemDataRole.UserRole) for index in indexs]
+        return img_infos
+
+    def batchOps(self):
+        ops = self.select_ops_cbb.currentText()
+        img_infos = self.get_selected_images()
         
         im_files = [img_info["image_path"] for img_info in img_infos]
         
@@ -939,11 +944,7 @@ class SiftTool(QObject):
     
     def show_context_menu(self, pos):
         dataset = self.select_dataset_cbb.currentText()
-        indexs = self.sift_images_lv.selectedIndexes()
-        if len(indexs) == self.lv_model.rowCount():
-            img_infos = self.dataset.image_data_db.queryImages(self.lv_model.filter_conditions, 0, self.lv_model.rowCount())
-        else:
-            img_infos = [index.data(Qt.ItemDataRole.UserRole) for index in indexs]
+        img_infos = self.get_selected_images()
         
         im_files = [img_info["image_path"] for img_info in img_infos]
         
@@ -966,6 +967,7 @@ class SiftTool(QObject):
         to_train_a = QAction(text="转训练集", parent=main_menu, toolTip="数据转移至训练集")
         to_noLabel_a = QAction(text="转未标注", parent=main_menu, toolTip="转未标注")
         set_tag_a = QAction(text="设置标签", parent=main_menu, toolTip="给图像贴上标签：如困难样本、临界样本、OK样本、无效样本等")
+        export_image_a = QAction(text="导出原图", parent=main_menu, toolTip="导出所选图像的原图")
 
         # 连接信号
         delete_a.triggered.connect(lambda: self.dataset.deleteData(im_files))
@@ -973,17 +975,18 @@ class SiftTool(QObject):
         to_train_a.triggered.connect(lambda: self.dataset.changeData(img_infos, "train", cls))
         to_noLabel_a.triggered.connect(lambda: self.dataset.changeData(img_infos, "no_label", cls))
         set_tag_a.triggered.connect(lambda: self.dataset.setTags(img_infos))
+        export_image_a.triggered.connect(lambda: self.exportImages(im_files))
 
         # 添加菜单项
         main_menu.addAction(delete_a)
         if dataset == "训练集":
-            main_menu.addActions([to_val_a, to_noLabel_a, set_tag_a])
+            main_menu.addActions([to_val_a, to_noLabel_a, set_tag_a, export_image_a])
         elif dataset == "验证集":
-            main_menu.addActions([to_train_a, to_noLabel_a, set_tag_a])
+            main_menu.addActions([to_train_a, to_noLabel_a, set_tag_a, export_image_a])
         elif dataset == "未标注集":
-            main_menu.addActions([to_train_a, to_val_a, set_tag_a])
+            main_menu.addActions([to_train_a, to_val_a, set_tag_a, export_image_a])
         elif dataset == "总样本集":
-            main_menu.addActions([to_train_a, to_val_a, to_noLabel_a, set_tag_a])
+            main_menu.addActions([to_train_a, to_val_a, to_noLabel_a, set_tag_a, export_image_a])
             
         # 显示菜单（移除冗余的req判断代码）
         main_menu.exec_(self.sift_images_lv.mapToGlobal(pos))
@@ -1084,5 +1087,66 @@ class SiftTool(QObject):
 
     #endregion
 
+    def exportImages(self, im_files):
+        """
+        导出选中的图像到指定目录
+        
+        Args:
+            im_files (list): 要导出的图像文件路径列表
+        """
+        if not im_files:
+            QMessageBox.warning(self.parent(), "导出图像", "没有选中任何图像")
+            return
 
+        # 选择导出目录
+        export_dir = QFileDialog.getExistingDirectory(
+            self.parent(), 
+            "选择导出目录", 
+            str(Path.home())
+        )
+        
+        if not export_dir:
+            return  # 用户取消了选择
 
+        export_path = Path(export_dir)
+        success_count = 0
+        fail_count = 0
+
+        try:
+            PROGRESS_BAR.start("导出图像", "开始导出...", [0, len(im_files)], True)
+            
+            for i, im_file in enumerate(im_files):
+                if PROGRESS_BAR.isStop():
+                    break
+                    
+                try:
+                    src_path = Path(im_file)
+                    dst_path = export_path / src_path.name
+                    
+                    # 如果文件已存在，添加序号
+                    counter = 1
+                    original_dst_path = dst_path
+                    while dst_path.exists():
+                        name_without_ext = original_dst_path.stem
+                        ext = original_dst_path.suffix
+                        dst_path = export_path / f"{name_without_ext}_{counter}{ext}"
+                        counter += 1
+                    
+                    shutil.copy2(src_path, dst_path)
+                    success_count += 1
+                    PROGRESS_BAR.setValue(i + 1, f"已导出: {src_path.name}")
+                except Exception as e:
+                    LOGGER.error(f"导出图像失败 {im_file}: {e}")
+                    fail_count += 1
+                    PROGRESS_BAR.setValue(i + 1, f"导出失败: {Path(im_file).name}")
+            
+            PROGRESS_BAR.close()
+            QMessageBox.information(
+                self.parent(), 
+                "导出完成", 
+                f"导出完成!\n成功: {success_count} 个文件\n失败: {fail_count} 个文件"
+            )
+            
+        except Exception as e:
+            PROGRESS_BAR.close()
+            QMessageBox.critical(self.parent(), "导出错误", f"导出过程中发生错误:\n{str(e)}")

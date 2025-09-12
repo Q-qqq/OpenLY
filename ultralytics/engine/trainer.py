@@ -351,8 +351,7 @@ class BaseTrainer:
             f"Starting training for " + (f"{self.args.time} hours..." if self.args.time else f"{self.epochs} epochs...")
         )
         if RANK in (-1, 0):
-            LOGGER.startTrain(self.progress_string(), self.start_epoch, self.epochs) #start train sinal
-            LOGGER.startVal(self.validator.get_desc())
+            LOGGER.startTrain("Start train...", self.start_epoch, self.epochs, len(self.train_loader)) #start train sinal
         if self.args.close_mosaic:
             base_idx = (self.epochs - self.args.close_mosaic) * nb
             self.plot_idx.extend([base_idx, base_idx + 1, base_idx + 2])
@@ -375,7 +374,7 @@ class BaseTrainer:
                 self.train_loader.reset()
 
             if RANK in {-1, 0}:
-                #LOGGER.info(self.progress_string())
+                LOGGER.info(self.progress_string())
                 pbar = TQDM(enumerate(self.train_loader), total=nb)
             self.tloss = None
             total_instance = 0
@@ -437,7 +436,7 @@ class BaseTrainer:
                             batch["img"].shape[-1],  # imgsz, i.e 640
                         )
                     pbar.set_description(loss_mes)
-                    LOGGER.batchFinish(loss_mes)
+                    LOGGER.trainBatchFinish(i+1, loss_mes)
                     self.run_callbacks("on_batch_end")
                     if self.args.plots and ni in self.plot_idx:
                         self.plot_training_samples(batch, ni)
@@ -445,6 +444,7 @@ class BaseTrainer:
                 self.run_callbacks("on_train_batch_end")
                 if not LOGGER.training:
                     self._clear_memory()
+                    LOGGER.info("训练中断")
                     raise ProcessLookupError(f"Interrupt: Train interrupt success, trained {epoch} epoch")
 
             self.lr = {f"lr/pg{ir}": x["lr"] for ir, x in enumerate(self.optimizer.param_groups)}  # for loggers
@@ -452,7 +452,7 @@ class BaseTrainer:
             if RANK in {-1, 0}:
                 final_epoch = epoch + 1 >= self.epochs
                 self.ema.update_attr(self.model, include=["yaml", "nc", "args", "names", "stride", "class_weights"])
-
+                
                 # Validation
                 if self.args.val or final_epoch or self.stopper.possible_stop or self.stop:
                     self.metrics, self.fitness = self.validate()
@@ -460,12 +460,13 @@ class BaseTrainer:
                 self.stop |= self.stopper(epoch + 1, self.fitness) or final_epoch
                 if self.args.time:
                     self.stop |= (time.time() - self.train_time_start) > (self.args.time * 3600)
-
+                LOGGER.trainEpochFinish(epoch+1, "")
                 # Save model
                 if self.args.save or final_epoch:
                     self.save_model()
                     self.run_callbacks("on_model_save")
-                LOGGER.epochFinish(epoch+1)
+                
+                
 
             # Scheduler
             t = time.time()
@@ -717,10 +718,10 @@ class BaseTrainer:
             key = key.lower()
             if "loss" in key:
                 if "train" in key:
-                    loss["train"]  += val
+                    loss["train"]  = loss.get("train", 0) + val
                     loss_train_num += 1
                 elif "val" in key:
-                    loss["val"] += val
+                    loss["val"] = loss.get("val", 0) + val
                     loss_val_num += 1
             elif "precision" in key or "recall" in key:
                 pr[key] = val

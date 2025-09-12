@@ -10,7 +10,6 @@ import asyncio
 from random import sample
 
 from ultralytics.utils import NUM_THREADS, yaml_save, PROGRESS_BAR
-from ultralytics.utils.ops import segments2boxes
 from ultralytics.data.utils import cv2_readimg
 from ultralytics.engine.results import Results
 

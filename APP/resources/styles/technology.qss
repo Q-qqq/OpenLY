@@ -27,21 +27,93 @@ QDockWidget::title {
 QTabWidget::pane {
     border: 1px solid #00ffff;
     margin-top: -1px;
+    background: #0a0e17;
+}
+
+QTabWidget::tab-bar {
+    left: 5px; /* move to the right by 5px */
 }
 
 QTabBar::tab {
     background: #12283d;
     border: 1px solid #00ffff;
-    min-width: 90px;
+    min-width: 30px;
     padding: 8px 20px;
     /*font-family: "Roboto Mono";*/
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
 }
  
 QTabBar::tab:selected {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
         stop:0 #245b78, stop:1 #1a485f);
     border-bottom: 3px solid #00ff9d;
+    border-bottom-color: #00ff9d;
 }
+
+QTabBar::tab:!selected {
+    margin-top: 2px; /* make non-selected tabs look smaller */
+}
+
+QTabBar::tab:hover {
+    background-color: rgb(26, 72, 95);
+    border-color: rgb(0, 255, 157);
+}
+
+QTabBar::tab:first:selected {
+    margin-left: 0; /* the first selected tab has nothing to overlap with on the left */
+}
+
+QTabBar::tab:last:selected {
+    margin-right: 0; /* the last selected tab has nothing to overlap with on the right */
+}
+
+QTabBar::tab:only-one {
+    margin: 0; /* if there is only one tab, we don't want overlapping margins */
+}
+
+QTabBar::tab:disabled {
+    color: #666666;
+}
+
+QTabBar::close-button {
+    border-radius: 4px;
+    background: transparent;
+}
+
+QTabBar::close-button:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+QTabBar::close-button:pressed {
+    background: rgba(255, 255, 255, 0.4);
+}
+
+/* QTabBar位置样式 */
+QTabBar::scroller {
+    width: 20px;
+}
+
+QTabBar QToolButton {
+    background: #12283d;
+    border: 1px solid #00ffff;
+    border-radius: 2px;
+    padding: 2px;
+    color: #00ffff;
+}
+
+QTabBar QToolButton:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #245b78, stop:1 #1a485f);
+    border-color: #00ff9d;
+}
+
+QTabBar QToolButton::pressed {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #0a0e17, stop:1 #1a3b5d);
+    border-color: #ff355e;
+}
+
 
 QMenuBar[objectName^="Head_"] {
     background: #141e35;
@@ -433,6 +505,8 @@ QPushButton[objectName^="Panel_"] {
     background: transparent;
     border: none;
     padding: 4px;
+    font: bold 15px;
+    margin-right: 5px;
 }
 
 QPushButton:hover[objectName^="Panel_"] {
@@ -852,7 +926,6 @@ QTreeWidget::item[level="3"] {
     padding-left: 60px;
     color: #8a2be2;
 }
-
 
 QLineEdit {
     background: #0a0e17ee;              /* 高密度暗物质（1.5×10²⁷ kg/m³） */
