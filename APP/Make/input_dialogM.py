@@ -24,6 +24,11 @@ class InputDialog(FramelessDialog):
         """
         self.init_window()
         self.init_menu()
+        # 设置水平布局的stretch
+        self.ui.horizontalLayout_2.setStretch(0, 0)  # label占用实际宽度
+        self.ui.horizontalLayout_2.setStretch(1, 1)  # 输入控件占据剩余空间
+        self.ui.horizontalLayout_2.setStretch(2, 1)
+        self.ui.horizontalLayout_2.setStretch(3, 1)
 
     def init_window(self):
         """
@@ -171,6 +176,11 @@ class InputDialog(FramelessDialog):
             self.ui.input_cbb.setCurrentIndex(current)
         
         self.ui.horizontalLayout_2.addWidget(self.ui.input_cbb)
+        # 重新设置stretch
+        self.ui.horizontalLayout_2.setStretch(0, 0)
+        self.ui.horizontalLayout_2.setStretch(1, 1)
+        self.ui.horizontalLayout_2.setStretch(2, 1)
+        self.ui.horizontalLayout_2.setStretch(3, 1)
         
         # 设置窗口最小尺寸
         self.setMinimumWidth(300)
@@ -207,6 +217,11 @@ class InputDialog(FramelessDialog):
         self.ui.input_te.setMinimumHeight(100)
         
         self.ui.horizontalLayout_2.addWidget(self.ui.input_te)
+        # 重新设置stretch
+        self.ui.horizontalLayout_2.setStretch(0, 0)
+        self.ui.horizontalLayout_2.setStretch(1, 1)
+        self.ui.horizontalLayout_2.setStretch(2, 1)
+        self.ui.horizontalLayout_2.setStretch(3, 1)
         
         # 设置窗口最小尺寸
         self.setMinimumWidth(300)

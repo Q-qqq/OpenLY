@@ -372,10 +372,10 @@ class ExperimentsTool(QObject):
         if not experiment_path.exists():
             self.addNewExperiment(False, experiment)
 
-        models = guess_dataset_task(PROJ_SETTINGS.dataset)
-        if EXPERIMENT_SETTINGS["task"] not in models:
-            QMessageBox.information(self.parent(), "提示", f"实验任务{EXPERIMENT_SETTINGS["task"]}与数据集{PROJ_SETTINGS.dataset}不兼容，已自动更改实验任务为{models[0]}")
-            EXPERIMENT_SETTINGS.update({"task": models[0]})
+        tasks = [PROJ_SETTINGS["init_task"]] if PROJ_SETTINGS["init_task"] != "segment" else ["segment", "detect"]
+        if EXPERIMENT_SETTINGS["task"] not in tasks:
+            QMessageBox.information(self.parent(), "提示", f"实验任务{EXPERIMENT_SETTINGS["task"]}与数据集{PROJ_SETTINGS.dataset}不兼容，已自动更改实验任务为{tasks[0]}")
+            self.change_task(tasks[0])
         
         EXPERIMENT_SETTINGS.load(experiment)
         # 更新模型中的任务类型
@@ -589,19 +589,8 @@ class ExperimentsTool(QObject):
             # 更新模型
             self.model.set_experiment_description(experiment_name, new_description)
             
-            # 更新配置文件
-            config_path = Path(self.project) / "experiments" / experiment_name / "SETTINGS.yaml"
             try:
-                # 读取现有配置
-                config = {}
-                if config_path.exists():
-                    config = yaml_load(config_path)
-                
-                # 更新描述
-                config['description'] = new_description
-                
-                # 写入配置文件
-                yaml_save(config_path, config)
+                EXPERIMENT_SETTINGS.update({"description": new_description})
                 
                 # 更新标签显示
                 self.experiments_desc_l.setText(new_description)
@@ -681,7 +670,8 @@ class ExperimentsTool(QObject):
             del_exp_a = menu.addAction("删除")
             del_exp_a.triggered.connect(self.removeExperiment)
             change_task_menu = QMenu("更改任务", menu)
-            tasks = guess_dataset_task(PROJ_SETTINGS.dataset)
+
+            tasks = [PROJ_SETTINGS["init_task"]] if PROJ_SETTINGS["init_task"] != "segment" else ["segment", "detect"]
             for task in tasks:
                 action = change_task_menu.addAction(task)
                 action.setCheckable(True)
@@ -714,20 +704,10 @@ class ExperimentsTool(QObject):
             
         experiment_name = self.model.experiments[self.current_selected_index.row()]
         
-        # 更新配置文件
-        config_path = Path(self.project) / "experiments" / experiment_name / "SETTINGS.yaml"
         try:
-            # 读取现有配置
-            config = {}
-            if config_path.exists():
-                config = yaml_load(config_path)
-            
             # 更新任务
-            old_task = config.get('task', '')
-            config['task'] = task
-            
-            # 写入配置文件
-            yaml_save(config_path, config)
+            old_task = EXPERIMENT_SETTINGS["task"]
+            EXPERIMENT_SETTINGS.update({"task": task})
             
             # 更新模型
             self.model.set_experiment_task(experiment_name, task)

@@ -803,6 +803,7 @@ class QTransformerLabel(QSizeLabel):
             instance.convert_bbox("xyxy")
             instance.add_padding(self.image_rect.x(), self.image_rect.y())
             instance.convert_bbox(old_format)
+        return instance
 
     def getPixSizeInstance(self, instance: Instances):
         if len(instance):
@@ -814,6 +815,7 @@ class QTransformerLabel(QSizeLabel):
             instance.convert_bbox(old_format)
             instance.scale(self.pix.width() / self.image_rect.width(),
                            self.pix.height() / self.image_rect.height())  # 缩放
+        return instance
 
 
     def addTip(self, tip):
@@ -841,16 +843,18 @@ class QTransformerLabel(QSizeLabel):
         if self.cross_cursor:
             self.drawCrossLine(painter)
         if self.show_true and self.label:   #真实标签
+            self.handle_label(self.label)
             true_label = copy.deepcopy(self.label)
             if true_label.get("instances") is not None:
-                true_label["instances"] = self.getInstance(self.label)
+                self.getLabelSizeInstance(true_label["instances"])  # 将标签缩放移动至显示大小位置
             self.drawLabel(painter, true_label)
             if self.bounding_rect and true_label:
                 self.drawBoxes(painter, true_label)
         if self.show_pred and self.pred_label:  #预测标签
+            self.handle_label(self.pred_label)
             pred_label = copy.deepcopy(self.pred_label)
             if pred_label.get("instances") is not None:
-                pred_label["instances"] = self.getInstance(self.pred_label)
+                pred_label["instances"] = self.getInstance(pred_label["instances"])
                 self.drawLabel(painter, pred_label, True)
                 if self.bounding_rect:
                     self.drawBoxes(painter, pred_label, True)
@@ -858,19 +862,17 @@ class QTransformerLabel(QSizeLabel):
         # 绘制右下角提示信息
         self.drawTips(painter)
 
-    def getInstance(self, label):
-        label["instances"].getBoundingRect()
-        instance = copy.deepcopy(label["instances"])
+    def handle_label(self, label):
+        instance = label["instances"]
+        instance.getBoundingRect()
         if instance._bboxes is not None and len(instance._bboxes) > 0:  #存在标签
             if not self.painting and self.cursor().shape() == Qt.CrossCursor:
-                good = label["instances"].remove_zero_area_boxes()
+                good = instance.remove_zero_area_boxes()
                 good = np.array(good) if isinstance(good, torch.Tensor) else good
                 clss = np.array(label["cls"], dtype=np.int32)
                 label["cls"] = clss[good].tolist()
-            label["instances"].clip(self.pix.width(), self.pix.height())
+            instance.clip(self.pix.width(), self.pix.height())
             instance.convert_bbox("xyxy")
-            self.getLabelSizeInstance(instance)  # 将标签缩放移动至显示大小位置
-        return instance
 
 
     def drawLabel(self, painter, label, pred=False):

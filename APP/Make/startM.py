@@ -15,6 +15,8 @@ from APP.Utils import getExistDirectory, checkProject
 from APP import APP_ROOT
 from APP.Frameless import FramelessDialog
 from APP.Data.data_db import ImageDataDB
+from APP.Make.input_dialogM import InputDialog
+from APP.Make.message_dialogM import MessageDialog
 
 
 # theme window(qt-material library themes)
@@ -69,10 +71,10 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
     def newProject(self, project):
         sub_file = glob.glob(f"{project}\\*")
         if len(sub_file):
-            QMessageBox.warning(self.parent(), "警告", f"{project}路径下存在其他文件，请重新选择一个空白的文件夹路径")
+            MessageDialog.warning(self.parent(), "警告", f"{project}路径下存在其他文件，请重新选择一个空白的文件夹路径")
             return
         #选择初始任务
-        task, ok = QInputDialog.getItem(self.parent(), "初始任务", "选择项目任务", ["detect", "obb","segment",  "classify", "pose"], 0, False)
+        task, ok = InputDialog.get_item(self.parent(), "初始任务", "选择项目任务", ["classify", "detect", "segment", "pose", "obb"], 0, False)
         if not ok:
             return
         Path(project).mkdir(parents=True, exist_ok=True)
@@ -89,9 +91,9 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
         item = self.Projs_lw.item(index.row())
         proj = item.text()
         if not checkProject(proj):
-            ans = QMessageBox.information(self.parent(), "提示", f"{proj}不是一个完整的项目，请问是否将其移除？",
-                                          QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
-            if ans is QMessageBox.Yes:
+            ans = MessageDialog.information(self.parent(), "提示", f"{proj}不是一个完整的项目，请问是否将其删除？",
+                                          QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No)
+            if ans is QDialogButtonBox.StandardButton.Yes:
                 self.delectProject(index)
             return
         self.start = True
@@ -100,10 +102,10 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
     def openExtraProject(self, project):
         """打开不在列表中的项目"""
         if not Path(project).exists():
-            QMessageBox.warning(self.parent(), "警告", f"{project}路径不存在，请重新选择一个项目路径")
+            MessageDialog.warning(self.parent(), "警告", f"{project}路径不存在，请重新选择一个项目路径")
             return
         if not checkProject(project):
-            QMessageBox.warning(self.parent(), "警告", f"{project}不是一个完整的项目，请重新选择一个项目路径")
+            MessageDialog.warning(self.parent(), "警告", f"{project}不是一个完整的项目，请重新选择一个项目路径")
             return
         APP_SETTINGS.addProject(project)
         self.addProject(project)
@@ -120,11 +122,15 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
             self.Projs_lw.addItem(project)
     def delectProject(self, index):
         """从列表中移除项目"""
-        ans = QMessageBox.information(self.parent(), "提示", f"是否删除项目{index.data(Qt.ItemDataRole.DisplayRole)}? \n该操作将不可恢复",
-                                      QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
-        if ans == QMessageBox.StandardButton.No:
-            return
         proj = index.data(Qt.ItemDataRole.DisplayRole)
+        if PROJ_SETTINGS["name"] == proj:
+            MessageDialog.information(self.parent(), "提示", f"项目{proj}已被打开，无法删除")
+            return
+        ans = MessageDialog.information(self.parent(), "提示", f"是否删除项目{index.data(Qt.ItemDataRole.DisplayRole)}? \n该操作将不可恢复",
+                                      QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No)
+        if ans == QDialogButtonBox.StandardButton.No:
+            return
+        
         if Path(proj).exists():
             shutil.rmtree(proj)
             

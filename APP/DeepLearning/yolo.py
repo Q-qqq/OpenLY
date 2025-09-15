@@ -59,7 +59,7 @@ class SliceResults:
     
     @staticmethod
     def concate(slice_results, iou_thres):
-        bboxes = []
+        bboxes = [] 
         segs = []
         conf = []
         cls = []

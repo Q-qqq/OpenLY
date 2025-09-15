@@ -47,6 +47,11 @@ class DetectTransformerLabel(QFastSelectLabel):
         if self.painting and event.button() == Qt.MouseButton.LeftButton:
             if len(self.label["instances"]._bboxes) - 1 == self.index:
                 self.painting = False
+            if len(self.label["instances"]._bboxes) == self.index:
+                p = self.getPixSizePoint(event.x(), event.y())
+                self.addBox([p[0], p[1], 0, 0], self.cls)   #添加框
+                self.ori_x = p[0]
+                self.ori_y = p[1]
         if not self.painting and self.paint and event.button() == Qt.MouseButton.LeftButton and self.cursor().shape() != Qt.CursorShape.CrossCursor:
             self.getOri()
 
@@ -281,7 +286,7 @@ class SegmentTransformerLabel(QFastSelectLabel):
         super().drawLabel(painter, label, pred)
         instance = label["instances"]
         classes = label["cls"]
-        areas = instance.segments_area(self.pix.width(), self.pix.height())
+        areas = self.getPixSizeInstance(copy.deepcopy(instance)).segments_area(self.pix.width(), self.pix.height())
         if self.use_pencil:
             mask = self.mask.copy()
             if self.fast_segment is not None and len(self.fast_segment):

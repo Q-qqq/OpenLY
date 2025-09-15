@@ -38,11 +38,11 @@ class Ui_InputDialog(object):
         self.Dialog_head_f.setObjectName(u"Dialog_head_f")
         self.Dialog_head_f.setMinimumSize(QSize(0, 35))
         self.Dialog_head_f.setMaximumSize(QSize(16777215, 35))
-        self.Dialog_head_f.setFrameShape(QFrame.StyledPanel)
-        self.Dialog_head_f.setFrameShadow(QFrame.Raised)
+        self.Dialog_head_f.setFrameShape(QFrame.Shape.StyledPanel)
+        self.Dialog_head_f.setFrameShadow(QFrame.Shadow.Raised)
         self.horizontalLayout = QHBoxLayout(self.Dialog_head_f)
         self.horizontalLayout.setObjectName(u"horizontalLayout")
-        self.horizontalLayout.setContentsMargins(10, 0, 10, 0)
+        self.horizontalLayout.setContentsMargins(5, 0, 0, 0)
         self.Dialog_logo_l = QLabel(self.Dialog_head_f)
         self.Dialog_logo_l.setObjectName(u"Dialog_logo_l")
         self.Dialog_logo_l.setMinimumSize(QSize(24, 24))
@@ -100,6 +100,9 @@ class Ui_InputDialog(object):
 
         self.horizontalLayout_2.addWidget(self.input_te)
 
+        self.horizontalLayout_2.setStretch(1, 1)
+        self.horizontalLayout_2.setStretch(2, 1)
+        self.horizontalLayout_2.setStretch(3, 1)
 
         self.verticalLayout.addWidget(self.content_widget)
 
@@ -114,8 +117,8 @@ class Ui_InputDialog(object):
 
         self.buttonBox = QDialogButtonBox(self.button_widget)
         self.buttonBox.setObjectName(u"buttonBox")
-        self.buttonBox.setOrientation(Qt.Horizontal)
-        self.buttonBox.setStandardButtons(QDialogButtonBox.Cancel|QDialogButtonBox.Ok)
+        self.buttonBox.setOrientation(Qt.Orientation.Horizontal)
+        self.buttonBox.setStandardButtons(QDialogButtonBox.StandardButton.Cancel|QDialogButtonBox.StandardButton.Ok)
 
         self.horizontalLayout_3.addWidget(self.buttonBox)
 

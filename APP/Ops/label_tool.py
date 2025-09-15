@@ -17,7 +17,7 @@ from ultralytics.utils import threaded
 
 
 
-from APP  import PROJ_SETTINGS
+from APP  import PROJ_SETTINGS, EXPERIMENT_SETTINGS
 from APP.Data.utils import readLabelFile
 from APP.Data import format_im_files, getNoLabelPath
 from APP.Data.datasets import Dataset
@@ -26,6 +26,7 @@ from APP.Utils import get_widget, debounce
 from APP.Make.levelsaugmentM import LevelsAugment
 from APP.Make.fastselectM import FastSelect
 from APP.Make.pencilsetM import PencilSet
+from APP.Make.message_dialogM import MessageDialog
 
 
 
@@ -62,12 +63,12 @@ class PainterTool(QObject):
         self.paint_pb = tool_paint_pb
         self.img_label = img_label
         self.dataset = dataset
-        self.white_color = u"background-color: transparent;"
-        self.blue_color = u"background-color: rgba(128, 128, 128, 200);"
+        self.release_color = u"background-color: transparent;"
+        self.press_color = u"background-color: rgba(128, 128, 128, 200);"
         self.levels_augment = LevelsAugment(parent)
         self.fast_select = FastSelect(parent)
         self.pencil_set = PencilSet(parent)
-        self.pen_pb.setStyleSheet(self.blue_color)
+        self.pen_pb.setStyleSheet(self.press_color)
         self.eventConnect()
     def updateImgLabel(self, img_label):
         """更新Img Label绘图widget"""
@@ -76,10 +77,11 @@ class PainterTool(QObject):
         self.img_label.Show_Pred_Signal.connect(self.showPredClicked)
         self.img_label.Init_Signal.connect(self.initTool)
         self.setInitColor()
+        self.initTool()
     def setInitColor(self):
         if self.img_label:
-            self.show_pred_pb.setStyleSheet(self.blue_color if self.img_label.show_pred else self.white_color)
-            self.show_ture_pb.setStyleSheet(self.blue_color if self.img_label.show_true else self.white_color)
+            self.show_pred_pb.setStyleSheet(self.press_color if self.img_label.show_pred else self.release_color)
+            self.show_ture_pb.setStyleSheet(self.press_color if self.img_label.show_true else self.release_color)
 
     def eventConnect(self):
         self.show_pred_pb.clicked.connect(self.showPredClicked)
@@ -95,7 +97,7 @@ class PainterTool(QObject):
         """初始化标注工具"""
         #取消标注
         self.img_label.paint = False
-        self.paint_pb.setStyleSheet(self.white_color)
+        self.paint_pb.setStyleSheet(self.release_color)
         #取消快速选择
         self.img_label.fast_select = False
         try:
@@ -112,7 +114,7 @@ class PainterTool(QObject):
 
         #取消预测值显示
         self.img_label.show_pred = False
-        self.show_pred_pb.setStyleSheet(self.white_color)
+        self.show_pred_pb.setStyleSheet(self.release_color)
         
 
     @debounce(50)
@@ -150,14 +152,20 @@ class PainterTool(QObject):
     
 
     def paintClicked(self):
-        if not self.img_label or not self.img_label.label or not len(self.img_label.label["names"]):
+        if not self.img_label or not self.img_label.label:
+            return
+        if not len(self.img_label.label["names"]):
+            MessageDialog.information(self.parent(), "提示", "当前种类数量为0，请添加任意种类后再进行标注")
+            return
+        if EXPERIMENT_SETTINGS["task"] != PROJ_SETTINGS["init_task"]:
+            MessageDialog.information(self.parent(), "提示", f"当前实验任务{EXPERIMENT_SETTINGS["task"]}与项目任务{PROJ_SETTINGS["init_task"]}不符，无法进行标注")
             return
         if not self.img_label.paint:
             self.img_label.paint = True
-            self.paint_pb.setStyleSheet(self.blue_color)
+            self.paint_pb.setStyleSheet(self.press_color)
         else:
             self.img_label.paint = False
-            self.paint_pb.setStyleSheet(self.white_color)
+            self.paint_pb.setStyleSheet(self.release_color)
 
 
     def showPredClicked(self):
@@ -166,7 +174,7 @@ class PainterTool(QObject):
                 self.img_label.show_pred = False
             else:
                 self.img_label.show_pred = True
-            self.show_pred_pb.setStyleSheet(self.blue_color if self.img_label.show_pred else self.white_color)
+            self.show_pred_pb.setStyleSheet(self.press_color if self.img_label.show_pred else self.release_color)
             self.img_label.update()
 
     def showTrueClicked(self):
@@ -175,7 +183,7 @@ class PainterTool(QObject):
                 self.img_label.show_true = False
             else:
                 self.img_label.show_true = True
-            self.show_ture_pb.setStyleSheet(self.blue_color if self.img_label.show_true else self.white_color)
+            self.show_ture_pb.setStyleSheet(self.press_color if self.img_label.show_true else self.release_color)
             self.img_label.update()
     
     def predToTrueClicked(self):
@@ -195,10 +203,10 @@ class PainterTool(QObject):
 
     def fastSelectClicked(self):
         if not self.img_label:    #没有打开图像
-            QMessageBox.show("不存在图像")
+            MessageDialog.information(self.parent(), "提示", "不存在图像")
             return
-        if self.img_label.task not in ("segment", "detect", "v5detect", "v5segment"):
-            QMessageBox.show(f"{self.img_label.task}不支持快速选择")
+        if self.img_label.task not in ("segment", "detect"):
+            MessageDialog.information(self.parent(), "提示", f"{self.img_label.task}不支持快速选择")
             return
         if self.img_label.im_file:
             if self.img_label.painting:
@@ -215,8 +223,8 @@ class PainterTool(QObject):
             self.img_label.use_pencil = True
             self.img_label.use_pen = False
             self.img_label.openPencil()
-            self.pencil_pb.setStyleSheet(self.blue_color)
-            self.pen_pb.setStyleSheet(self.white_color)
+            self.pencil_pb.setStyleSheet(self.press_color)
+            self.pen_pb.setStyleSheet(self.release_color)
         self.pencil_set.ui.setImageLabel(self.img_label)
         self.pencil_set.show()
 
@@ -225,8 +233,8 @@ class PainterTool(QObject):
             self.img_label.use_pencil = False
             self.img_label.use_pen = True
             self.img_label.openPen()
-            self.pencil_pb.setStyleSheet(self.white_color)
-            self.pen_pb.setStyleSheet(self.blue_color)
+            self.pencil_pb.setStyleSheet(self.release_color)
+            self.pen_pb.setStyleSheet(self.press_color)
         self.pencil_set.close()
 
     def setTrainVal(self, dataset=""):

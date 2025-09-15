@@ -274,7 +274,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
     def train_clicked(self):
         if LOGGER.training:
             req = MessageDialog.information(self.parent(), "提示", "训练进行中，是否中断训练?", QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-            if req == QDialog.DialogCode.Accepted:
+            if req == QDialogButtonBox.StandardButton.Ok:
                 LOGGER.training = False
             return
         else:

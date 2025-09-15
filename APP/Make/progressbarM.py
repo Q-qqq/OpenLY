@@ -31,7 +31,7 @@ class ProgressBar(FramelessDialog):
         """显示进度条"""
         if self.ui.start(title, head_txt, range):
             # 设置窗口置顶
-            self.setWindowFlags(self.windowFlags() | Qt.WindowStaysOnTopHint)
+            self.setWindowFlags(self.windowFlags())
             self.setModal(True)
             self.show()
 

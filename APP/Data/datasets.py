@@ -28,6 +28,8 @@ from APP.Label.base import QInstances
 from APP.Data import format_im_files
 from APP.Data.utils import get_im_files, readLabelFile, writeLabelFile, get_label_txt, split_label_txt,verify_pred_label, check_dataset
 from APP.Data.data_db import ImageDataDB
+from APP.Make.message_dialogM import MessageDialog
+from APP.Make.input_dialogM import InputDialog
 
 
 DEFAULT_IMAGE = APP_ROOT / "resources" / "images" / "default.png"
@@ -483,14 +485,14 @@ class Dataset(QObject):
             log.log_error("数据集内已存在样本：\n" + "\n".join(exist_files))
         if error_files:
             log.log_error("路径不存在样本：\n" + "\n".join(error_files))
-        button = QMessageBox.information(self.parent(), 
+        button = MessageDialog.information(self.parent(), 
                                 f"新增{train_val}数据集", 
-                                f"可添加文件数量：{len(new_im_files)}\n" + \
+                                f"可添加{train_val}文件数量：{len(new_im_files)}\n" + \
                                 f"识别到同名文件数量：{len(exist_files)}\n" * (len(exist_files) != 0) + \
                                 f"识别到不存在的文件数量：{len(error_files)}\n" * (len(error_files) != 0) + \
                                 f"是否确认添加？" * (len(new_im_files) != 0),
-                                QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No)
-        if button == QMessageBox.StandardButton.No or not new_im_files:
+                                QDialogButtonBox.StandardButton.Yes, QDialogButtonBox.StandardButton.No)
+        if button == QDialogButtonBox.StandardButton.No or not new_im_files:
             PROGRESS_BAR.close()
             return
         
@@ -595,12 +597,12 @@ class Dataset(QObject):
         Args:
             im_files(str| list)： 图像文件路径
             no_label_path(str|Path): 未标注图像的存储路径.如果为空，将彻底删除数据集"""
-        req = QMessageBox.warning(
+        req = MessageDialog.warning(
             self.parent(), 
             "警告",
             f"总计{len(im_files)}个样本将被删除，无法恢复，请确认", 
-            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
-        if req != QMessageBox.StandardButton.Ok:
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        if req != QDialogButtonBox.StandardButton.Ok:
             return
         im_files = format_im_files(im_files)
         self.Delete_Images_Signal.emit(im_files)  #发出删除信号
@@ -866,27 +868,29 @@ class Dataset(QObject):
             PROGRESS_BAR.close()
 
     def setTags(self, img_infos):
-        tags, ok = QInputDialog.getText(None, "Tag", "标签：")
         data = self.data
         current_tags = data.get("tags", [])
-        if tags not in current_tags:
-            current_tags.append(tags)
+        tag, ok = InputDialog.get_item(None, "Tags", "tag:" , current_tags, 0, True)
+        if not ok:
+            return
+        if tag not in current_tags:
+            current_tags.append(tag)
         modified_tags = []  #将被修改的tags
         if ok:
             im_files = []
             for img_info in img_infos:
                 if img_info["tags"] not in modified_tags:
                     modified_tags.append(img_info["tags"])
-                img_info.update({"tags": tags})
+                img_info.update({"tags": tag})
                 im_files.append(img_info["image_path"])
-                self.image_data_db.updateTag(img_info["image_path"], tags)
+                self.image_data_db.updateTag(img_info["image_path"], tag)
             self.Update_Images_Signal.emit(im_files, img_infos, False)
             for modified_tag in modified_tags:
                 images = self.image_data_db.queryImages(f"WHERE tags = '{modified_tag}'")
                 if len(images) == 0:
                     if modified_tag in current_tags:
                         current_tags.remove(modified_tag)
-            if len(current_tags) != len(data.get("tags", [])):
+            if len(current_tags) != len(self.data.get("tags", [])):
                 data["tags"] = current_tags
                 self.save_data(data)
                 self.Update_Tags_Signal.emit(current_tags)
