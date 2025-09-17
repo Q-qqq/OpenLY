@@ -60,10 +60,21 @@ def writeLabelFile(label_file, lb):
         f.write(get_label_txt(lb))
 
 def get_label_txt(lb):
+    """
+    将标签数据转换为文本格式
+    
+    Args:
+        lb: 标签数据列表，每个元素可以是torch.Tensor或numpy数组
+        
+    Returns:
+        str: 格式化后的标签文本，每行一个标签数据
+    """
     texts = []
     for line in lb:
+        # 将每行数据展平并转换为列表格式
         line = (line.view(-1) if isinstance(line, torch.Tensor) else line.reshape(-1)).tolist()
         line[0] = int(line[0])
+        # 将数值格式化为字符串
         texts.append(("%g " * len(line)).rstrip() % tuple(line))
     label = ""
     for text in texts:
@@ -71,6 +82,15 @@ def get_label_txt(lb):
     return label
 
 def split_label_txt(label):
+    """
+    将标签文本解析为numpy数组列表
+    
+    Args:
+        label: 包含标签数据的字符串，每行表示一个标签，各数值间以空格分隔
+        
+    Returns:
+        list: 包含numpy数组的列表，每个数组表示一个标签数据，数据类型为float32
+    """
     lb = [x.split() for x in label.strip().splitlines() if len(x)]
     lb = [np.array(b, dtype=np.float32) for b in lb]
     return lb
@@ -78,11 +98,12 @@ def split_label_txt(label):
 def verify_pred_label(im_file, lb, num_cls, keypoint, nkpt, ndim, prefix,):
     # Verify labels
     try:
+        segments, keypoints, msg = [], None, ""
         lb = [x.split() for x in lb.strip().splitlines() if len(x)]
         if any(len(x) > 7 for x in lb) and (not keypoint):  # is segment
-            confs = np.array([x[0] for x in lb], dtype=np.float32)
-            classes = np.array([x[1] for x in lb], dtype=np.float32)
-            segments = [np.array(x[2:], dtype=np.float32).reshape(-1, 2) for x in lb]  # (cls, xy1...)
+            classes = np.array([x[0] for x in lb], dtype=np.float32)
+            segments = [np.array(x[1:-1], dtype=np.float32).reshape(-1, 2) for x in lb]  # (cls, xy1...)
+            confs = np.array([x[-1] for x in lb], dtype=np.float32)
             lb = np.concatenate((confs.reshape(-1, 1), classes.reshape(-1, 1), segments2boxes(segments)), 1)  # (cls, xywh)
         lb = np.array(lb, dtype=np.float32)
         

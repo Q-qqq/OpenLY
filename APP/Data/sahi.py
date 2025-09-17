@@ -231,7 +231,7 @@ def oneImageSlice(args):
     对单张图片进行切片处理
     """
     img_info, dataset, slice_imgs_dir, slice_labels_dir, slice_w, slice_h, overlap_w_r, overlap_h_r = args
-    label = dataset.getLabel(img_info["image_path"], img_info["pred_label"], img_info["width"], img_info["height"], img_info["categories"])[0]
+    label = dataset.getLabel(img_info["image_path"], img_info["width"], img_info["height"], img_info["categories"])[0]
     im_h, im_w = label["ori_shape"]
     slices = get_sahi_slices(im_w, im_h, slice_w, slice_h, overlap_w_r, overlap_h_r)
 

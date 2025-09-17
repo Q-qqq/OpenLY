@@ -46,22 +46,19 @@ class PgPlotWidget(pg.PlotWidget):
 
     def load_initial_data(self, metrics_csv):
         """初始化时从CSV文件加载数据"""
-        # 即使文件不存在也清空绘图
-        self.clear()  # 清空当前绘图
-        self.lines = {}  # 清空线条字典
-        self.x_data = []  # 清空x轴数据
-        self.y_data = {}  # 清空y轴数据
-
-        # 获取PlotItem对象
-        plot_item = self.getPlotItem()
-
+        # 清空当前绘图和数据
+        self._reset_plot()
+            
+        # 如果文件不存在，只保留基本的清理操作
         if not metrics_csv.exists():
-            # Clear labels and title if file doesn't exist
+            # 获取PlotItem对象并清除标签
+            plot_item = self.getPlotItem()
             plot_item.setLabel("bottom", "")
             plot_item.setLabel("left", "")
             plot_item.setTitle("")
             return
 
+        # 加载数据并绘制
         font = QFont("Times", 10)
         self.getAxis("left").setTickFont(font)
         self.getAxis("bottom").setTickFont(font)
@@ -72,7 +69,6 @@ class PgPlotWidget(pg.PlotWidget):
         
         # 清空之前的y数据
         self.y_data = {}
-        self.lines = {}
         
         # 为每列创建数据和线条
         for i, col_name in enumerate(s[1:]):
@@ -91,6 +87,13 @@ class PgPlotWidget(pg.PlotWidget):
                 )
             else:
                 self.lines[col_name].setData(self.x_data, self.y_data[col_name])
+                
+    def _reset_plot(self):
+        """重置图表状态"""
+        self.clear()  # 清空当前绘图
+        self.lines = {}  # 清空线条字典
+        self.x_data = []  # 清空x轴数据
+        self.y_data = {}  # 清空y轴数据
 
     def addData(self, epoch, new_data):
         """

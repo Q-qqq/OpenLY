@@ -64,8 +64,7 @@ class ImageDataDB(QObject):
                   categories TEXT DEFAULT no_label,
                   train_val TEXT,
                   tags TEXT,
-                  added_date REAL,
-                  pred_label TEXT
+                  added_date REAL
                   )''')
         # 索引
         c.execute("CREATE INDEX IF NOT EXISTS idx_image_path ON images (image_path)")
@@ -287,7 +286,6 @@ class ImageDataDB(QObject):
                 train_val, 
                 tags, 
                 added_date, 
-                pred_label,
                 **kwargs):
             """
             向数据库中添加或更新图像记录
@@ -332,7 +330,6 @@ class ImageDataDB(QObject):
                 ("train_val", train_val),
                 ("tags", tags),
                 ("added_date", added_date),
-                ("pred_label", pred_label)
             ]
             
             for field, value in basic_fields:
@@ -384,7 +381,6 @@ class ImageDataDB(QObject):
                     train_val, 
                     tags, 
                     added_date,
-                    pred_label,
                     **kwargs):
         """
         向数据库中添加或更新图像记录
@@ -433,7 +429,6 @@ class ImageDataDB(QObject):
                 ("train_val", train_val),
                 ("tags", tags),
                 ("added_date", added_date),
-                ("pred_label", pred_label)
             ]
             
             for field, value in basic_fields:
@@ -584,31 +579,6 @@ class ImageDataDB(QObject):
             return c.rowcount > 0
         except sqlite3.Error as e:
             LOGGER.error(f"更新混淆矩阵数据时发生错误: {e}")
-            return False
-        finally:
-            conn.close()
-
-    def updatePredLabel(self, image_path, pred_label_data):
-        """
-        更新特定图像的特定实验混淆矩阵数据
-
-        参数:
-            image_path (str): 图像路径
-            pred_label_data (str): 预测标签 数据
-
-        返回值:
-            bool: 更新成功返回 True，失败返回 False
-        """
-        image_path = str(Path(image_path))
-        conn = sqlite3.connect(self.db_path)
-        c = conn.cursor()
-        try:
-            query = f"UPDATE images SET pred_label = ? WHERE image_path = ?"
-            c.execute(query, (pred_label_data, image_path))
-            conn.commit()
-            return c.rowcount > 0
-        except sqlite3.Error as e:
-            LOGGER.error(f"更新预测标签数据时发生错误: {e}")
             return False
         finally:
             conn.close()

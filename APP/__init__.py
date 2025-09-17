@@ -185,6 +185,11 @@ class ProjectSetting(Setting):
     def experiments(self):
         self.checkExperiments()
         return copy.deepcopy(self["experiments"])
+    
+    @property
+    def slice_dataset_path(self):
+        root = Path(self["name"]) / "data" / "slice_data"
+        return root / "dataset.yaml"
 
 
 class ExperimentSetting(Setting):
@@ -219,6 +224,9 @@ class ExperimentSetting(Setting):
     def setDescription(self, des):
         self.update({"description": des})
     
+    def get_pred_path(self, im_file):
+        im_name = Path(im_file).stem
+        return self.path / "labels" / f"{im_name}.txt"
     @property
     def path(self):
         return Path(PROJ_SETTINGS["name"]) / "experiments" / self["name"]
@@ -238,6 +246,19 @@ class ExperimentSetting(Setting):
     @property
     def confusion_path(self):
         return self.path / "metrics" / "Confusion_Matrix_Imfiles.yaml"
+
+    @property
+    def train_cfg_path(self):
+        return self.path / "cfgs" / "train_cfg.yaml"
+    
+    @property
+    def val_cfg_path(self):
+        return self.path / "cfgs" / "val_cfg.yaml"
+    
+    @property
+    def predict_cfg_path(self):
+        return self.path / "cfgs" / "predict_cfg.yaml"
+
 
 
 APP_SETTINGS = APPSetting()

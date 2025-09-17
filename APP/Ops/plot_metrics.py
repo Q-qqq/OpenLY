@@ -86,13 +86,13 @@ class PlotMetrics(QObject):
             self.map_plot.addData(epoch, map)
     
     @threaded
-    def update_confusion(self, confusion_matrix=None):
+    def update_confusion(self, confusion_matrix):
         with self.lock:
             classes = self.dataset.classes
             if not self.dataset.use_classify:
                 classes.append("null")
             if not confusion_matrix:
-                return
+                matrix_data = np.zeros((len(classes), len(classes))).tolist()
             elif isinstance(confusion_matrix, (list, np.ndarray)):
                 matrix_data = self.saveConfusion(confusion_matrix)
             self.confusion_label.load_confusion_matrix(matrix_data, classes)
@@ -101,7 +101,7 @@ class PlotMetrics(QObject):
     def saveConfusion(self, confusion_matrix):
         if isinstance(confusion_matrix, np.ndarray):
             confusion_matrix = confusion_matrix.tolist()
-        if isinstance(confusion_matrix[0][0], list):
+        if  isinstance(confusion_matrix[0][0], list):
             confusion_matrix = self.dataset.saveConfusion(EXPERIMENT_SETTINGS["name"], confusion_matrix)
         else:
             EXPERIMENT_SETTINGS.update({"confusion": confusion_matrix})

@@ -1,5 +1,6 @@
 from pathlib import Path
 from PySide6.QtCore import *
+import torch
 
 
 from APP import PROJ_SETTINGS, EXPERIMENT_SETTINGS
@@ -45,3 +46,25 @@ class Model(QObject):
         except:
             return False
 
+    def save_pred_label(self, label_file, conf, cls, bboxes=None, segments=None, keypoints=None):
+        if not Path(label_file).parent.exists():
+            Path(label_file).parent.mkdir(parents=True, exist_ok=True)
+        if not self.dataset.use_classify:
+            texts = []
+            for i in range(len(bboxes)):
+                line = (cls[i], *(bboxes[i].view(-1) if isinstance(bboxes[i], torch.Tensor) else bboxes[i].reshape(-1)))
+                if segments:
+                    line = (cls[i], *(
+                        segments[i].view(-1) if isinstance(segments[i], torch.Tensor) else segments[i].reshape(-1)))
+                elif keypoints:
+                    line = (cls[i], *(keypoints[i].view(-1) if isinstance(keypoints[i], torch.Tensor) else
+                                        keypoints[i].reshape(-1)))
+                line += (conf[i],)
+                texts.append(("%g " * len(line)).rstrip() % line)
+            Path(label_file).parent.mkdir(parents=True, exist_ok=True)
+
+            with open(label_file, "w") as f:
+                f.writelines(text + "\n" for text in texts)
+        else:
+            with open(label_file, "w") as f:
+                f.write(f"{conf},{cls}")

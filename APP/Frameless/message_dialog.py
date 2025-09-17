@@ -16,6 +16,7 @@ class MessageDialog(FramelessDialog):
         self.ui = message_dialog_ui.Ui_MessageDialog()
         self.ui.setupUi(self)
         self.init_ui()
+        self.clicked_button = None
 
     def init_ui(self):
         """
@@ -63,10 +64,21 @@ class MessageDialog(FramelessDialog):
         
         # 设置按钮
         self.ui.buttonBox.setStandardButtons(buttons)
+        self.ui.buttonBox.clicked.connect(self.on_button_clicked)
         
         # 设置窗口最小尺寸
         self.setMinimumWidth(300)
         self.setMinimumHeight(150)
+
+    def on_button_clicked(self, button):
+        """
+        当按钮被点击时的处理函数
+        
+        Args:
+            button (QAbstractButton): 被点击的按钮
+        """
+        self.clicked_button = self.ui.buttonBox.standardButton(button)
+        self.accept()
 
     def _set_icon(self, icon):
         """
@@ -177,11 +189,12 @@ class MessageDialog(FramelessDialog):
             buttons: 按钮类型
             
         Returns:
-            QDialog.DialogCode: 点击的按钮结果
+            QDialogButtonBox.StandardButton: 点击的按钮
         """
         dialog = MessageDialog(parent)
         dialog.setup_ui(title, message, QMessageBox.Information, buttons)
-        return dialog.exec()
+        dialog.exec()
+        return dialog.clicked_button
 
     @staticmethod
     def warning(parent, title, message, buttons=QDialogButtonBox.Ok):
@@ -195,11 +208,12 @@ class MessageDialog(FramelessDialog):
             buttons: 按钮类型
             
         Returns:
-            QDialog.DialogCode: 点击的按钮结果
+            QDialogButtonBox.StandardButton: 点击的按钮
         """
         dialog = MessageDialog(parent)
         dialog.setup_ui(title, message, QMessageBox.Warning, buttons)
-        return dialog.exec()
+        dialog.exec()
+        return dialog.clicked_button
 
     @staticmethod
     def critical(parent, title, message, buttons=QDialogButtonBox.Ok):
@@ -213,11 +227,12 @@ class MessageDialog(FramelessDialog):
             buttons: 按钮类型
             
         Returns:
-            QDialog.DialogCode: 点击的按钮结果
+            QDialogButtonBox.StandardButton: 点击的按钮
         """
         dialog = MessageDialog(parent)
         dialog.setup_ui(title, message, QMessageBox.Critical, buttons)
-        return dialog.exec()
+        dialog.exec()
+        return dialog.clicked_button
 
     @staticmethod
     def question(parent, title, message, buttons=QDialogButtonBox.Yes | QDialogButtonBox.No):
@@ -231,8 +246,9 @@ class MessageDialog(FramelessDialog):
             buttons: 按钮类型
             
         Returns:
-            QDialog.DialogCode: 点击的按钮结果
+            QDialogButtonBox.StandardButton: 点击的按钮
         """
         dialog = MessageDialog(parent)
         dialog.setup_ui(title, message, QMessageBox.Question, buttons)
-        return dialog.exec()
+        dialog.exec()
+        return dialog.clicked_button

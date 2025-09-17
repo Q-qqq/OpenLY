@@ -128,7 +128,7 @@ class Ui_Start(QObject, startQT_ui.Ui_Dialog):
             return
         ans = MessageDialog.information(self.parent(), "提示", f"是否删除项目{index.data(Qt.ItemDataRole.DisplayRole)}? \n该操作将不可恢复",
                                       QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No)
-        if ans == QDialogButtonBox.StandardButton.No:
+        if not ans or ans == QDialogButtonBox.StandardButton.No:
             return
         
         if Path(proj).exists():

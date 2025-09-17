@@ -854,7 +854,7 @@ class QTransformerLabel(QSizeLabel):
             self.handle_label(self.pred_label)
             pred_label = copy.deepcopy(self.pred_label)
             if pred_label.get("instances") is not None:
-                pred_label["instances"] = self.getInstance(pred_label["instances"])
+                self.getLabelSizeInstance(pred_label["instances"])  # 将标签缩放移动至显示大小位置
                 self.drawLabel(painter, pred_label, True)
                 if self.bounding_rect:
                     self.drawBoxes(painter, pred_label, True)

@@ -266,16 +266,22 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         return super().eventFilter(obj, event)
     
     def _interrupted(self, msg):
-            LOGGER.training = False
-            LOGGER.valing = False
-            LOGGER.predicting = False
-            QMessageBox.critical(self.parent(), "中断", msg)
+        LOGGER.training = False
+        LOGGER.valing = False
+        LOGGER.predicting = False
+        QMessageBox.critical(self.parent(), "中断", msg)
 
     def train_clicked(self):
         if LOGGER.training:
             req = MessageDialog.information(self.parent(), "提示", "训练进行中，是否中断训练?", QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
             if req == QDialogButtonBox.StandardButton.Ok:
-                LOGGER.training = False
+                LOGGER.training = False   #中断训练
+            return
+        elif LOGGER.valing:
+            MessageDialog.information(self.parent(), "提示", "验证进行中，请等待验证结束后再进行训练")
+            return
+        elif LOGGER.predicting:
+            MessageDialog.information(self.parent(), "提示", "预测进行中，请等待预测结束后再进行训练")
             return
         else:
             argm = ArgsConfig(self.parent(), "train", EXPERIMENT_SETTINGS["name"], EXPERIMENT_SETTINGS["task"], self.dataset)
@@ -289,7 +295,13 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
 
     def val_clicked(self):
         if LOGGER.training:
-            QMessageBox.information(self.parent(), "提示", "训练进行中，请等待训练结束后再进行验证")
+            MessageDialog.information(self.parent(), "提示", "训练进行中，请等待训练结束后再进行验证")
+            return
+        elif LOGGER.valing:
+            MessageDialog.information(self.parent(), "提示", "验证进行中，请等待验证结束后再进行新的验证")
+            return
+        elif LOGGER.predicting:
+            MessageDialog.information(self.parent(), "提示", "预测进行中，请等待预测结束后再进行验证")
             return
         argm = ArgsConfig(self.parent(), "val", EXPERIMENT_SETTINGS["name"], EXPERIMENT_SETTINGS["task"], self.dataset)
         ok, configs = argm.exec()
@@ -298,32 +310,30 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
             yolo.Interrupt_Signal.connect(self._interrupted)
             yolo.val()
             self.show_output_tw(1)
-    
-    def predict_clicked(self):
-        def predict_finished(labels):
-            self.pred_labels = labels
-            if self.pred_labels is None:
-                self.pred_labels = {}
-            if self.img_label.im_file in self.pred_labels.keys():
-                self.img_label.load_pred_label(self.pred_labels[self.img_label.im_file])
 
+    def predict_clicked(self):
         if LOGGER.training:
-            QMessageBox.information(self.parent(), "提示", "训练进行中，请等待训练结束后再进行预测")
+            MessageDialog.information(self.parent(), "提示", "训练进行中，请等待训练结束后再进行预测")
+            return
+        elif LOGGER.valing:
+            MessageDialog.information(self.parent(), "提示", "验证进行中，请等待验证结束后再进行预测")
+            return
+        elif LOGGER.predicting:
+            MessageDialog.information(self.parent(), "提示", "预测进行中，请等待预测结束后再进行新的预测")
             return
         argm = ArgsConfig(self.parent(), "predict", EXPERIMENT_SETTINGS["name"], EXPERIMENT_SETTINGS["task"], self.dataset)
         ok, configs = argm.exec()
         if ok:
             yolo = Yolo(configs, self.dataset)
-            imgs_info = self.sift_tool.get_selected_images()
             yolo.Interrupt_Signal.connect(self._interrupted)
-            yolo.Predict_Finish_Signal.connect(predict_finished)
+            yolo.Predict_Finish_Signal.connect(self.selectImageSlot)
+            imgs_info = self.sift_tool.get_selected_images()
             yolo.predict([img_info["image_path"] for img_info in imgs_info])
-            self.show_output_tw(1)
             
     
     def export_clicked(self):
         if LOGGER.training:
-            QMessageBox.information(self.parent(), "提示", "训练进行中，请等待训练结束后再进行模型导出")
+            MessageDialog.information(self.parent(), "提示", "训练进行中，请等待训练结束后再进行模型导出")
             return
         argm = ArgsConfig(self.parent(), "export", EXPERIMENT_SETTINGS["name"], EXPERIMENT_SETTINGS["task"], self.dataset)
         ok, configs = argm.exec()
@@ -333,133 +343,6 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
             yolo.export()
             self.show_output_tw(1)
                 
-
-
-    # #region 训练
-    # def getModel(self, weight, task):
-    #     if task == "rt-detr":
-    #         model = Rtdetr(weight)
-    #     else:
-    #         model = Yolo(weight, task)
-        
-    #     return model
-    
-    # def checkPtModel(self, weight):
-    #     """检查模型是否pt模型"""
-    #     if not Path(weight).suffix in (".pt", ".pth"):
-    #         QMessageBox.information(self.parent(), "提示", "模型错误，请检查模型是否为pt模型")
-    #         return False
-    #     return True
-
-    # def startTrain(self):
-    #     if self.Train_pb.text() == "训练":
-    #         if Path(getExperimentPath()).parent.name == "expcache":
-    #             QMessageBox.information(self.parent(), "提示", "检测到实验位于缓存区，请将实验保存至实验区再进行训练")
-    #             if not self.saveAsExperiment(True, True):
-    #                 return
-            
-    #         #核查恢复训练参数
-    #         if self.cfgs_widget.getValue("resume") and Path(self.cfgs_widget.getValue("model")).suffix not in (".pt", ".pth"):  
-    #             self.cfgs_widget.setValue("resume", False)
-
-    #         #设置额外参数  "data", "imgsz", "epoch", "model", "batch", "epoch"
-    #         extra_args = {}
-    #         if not self.cfgs_widget.args["resume"]:
-    #             ok, extra_args = ExtraArgs(self).exec()
-    #             if not ok:
-    #                 return
-    #         LOGGER.stop = False
-    #         self.cfgs_widget.save()
-
-    #         #获取模型
-    #         weight = extra_args.get("model", None) or self.cfgs_widget.args["model"]
-    #         task = self.cfgs_widget.args["task"]
-    #         model = self.getModel(weight, task)
-
-    #         #是否覆盖实验
-    #         results = Path(getExperimentPath()) / "results.csv"
-    #         if results.exists():   #覆盖实验将删除前实验结果数据
-    #             data = pd.read_csv(results)
-    #             x = data.values[:, 0]
-    #             if not model.ckpt or ( model.ckpt and model.ckpt["epoch"] != int(x[-1])-1):  #ckpt为空 或 不为空且epoch与训练数据epoch不符合
-    #                 req = QMessageBox.question(self, "训练提示", "实验已存在训练结果，是否重新进行训练")
-    #                 if req == QMessageBox.StandardButton.Yes:
-    #                     os.remove(results)
-    #                 else:
-    #                     return
-            
-    #         #保存实验路径
-    #         DEFAULT_CFG.save_dir = getExperimentPath()
-
-    #         #加载预训练模型
-    #         if isinstance(self.cfgs_widget.args["pretrained"], str):
-    #             model.load(self.cfgs_widget.args["pretrained"])   
-
-    #         #恢复训练时恢复切图参数
-    #         if self.cfgs_widget.args["resume"]:  
-    #             #继承切图数据集
-    #             if EXPERIMENT_SETTINGS["slice"]:
-    #                 sd = Path(APP_SETTINGS["current_project"]) /"data" / "slice_data"/ "dataset.yaml"
-    #                 extra_args.update({"data", str(sd)})
-    #                 extra_args.update({"imgsz": int(EXPERIMENT_SETTINGS["slice_size"].split("*")[0])})
-
-    #         #将部分额外参数同步至训练参数
-    #         for arg in ("imgsz", "batch", "epochs"):
-    #             if extra_args.get(arg, None):
-    #                 self.cfgs_widget.setValue(arg, extra_args.pop(arg))
-
-    #         #训练补充参数
-    #         kwargs = {
-    #             "exist_ok": True,  #覆盖实验
-    #             **extra_args
-    #         }
-            
-    #         model.lyTrain(cfg=self.cfg_path, **kwargs)
-    #         self.Train_pb.setText("停止")
-    #         self.Train_pb.setEnabled(False)
-    #     else:
-    #         LOGGER.stop = True
-    #         self.Train_pb.setText("训练")
-    #         self.Train_pb.setEnabled(False)
-
-
-    # def startVal(self):
-    #     self.cfgs_widget.save()
-    #     weight = self.cfgs_widget.args["model"]
-    #     task = self.cfgs_widget.args["task"]
-    #     model = self.getModel(weight, task)
-    #     if not self.checkPtModel(weight): return
-    #     args = copy.deepcopy(self.cfgs_widget.args)
-    #     args["save_dir"] = getExperimentPath()
-    #     model.lyVal(**args)
-
-    # def startPredict(self):
-    #     self.cfgs_widget.save()
-    #     weight = self.cfgs_widget.args["model"]
-    #     task = self.cfgs_widget.args["task"]
-    #     if self.cfgs_widget.args["source"] == "选中图像":
-    #         source = self.images_label.getSelectedImgs()
-    #     else:
-    #         source = self.cfgs_widget.args["source"]
-    #     model = self.getModel(weight, task)
-    #     if not self.checkPtModel(weight): return
-    #     model.overrides = {**self.cfgs_widget.args, **model.overrides}
-    #     self.pred_labels = model.lyPredict(source=source, stream=True, save_dir=getExperimentPath(),conf=self.cfgs_widget.args["conf"], iou=self.cfgs_widget.args["iou"])
-    #     if self.pred_labels is None:
-    #         self.pred_labels = {}
-    #     if self.img_label.im_file in self.pred_labels.keys():
-    #         self.img_label.loadPredLabel(self.pred_labels[self.img_label.im_file])
-
-    # def startExport(self):
-    #     self.cfgs_widget.save()
-    #     weight = self.cfgs_widget.args["model"]
-    #     task = self.cfgs_widget.args["task"]
-    #     model = self.getModel(weight, task)
-    #     if not self.checkPtModel(weight): return
-    #     model.overrides = {**self.cfgs_widget.args, **model.overrides}
-    #     model.lyExport(device="cpu" if self.cfgs_widget.getValue("device").lower() == "cpu" else "cuda")
-
-    # #endregion
 
     #SLOT 外部槽
     def changeTaskSlot(self, task):
@@ -585,10 +468,9 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
             return
         self.img_label.clearTips()
         true_label, pred_label = self.dataset.getLabel(img_info["image_path"],
-                                                                img_info["pred_label"],
-                                                                img_info["width"], 
-                                                                img_info["height"],
-                                                                img_info["categories"])
+                                                        img_info["width"], 
+                                                        img_info["height"],
+                                                        img_info["categories"])
         img_info["true_label_"] = true_label
         img_info["pred_label_"] = pred_label
         self.img_label.load_image(img_info["image_path"], img_info)

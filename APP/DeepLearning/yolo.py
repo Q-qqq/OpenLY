@@ -8,6 +8,8 @@ from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 
+import cv2
+import numpy as np
 import pandas as pd
 import torch
 from torchvision.ops import nms
@@ -20,10 +22,12 @@ from ultralytics.data.utils import cv2_readimg
 from ultralytics.nn.tasks import guess_model_scale, torch_safe_load
 from ultralytics.utils import LOGGER, PROGRESS_BAR, threaded, yaml_load, yaml_save
 from APP.DeepLearning.base import Model
+from APP.Make.message_dialogM import MessageDialog
 
 from APP import PROJ_SETTINGS, EXPERIMENT_SETTINGS
 from ultralytics.utils.checks import check_yaml
-from ultralytics.utils.ops import xywh2xyxy
+from ultralytics.utils.metrics import bbox_iou, box_iou
+from ultralytics.utils.ops import segments2boxes, xywh2xyxy
 
 class SliceResults:
     def __init__(self, bboxes=None, segments=None, conf=None, cls=None, slice_box=None):
@@ -39,6 +43,7 @@ class SliceResults:
         self.conf = conf
         self.cls = cls
         self.slice_box = slice_box
+
     
     @property
     def bboxes(self):
@@ -57,9 +62,26 @@ class SliceResults:
                 seg[..., 1] = seg[..., 1] + self.slice_box[1]
         return segs
     
+    def nbboxes(self, w, h):
+        boxes = self.bboxes
+        if boxes is not None:
+            boxes[:, 0] = boxes[:, 0] / w
+            boxes[:, 1] = boxes[:, 1] / h
+            boxes[:, 2] = boxes[: ,2] / w
+            boxes[:, 3] = boxes[:, 3] / h
+        return boxes
+
+    def nsegments(self, w, h):
+        segs = self.segments
+        if segs is not None:
+            for seg in segs:
+                seg[..., 0] = seg[..., 0] / w
+                seg[..., 1] = seg[..., 1] / h
+        return segs
+    
     @staticmethod
-    def concate(slice_results, iou_thres):
-        bboxes = [] 
+    def concate(slice_results, w, h):
+        bboxes = []
         segs = []
         conf = []
         cls = []
@@ -76,15 +98,68 @@ class SliceResults:
         segs = [s for seg in segs for s in seg]  if segs else None
         conf = torch.cat(conf, 0) if len(conf) > 0 else None
         cls = torch.cat(cls, 0) if len(cls) > 0 else None
+        if segs:
+            #segments to mask
+            mask = np.zeros((h,w), dtype=np.uint8)
+            for seg, c in zip(segs, cls):
+                cv2.fillPoly(mask, [seg.astype(np.int32)], int(c)+1)
+            #mask to segments
+            new_segs = []
+            new_cls = []
+            for c in np.unique(mask):
+                if c == 0:
+                    continue
+                conts, _ = cv2.findContours((mask==c).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+                for cont in conts:
+                    if len(cont) >= 3:
+                        new_segs.append(cont.reshape(-1,2).astype(np.float32))
+                        new_cls.append(c-1)
+            #segments to bboxes
+            new_bboxes = segments2boxes(new_segs)
+            #get conf
+            new_conf = []
+            for nb, c in zip(new_bboxes, new_cls):
+                if isinstance(nb, np.ndarray):
+                    nb = torch.from_numpy(nb)
+                bboxes = bboxes[cls == c]
+                ious = bbox_iou(nb, bboxes,CIoU=True) if len(bboxes) else []
+                new_conf.append(ious.max().item() if len(ious) else 0)
+        else:
+            if len(bboxes):
+                _bboxes = xywh2xyxy(bboxes) + cls[:,None] * 7680
+                i = nms(_bboxes, conf, 0.6)
+                bboxes = bboxes[i]
+                segs = [segs[ind] for ind in i] if segs else None
+                conf = conf[i]
+                cls = cls[i]
+            return SliceResults(bboxes, None, conf, cls)
+        return SliceResults(new_bboxes, new_segs, new_conf, new_cls)
+
+
+    @staticmethod
+    def box_concate(slice_results):
+        bboxes = []
+        conf = []
+        cls = []
+        for result in slice_results:
+            if result.bboxes is not None:
+                bboxes.append(result.bboxes)
+            if result.conf is not None:
+                conf.append(result.conf)
+            if result.cls is not None:
+                cls.append(result.cls)
+        bboxes = torch.cat(bboxes, 0) if len(bboxes) > 0 else None
+        conf = torch.cat(conf, 0) if len(conf) > 0 else None
+        cls = torch.cat(cls, 0) if len(cls) > 0 else None
         if len(bboxes):
             _bboxes = xywh2xyxy(bboxes) + cls[:,None] * 7680
-            i = nms(_bboxes, conf, iou_thres)
+            i = nms(_bboxes, conf, 0.6)
             bboxes = bboxes[i]
-            segs = [segs[ind] for ind in i] if segs else None
             conf = conf[i]
             cls = cls[i]
-        return SliceResults(bboxes, segs, conf, cls)
-        
+        return SliceResults(bboxes, None, conf, cls)
+    
+    
         
 
 
@@ -153,9 +228,7 @@ class Yolo(Model):
             train_configs["model"] = self.get_model_path(model, scale)
 
             #加载模型
-            model = self.load_model(train_configs.get("model", ""), train_configs.get("task", "detect"))
-
-            
+            model = self.load_model(train_configs.pop("model", ""), train_configs.get("task", "detect"))
 
             #预训练模型
             if isinstance(train_configs["pretrained"], str) and Path(train_configs["pretrained"]).exists():
@@ -166,7 +239,7 @@ class Yolo(Model):
             slice_w = train_configs.pop("slice_w", max(256, train_configs["imgsz"]))
             slice_h = train_configs.pop("slice_h", max(256, train_configs["imgsz"]))
             slice_overlap_w_r = train_configs.pop("slice_overlap_w_r", 0.25)
-            slice_overlap_h_r = train_configs.pop("slice_overlap_h_R", 0.25)
+            slice_overlap_h_r = train_configs.pop("slice_overlap_h_r", 0.25)
             bg_scale = train_configs.pop("bg_scale", 0.5)
             if slice: # 切分
                 if train_configs["resume"]:
@@ -184,12 +257,14 @@ class Yolo(Model):
                         train_configs["slice"] = False
 
             model.train(**train_configs)
+            LOGGER.training = False
         except ProcessLookupError:
             pass
         except Exception as ex:
             # 获取详细的异常信息，包括堆栈跟踪
             detailed_error = f"错误类型: {type(ex).__name__}\n错误信息: {str(ex)}\n\n堆栈跟踪:\n{traceback.format_exc()}"
             self.Interrupt_Signal.emit(detailed_error)
+            LOGGER.training = False
 
     @threaded
     def val(self):
@@ -197,9 +272,14 @@ class Yolo(Model):
         执行模型验证
         """
         try:
+            LOGGER.valing = True
+            if not EXPERIMENT_SETTINGS.train_cfg_path.exists():
+                MessageDialog.information(None, "提示", "实验未进行过训练，无法获得必要参数" )
+                return
+            train_configs = yaml_load(EXPERIMENT_SETTINGS.train_cfg_path)
             val_configs = self.configs.copy()
             # 检查模型文件
-            model_path = val_configs.get("model", "")
+            model_path = val_configs.pop("model", "")
             if model_path in ("last.pt", "best.pt"):
                 model_path = str(EXPERIMENT_SETTINGS.path / "weights" / model_path)
             if not Path(model_path).exists():
@@ -209,29 +289,25 @@ class Yolo(Model):
                 raise ValueError("验证时必须选择一个有效的pt模型文件")
             
             # 加载模型
-            model = self.load_model(model_path, val_configs.pop("task", "detect"))
+            model = self.load_model(model_path, train_configs.pop("task", "detect"))
             
             # 设置数据集路径
             val_configs["data"] = str(Path(PROJ_SETTINGS["name"]) / "data" / "dataset" / "dataset.yaml")
             
             # 切分处理
-            if val_configs.get("slice", False):
-                slice_data = yaml_load(self.slice_dataset)
-                slice_sz = max(slice_data.get("slice_w", 256), slice_data.get("slice_h", 256))
+            if train_configs.get("slice", False):
+                slice_sz = max(train_configs.get("slice_w", 256), train_configs.get("slice_h", 256))
                 val_configs["imgsz"] = slice_sz
-                val_configs["data"] = self.slice_dataset
-            
-            # 移除非ultralytics参数
-            for k in ("slice", "slice_w", "slice_h", "slice_overlap_w_r", "slice_overlap_h_r", "bg_scale", "model_scale"):
-                if k in val_configs:
-                    val_configs.pop(k, None)
+                val_configs["data"] = PROJ_SETTINGS.slice_dataset_path
             
             # 执行验证
             model.val(**val_configs)
+            LOGGER.valing = False
         except Exception as ex:
             # 获取详细的异常信息，包括堆栈跟踪
             detailed_error = f"错误类型: {type(ex).__name__}\n错误信息: {str(ex)}\n\n堆栈跟踪:\n{traceback.format_exc()}"
             self.Interrupt_Signal.emit(detailed_error)
+            LOGGER.valing = False
 
     @threaded
     def predict(self, source=None):
@@ -239,9 +315,14 @@ class Yolo(Model):
         执行模型预测
         """
         try:
+            LOGGER.predicting = True
+            if not EXPERIMENT_SETTINGS.train_cfg_path.exists():
+                MessageDialog.information(None, "提示", "实验未进行过训练，无法获得必要参数" )
+                return
+            train_configs = yaml_load(EXPERIMENT_SETTINGS.train_cfg_path)
             predict_configs = self.configs.copy()
             # 检查模型文件
-            model_path = predict_configs.get("model", "")
+            model_path = predict_configs.pop("model", "")
             if model_path in ("last.pt", "best.pt"):
                 model_path = str(EXPERIMENT_SETTINGS.path / "weights" / model_path)
             if not Path(model_path).exists():
@@ -251,23 +332,20 @@ class Yolo(Model):
                 raise ValueError("预测时必须选择一个有效的pt模型文件")
             
             # 加载模型
-            model = self.load_model(model_path, predict_configs.get("task", "detect"))
+            model = self.load_model(model_path, train_configs.get("task", "detect"))
             
             # 处理源数据
             source = source if predict_configs.get("source", None) == "选中图像" else predict_configs.get("source", None)
-            
-            # 移除非ultralytics参数
-            for k in ("slice", "slice_w", "slice_h", "slice_overlap_w_r", "slice_overlap_h_r", "bg_scale", "model_scale", "source"):
-                if k in predict_configs:
-                    predict_configs.pop(k, None)
-            
+            predict_configs.pop("source")
+
+            #保存置信度
+            predict_configs["save_txt"] = False
             # 执行预测
-            if predict_configs.get("slice", False):
-                slice_data = yaml_load(self.slice_dataset)
-                slice_w = slice_data.get("slice_w", 256)
-                slice_h = slice_data.get("slice_h", 256)
-                slice_overlap_w_r = slice_data.get("slice_overlap_w_r", 0.25)
-                slice_overlap_h_r = slice_data.get("slice_overlap_h_r", 0.25)
+            if train_configs.get("slice", False):
+                slice_w = train_configs.get("slice_w", 256)
+                slice_h = train_configs.get("slice_h", 256)
+                slice_overlap_w_r = train_configs.get("slice_overlap_w_r", 0.25)
+                slice_overlap_h_r = train_configs.get("slice_overlap_h_r", 0.25)
                 slice_sz = max(slice_w, slice_h)
                 predict_configs["imgsz"] = slice_sz
                 
@@ -275,11 +353,13 @@ class Yolo(Model):
             else:
                 results = model.predict(source=source, stream=True, **predict_configs)
                 labels = self.results2labels(results, source)
+            LOGGER.predicting = False
             self.Predict_Finish_Signal.emit(labels)
         except Exception as ex:
             # 获取详细的异常信息，包括堆栈跟踪
             detailed_error = f"错误类型: {type(ex).__name__}\n错误信息: {str(ex)}\n\n堆栈跟踪:\n{traceback.format_exc()}"
             self.Interrupt_Signal.emit(detailed_error)
+            LOGGER.predicting = False
 
     @threaded
     def export(self):
@@ -287,25 +367,30 @@ class Yolo(Model):
         导出模型
         """
         try:
-            LOGGER.training = True
+            if not EXPERIMENT_SETTINGS.train_cfg_path.exists():
+                MessageDialog.information(None, "提示", "实验未进行过训练，无法获得必要参数" )
+                return
+            train_configs = yaml_load(EXPERIMENT_SETTINGS.train_cfg_path)
+            export_configs = self.configs.copy()
             # 检查模型文件
-            model_path = self.configs.get("model", "")
+            model_path = export_configs.pop("model", "")
+            if model_path in ("last.pt", "best.pt"):
+                model_path = str(EXPERIMENT_SETTINGS.path / "weights" / model_path)
+
             if not Path(model_path).exists():
                 raise FileNotFoundError(f"模型文件 {model_path} 不存在")
             
             # 加载模型
-            model = self.load_model(model_path, self.configs.get("task", "detect"))
+            model = self.load_model(model_path, train_configs.get("task", "detect"))
             
-            # 设置导出参数
-            export_configs = self.configs.copy()
-            # 移除非ultralytics参数
-            for k in ("slice", "slice_w", "slice_h", "slice_overlap_w_r", "slice_overlap_h_r", "bg_scale", "model_scale", "source", "conf", "iou"):
-                if k in export_configs:
-                    export_configs.pop(k, None)
             
             # 设置设备
             device = "cpu" if export_configs.get("device", "").lower() == "cpu" else "cuda"
             export_configs["device"] = device
+
+            # 设置图像大小
+            if train_configs.get("slice", False):
+                export_configs["imgsz"] = max(train_configs.get("slice_w", 256), train_configs.get("slice_h", 256))
             
             # 执行导出
             model.export(**export_configs)
@@ -316,7 +401,7 @@ class Yolo(Model):
 
     def results2labels(self, results, source):
         """将预测的结果转换为可显示的label"""
-        labels = {}
+        predict_ims = []
         
         for i, result in enumerate(results):
             if i==0:
@@ -347,23 +432,24 @@ class Yolo(Model):
                     keypoints = torch.cat([keypoints, visiable], -1) if isinstance(keypoints, torch.Tensor) else np.concatenate(
                         [keypoints, visiable], -1)
 
-            instances = QInstances(boxes, segments or obbs, keypoints, "xywh", normalized=True)
-            label = {"names": result.names,
-                        "cls": cls,
-                        "conf": conf,
-                        "nkpt": nkpt,
-                        "ndim": ndim,
-                        "instances": instances}
-            labels[str(Path(result.path))] = label
+            
+            
+            self.save_pred_label(EXPERIMENT_SETTINGS.get_pred_path(result.path),
+                                conf,
+                                cls,
+                                boxes,
+                                segments or obbs,
+                                keypoints)
+            predict_ims.append(str(Path(result.path)))
             PROGRESS_BAR.setValue(i+1, f"{result.path}: {result.speed['inference']:.1f}ms")
             if PROGRESS_BAR.isStop():
                 break
         PROGRESS_BAR.close()
-        return labels
+        return predict_ims
     
     def sahiPredict(self, model, source, slice_w, slice_h, slice_overlap_w_r, slice_overlap_h_r, **kwargs):
         PROGRESS_BAR.start("Inference", "Start...", [0, len(source) if isinstance(source, (list,tuple)) else 0], True)
-        labels = {}
+        predict_ims = []
         for i,img_p in enumerate(source):
             img = cv2_readimg(img_p)
             ori_h, ori_w = img.shape[:2]
@@ -379,17 +465,16 @@ class Yolo(Model):
                 cls = result.boxes.cls
                 slice_results.append(SliceResults(boxes, segments, conf, cls, slice))
                 speed += result.speed["inference"]
-            results = SliceResults.concate(slice_results, kwargs["iou"])
-            instance = QInstances(results.bboxes, results.segments, None, "xywh", False)
-            label = {
-                "names": result.names,
-                "cls": results.cls,
-                "conf": results.conf,
-                "instances": instance,
-            }
-            labels[img_p] = label
+            results = SliceResults.concate(slice_results, ori_w, ori_h)
+
+            self.save_pred_label(EXPERIMENT_SETTINGS.get_pred_path(img_p),
+                                     results.conf,
+                                     results.cls,
+                                     results.nbboxes(ori_w, ori_h),
+                                     results.nsegments(ori_w, ori_h),)
+            predict_ims.append(str(Path(result.path)))
             PROGRESS_BAR.setValue(i+1, f"{img_p}: {speed:.1f}ms")
             if PROGRESS_BAR.isStop():
                 break
         PROGRESS_BAR.close()
-        return labels
+        return predict_ims

@@ -116,7 +116,7 @@ class Ui_Dialog(object):
 
     def retranslateUi(self, Dialog):
         Dialog.setWindowTitle(QCoreApplication.translate("Dialog", u"Dialog", None))
-        self.Ok_pb.setText(QCoreApplication.translate("Dialog", u"\u786e\u5b9a\u2018", None))
+        self.Ok_pb.setText(QCoreApplication.translate("Dialog", u"\u786e\u5b9a", None))
         self.Reset_pb.setText(QCoreApplication.translate("Dialog", u"\u91cd\u7f6e", None))
         self.Cancel_pb.setText(QCoreApplication.translate("Dialog", u"\u53d6\u6d88", None))
         self.Dialog_logo_l.setText("")

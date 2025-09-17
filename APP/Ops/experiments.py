@@ -75,11 +75,10 @@ class ExperimentsModel(QAbstractListModel):
                     if old_name in self.tasks:
                         self.tasks[new_name] = self.tasks[old_name]
                         del self.tasks[old_name]
-                    # 更新配置文件中的名称
-                    experiment_settings = ExperimentSetting()
-                    experiment_settings.load(new_name)
+
                     # 更新项目实验目录
                     PROJ_SETTINGS.renameExperiment(old_name, new_name)
+                    EXPERIMENT_SETTINGS.load(new_name)
                     self.dataChanged.emit(index, index)
                     return True
                 except Exception as e:

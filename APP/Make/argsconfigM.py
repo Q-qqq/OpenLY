@@ -9,6 +9,7 @@ from APP import APP_ROOT, APP_SETTINGS, PROJ_SETTINGS, EXPERIMENT_SETTINGS
 from APP.Design.ArgsQT_ui import Ui_Dialog
 from APP.Utils import get_models, getExperimentPath
 from APP.Frameless import FramelessDialog
+from APP.Make.message_dialogM import MessageDialog
 from pathlib import Path
 import yaml
 
@@ -490,7 +491,14 @@ class Ui_ArgsConfig(QObject, Ui_Dialog):
         """
         当等级选择改变时的处理函数
         """
-        # 重新初始化配置控件，根据新的等级筛选参数
+        req = MessageDialog.question(self.parent(), "提示", "是否保存当前已编辑参数")
+        if not req:  # 用户关闭了弹窗（点击了X按钮）
+            self.Level_cbb.currentTextChanged.disconnect(self.on_level_changed)
+            self.Level_cbb.setCurrentText(EXPERIMENT_SETTINGS["level"])
+            self.Level_cbb.currentTextChanged.connect(self.on_level_changed)
+            return
+        if req == QDialogButtonBox.StandardButton.Yes:
+            self.save_experiment_config(self.get_values())
         self.init_config_widgets()
         EXPERIMENT_SETTINGS.update({"level": level_text})
     

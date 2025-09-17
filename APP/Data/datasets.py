@@ -161,7 +161,6 @@ class Dataset(QObject):
                         "train_val": "no_label",  # train or val
                         "added_date": time.time(),
                         "tags": "",
-                        "pred_label": "",
                         # 移除单个 confusion_matrix 字段，因为现在使用多个实验对应的混淆矩阵列
                     }
             return img_info
@@ -276,11 +275,12 @@ class Dataset(QObject):
                 "'kpt_shape' in data.yaml missing or incorrect. Should be a list with [number of "
                 "keypoints, number of dims (2 for x,y or 3 for x,y,visible)], i.e. 'kpt_shape: [17, 3]'"
             )
+        
         lb, segments, keypoint, msg = verify_pred_label(im_file, pred_label,len(self.classes), self.use_keypoints, nkpt, ndim, "pred_label:")
         pred_label = {
             "im_file": im_file,
-            "conf": lb[:,0:1] if lb is not None else None,
-            "cls": lb[:, 1:2] if lb is not None else np.array([], np.float32),  # n, 1
+            "conf": lb[:,0:1].reshape(-1).tolist() if lb is not None else None,
+            "cls": lb[:, 1:2].reshape(-1).tolist() if lb is not None else np.array([], np.float32),  # n, 1
             "bboxes": lb[:, 2:] if lb is not None else None,  # n, 4
             "segments":segments,
             "keypoint": keypoint,
@@ -313,7 +313,7 @@ class Dataset(QObject):
                 return None
         return QInstances(bboxes, segments, keypoints, bbox_format=bbox_format, normalized=normalized)
 
-    def getLabel(self, im_file, pred_lb, width, height, category):
+    def getLabel(self, im_file, width, height, category):
         """获取图像对应的标签"""
         true_label = {}
         if not self.use_classify:
@@ -325,7 +325,10 @@ class Dataset(QObject):
         true_label["ori_shape"] = (height, width)
         
         pred_label = None
-        if pred_lb:
+        pred_path = EXPERIMENT_SETTINGS.get_pred_path(im_file)
+        if pred_path.exists():
+            with open(pred_path, "r") as f:
+                pred_lb = f.read()
             if not self.use_classify:
                 pred_label = self.parse_pred_label(im_file, pred_lb)
                 pred_label["instances"] = self.create_instances(pred_label)
@@ -485,14 +488,13 @@ class Dataset(QObject):
             log.log_error("数据集内已存在样本：\n" + "\n".join(exist_files))
         if error_files:
             log.log_error("路径不存在样本：\n" + "\n".join(error_files))
-        button = MessageDialog.information(self.parent(), 
+        button = MessageDialog.question(self.parent(), 
                                 f"新增{train_val}数据集", 
                                 f"可添加{train_val}文件数量：{len(new_im_files)}\n" + \
                                 f"识别到同名文件数量：{len(exist_files)}\n" * (len(exist_files) != 0) + \
                                 f"识别到不存在的文件数量：{len(error_files)}\n" * (len(error_files) != 0) + \
-                                f"是否确认添加？" * (len(new_im_files) != 0),
-                                QDialogButtonBox.StandardButton.Yes, QDialogButtonBox.StandardButton.No)
-        if button == QDialogButtonBox.StandardButton.No or not new_im_files:
+                                f"是否确认添加？" * (len(new_im_files) != 0))
+        if not button or button == QDialogButtonBox.StandardButton.No or not new_im_files:
             PROGRESS_BAR.close()
             return
         
@@ -678,28 +680,6 @@ class Dataset(QObject):
         if self.use_classify:
             os.rmdir(Path(self.train_path) / cls_name)
             os.rmdir(Path(self.val_path) / cls_name)
-        else:   #修改预测标签
-            for c in range(cls, len(old_data["names"])):
-                if c >= cls:
-                    img_infos_det = self.image_data_db.queryImages(f"WHERE pred_label LIKE '%{c},%'")
-                    for img_info in img_infos_det:
-                        lb = split_label_txt(img_info["pred_label"])
-                        new_lb = []
-                        for l in lb:
-                            cls = l[0].astype(np.int32)
-                            if cls == c:
-                                continue
-                            elif cls > c:
-                                l[0] -= 1
-                            new_lb.append(l)
-                        if len(new_lb) == len(lb):
-                            continue
-
-                        img_info["pred_label"] = get_label_txt(new_lb)
-                        if img_info["image_path"] not in old_im_files:
-                            img_infos.append(img_info)
-                            old_im_files.append(img_info["image_path"])
-                        self.image_data_db.changeImage(det_image_path=img_info["image_path"], **img_info)
         self.Update_Images_Signal.emit(old_im_files, img_infos, True)
         PROGRESS_BAR.setValue(2, f"删除种类{cls_name}完成")
         PROGRESS_BAR.close()
@@ -790,37 +770,13 @@ class Dataset(QObject):
                         writeLabelFile(label_file, new_lb)
                         change_im_files.append(im_file)
                 
-                    
-
-            
-            # 更新预测标签
-            names = self.classes
-            for c in range(min(cls, clsed), max(cls, clsed)+1):
-                img_infos = self.image_data_db.queryImages(f"WHERE pred_categories LIKE '%{names[c]},%'")
-                im_files = [img_info["image_path"] for img_info in img_infos]
-                for img_info in img_infos:
-                    lb = split_label_txt(img_info["pred_label"])
-                    new_lb = []
-                    for l in lb:
-                        classes = l[0].astype(np.int32)
-                        if classes == cls:
-                            classes = clsed
-                        elif cls < clsed and classes >= cls and classes <= clsed:
-                            classes -= 1
-                        elif cls > clsed and classes >= clsed and classes <= cls:
-                            classes += 1
-                        l[0] = classes
-                        new_lb.append(l)
-                    img_info["pred_label"] = get_label_txt(new_lb)
-                    img_info.pop("id")
-                    self.image_data_db.changeImage(det_image_path=img_info["image_path"], **img_info)
             # 发出更新信号
             self.Update_Images_Signal.emit(im_files, img_infos, True)
         
 
     def insertClass(self, index, cls_name):
         if not self.use_classify:
-            PROGRESS_BAR.start("插入种类", "开始", [0, 2], False)
+            PROGRESS_BAR.start("插入种类", "开始", [0, 0], False)
             PROGRESS_BAR.setValue(0, f"正在插入种类{index}：{cls_name}...")
             data = self.data
             data["names"].insert(index, cls_name)
@@ -845,26 +801,8 @@ class Dataset(QObject):
                         new_lb.append(b)
                     if change:
                         writeLabelFile(label_file, new_lb)
-            PROGRESS_BAR.setValue(1, f"正在修改数据库种类...")
-
-            img_infos = []
-            im_files = []
-            for c in range(index, data["nc"]-1):
-                img_infos_cls = self.image_data_db.queryImages(f"WHERE pred_label LIKE '%{c},%'")
-                img_infos.extend(img_infos_cls)
-                im_files.extend([img_info["image_path"] for img_info in img_infos])
-                for img_info in img_infos_cls:
-                    lb = split_label_txt(img_info["pred_label"])
-                    new_lb = []
-                    for l in lb:
-                        classes = l[0].astype(np.int32)
-                        if classes >= c:
-                            l[0] += 1
-                        new_lb.append(l)
-                    img_info["pred_label"] = get_label_txt(new_lb)
-                    self.image_data_db.changeImage(det_image_path=img_info["image_path"], **img_info)
+            
             self.Update_Images_Signal.emit(im_files, img_infos, True)
-            PROGRESS_BAR.setValue(2, f"插入种类{cls_name}完成")
             PROGRESS_BAR.close()
 
     def setTags(self, img_infos):
@@ -925,7 +863,7 @@ class Dataset(QObject):
                 confusion = f"T:{classes_name[ti]}-P:{classes_name[pi]},"
                 for im_file in confusion_matrix[pi][ti]:
                     if EXPERIMENT_SETTINGS["slice"]:
-                        im_file = str(Path(im_file).with_stem(Path(im_file).stem.rsplit("_", -1)[0]))
+                        im_file = str(Path(im_file).with_stem(Path(im_file).stem.rsplit("_", 1)[0])).replace("slice_data", "dataset")
                     if im_file in files_confusion and confusion in files_confusion[im_file]:  
                         continue
                     if im_file not in files_confusion:
@@ -939,6 +877,9 @@ class Dataset(QObject):
         EXPERIMENT_SETTINGS.update({"confusion": numeric_confusion_data.tolist()})
         yaml_save(EXPERIMENT_SETTINGS.confusion_path, confusion_matrix_imfiles)
         return numeric_confusion_data
+
+
+
 
     
 
