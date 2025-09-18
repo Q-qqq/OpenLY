@@ -124,15 +124,107 @@ class SliceResults:
                 bboxes = bboxes[cls == c]
                 ious = bbox_iou(nb, bboxes,CIoU=True) if len(bboxes) else []
                 new_conf.append(ious.max().item() if len(ious) else 0)
-        else:
-            if len(bboxes):
-                _bboxes = xywh2xyxy(bboxes) + cls[:,None] * 7680
-                i = nms(_bboxes, conf, 0.6)
-                bboxes = bboxes[i]
-                segs = [segs[ind] for ind in i] if segs else None
-                conf = conf[i]
-                cls = cls[i]
-            return SliceResults(bboxes, None, conf, cls)
+        elif len(bboxes):
+            # 对于每个类别分别处理
+            unique_classes = torch.unique(cls)
+            filtered_bboxes = []
+            filtered_conf = []
+            filtered_cls = []
+            
+            for c in unique_classes:
+                # 获取当前类别的所有边界框
+                class_mask = cls == c
+                class_bboxes = bboxes[class_mask]
+                class_conf = conf[class_mask]
+                class_cls = cls[class_mask]
+                len_class_bboxes = len(class_bboxes)
+                
+                # 如果只有一个框，直接保留
+                if len_class_bboxes <= 1:
+                    filtered_bboxes.append(class_bboxes)
+                    filtered_conf.append(class_conf)
+                    filtered_cls.append(class_cls)
+                    continue
+                
+
+                # 合并IoU超过0.1的框
+                visited = [False] * len_class_bboxes
+                for i in range(len_class_bboxes):
+                    if visited[i]:
+                        continue
+                    
+                    # 找到与当前框IoU超过0.1的所有框
+                    similar_indices = [i]  # 包括当前框本身
+                    
+                    for j in range(i+1, len(class_bboxes)):
+                        if j < len_class_bboxes and visited[j]:
+                            continue
+                        
+                        # 计算两个边界框的IoU
+                        iou = bbox_iou(class_bboxes[i], class_bboxes[j], CIoU=True)
+                        if iou > 0.01:
+                            similar_indices.append(j)
+                            if j < len_class_bboxes:
+                                visited[j] = True
+                    
+                    
+                    # 在这些相似的框中选择置信度最高的
+                    max_conf_idx = similar_indices[0]
+                    for idx in similar_indices:
+                        if class_conf[idx] > class_conf[max_conf_idx]:
+                            max_conf_idx = idx
+                    
+                    # 如果只有一个框，直接保留
+                    if len(similar_indices) == 1:
+                        filtered_bboxes.append(class_bboxes[max_conf_idx:max_conf_idx+1])
+                        filtered_conf.append(class_conf[max_conf_idx:max_conf_idx+1])
+                        filtered_cls.append(class_cls[max_conf_idx:max_conf_idx+1])
+                    else:
+                        # 合并这些框为外接矩形
+                        # 获取所有相似框的坐标
+                        similar_bboxes = class_bboxes[similar_indices]
+                        
+                        # 计算外接矩形 (min x, min y, max x, max y)
+                        x1 = torch.min(similar_bboxes[:, 0] - similar_bboxes[:, 2] / 2)  # min x
+                        y1 = torch.min(similar_bboxes[:, 1] - similar_bboxes[:, 3] / 2)  # min y
+                        x2 = torch.max(similar_bboxes[:, 0] + similar_bboxes[:, 2] / 2)  # max x
+                        y2 = torch.max(similar_bboxes[:, 1] + similar_bboxes[:, 3] / 2)  # max y
+                        
+                        # 转换为 (center x, center y, width, height) 格式
+                        cx = (x1 + x2) / 2
+                        cy = (y1 + y2) / 2
+                        w = x2 - x1
+                        h = y2 - y1
+                        
+                        # 创建合并后的边界框
+                        merged_bbox = torch.tensor([[cx, cy, w, h]], dtype=class_bboxes.dtype, device=class_bboxes.device)
+                        max_conf = class_conf[max_conf_idx:max_conf_idx+1]  # 取最高置信度
+                        merged_cls = class_cls[max_conf_idx:max_conf_idx+1]  # 取类别
+                        
+                        filtered_bboxes.append(merged_bbox)
+                        filtered_conf.append(max_conf)
+                        filtered_cls.append(merged_cls)
+                        class_bboxes = torch.cat((class_bboxes, merged_bbox), 0)
+                        class_conf = torch.cat((class_conf, max_conf), 0)
+                        class_cls = torch.cat((class_cls, merged_cls), 0)
+                        bias = 0
+                        for si in similar_indices:
+                            if si >= len_class_bboxes:  #合并的是之前合并的box
+                                si = si +bias
+                                filtered_bboxes.pop(si - len_class_bboxes)
+                                class_bboxes = torch.cat((class_bboxes[:si], class_bboxes[si+1:]), 0)
+                                bias -= 1
+             
+            # 合并所有类别的结果
+            new_segs = None
+            if filtered_bboxes:
+                new_bboxes = torch.cat(filtered_bboxes, 0)
+                new_conf = torch.cat(filtered_conf, 0)
+                new_cls = torch.cat(filtered_cls, 0)
+            else:
+                new_bboxes = None
+                new_conf = None
+                new_cls = None
         return SliceResults(new_bboxes, new_segs, new_conf, new_cls)
 
 

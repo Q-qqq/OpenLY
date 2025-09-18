@@ -104,7 +104,7 @@ def verify_pred_label(im_file, lb, num_cls, keypoint, nkpt, ndim, prefix,):
             classes = np.array([x[0] for x in lb], dtype=np.float32)
             segments = [np.array(x[1:-1], dtype=np.float32).reshape(-1, 2) for x in lb]  # (cls, xy1...)
             confs = np.array([x[-1] for x in lb], dtype=np.float32)
-            lb = np.concatenate((confs.reshape(-1, 1), classes.reshape(-1, 1), segments2boxes(segments)), 1)  # (cls, xywh)
+            lb = np.concatenate(( classes.reshape(-1, 1), segments2boxes(segments)), confs.reshape(-1, 1), 1)  # (cls, xywh)
         lb = np.array(lb, dtype=np.float32)
         
         if nl := len(lb):

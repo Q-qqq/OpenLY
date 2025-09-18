@@ -279,9 +279,9 @@ class Dataset(QObject):
         lb, segments, keypoint, msg = verify_pred_label(im_file, pred_label,len(self.classes), self.use_keypoints, nkpt, ndim, "pred_label:")
         pred_label = {
             "im_file": im_file,
-            "conf": lb[:,0:1].reshape(-1).tolist() if lb is not None else None,
-            "cls": lb[:, 1:2].reshape(-1).tolist() if lb is not None else np.array([], np.float32),  # n, 1
-            "bboxes": lb[:, 2:] if lb is not None else None,  # n, 4
+            "conf": lb[:,-1].reshape(-1).tolist() if lb is not None else None,
+            "cls": lb[:, 0:1].reshape(-1).tolist() if lb is not None else np.array([], np.float32),  # n, 1
+            "bboxes": lb[:, 1:-1] if lb is not None else None,  # n, 4
             "segments":segments,
             "keypoint": keypoint,
             "normalized": True,
@@ -332,6 +332,7 @@ class Dataset(QObject):
             if not self.use_classify:
                 pred_label = self.parse_pred_label(im_file, pred_lb)
                 pred_label["instances"] = self.create_instances(pred_label)
+                pred_label["names"] = true_label["names"]
             else:
                 pred_label = copy.deepcopy(true_label)
                 conf, cls = pred_lb.split(",")

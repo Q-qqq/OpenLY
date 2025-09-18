@@ -909,7 +909,7 @@ class QTransformerLabel(QSizeLabel):
             if instance._bboxes.format != "xyxy":
                 instance.convert_bbox("xyxy")
             boxes = instance.bboxes
-            cls = self.label["cls"]
+            cls = label["cls"]
             for i,(box,c) in enumerate(zip(boxes,cls)):
                 box = box.tolist()
                 box = [int(b) for b in box]
@@ -940,7 +940,7 @@ class QTransformerLabel(QSizeLabel):
         brush.setColor(QColor(255, 0, 0, 150))
         painter.setBrush(brush)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.drawRect(QRect(point.x()-2, point.y() -text_h, text_w+4, text_h+2))
+        painter.drawRect(QRect(point.x()-2, point.y() -text_h, text_w+8, text_h+2))
         painter.setPen(QPen(color))
         painter.setFont(font)
         painter.drawText(point, text)
