@@ -24,12 +24,13 @@ from ultralytics.utils import PROGRESS_BAR,  yaml_save, yaml_load,NUM_THREADS
 
 
 from APP import APP_ROOT, PROJ_SETTINGS, EXPERIMENT_SETTINGS
+from APP.Utils import get_path_for_project, remove_project_for_path
 from APP.Label.base import QInstances
 from APP.Data import format_im_files
-from APP.Data.utils import get_im_files, readLabelFile, writeLabelFile, get_label_txt, split_label_txt,verify_pred_label, check_dataset
+from APP.Data.utils import get_im_files, readLabelFile, writeLabelFile, get_label_txt, split_label_txt,verify_pred_label, check_dataset 
 from APP.Data.data_db import ImageDataDB
 from APP.Make.message_dialogM import MessageDialog
-from APP.Make.input_dialogM import InputDialog
+from APP.Make.input_dialogM import InputDialog\
 
 
 DEFAULT_IMAGE = APP_ROOT / "resources" / "images" / "default.png"
@@ -516,6 +517,8 @@ class Dataset(QObject):
                 )
             )
             for i, (img_info, im_file) in enumerate(zip(result, new_im_files)):
+                img_info["image_path"] = remove_project_for_path(img_info["image_path"])
+                img_info["thumbnail_path"] = remove_project_for_path(img_info["image_path"])
                 img_infos.append(img_info)
                 self.image_data_db.addImage(**img_info)
                 PROGRESS_BAR.setValue(i+1, f"{im_file} \n-> {img_info["image_path"]}")
@@ -531,11 +534,11 @@ class Dataset(QObject):
         img_info, data_path, train_val = args
         if img_info["train_val"] == train_val:
                 return img_info
-        im_file = img_info["image_path"]
+        im_file = get_path_for_project(img_info["image_path"])
         #image
         new_im_file = str(Path(data_path) / Path(im_file).name)
         shutil.move(im_file, data_path)
-        img_info["image_path"] = new_im_file
+        img_info["image_path"] = remove_project_for_path(new_im_file)
 
         #真实label
         if not self.use_classify:
@@ -583,9 +586,9 @@ class Dataset(QObject):
             for i, (img_info, old_img_info) in enumerate(zip(result, img_infos)):
                 old_im_file = old_img_info["image_path"]
                 self.image_data_db.changeImage(det_image_path=old_im_file, **img_info)
-                old_im_files.append(old_im_file)
+                old_im_files.append(get_path_for_project(old_im_file))
                 new_img_infos.append(img_info)
-                new_im_files.append(img_info["image_path"])
+                new_im_files.append(get_path_for_project(img_info["image_path"]))
                 PROGRESS_BAR.setValue(i+1, f"{old_im_file} \n-> {img_info["image_path"]}")
                 if PROGRESS_BAR.isStop():
                     break
@@ -595,7 +598,7 @@ class Dataset(QObject):
         self.Update_Images_Signal.emit(old_im_files, new_img_infos, reselect)
         return new_im_files
 
-    def deleteData(self,im_files):
+    def deleteData(self,image_paths):
         """删除指定图像文件的数据集信息
         Args:
             im_files(str| list)： 图像文件路径
@@ -603,16 +606,16 @@ class Dataset(QObject):
         req = MessageDialog.warning(
             self.parent(), 
             "警告",
-            f"总计{len(im_files)}个样本将被删除，无法恢复，请确认", 
+            f"总计{len(image_paths)}个样本将被删除，无法恢复，请确认", 
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         if req != QDialogButtonBox.StandardButton.Ok:
             return
-        im_files = format_im_files(im_files)
-        self.Delete_Images_Signal.emit(im_files)  #发出删除信号
+        self.Delete_Images_Signal.emit(image_paths)  #发出删除信号
 
-    def _delete_data(self, im_files):
-        im_files = format_im_files(im_files)
-        for i, im_file in enumerate(im_files):
+    def _delete_data(self, image_paths):
+        image_paths = format_im_files(image_paths)
+        for i, image_path in enumerate(image_paths):
+            im_file = get_path_for_project(image_path)
             #image
             if Path(im_file).exists():
                 os.remove(im_file)  # 彻底删除
@@ -629,7 +632,7 @@ class Dataset(QObject):
                 os.remove(thumbail_path)
 
             #数据库删除
-            self.image_data_db.deleteImage(im_file)
+            self.image_data_db.deleteImage(image_path)
 
 
 
@@ -646,14 +649,14 @@ class Dataset(QObject):
         
         if not self.use_classify:                 #修改真实标签
             img_infos = self.image_data_db.queryImages("WHERE train_val='train' OR train_val='val'")
-            im_files = [img_info["image_path"] for img_info in img_infos]
+            im_files = [get_path_for_project(img_info["image_path"]) for img_info in img_infos]
             label_files = img2label_paths(im_files)
             with ThreadPool(NUM_THREADS) as pool:
                 results = pool.imap(
                     func=readLabelFile,
                     iterable=label_files
                 )
-                for im_file, label_file, lb in zip(im_files, label_files, results):
+                for label_file, lb in zip( label_files, results):
                     new_lb = []
                     change = False
                     for b in lb:
@@ -670,12 +673,13 @@ class Dataset(QObject):
             
         PROGRESS_BAR.setValue(1, f"正在修改数据库种类{cls_name}...")
         img_infos = self.image_data_db.queryImages(f"WHERE categories LIKE '%{cls_name},%'")
-        old_im_files = [str(Path(img_info["image_path"])) for img_info in img_infos]
+        old_im_files = []
         for img_info in img_infos:
+            old_im_file = get_path_for_project(img_info["image_path"])
             img_info["categories"] = img_info["categories"].replace(cls_name+",", "")
             self.image_data_db.changeImage(det_image_path=img_info["image_path"], **img_info)
             if self.use_classify:   #分类
-                shutil.move(img_info["image_path"], self.no_label_path)  #将图像移动到未标注路径
+                shutil.move(old_im_file, self.no_label_path)  #将图像移动到未标注路径
                 img_info["train_val"] = "no_label"
         
         if self.use_classify:
@@ -715,7 +719,7 @@ class Dataset(QObject):
         img_infos = self.image_data_db.queryImages(f"WHERE categories LIKE '%{old_name},%'")
         old_im_files = []
         for img_info in img_infos:
-            old_im_files.append(img_info["image_path"])
+            old_im_files.append(get_path_for_project(img_info["image_path"]))
             img_info["categories"] = img_info["categories"].replace(old_name, cls_name)
             self.image_data_db.changeImage(det_image_path=img_info["image_path"], **img_info)
         self.Update_Images_Signal.emit(old_im_files, img_infos, True)
@@ -745,9 +749,8 @@ class Dataset(QObject):
             self.save_data(data)
 
             img_infos = self.image_data_db.queryImages("WHERE train_val='train' OR train_val='val'")
-            im_files = [str(Path(img_info["image_path"])) for img_info in img_infos]
+            im_files = [get_path_for_project(img_info["image_path"]) for img_info in img_infos]
             label_files = img2label_paths(im_files)
-            change_im_files = []
             with ThreadPool(NUM_THREADS) as pool:
                 results = pool.imap(
                     func=readLabelFile,
@@ -769,10 +772,9 @@ class Dataset(QObject):
                         new_lb.append(b)
                     if change:
                         writeLabelFile(label_file, new_lb)
-                        change_im_files.append(im_file)
                 
             # 发出更新信号
-            self.Update_Images_Signal.emit(im_files, img_infos, True)
+            self.Update_Images_Signal.emit([], [], True)
         
 
     def insertClass(self, index, cls_name):
@@ -785,14 +787,14 @@ class Dataset(QObject):
             self.save_data(data)
  
             img_infos = self.image_data_db.queryImages("WHERE train_val='train' OR train_val='val'")
-            im_files = [str(Path(img_info["image_path"])) for img_info in img_infos]
+            im_files = [get_path_for_project(img_info["image_path"]) for img_info in img_infos]
             label_files = img2label_paths(im_files)
             with ThreadPool(NUM_THREADS) as pool:
                 results = pool.imap(
                     func=readLabelFile,
                     iterable=label_files
                 )
-                for im_file, label_file, lb in zip(im_files, label_files, results):
+                for  label_file, lb in zip(label_files, results):
                     new_lb = []
                     change = False
                     for b in lb:
@@ -803,7 +805,7 @@ class Dataset(QObject):
                     if change:
                         writeLabelFile(label_file, new_lb)
             
-            self.Update_Images_Signal.emit(im_files, img_infos, True)
+            self.Update_Images_Signal.emit([], [], True)
             PROGRESS_BAR.close()
 
     def setTags(self, img_infos):
@@ -821,7 +823,7 @@ class Dataset(QObject):
                 if img_info["tags"] not in modified_tags:
                     modified_tags.append(img_info["tags"])
                 img_info.update({"tags": tag})
-                im_files.append(img_info["image_path"])
+                im_files.append(get_path_for_project(img_info["image_path"]))
                 self.image_data_db.updateTag(img_info["image_path"], tag)
             self.Update_Images_Signal.emit(im_files, img_infos, False)
             for modified_tag in modified_tags:

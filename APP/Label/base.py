@@ -781,7 +781,7 @@ class QTransformerLabel(QSizeLabel):
     
     def update_img_info(self, img_info):
         img_info.pop("ture_label", None)
-        pred_label = img_info.pop("pred_label")
+        pred_label = img_info.pop("pred_label", None)
         self.img_info.update(img_info)
         self.im_file = self.img_info.get("image_path")
         self.update_pred_label(pred_label)

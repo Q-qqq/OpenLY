@@ -254,3 +254,9 @@ def debounce(delay_ms: int):
         return wrapper
     return decorator
 
+def get_path_for_project(path):
+    return str(Path(PROJ_SETTINGS["name"]) / path)
+
+def remove_project_for_path(path):
+    return str(Path(path)).replace(PROJ_SETTINGS["name"], ".")
+

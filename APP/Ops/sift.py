@@ -22,7 +22,7 @@ from ultralytics.utils import PROGRESS_BAR, threaded, LOGGER
 
 from APP  import PROJ_SETTINGS,EXPERIMENT_SETTINGS
 from APP.Data import format_im_files, getNoLabelPath,  verify_image
-from APP.Utils import get_widget, debounce, getExperimentPath, readLabelFile
+from APP.Utils import get_widget, debounce, getExperimentPath, readLabelFile, get_path_for_project
 from APP.Utils.logger import APPLogger
 from APP.Data.data_db import ImageDataDB
 from APP.Data.datasets import Dataset
@@ -344,9 +344,9 @@ class ImageListModel(QAbstractListModel):
             item = self.images[row]
             # 根据不同的role返回对应的数据
             if role == Qt.ItemDataRole.DecorationRole:
-                return self.get_thumbnail(item['thumbnail_path'])
+                return self.get_thumbnail(get_path_for_project(item['thumbnail_path']))
             elif role == Qt.ItemDataRole.DisplayRole:
-                return Path(item['image_path']).name
+                return item["filename"]
             elif role == Qt.ItemDataRole.UserRole:
                 # 返回完整的图像信息，包含真实标签和预测标签
                 img_info = copy.deepcopy(item)
@@ -355,7 +355,7 @@ class ImageListModel(QAbstractListModel):
             elif role == Qt.ItemDataRole.ToolTipRole:
                 tooltip = f"id: { item["id"]}\n" + \
                             f"时间：{datetime.datetime.fromtimestamp(item["added_date"]).strftime("%Y-%m-%d")}\n" + \
-                                f"图像: {item['image_path']}\n"+ \
+                                f"图像: {item['filename']}\n"+ \
                                     f"数据集：{item["train_val"]}\n" + \
                                         f"种类：{item['categories']}\n" + \
                                             f"尺寸： {item['width']}x{item['height']}\n" + \
@@ -533,11 +533,12 @@ class ImageListModel(QAbstractListModel):
         """更新图像数据"""
         upd_n = 0
         new_im_files = []
-        for i, item in enumerate(self.images):
-            if item is not None and item['image_path'] in old_im_files:
-                old_im_ind = old_im_files.index(item["image_path"])
+        for i, item in enumerate(self.images):   #已显示图像
+            image_path = get_path_for_project(item["image_path"])
+            if item is not None and image_path in old_im_files:  #已显示图像在新数据内
+                old_im_ind = old_im_files.index(image_path)     #被更新图像的索引
                 new_im_files.append(new_datas[old_im_ind]["image_path"])
-                self.images[i].update(new_datas[old_im_ind])
+                self.images[i].update(new_datas[old_im_ind])    #更新图像数据
                 index = self.index(i)
                 self.dataChanged.emit(index, index)
                 if Path(new_im_files[-1]).name == self.parent().currentIndex().data(Qt.ItemDataRole.DisplayRole):
@@ -548,17 +549,17 @@ class ImageListModel(QAbstractListModel):
         if reselect:
                 self.Reselect_Image_Signal.emit()
 
-    def delete_images(self, im_files):
+    def delete_images(self, image_paths):
         """删除图像"""
         del_n = 0
-        del_len = len(im_files)
+        del_len = len(image_paths)
         del_train = False
         del_val = False
         PROGRESS_BAR.start("删除样本","start...", [0, del_len], True)
         #删除已加载的
         for i in range(len(self.images) - 1, -1, -1):
             item = self.images[i]
-            if item is not None and item['image_path'] in im_files:
+            if item is not None and item["image_path"] in image_paths:
                 self.beginRemoveRows(QModelIndex(), i, i)
                 del self.images[i]
                 self.endRemoveRows()
@@ -569,7 +570,7 @@ class ImageListModel(QAbstractListModel):
                     del_val = True
                 self.total_count -= 1
                 self.dataset._delete_data(item["image_path"])
-                im_files.remove(item["image_path"])
+                image_paths.remove(item["image_path"])
 
                 del_n += 1
                 PROGRESS_BAR.setValue(del_n, f"删除{item["image_path"]}")
@@ -577,13 +578,13 @@ class ImageListModel(QAbstractListModel):
                     break
         #删除未加载的
         if not PROGRESS_BAR.isStop():
-            for i, im_file in enumerate(im_files):
+            for i, image_path in enumerate(image_paths):
                 del_train = True
                 del_val = True
                 self.total_count -= 1
-                self.dataset._delete_data(im_file)
+                self.dataset._delete_data(image_path)
                 del_n += 1
-                PROGRESS_BAR.setValue(del_n, f"删除{im_file}")
+                PROGRESS_BAR.setValue(del_n, f"删除{image_path}")
                 if PROGRESS_BAR.isStop() or del_n == del_len:
                     break
         if not self.dataset.use_classify:
@@ -841,7 +842,7 @@ class SiftTool(QObject):
         ops = self.select_ops_cbb.currentText()
         img_infos = self.get_selected_images()
         
-        im_files = [img_info["image_path"] for img_info in img_infos]
+        
         
         cls = ""
         if self.dataset.use_classify and ops in ("训练集", "验证集"):
@@ -854,6 +855,7 @@ class SiftTool(QObject):
                 return
        
         if ops == "删除":
+            im_files = [img_info["image_path"] for img_info in img_infos]
             self.dataset.deleteData(im_files)
         elif ops == "转训练集":
             self.dataset.changeData(img_infos, "train", cls)
@@ -946,7 +948,7 @@ class SiftTool(QObject):
         dataset = self.select_dataset_cbb.currentText()
         img_infos = self.get_selected_images()
         
-        im_files = [img_info["image_path"] for img_info in img_infos]
+        image_paths = [img_info["image_path"] for img_info in img_infos]
         
         cls = ""
         if self.dataset.use_classify and dataset in ("训练集", "验证集"):
@@ -970,12 +972,12 @@ class SiftTool(QObject):
         export_image_a = QAction(text="导出原图", parent=main_menu, toolTip="导出所选图像的原图")
 
         # 连接信号
-        delete_a.triggered.connect(lambda: self.dataset.deleteData(im_files))
+        delete_a.triggered.connect(lambda: self.dataset.deleteData(image_paths))
         to_val_a.triggered.connect(lambda: self.dataset.changeData(img_infos, "val", cls))
         to_train_a.triggered.connect(lambda: self.dataset.changeData(img_infos, "train", cls))
         to_noLabel_a.triggered.connect(lambda: self.dataset.changeData(img_infos, "no_label", cls))
         set_tag_a.triggered.connect(lambda: self.dataset.setTags(img_infos))
-        export_image_a.triggered.connect(lambda: self.exportImages(im_files))
+        export_image_a.triggered.connect(lambda: self.exportImages(image_paths))
 
         # 添加菜单项
         main_menu.addAction(delete_a)
@@ -1087,14 +1089,14 @@ class SiftTool(QObject):
 
     #endregion
 
-    def exportImages(self, im_files):
+    def exportImages(self, image_paths):
         """
         导出选中的图像到指定目录
         
         Args:
             im_files (list): 要导出的图像文件路径列表
         """
-        if not im_files:
+        if not image_paths:
             QMessageBox.warning(self.parent(), "导出图像", "没有选中任何图像")
             return
 
@@ -1113,13 +1115,14 @@ class SiftTool(QObject):
         fail_count = 0
 
         try:
-            PROGRESS_BAR.start("导出图像", "开始导出...", [0, len(im_files)], True)
+            PROGRESS_BAR.start("导出图像", "开始导出...", [0, len(image_paths)], True)
             
-            for i, im_file in enumerate(im_files):
+            for i, image_path in enumerate(image_paths):
                 if PROGRESS_BAR.isStop():
                     break
                     
                 try:
+                    im_file = get_path_for_project(image_path)
                     src_path = Path(im_file)
                     dst_path = export_path / src_path.name
                     
