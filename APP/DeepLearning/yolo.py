@@ -347,7 +347,7 @@ class Yolo(Model):
                     else:
                         LOGGER.warning(self.parent(), "提示", "切分数据集失败，将默认不使用切分数据集")
                         train_configs["slice"] = False
-
+            model.overrides["data"] = train_configs["data"]
             model.train(**train_configs)
             LOGGER.training = False
         except ProcessLookupError:
