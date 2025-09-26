@@ -60,6 +60,8 @@ class UI_ProgressBar(QObject, progressbarQT_ui.Ui_Dialog):
         """
         self.ProgressBar.setValue(value)
         if text != "":
+            if self.Show_mes_te.document().lineCount() > 1000:
+                self.Show_mes_te.setPlainText("")
             self.Show_mes_te.append(text)
         QApplication.processEvents()
 
@@ -84,12 +86,8 @@ class UI_ProgressBar(QObject, progressbarQT_ui.Ui_Dialog):
         """关闭进度条"""
         if self.ProgressBar.value() != self.ProgressBar.maximum():
             if PROGRESS_BAR.permit_stop and not PROGRESS_BAR.isStop():  #允许停止且不在停止状态
-                req = QMessageBox.information(self, "提示", "是否中断加载", QMessageBox.Yes | QMessageBox.No)
-                if req == QMessageBox.Yes:
-                    PROGRESS_BAR.stop()
-                    return True
-                else:
-                    return False
+                PROGRESS_BAR.stop()
+                return True
             else:
                 return False
         else:

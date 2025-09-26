@@ -81,10 +81,8 @@ class SliceResults:
     
     @staticmethod
     def concate(slice_results, w, h):
-        bboxes = []
-        segs = []
-        conf = []
-        cls = []
+        bboxes, segs, conf, cls = [], [], [], []
+        new_segs, new_bboxes, new_conf, new_cls = None, None,[], []
         for result in slice_results:
             if result.bboxes is not None:
                 bboxes.append(result.bboxes)
@@ -105,7 +103,6 @@ class SliceResults:
                 cv2.fillPoly(mask, [seg.astype(np.int32)], int(c)+1)
             #mask to segments
             new_segs = []
-            new_cls = []
             for c in np.unique(mask):
                 if c == 0:
                     continue
@@ -117,7 +114,6 @@ class SliceResults:
             #segments to bboxes
             new_bboxes = segments2boxes(new_segs)
             #get conf
-            new_conf = []
             for nb, c in zip(new_bboxes, new_cls):
                 if isinstance(nb, np.ndarray):
                     nb = torch.from_numpy(nb)
@@ -216,15 +212,10 @@ class SliceResults:
                                 bias -= 1
              
             # 合并所有类别的结果
-            new_segs = None
             if filtered_bboxes:
                 new_bboxes = torch.cat(filtered_bboxes, 0)
                 new_conf = torch.cat(filtered_conf, 0)
                 new_cls = torch.cat(filtered_cls, 0)
-            else:
-                new_bboxes = None
-                new_conf = None
-                new_cls = None
         return SliceResults(new_bboxes, new_segs, new_conf, new_cls)
 
 

@@ -584,12 +584,12 @@ class Dataset(QObject):
                 )
             )
             for i, (img_info, old_img_info) in enumerate(zip(result, img_infos)):
-                old_im_file = old_img_info["image_path"]
-                self.image_data_db.changeImage(det_image_path=old_im_file, **img_info)
-                old_im_files.append(get_path_for_project(old_im_file))
+                old_img_path = old_img_info["image_path"]
+                self.image_data_db.changeImage(det_image_path=old_img_path, **img_info)
+                old_im_files.append(get_path_for_project(old_img_path))
                 new_img_infos.append(img_info)
                 new_im_files.append(get_path_for_project(img_info["image_path"]))
-                PROGRESS_BAR.setValue(i+1, f"{old_im_file} \n-> {img_info["image_path"]}")
+                PROGRESS_BAR.setValue(i+1, f"{old_img_path} \n-> {img_info["image_path"]}")
                 if PROGRESS_BAR.isStop():
                     break
         PROGRESS_BAR.close()
@@ -875,7 +875,7 @@ class Dataset(QObject):
         
         # 将混淆矩阵数据更新到图像数据库中
         for im_file, confusion_data in files_confusion.items():
-            self.image_data_db.updateConfusionMatrix(im_file, experiment_name, confusion_data)
+            self.image_data_db.updateConfusionMatrix(remove_project_for_path(im_file), experiment_name, confusion_data)
             
         EXPERIMENT_SETTINGS.update({"confusion": numeric_confusion_data.tolist()})
         yaml_save(EXPERIMENT_SETTINGS.confusion_path, confusion_matrix_imfiles)

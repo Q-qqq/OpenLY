@@ -383,6 +383,9 @@ task:
     segment:
       - segment
       - v5segmet
+      - detect
+      - v5detect
+      - rt-detr
     classify:
       - classify
     obb:

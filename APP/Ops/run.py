@@ -130,10 +130,12 @@ class RunMes(QObject):
         return msg
             
 
-    def append_formatted_text(self, text_edit:QTextEdit, text, font_size, color=None, bold=False, keep=False):
+    def append_formatted_text(self, text_edit:QTextEdit, text, font_size, color=None, bold=False):
         # 获取当前光标并移动到文档末尾
         if not text:
             return
+        if text_edit.document().lineCount() > 1000:
+            text_edit.setPlainText("")
         cursor = text_edit.textCursor()
         cursor.movePosition(QTextCursor.End)
         
@@ -151,6 +153,8 @@ class RunMes(QObject):
         # 更新光标位置
         text_edit.setTextCursor(cursor)
         text_edit.ensureCursorVisible()
+
+        
         
 
     def infoAppend(self,msg):
