@@ -60,8 +60,8 @@ class Dataset(QObject):
         self.lock = threading.Lock()  # 修正：实例化Lock
     
     def init_project(self,project_path, dataset, proj_task):
-        check_dataset(dataset, proj_task)
         self.root = dataset
+        self.changeTask(proj_task)
         self.image_data_db.set_db_path(Path(project_path) / "data" / "data.db")
         
         
@@ -140,7 +140,7 @@ class Dataset(QObject):
             return ",".join([names[int(c)] for c in np.unique(cls).reshape(-1).tolist()]) + "," if len(cls) else ""
         else:  # 分类模式下的处理
             cls_name = Path(label).parent.name
-            return cls_name +"," if cls_name != "no_label" else ""  # 修正变量名
+            return cls_name if cls_name != "no_label" else ""  # 修正变量名
     
     def get_img_info(self, im_file):
         filename = Path(im_file).name
@@ -321,8 +321,14 @@ class Dataset(QObject):
             true_label = self.read_label(im_file)
             #assert true_label["ori_shape"][0] == height and true_label["ori_shape"][1] == width, f"图像{im_file}的尺寸与数据库存储尺寸不符"
             true_label["instances"] = self.create_instances(true_label)
+            true_label["cls"] = true_label["cls"].reshape(-1).tolist()
+        else:
+            # 分类任务的标签初始化
+            true_label["im_file"] = im_file
+            true_label["cls"] = self.classes.index(category) if category != "" else -1
+            true_label["msg"] = ""
+        
         true_label["names"] = check_class_names(self.classes)
-        true_label["cls"] = true_label["cls"].reshape(-1).tolist() if not self.use_classify else self.classes.index(category)
         true_label["ori_shape"] = (height, width)
         
         pred_label = None
@@ -337,8 +343,8 @@ class Dataset(QObject):
             else:
                 pred_label = copy.deepcopy(true_label)
                 conf, cls = pred_lb.split(",")
-                pred_label["cls"] = cls
-                pred_label["conf"] = conf
+                pred_label["cls"] = int(cls) if cls != "" else -1
+                pred_label["conf"] = float(conf) if conf != "" else 0.0
 
         return true_label, pred_label
     

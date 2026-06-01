@@ -14,12 +14,17 @@ def check_dataset(root, task):
     """构建检测数据集"""
     if root == None or root == "" or not Path(root).exists():
         LOGGER.warning(f"数据集{root}不存在，默认使用{PROJ_SETTINGS['name']}//data//dataset数据集")
-        root = Path(PROJ_SETTINGS["name"]) / "data"/ "dataset" / "dataset.yaml"
+        
+        root = Path(PROJ_SETTINGS["name"]) / "data"/ "dataset"
+        if task != "classify":
+            root = root / "dataset.yaml"
         if not root.parent.exists():
             root.parent.mkdir(parents=True, exist_ok=True)
-
+    if(task == "classify"):
+        root = Path(root) / "dataset.yaml"
     if not Path(root).exists():
         yaml_save(root, getDefaultDataset(root.parent, task))
+    
     data = yaml_load(root)
     if not Path(data["path"]).is_absolute():
         path = (Path(root).parent / data["path"]).resolve()

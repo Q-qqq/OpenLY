@@ -754,7 +754,7 @@ class QTransformerLabel(QSizeLabel):
                 n, nkpt, ndim = self.label["instances"].keypoints.shape
                 self.label["nkpt"] = nkpt
                 self.label["ndim"] = ndim
-            if self.task != "classify":
+            if self.task != "classify" and self.label.get("instances"):
                 self.label["instances"].denormalize(self.label["ori_shape"][1], self.label["ori_shape"][0])
             self.label["cls"] = [int(c) for c in self.label["cls"]] if isinstance(self.label["cls"], (list, tuple)) else int(self.label["cls"])
             if self.pred_label:
@@ -842,22 +842,23 @@ class QTransformerLabel(QSizeLabel):
             painter.drawPixmap(self.image_rect, pix)
         if self.cross_cursor:
             self.drawCrossLine(painter)
-        if self.show_true and self.label:   #真实标签
-            self.handle_label(self.label)
-            true_label = copy.deepcopy(self.label)
-            if true_label.get("instances") is not None:
-                self.getLabelSizeInstance(true_label["instances"])  # 将标签缩放移动至显示大小位置
-            self.drawLabel(painter, true_label)
-            if self.bounding_rect and true_label:
-                self.drawBoxes(painter, true_label)
-        if self.show_pred and self.pred_label:  #预测标签
-            self.handle_label(self.pred_label)
-            pred_label = copy.deepcopy(self.pred_label)
-            if pred_label.get("instances") is not None:
-                self.getLabelSizeInstance(pred_label["instances"])  # 将标签缩放移动至显示大小位置
-                self.drawLabel(painter, pred_label, True)
-                if self.bounding_rect:
-                    self.drawBoxes(painter, pred_label, True)
+        if self.task != "classify":
+            if self.show_true and self.label:   #真实标签
+                self.handle_label(self.label)
+                true_label = copy.deepcopy(self.label)
+                if true_label.get("instances") is not None:
+                    self.getLabelSizeInstance(true_label["instances"])  # 将标签缩放移动至显示大小位置
+                self.drawLabel(painter, true_label)
+                if self.bounding_rect and true_label:
+                    self.drawBoxes(painter, true_label)
+            if self.show_pred and self.pred_label:  #预测标签
+                self.handle_label(self.pred_label)
+                pred_label = copy.deepcopy(self.pred_label)
+                if pred_label.get("instances") is not None:
+                    self.getLabelSizeInstance(pred_label["instances"])  # 将标签缩放移动至显示大小位置
+                    self.drawLabel(painter, pred_label, True)
+                    if self.bounding_rect:
+                        self.drawBoxes(painter, pred_label, True)
         
         # 绘制右下角提示信息
         self.drawTips(painter)
