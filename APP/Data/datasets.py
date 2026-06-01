@@ -524,7 +524,7 @@ class Dataset(QObject):
             )
             for i, (img_info, im_file) in enumerate(zip(result, new_im_files)):
                 img_info["image_path"] = remove_project_for_path(img_info["image_path"])
-                img_info["thumbnail_path"] = remove_project_for_path(img_info["image_path"])
+                img_info["thumbnail_path"] = remove_project_for_path(img_info["thumbnail_path"])
                 img_infos.append(img_info)
                 self.image_data_db.addImage(**img_info)
                 PROGRESS_BAR.setValue(i+1, f"{im_file} \n-> {img_info["image_path"]}")
