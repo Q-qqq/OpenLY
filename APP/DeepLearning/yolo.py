@@ -288,7 +288,9 @@ class Yolo(Model):
         try:
             LOGGER.training = True
             train_configs = self.configs.copy()
-            train_configs["data"] = str(Path(PROJ_SETTINGS["name"]) / "data" / "dataset" / "dataset.yaml")
+            task = train_configs.get("task", "detect")
+            data_parent = Path(PROJ_SETTINGS["name"]) / "data" / "dataset"
+            train_configs["data"] = str(data_parent / "dataset.yaml") if task != "classify" else str(data_parent)
             #恢复训练
             if train_configs["resume"]:
                 if train_configs["model"] in ("last.pt", "best.pt"):
@@ -301,9 +303,20 @@ class Yolo(Model):
                     assert save_dir == str(Path(ckpt["train_args"]["save_dir"])), f"需要恢复训练的模型{train_configs["model"]}与当前实验路径不符，请选择当前实验训练的模型"
             
             # check val
-            val_path = Path(train_configs["data"]).parent / "val"
-            vals = glob.glob(str(val_path / "**"/ "**.txt"), recursive=True)
-            assert vals, "数据集中不存在验证样本，请至少添加一个验证集样本再开始训练"
+            val_path = Path(train_configs["data"]).parent / "val" if task !="classify" else Path(train_configs["data"]) / "val"
+            
+            
+            if task == "classify":
+                # 分类任务：检查验证集图像文件
+                image_extensions = ("*.jpg", "*.jpeg", "*.png", "*.bmp", "*.tiff", "*.webp")
+                vals = []
+                for ext in image_extensions:
+                    vals.extend(glob.glob(str(val_path / "**" / ext), recursive=True))
+                assert vals, "数据集中不存在验证样本，请至少添加一个验证集样本再开始训练"
+            else:
+                # 检测、分割等任务：检查验证集标注文件（txt）
+                vals = glob.glob(str(val_path / "**" / "**.txt"), recursive=True)
+                assert vals, "数据集中不存在验证样本，请至少添加一个验证集样本再开始训练"
             
             # 设置模型尺寸
             scale = train_configs.pop("model_scale", "n")
@@ -311,7 +324,7 @@ class Yolo(Model):
             train_configs["model"] = self.get_model_path(model, scale)
 
             #加载模型
-            model = self.load_model(train_configs.pop("model", ""), train_configs.get("task", "detect"))
+            model = self.load_model(train_configs.pop("model", ""), task)
 
             #预训练模型
             if isinstance(train_configs["pretrained"], str) and Path(train_configs["pretrained"]).exists():

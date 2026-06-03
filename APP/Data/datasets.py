@@ -189,9 +189,11 @@ class Dataset(QObject):
 
     def save_data(self, data):
         """保存数据集信息到yaml文件"""
+        data["path"] = "./"
         if not self.use_classify:
-            data["path"] = "./"
             yaml_save(self.root, data)
+        else:
+            yaml_save(Path(self.root) / "dataset.yaml", data)
 
     def save_thumbnail(self, im_file):
         thumbnail_path = self.get_thumbnail_path(im_file)
@@ -575,6 +577,9 @@ class Dataset(QObject):
             assert cls_name == "", "changeData错误输入参数，种类名称只能在种类任务且标注样本输入"
         PROGRESS_BAR.start(f"To {train_val}", "Start...", [0, len(img_infos)], True)
         data_path = self.get_data_path(train_val) / cls_name
+
+        if not data_path.exists():
+            data_path.mkdir(parents=True, exist_ok=True)
         
         old_im_files = []
         new_img_infos = []

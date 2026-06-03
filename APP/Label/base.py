@@ -859,6 +859,11 @@ class QTransformerLabel(QSizeLabel):
                     self.drawLabel(painter, pred_label, True)
                     if self.bounding_rect:
                         self.drawBoxes(painter, pred_label, True)
+        else:
+            if self.show_true and self.label:
+                self.drawLabel(painter, self.label)
+            if self.show_pred and self.pred_label:
+                self.drawLabel(painter, self.pred_label)
         
         # 绘制右下角提示信息
         self.drawTips(painter)
