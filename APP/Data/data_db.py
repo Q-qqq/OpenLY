@@ -358,16 +358,28 @@ class ImageDataDB(QObject):
                 
             # 处理图像已存在的情况
             except sqlite3.IntegrityError:
-                # 更新现有记录的所有字段
-                update_query = f'''UPDATE images
-                          SET {', '.join(update_fields)}
-                          WHERE image_path = ?'''
-                c.execute(update_query, update_values + [image_path])
-                conn.commit()
-                
-                # 查询并返回现有记录的ID
-                c.execute('SELECT id FROM images WHERE image_path = ?', (image_path,))
-                return c.fetchone()[0]
+                # 尝试按 image_path 查找现有记录
+                c.execute('SELECT id, image_path FROM images WHERE image_path = ?', (image_path,))
+                row = c.fetchone()
+
+                if row is None:
+                    # 可能因 thumbnail_path 或 filename 的唯一约束冲突而失败，尝试按这些字段查找
+                    c.execute('SELECT id, image_path FROM images WHERE thumbnail_path = ? OR filename = ?',
+                              (thumbnail_path, filename))
+                    row = c.fetchone()
+
+                if row is not None:
+                    image_id, existing_path = row
+                    update_query = f'''UPDATE images
+                              SET {', '.join(update_fields)}
+                              WHERE image_path = ?'''
+                    c.execute(update_query, update_values + [existing_path])
+                    conn.commit()
+                    return image_id
+
+                # 如果仍然未找到记录，则记录错误并重新引发异常
+                LOGGER.error(f"无法在数据库中找到冲突记录: image_path={image_path}, thumbnail_path={thumbnail_path}, filename={filename}")
+                raise
 
     def changeImage(self, 
                     det_image_path, 
