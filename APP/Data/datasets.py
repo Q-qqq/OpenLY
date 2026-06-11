@@ -60,8 +60,8 @@ class Dataset(QObject):
         self.lock = threading.Lock()  # 修正：实例化Lock
     
     def init_project(self,project_path, dataset, proj_task):
-        check_dataset(dataset, proj_task)
         self.root = dataset
+        self.changeTask(proj_task)
         self.image_data_db.set_db_path(Path(project_path) / "data" / "data.db")
         
         
@@ -140,7 +140,7 @@ class Dataset(QObject):
             return ",".join([names[int(c)] for c in np.unique(cls).reshape(-1).tolist()]) + "," if len(cls) else ""
         else:  # 分类模式下的处理
             cls_name = Path(label).parent.name
-            return cls_name +"," if cls_name != "no_label" else ""  # 修正变量名
+            return cls_name if cls_name != "no_label" else ""  # 修正变量名
     
     def get_img_info(self, im_file):
         filename = Path(im_file).name
@@ -189,9 +189,11 @@ class Dataset(QObject):
 
     def save_data(self, data):
         """保存数据集信息到yaml文件"""
+        data["path"] = "./"
         if not self.use_classify:
-            data["path"] = "./"
             yaml_save(self.root, data)
+        else:
+            yaml_save(Path(self.root) / "dataset.yaml", data)
 
     def save_thumbnail(self, im_file):
         thumbnail_path = self.get_thumbnail_path(im_file)
@@ -321,8 +323,14 @@ class Dataset(QObject):
             true_label = self.read_label(im_file)
             #assert true_label["ori_shape"][0] == height and true_label["ori_shape"][1] == width, f"图像{im_file}的尺寸与数据库存储尺寸不符"
             true_label["instances"] = self.create_instances(true_label)
+            true_label["cls"] = true_label["cls"].reshape(-1).tolist()
+        else:
+            # 分类任务的标签初始化
+            true_label["im_file"] = im_file
+            true_label["cls"] = self.classes.index(category) if category != "" else -1
+            true_label["msg"] = ""
+        
         true_label["names"] = check_class_names(self.classes)
-        true_label["cls"] = true_label["cls"].reshape(-1).tolist() if not self.use_classify else self.classes.index(category)
         true_label["ori_shape"] = (height, width)
         
         pred_label = None
@@ -337,8 +345,8 @@ class Dataset(QObject):
             else:
                 pred_label = copy.deepcopy(true_label)
                 conf, cls = pred_lb.split(",")
-                pred_label["cls"] = cls
-                pred_label["conf"] = conf
+                pred_label["cls"] = int(cls) if cls != "" else -1
+                pred_label["conf"] = float(conf) if conf != "" else 0.0
 
         return true_label, pred_label
     
@@ -518,7 +526,7 @@ class Dataset(QObject):
             )
             for i, (img_info, im_file) in enumerate(zip(result, new_im_files)):
                 img_info["image_path"] = remove_project_for_path(img_info["image_path"])
-                img_info["thumbnail_path"] = remove_project_for_path(img_info["image_path"])
+                img_info["thumbnail_path"] = remove_project_for_path(img_info["thumbnail_path"])
                 img_infos.append(img_info)
                 self.image_data_db.addImage(**img_info)
                 PROGRESS_BAR.setValue(i+1, f"{im_file} \n-> {img_info["image_path"]}")
@@ -569,6 +577,9 @@ class Dataset(QObject):
             assert cls_name == "", "changeData错误输入参数，种类名称只能在种类任务且标注样本输入"
         PROGRESS_BAR.start(f"To {train_val}", "Start...", [0, len(img_infos)], True)
         data_path = self.get_data_path(train_val) / cls_name
+
+        if not data_path.exists():
+            data_path.mkdir(parents=True, exist_ok=True)
         
         old_im_files = []
         new_img_infos = []
@@ -584,12 +595,12 @@ class Dataset(QObject):
                 )
             )
             for i, (img_info, old_img_info) in enumerate(zip(result, img_infos)):
-                old_im_file = old_img_info["image_path"]
-                self.image_data_db.changeImage(det_image_path=old_im_file, **img_info)
-                old_im_files.append(get_path_for_project(old_im_file))
+                old_img_path = old_img_info["image_path"]
+                self.image_data_db.changeImage(det_image_path=old_img_path, **img_info)
+                old_im_files.append(get_path_for_project(old_img_path))
                 new_img_infos.append(img_info)
                 new_im_files.append(get_path_for_project(img_info["image_path"]))
-                PROGRESS_BAR.setValue(i+1, f"{old_im_file} \n-> {img_info["image_path"]}")
+                PROGRESS_BAR.setValue(i+1, f"{old_img_path} \n-> {img_info["image_path"]}")
                 if PROGRESS_BAR.isStop():
                     break
         PROGRESS_BAR.close()
@@ -875,7 +886,7 @@ class Dataset(QObject):
         
         # 将混淆矩阵数据更新到图像数据库中
         for im_file, confusion_data in files_confusion.items():
-            self.image_data_db.updateConfusionMatrix(im_file, experiment_name, confusion_data)
+            self.image_data_db.updateConfusionMatrix(remove_project_for_path(im_file), experiment_name, confusion_data)
             
         EXPERIMENT_SETTINGS.update({"confusion": numeric_confusion_data.tolist()})
         yaml_save(EXPERIMENT_SETTINGS.confusion_path, confusion_matrix_imfiles)

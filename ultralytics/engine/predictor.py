@@ -317,7 +317,7 @@ class BasePredictor:
                 # Preprocess
                 with profilers[0]:
                     im = self.preprocess(im0s)
-
+                
                 # Inference
                 with profilers[1]:
                     preds = self.inference(im, *args, **kwargs)

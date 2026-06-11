@@ -147,6 +147,7 @@ class PainterTool(QObject):
                 except IOError as e:
                     self.img_label.addTip(f"Error saving label file: {e}")
             else:
+                img_info["categories"] = cls_name
                 im_file = self.dataset.changeData([img_info], img_info["train_val"], cls_name, False)[0]
 
     

@@ -670,7 +670,7 @@ class ExperimentsTool(QObject):
             del_exp_a.triggered.connect(self.removeExperiment)
             change_task_menu = QMenu("更改任务", menu)
 
-            tasks = [PROJ_SETTINGS["init_task"]] if PROJ_SETTINGS["init_task"] != "segment" else ["segment", "detect"]
+            tasks = [PROJ_SETTINGS["init_task"]]
             for task in tasks:
                 action = change_task_menu.addAction(task)
                 action.setCheckable(True)

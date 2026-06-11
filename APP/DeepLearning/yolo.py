@@ -81,10 +81,8 @@ class SliceResults:
     
     @staticmethod
     def concate(slice_results, w, h):
-        bboxes = []
-        segs = []
-        conf = []
-        cls = []
+        bboxes, segs, conf, cls = [], [], [], []
+        new_segs, new_bboxes, new_conf, new_cls = None, None,[], []
         for result in slice_results:
             if result.bboxes is not None:
                 bboxes.append(result.bboxes)
@@ -105,7 +103,6 @@ class SliceResults:
                 cv2.fillPoly(mask, [seg.astype(np.int32)], int(c)+1)
             #mask to segments
             new_segs = []
-            new_cls = []
             for c in np.unique(mask):
                 if c == 0:
                     continue
@@ -117,7 +114,6 @@ class SliceResults:
             #segments to bboxes
             new_bboxes = segments2boxes(new_segs)
             #get conf
-            new_conf = []
             for nb, c in zip(new_bboxes, new_cls):
                 if isinstance(nb, np.ndarray):
                     nb = torch.from_numpy(nb)
@@ -216,15 +212,10 @@ class SliceResults:
                                 bias -= 1
              
             # 合并所有类别的结果
-            new_segs = None
             if filtered_bboxes:
                 new_bboxes = torch.cat(filtered_bboxes, 0)
                 new_conf = torch.cat(filtered_conf, 0)
                 new_cls = torch.cat(filtered_cls, 0)
-            else:
-                new_bboxes = None
-                new_conf = None
-                new_cls = None
         return SliceResults(new_bboxes, new_segs, new_conf, new_cls)
 
 
@@ -297,7 +288,9 @@ class Yolo(Model):
         try:
             LOGGER.training = True
             train_configs = self.configs.copy()
-            train_configs["data"] = str(Path(PROJ_SETTINGS["name"]) / "data" / "dataset" / "dataset.yaml")
+            task = train_configs.get("task", "detect")
+            data_parent = Path(PROJ_SETTINGS["name"]) / "data" / "dataset"
+            train_configs["data"] = str(data_parent / "dataset.yaml") if task != "classify" else str(data_parent)
             #恢复训练
             if train_configs["resume"]:
                 if train_configs["model"] in ("last.pt", "best.pt"):
@@ -310,9 +303,20 @@ class Yolo(Model):
                     assert save_dir == str(Path(ckpt["train_args"]["save_dir"])), f"需要恢复训练的模型{train_configs["model"]}与当前实验路径不符，请选择当前实验训练的模型"
             
             # check val
-            val_path = Path(train_configs["data"]).parent / "val"
-            vals = glob.glob(str(val_path / "**"/ "**.txt"), recursive=True)
-            assert vals, "数据集中不存在验证样本，请至少添加一个验证集样本再开始训练"
+            val_path = Path(train_configs["data"]).parent / "val" if task !="classify" else Path(train_configs["data"]) / "val"
+            
+            
+            if task == "classify":
+                # 分类任务：检查验证集图像文件
+                image_extensions = ("*.jpg", "*.jpeg", "*.png", "*.bmp", "*.tiff", "*.webp")
+                vals = []
+                for ext in image_extensions:
+                    vals.extend(glob.glob(str(val_path / "**" / ext), recursive=True))
+                assert vals, "数据集中不存在验证样本，请至少添加一个验证集样本再开始训练"
+            else:
+                # 检测、分割等任务：检查验证集标注文件（txt）
+                vals = glob.glob(str(val_path / "**" / "**.txt"), recursive=True)
+                assert vals, "数据集中不存在验证样本，请至少添加一个验证集样本再开始训练"
             
             # 设置模型尺寸
             scale = train_configs.pop("model_scale", "n")
@@ -320,7 +324,7 @@ class Yolo(Model):
             train_configs["model"] = self.get_model_path(model, scale)
 
             #加载模型
-            model = self.load_model(train_configs.pop("model", ""), train_configs.get("task", "detect"))
+            model = self.load_model(train_configs.pop("model", ""), task)
 
             #预训练模型
             if isinstance(train_configs["pretrained"], str) and Path(train_configs["pretrained"]).exists():
@@ -347,7 +351,7 @@ class Yolo(Model):
                     else:
                         LOGGER.warning(self.parent(), "提示", "切分数据集失败，将默认不使用切分数据集")
                         train_configs["slice"] = False
-
+            model.overrides["data"] = train_configs["data"]
             model.train(**train_configs)
             LOGGER.training = False
         except ProcessLookupError:

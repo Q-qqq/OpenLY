@@ -47,6 +47,8 @@ class Model(QObject):
             return False
 
     def save_pred_label(self, label_file, conf, cls, bboxes=None, segments=None, keypoints=None):
+        if bboxes is None:
+            return
         if not Path(label_file).parent.exists():
             Path(label_file).parent.mkdir(parents=True, exist_ok=True)
         if not self.dataset.use_classify:

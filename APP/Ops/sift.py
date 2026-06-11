@@ -950,19 +950,9 @@ class SiftTool(QObject):
         
         image_paths = [img_info["image_path"] for img_info in img_infos]
         
-        cls = ""
-        if self.dataset.use_classify and dataset in ("训练集", "验证集"):
-            cls, ok = QInputDialog.getItem(self.parent(), 
-            "选择类别", 
-            "请选择要转入的类别：", 
-            self.dataset.data["names"], 
-            self.select_class_cbb.currentIndex() + 1)
-            if not ok:
-                return
-        
         main_menu = QMenu(self.parent())
         main_menu.setObjectName("right_menu")
-        
+
         # 创建菜单项
         delete_a = QAction(text="删除", parent=main_menu, toolTip="删除样本")
         to_val_a = QAction(text="转验证集", parent=main_menu, toolTip="数据转移至验证集")
@@ -973,9 +963,9 @@ class SiftTool(QObject):
 
         # 连接信号
         delete_a.triggered.connect(lambda: self.dataset.deleteData(image_paths))
-        to_val_a.triggered.connect(lambda: self.dataset.changeData(img_infos, "val", cls))
-        to_train_a.triggered.connect(lambda: self.dataset.changeData(img_infos, "train", cls))
-        to_noLabel_a.triggered.connect(lambda: self.dataset.changeData(img_infos, "no_label", cls))
+        to_val_a.triggered.connect(lambda: self._change_data_with_class(img_infos, "val"))
+        to_train_a.triggered.connect(lambda: self._change_data_with_class(img_infos, "train"))
+        to_noLabel_a.triggered.connect(lambda: self.dataset.changeData(img_infos, "no_label", ""))
         set_tag_a.triggered.connect(lambda: self.dataset.setTags(img_infos))
         export_image_a.triggered.connect(lambda: self.exportImages(image_paths))
 
@@ -995,6 +985,44 @@ class SiftTool(QObject):
     
     
 
+
+    def _change_data_with_class(self, img_infos, target):
+        """弹出类别选择对话框后执行数据转移（仅限分类任务）
+        仅当选中图像包含多个类别或存在未标注图像时才询问类别"""
+        if not self.dataset.use_classify:
+            self.dataset.changeData(img_infos, target, "")
+            return
+
+        # 收集选中图像中的所有类别
+        unique_categories = set()
+        has_no_label = False
+        for info in img_infos:
+            c = info.get("categories", "")
+            if c:
+                # categories 格式如 "cat," 或 "cat,dog,"，拆分后过滤空串
+                unique_categories.update(c)
+            else:
+                has_no_label = True
+
+        if len(unique_categories) == 1 and not has_no_label:
+            # 所有图像属于同一个类别，直接使用
+            cls = unique_categories.pop()
+        elif len(unique_categories) == 0 and not has_no_label:
+            # 无类别信息（非分类任务），直接转移
+            cls = ""
+        else:
+            # 多个类别共存或存在未标注图像，弹出对话框询问
+            cls, ok = QInputDialog.getItem(
+                self.parent(),
+                "选择类别",
+                "请选择要转入的类别：",
+                self.dataset.data["names"],
+                self.select_class_cbb.currentIndex() + 1,
+            )
+            if not ok:
+                return
+
+        self.dataset.changeData(img_infos, target, cls)
 
     # region get conditions
     def _get_id_condition(self):
