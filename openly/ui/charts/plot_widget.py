@@ -1,0 +1,192 @@
+"""图表控件模块 —— matplotlib 和 pyqtgraph 绘图组件。"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pyqtgraph as pg
+from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
+from matplotlib.figure import Figure
+from PySide6.QtGui import QFont
+
+
+class QFigure(FigureCanvas):
+    """基于 matplotlib Figure 的 Qt 画布控件。"""
+
+    def __init__(self, width: float = 5, height: float = 4, dpi: int = 150) -> None:
+        self.fig = Figure(figsize=(width, height), dpi=dpi)
+        super().__init__(self.fig)
+
+
+class PgPlotWidget(pg.PlotWidget):
+    """基于 pyqtgraph 的实时指标绘图控件。
+
+    支持从 CSV 文件加载历史数据，并实时添加新数据点。
+    """
+
+    # 默认线条颜色循环
+    PEN_COLORS = (
+        (255, 0, 0),
+        (0, 255, 0),
+        (0, 0, 255),
+        (255, 165, 0),
+        (128, 0, 128),
+        (0, 255, 255),
+        (255, 192, 203),
+        (128, 128, 128),
+    )
+
+    def __init__(
+        self,
+        parent=None,
+        background: str = "default",
+        plotItem=None,
+        **kargs,
+    ) -> None:
+        super().__init__(parent, background, plotItem, **kargs)
+        self.lines: dict = {}
+        self.x_data: list = []
+        self.y_data: dict = {}
+
+        pg.setConfigOption("leftButtonPan", False)
+        pg.setConfigOption("antialias", False)
+        self.setMouseEnabled(x=False, y=True)
+        self.showGrid(x=True, y=True)
+        self.addLegend(offset=(0, 0))
+
+    def load_initial_data(self, metrics_csv) -> None:
+        """从 CSV 文件加载历史数据并绘图。
+
+        Args:
+            metrics_csv: CSV 文件 Path 对象。
+        """
+        self._reset_plot()
+
+        if not metrics_csv.exists():
+            plot_item = self.getPlotItem()
+            plot_item.setLabel("bottom", "")
+            plot_item.setLabel("left", "")
+            plot_item.setTitle("")
+            return
+
+        font = QFont("Times", 10)
+        self.getAxis("left").setTickFont(font)
+        self.getAxis("bottom").setTickFont(font)
+
+        data = pd.read_csv(metrics_csv)
+        s = [x.strip() for x in data.columns]
+        self.x_data = data.values[:, 0].tolist()
+        self.y_data = {}
+
+        for i, col_name in enumerate(s[1:]):
+            col_name = col_name.lower()
+            y = np.array(data.values[:, i + 1].astype("float"), dtype=np.float32)
+            self.y_data[col_name] = y.tolist()
+            pen_color = self.PEN_COLORS[i % len(self.PEN_COLORS)]
+
+            if col_name not in self.lines:
+                self.lines[col_name] = self.plot(
+                    self.x_data,
+                    self.y_data[col_name],
+                    pen=pg.mkPen(pen_color, width=2),
+                    name=col_name,
+                )
+            else:
+                self.lines[col_name].setData(self.x_data, self.y_data[col_name])
+
+    def _reset_plot(self) -> None:
+        """重置图表状态。"""
+        self.clear()
+        self.lines = {}
+        self.x_data = []
+        self.y_data = {}
+
+    def add_data(self, epoch: float, new_data: dict) -> None:
+        """添加新数据点并更新图表。
+
+        Args:
+            epoch: x 轴值（epoch 数）。
+            new_data: 指标名称到值的字典，例如 ``{"train_loss": 0.5}``。
+        """
+        self.x_data.append(epoch)
+
+        for i, (key, value) in enumerate(new_data.items()):
+            key = key.lower()
+            if key not in self.y_data:
+                self.y_data[key] = [None] * (len(self.x_data) - 1)
+            self.y_data[key].append(value)
+
+            if key not in self.lines:
+                pen_color = self.PEN_COLORS[i % len(self.PEN_COLORS)]
+                self.lines[key] = self.plot(
+                    self.x_data,
+                    self.y_data[key],
+                    pen=pg.mkPen(pen_color, width=2),
+                    name=key,
+                )
+            else:
+                self.lines[key].setData(self.x_data, self.y_data[key])
+
+    # 向后兼容别名
+    addData = add_data
+
+
+class HistFigure(QFigure):
+    """图像直方图绘制控件。"""
+
+    @staticmethod
+    def _plot_threaded(hist, img, c) -> None:
+        """在线程中绘制直方图（由 ultralytics @threaded 装饰器调度）。"""
+        import cv2
+        from ultralytics.utils import plt_settings, threaded
+
+        @threaded
+        @plt_settings(backend="QtAgg")
+        def _plot(hist_obj, img_arr, channel):
+            hist_obj.fig.clf()
+            ax = hist_obj.fig.add_subplot(111)
+            ax.spines["top"].set_visible(False)
+            ax.spines["right"].set_visible(False)
+            ax.spines["left"].set_visible(False)
+            hist_obj.fig.subplots_adjust(
+                left=0, bottom=0, right=1, top=1, hspace=0.1, wspace=0.1
+            )
+            ax.set_xlim((0, 255))
+            ax.xaxis.set_visible(False)
+            ax.yaxis.set_visible(False)
+
+            color_map = {
+                "RGB": ("gray", cv2.COLOR_BGR2GRAY),
+                "R": ("red", None),
+                "G": ("green", None),
+                "B": ("blue", None),
+            }
+            if channel == "RGB":
+                img_arr = cv2.cvtColor(img_arr, cv2.COLOR_BGR2GRAY)
+                plot_color = "black"
+            elif channel == "R":
+                img_arr = img_arr[:, :, 2]
+                plot_color = "red"
+            elif channel == "G":
+                img_arr = img_arr[:, :, 1]
+                plot_color = "green"
+            elif channel == "B":
+                img_arr = img_arr[:, :, 0]
+                plot_color = "blue"
+            else:
+                plot_color = "black"
+
+            ax.hist(img_arr.ravel(), 256, [0, 256], color=plot_color)
+            hist_obj.fig.canvas.draw()
+            hist_obj.fig.canvas.flush_events()
+
+        _plot(hist, img, c)
+
+    def plot(self, img, c: str) -> None:
+        """绘制直方图（线程安全）。
+
+        Args:
+            img: numpy 数组图像。
+            c: 通道名（"RGB"、"R"、"G"、"B"）。
+        """
+        self._plot_threaded(self, img, c)

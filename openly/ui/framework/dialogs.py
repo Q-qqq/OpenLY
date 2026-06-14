@@ -1,0 +1,448 @@
+"""无边框对话框组件模块。
+
+提供 ``MessageDialog`` 和 ``InputDialog`` —— 常用对话框，
+基于 ``FramelessDialog``，接受 Qt Designer UI 类作为依赖注入。
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QPainter, QPen, QBrush, QPixmap, QFont, QPolygon, QPaintDevice
+from PySide6.QtWidgets import (
+    QDialogButtonBox,
+    QMessageBox,
+)
+
+from openly.ui.framework.base_dialog import FramelessDialog
+
+
+class MessageDialog(FramelessDialog):
+    """无边框消息对话框，类似于 ``QMessageBox``。
+
+    UI 类通过构造函数注入，避免硬编码对 openly.design 的依赖。
+    """
+
+    def __init__(self, parent=None, ui_class: Any = None) -> None:
+        super().__init__(parent)
+        self.clicked_button: QDialogButtonBox.StandardButton | None = None
+
+        if ui_class is not None:
+            self.ui = ui_class()
+            self.ui.setupUi(self)
+            self.init_ui()
+            self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
+            self.setModal(True)
+
+    def init_ui(self) -> None:
+        """初始化 UI（被子类重写时调用 super）。"""
+        if self.ui is None:
+            return
+        super().init_ui()
+
+    def init_menu(self) -> None:
+        super().init_menu()
+        if self.ui:
+            self.ui.Dialog_close_pb.clicked.connect(self.reject)
+
+    def setup_ui(
+        self,
+        title: str = "",
+        message: str = "",
+        icon: QMessageBox.Icon | None = None,
+        buttons: QDialogButtonBox.StandardButtons = QDialogButtonBox.Ok,
+    ) -> None:
+        """配置对话框外观。
+
+        Args:
+            title: 标题。
+            message: 消息内容。
+            icon: 图标类型。
+            buttons: 按钮集合。
+        """
+        if self.ui is None:
+            return
+        self.setWindowTitle(title)
+        self.ui.Dialog_title_l.setText(title)
+        self.ui.message_l.setText(message)
+        self._set_icon(icon)
+        self.ui.buttonBox.setStandardButtons(buttons)
+        self.ui.buttonBox.clicked.connect(self._on_button_clicked)
+        self.setMinimumWidth(300)
+        self.setMinimumHeight(150)
+
+    def _on_button_clicked(self, button) -> None:
+        self.clicked_button = self.ui.buttonBox.standardButton(button)
+        self.accept()
+
+    def _set_icon(self, icon: QMessageBox.Icon | None) -> None:
+        if self.ui is None or icon is None:
+            if self.ui:
+                self.ui.icon_l.hide()
+            return
+
+        color_map = {
+            QMessageBox.Information: (Qt.blue, "i"),
+            QMessageBox.Warning: (Qt.yellow, "!"),
+            QMessageBox.Critical: (Qt.red, "X"),
+            QMessageBox.Question: (Qt.green, "?"),
+        }
+        if icon not in color_map:
+            self.ui.icon_l.hide()
+            return
+
+        color, text = color_map[icon]
+        pixmap = QPixmap(32, 32)
+        pixmap.fill(Qt.transparent)  # type: ignore[arg-type]
+        painter = QPainter(pixmap)
+
+        if icon == QMessageBox.Warning:
+            painter.setPen(QPen(color, 2))  # type: ignore[arg-type]
+            painter.setBrush(QBrush(color))  # type: ignore[arg-type]
+            from PySide6.QtCore import QPoint
+
+            points = [QPoint(16, 2), QPoint(2, 30), QPoint(30, 30)]
+            painter.drawPolygon(QPolygon(points))
+            painter.setPen(QPen(Qt.black, 2))
+        else:
+            painter.setPen(QPen(color, 2))  # type: ignore[arg-type]
+            painter.setBrush(QBrush(color))  # type: ignore[arg-type]
+            painter.drawEllipse(2, 2, 28, 28)
+            painter.setPen(Qt.white)
+
+        painter.setFont(QFont("Arial", 20))
+        painter.drawText(pixmap.rect(), Qt.AlignCenter, text)
+        painter.end()
+        self.ui.icon_l.setPixmap(pixmap)
+        self.ui.icon_l.show()
+
+    def set_title(self, title: str) -> None:
+        if self.ui:
+            self.ui.Dialog_title_l.setText(title)
+        self.setWindowTitle(title)
+
+    def set_message(self, message: str) -> None:
+        if self.ui:
+            self.ui.message_l.setText(message)
+
+    def set_icon(self, icon: QMessageBox.Icon | None) -> None:
+        self._set_icon(icon)
+
+    # ── 静态工厂方法 ──
+
+    @staticmethod
+    def information(
+        parent, title: str, message: str, buttons=QDialogButtonBox.Ok
+    ) -> QDialogButtonBox.StandardButton | None:
+        from openly.ui.framework import message_dialog_ui
+
+        dialog = MessageDialog(parent, message_dialog_ui.Ui_MessageDialog)
+        dialog.setup_ui(title, message, QMessageBox.Information, buttons)
+        dialog.exec()
+        return dialog.clicked_button
+
+    @staticmethod
+    def warning(
+        parent, title: str, message: str, buttons=QDialogButtonBox.Ok
+    ) -> QDialogButtonBox.StandardButton | None:
+        from openly.ui.framework import message_dialog_ui
+
+        dialog = MessageDialog(parent, message_dialog_ui.Ui_MessageDialog)
+        dialog.setup_ui(title, message, QMessageBox.Warning, buttons)
+        dialog.exec()
+        return dialog.clicked_button
+
+    @staticmethod
+    def critical(
+        parent, title: str, message: str, buttons=QDialogButtonBox.Ok
+    ) -> QDialogButtonBox.StandardButton | None:
+        from openly.ui.framework import message_dialog_ui
+
+        dialog = MessageDialog(parent, message_dialog_ui.Ui_MessageDialog)
+        dialog.setup_ui(title, message, QMessageBox.Critical, buttons)
+        dialog.exec()
+        return dialog.clicked_button
+
+    @staticmethod
+    def question(
+        parent,
+        title: str,
+        message: str,
+        buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
+    ) -> QDialogButtonBox.StandardButton | None:
+        from openly.ui.framework import message_dialog_ui
+
+        dialog = MessageDialog(parent, message_dialog_ui.Ui_MessageDialog)
+        dialog.setup_ui(title, message, QMessageBox.Question, buttons)
+        dialog.exec()
+        return dialog.clicked_button
+
+
+class InputDialog(FramelessDialog):
+    """无边框输入对话框。
+
+    UI 类通过构造函数注入，避免硬编码对 openly.ui.framework 的依赖。
+    支持文本/密码/整数/浮点/下拉选择/多行文本输入。
+    """
+
+    def __init__(self, parent=None, ui_class: Any = None) -> None:
+        super().__init__(parent)
+        self.input_text: str = ""
+        self._input_widget = None  # 当前活动的输入控件（QLineEdit/QComboBox/QTextEdit）
+        self._input_mode: str = "text"  # text / password / int / double / item / multiline
+
+        if ui_class is not None:
+            self.ui = ui_class()
+            self.ui.setupUi(self)
+            self.init_ui()
+            self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
+            self.setModal(True)
+
+    def init_ui(self) -> None:
+        if self.ui is None:
+            return
+        super().init_ui()
+
+    def init_menu(self) -> None:
+        super().init_menu()
+        if self.ui:
+            self.ui.Dialog_close_pb.clicked.connect(self.reject)
+
+    def setup_ui(
+        self,
+        title: str = "",
+        label: str = "",
+        default_text: str = "",
+    ) -> None:
+        """配置标准文本输入对话框。"""
+        if self.ui is None:
+            return
+        self._input_mode = "text"
+        self._input_widget = self.ui.input_le
+        self.setWindowTitle(title)
+        self.ui.Dialog_title_l.setText(title)
+        self.ui.input_label.setText(label)
+        self.ui.input_le.setText(default_text)
+        self.ui.buttonBox.accepted.connect(self._accept)
+        self.ui.buttonBox.rejected.connect(self.reject)
+        self.setMinimumWidth(300)
+        self.setMinimumHeight(150)
+
+    def _accept(self) -> None:
+        if self._input_mode == "item":
+            self.input_text = self._input_widget.currentText()
+        elif self._input_mode == "multiline":
+            self.input_text = self._input_widget.toPlainText()
+        else:
+            self.input_text = self._input_widget.text()
+        self.accept()
+
+    # ── 增强输入模式 ──
+
+    def _replace_input_widget(self, new_widget) -> None:
+        """在布局中替换原始 QLineEdit 为新的输入控件。"""
+        from PySide6.QtWidgets import QLineEdit, QComboBox, QTextEdit
+
+        layout = self.ui.input_le.parent().layout()
+        if layout is None:
+            return
+        # 找到 input_le 在布局中的位置
+        for i in range(layout.count()):
+            item = layout.itemAt(i)
+            if item and item.widget() is self.ui.input_le:
+                # 隐藏原控件
+                self.ui.input_le.hide()
+                layout.removeWidget(self.ui.input_le)
+                break
+        self._input_widget = new_widget
+        layout.addWidget(new_widget)
+
+    def setup_password_ui(self, title: str, label: str, default_text: str = "") -> None:
+        """配置密码输入（EchoMode=Password）。"""
+        self.setup_ui(title, label, default_text)
+        self._input_mode = "password"
+        self.ui.input_le.setEchoMode(
+            self.ui.input_le.__class__().echoMode().__class__.Password
+        )
+        from PySide6.QtWidgets import QLineEdit
+        self.ui.input_le.setEchoMode(QLineEdit.EchoMode.Password)
+
+    def setup_double_ui(
+        self, title: str, label: str, value: float = 0.0,
+        decimals: int = 2, min_val: float | None = None,
+        max_val: float | None = None, step: float = 1.0,
+    ) -> None:
+        """配置浮点数输入。"""
+        from PySide6.QtGui import QDoubleValidator
+
+        self.setup_ui(title, label, str(value))
+        self._input_mode = "double"
+        validator = QDoubleValidator()
+        validator.setDecimals(decimals)
+        if min_val is not None:
+            validator.setBottom(min_val)
+        if max_val is not None:
+            validator.setTop(max_val)
+        self.ui.input_le.setValidator(validator)
+
+    def setup_int_ui(
+        self, title: str, label: str, value: int = 0,
+        min_val: int | None = None, max_val: int | None = None,
+    ) -> None:
+        """配置整数输入。"""
+        from PySide6.QtGui import QIntValidator
+
+        self.setup_ui(title, label, str(value))
+        self._input_mode = "int"
+        validator = QIntValidator()
+        if min_val is not None:
+            validator.setBottom(min_val)
+        if max_val is not None:
+            validator.setTop(max_val)
+        self.ui.input_le.setValidator(validator)
+
+    def setup_item_ui(
+        self, title: str, label: str,
+        items: list[str], current: int = 0, editable: bool = False,
+    ) -> None:
+        """配置下拉选择输入。"""
+        from PySide6.QtWidgets import QComboBox
+
+        self.setup_ui(title, label, "")
+        self._input_mode = "item"
+        combo = QComboBox()
+        combo.addItems(items)
+        combo.setEditable(editable)
+        if 0 <= current < len(items):
+            combo.setCurrentIndex(current)
+        self._replace_input_widget(combo)
+
+    def setup_multiline_ui(self, title: str, label: str, text: str = "") -> None:
+        """配置多行文本输入。"""
+        from PySide6.QtWidgets import QTextEdit
+
+        self.setup_ui(title, label, "")
+        self._input_mode = "multiline"
+        te = QTextEdit()
+        te.setPlainText(text)
+        te.setMinimumHeight(100)
+        self._replace_input_widget(te)
+
+    # ── 取值方法 ──
+
+    def double_value(self) -> float:
+        """获取浮点数值。"""
+        return float(self.input_text) if self.input_text else 0.0
+
+    def int_value(self) -> int:
+        """获取整数值。"""
+        return int(self.input_text) if self.input_text else 0
+
+    def item_index(self) -> int:
+        """获取下拉选择的索引。"""
+        if self._input_mode == "item" and self._input_widget:
+            return self._input_widget.currentIndex()
+        return -1
+
+    # ── 静态工厂方法 ──
+
+    @staticmethod
+    def get_text(
+        parent, title: str, label: str, default_text: str = ""
+    ) -> tuple[str, bool]:
+        """显示文本输入对话框。
+
+        Returns:
+            ``(input_text, accepted)`` 元组。
+        """
+        from openly.ui.framework import input_dialog_ui
+
+        dialog = InputDialog(parent, input_dialog_ui.Ui_Dialog)
+        dialog.setup_ui(title, label, default_text)
+        result = dialog.exec()
+        return dialog.input_text, result == QDialogButtonBox.Accepted
+
+    @staticmethod
+    def get_password(
+        parent, title: str, label: str, text: str = "",
+    ) -> tuple[str, bool]:
+        """显示密码输入对话框。
+
+        Returns:
+            ``(password, accepted)`` 元组。
+        """
+        from openly.ui.framework import input_dialog_ui
+
+        dialog = InputDialog(parent, input_dialog_ui.Ui_Dialog)
+        dialog.setup_password_ui(title, label, text)
+        result = dialog.exec()
+        return dialog.input_text, result == QDialogButtonBox.Accepted
+
+    @staticmethod
+    def get_double(
+        parent, title: str, label: str, value: float = 0.0,
+        decimals: int = 2, min_val: float | None = None,
+        max_val: float | None = None, step: float = 1.0,
+    ) -> tuple[float, bool]:
+        """显示浮点数输入对话框。
+
+        Returns:
+            ``(double_value, accepted)`` 元组。
+        """
+        from openly.ui.framework import input_dialog_ui
+
+        dialog = InputDialog(parent, input_dialog_ui.Ui_Dialog)
+        dialog.setup_double_ui(title, label, value, decimals, min_val, max_val, step)
+        result = dialog.exec()
+        return dialog.double_value(), result == QDialogButtonBox.Accepted
+
+    @staticmethod
+    def get_int(
+        parent, title: str, label: str, value: int = 0,
+        min_val: int | None = None, max_val: int | None = None,
+    ) -> tuple[int, bool]:
+        """显示整数输入对话框。
+
+        Returns:
+            ``(int_value, accepted)`` 元组。
+        """
+        from openly.ui.framework import input_dialog_ui
+
+        dialog = InputDialog(parent, input_dialog_ui.Ui_Dialog)
+        dialog.setup_int_ui(title, label, value, min_val, max_val)
+        result = dialog.exec()
+        return dialog.int_value(), result == QDialogButtonBox.Accepted
+
+    @staticmethod
+    def get_item(
+        parent, title: str, label: str,
+        items: list[str], current: int = 0, editable: bool = False,
+    ) -> tuple[str, bool]:
+        """显示下拉选择对话框。
+
+        Returns:
+            ``(selected_text, accepted)`` 元组。
+        """
+        from openly.ui.framework import input_dialog_ui
+
+        dialog = InputDialog(parent, input_dialog_ui.Ui_Dialog)
+        dialog.setup_item_ui(title, label, items, current, editable)
+        result = dialog.exec()
+        return dialog.input_text, result == QDialogButtonBox.Accepted
+
+    @staticmethod
+    def get_multiline_text(
+        parent, title: str, label: str, text: str = "",
+    ) -> tuple[str, bool]:
+        """显示多行文本输入对话框。
+
+        Returns:
+            ``(multiline_text, accepted)`` 元组。
+        """
+        from openly.ui.framework import input_dialog_ui
+
+        dialog = InputDialog(parent, input_dialog_ui.Ui_Dialog)
+        dialog.setup_multiline_ui(title, label, text)
+        result = dialog.exec()
+        return dialog.input_text, result == QDialogButtonBox.Accepted
