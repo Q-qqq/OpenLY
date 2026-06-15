@@ -13,10 +13,11 @@ import numpy as np
 from PySide6.QtCore import QObject, Signal
 from ultralytics.utils import threaded
 
+from openly.core.observable import Observable
 from openly.modules.annotation.models.fastselect_model import FastSelectModel
 
 
-class FastSelectViewModel(QObject):
+class FastSelectViewModel(Observable):
     """快速选择的 ViewModel —— 管理阈值/抓取/漫水填充方法的选择和计算。
 
     **不持有 img_label 控件引用**。View 层负责读取控件状态并传入，
@@ -40,6 +41,7 @@ class FastSelectViewModel(QObject):
     @method.setter
     def method(self, value: str) -> None:
         self._model.method = value
+        self.notify_prop("method", value)
 
     @property
     def rgb_lo(self) -> int:
@@ -48,6 +50,7 @@ class FastSelectViewModel(QObject):
     @rgb_lo.setter
     def rgb_lo(self, value: int) -> None:
         self._model.rgb_lo = value
+        self.notify_prop("rgb_lo", value)
 
     @property
     def rgb_up(self) -> int:
@@ -56,6 +59,7 @@ class FastSelectViewModel(QObject):
     @rgb_up.setter
     def rgb_up(self, value: int) -> None:
         self._model.rgb_up = value
+        self.notify_prop("rgb_up", value)
 
     @property
     def r_lo(self) -> int:
@@ -64,6 +68,7 @@ class FastSelectViewModel(QObject):
     @r_lo.setter
     def r_lo(self, value: int) -> None:
         self._model.r_lo = value
+        self.notify_prop("r_lo", value)
 
     @property
     def r_up(self) -> int:
@@ -72,6 +77,7 @@ class FastSelectViewModel(QObject):
     @r_up.setter
     def r_up(self, value: int) -> None:
         self._model.r_up = value
+        self.notify_prop("r_up", value)
 
     @property
     def g_lo(self) -> int:
@@ -80,6 +86,7 @@ class FastSelectViewModel(QObject):
     @g_lo.setter
     def g_lo(self, value: int) -> None:
         self._model.g_lo = value
+        self.notify_prop("g_lo", value)
 
     @property
     def g_up(self) -> int:
@@ -88,6 +95,7 @@ class FastSelectViewModel(QObject):
     @g_up.setter
     def g_up(self, value: int) -> None:
         self._model.g_up = value
+        self.notify_prop("g_up", value)
 
     @property
     def b_lo(self) -> int:
@@ -96,6 +104,7 @@ class FastSelectViewModel(QObject):
     @b_lo.setter
     def b_lo(self, value: int) -> None:
         self._model.b_lo = value
+        self.notify_prop("b_lo", value)
 
     @property
     def b_up(self) -> int:
@@ -104,6 +113,7 @@ class FastSelectViewModel(QObject):
     @b_up.setter
     def b_up(self, value: int) -> None:
         self._model.b_up = value
+        self.notify_prop("b_up", value)
 
     # ── 分割计算（线程装饰 + Signal 发射） ──
 

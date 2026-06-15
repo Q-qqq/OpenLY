@@ -15,6 +15,7 @@ from openly.modules.datasets.viewmodels import (
     DatasetViewModel, SiftViewModel, ClassesViewModel,
 )
 from openly.modules.datasets.views import SiftView, ClassesView
+from openly.modules.datasets.dataset_service import DatasetService
 
 __all__ = [
     "ImageDatabase", "DatasetModel",
@@ -22,4 +23,5 @@ __all__ = [
     "LRUCache", "DiskCache", "ImageListModel", "ImageListDelegate",
     "DatasetViewModel", "SiftViewModel", "ClassesViewModel",
     "SiftView", "ClassesView",
+    "DatasetService",
 ]

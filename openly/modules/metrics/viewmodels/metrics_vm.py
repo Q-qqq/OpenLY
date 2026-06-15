@@ -15,12 +15,13 @@ from PySide6.QtWidgets import QGridLayout
 
 from ultralytics.utils import threaded
 
+from openly.core.observable import Observable
 from openly.core.settings import ExperimentSettings
 from openly.ui.charts.plot_widget import PgPlotWidget
 from openly.ui.widgets.labels import ConfusionMatrixLabel
 
 
-class MetricsViewModel(QObject):
+class MetricsViewModel(Observable):
     """指标 ViewModel —— 管理所有指标图表的更新和持久化。
 
     每个实验的指标（loss / PR / mAP / confusion matrix）在此统一管理。

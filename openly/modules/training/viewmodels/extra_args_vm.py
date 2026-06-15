@@ -10,10 +10,11 @@ from pathlib import Path
 from PySide6.QtCore import QObject, Signal
 from ultralytics.utils import yaml_save
 
+from openly.core.observable import Observable
 from openly.core.settings import AppSettings, ExperimentSettings
 
 
-class ExtraArgsViewModel(QObject):
+class ExtraArgsViewModel(Observable):
     """额外训练参数的 ViewModel —— 模型规模选择、数据集切片、epochs/batch。"""
 
     args_ready = Signal(dict)  # 组装好的额外参数
@@ -46,7 +47,7 @@ class ExtraArgsViewModel(QObject):
 
     @epochs.setter
     def epochs(self, value: int) -> None:
-        self._epochs = value
+        self.set_prop("epochs", value)
 
     @property
     def batch(self) -> int:
@@ -54,7 +55,7 @@ class ExtraArgsViewModel(QObject):
 
     @batch.setter
     def batch(self, value: int) -> None:
-        self._batch = value
+        self.set_prop("batch", value)
 
     @property
     def scale(self) -> str:
@@ -62,7 +63,7 @@ class ExtraArgsViewModel(QObject):
 
     @scale.setter
     def scale(self, value: str) -> None:
-        self._scale = value
+        self.set_prop("scale", value)
 
     @property
     def slice_enabled(self) -> bool:
@@ -70,7 +71,7 @@ class ExtraArgsViewModel(QObject):
 
     @slice_enabled.setter
     def slice_enabled(self, value: bool) -> None:
-        self._slice_enabled = value
+        self.set_prop("slice_enabled", value)
 
     @property
     def slice_size(self) -> str:
@@ -78,7 +79,7 @@ class ExtraArgsViewModel(QObject):
 
     @slice_size.setter
     def slice_size(self, value: str) -> None:
-        self._slice_size = value
+        self.set_prop("slice_size", value)
 
     @property
     def slice_overlap(self) -> str:
@@ -86,7 +87,7 @@ class ExtraArgsViewModel(QObject):
 
     @slice_overlap.setter
     def slice_overlap(self, value: str) -> None:
-        self._slice_overlap = value
+        self.set_prop("slice_overlap", value)
 
     # ── 加载/保存 ──
 

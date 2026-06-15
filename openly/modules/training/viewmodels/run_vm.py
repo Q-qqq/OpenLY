@@ -7,8 +7,10 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, Signal
 
+from openly.core.observable import Observable
 
-class RunViewModel(QObject):
+
+class RunViewModel(Observable):
     """训练运行管理的 ViewModel —— 输出消息和进度跟踪。"""
 
     message_appended = Signal(str)  # 日志消息
@@ -37,7 +39,7 @@ class RunViewModel(QObject):
         self._messages.clear()
         self._current = 0
         self._total = total
-        self._is_running = True
+        self.set_prop("is_running", True)
         self.run_started.emit()
 
     def log(self, message: str) -> None:
@@ -59,13 +61,13 @@ class RunViewModel(QObject):
 
     def finish(self) -> None:
         """完成运行。"""
-        self._is_running = False
         self._current = self._total
+        self.set_prop("is_running", False)
         self.run_finished.emit()
 
     def interrupt(self) -> None:
         """中断运行。"""
-        self._is_running = False
+        self.set_prop("is_running", False)
         self.run_interrupted.emit()
 
     def clear(self) -> None:

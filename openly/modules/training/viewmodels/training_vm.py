@@ -7,8 +7,10 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, Signal
 
+from openly.core.observable import Observable
 
-class TrainingViewModel(QObject):
+
+class TrainingViewModel(Observable):
     """训练/验证/预测/导出的 ViewModel。
 
     桥接 ultralytics 原生事件（LOGGER/PROGRESS_BAR）到 Qt 信号。

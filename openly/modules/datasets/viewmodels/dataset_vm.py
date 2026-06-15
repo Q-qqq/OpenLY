@@ -8,10 +8,11 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, Signal
 
+from openly.core.observable import Observable
 from openly.modules.datasets.models.dataset_model import DatasetModel
 
 
-class DatasetViewModel(QObject):
+class DatasetViewModel(Observable):
     """数据集 ViewModel —— 将纯 Python 模型连接到 Qt 信号/槽。"""
 
     Add_Images_Signal = Signal(list)

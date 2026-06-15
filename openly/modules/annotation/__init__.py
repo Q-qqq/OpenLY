@@ -3,7 +3,7 @@
 遵循 MVVM 架构：
 - ``models/``: ``PainterModel``, ``FastSelectModel``, ``LevelsModel``, ``PencilSetModel``
 - ``viewmodels/``: ``PainterViewModel``, ``PencilSetViewModel``, ``LevelsAugmentViewModel``, ``FastSelectViewModel``, ``ClassesViewModel``
-- ``views/``: ``AnnotationCanvasView``, ``AnnotationPanel``, ``PencilSetView``, ``LevelsAugmentView``, ``FastSelectView``, ``ClassesView``
+- ``views/``: ``AnnotationPanel``, ``PencilSetView``, ``LevelsAugmentView``, ``FastSelectView``, ``ClassesView``
 """
 
 from openly.modules.annotation.models import (
@@ -20,13 +20,13 @@ from openly.modules.annotation.viewmodels import (
     ClassesViewModel,
 )
 from openly.modules.annotation.views import (
-    AnnotationCanvasView,
     AnnotationPanel,
     PencilSetView,
     LevelsAugmentView,
     FastSelectView,
     ClassesView,
 )
+from openly.modules.annotation.annotation_service import AnnotationService
 
 __all__ = [
     "PainterModel",
@@ -38,10 +38,10 @@ __all__ = [
     "LevelsAugmentViewModel",
     "FastSelectViewModel",
     "ClassesViewModel",
-    "AnnotationCanvasView",
     "AnnotationPanel",
     "PencilSetView",
     "LevelsAugmentView",
     "FastSelectView",
     "ClassesView",
+    "AnnotationService",
 ]

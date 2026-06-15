@@ -9,35 +9,31 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import Signal
 
 from ultralytics.utils import threaded
 
+from openly.core.observable import Observable
 from openly.core.settings import ProjectSettings, ExperimentSettings
 from openly.ui.commons.debounce_qt import debounce
 from openly.modules.annotation.models.painter_model import PainterModel
 
 
-class PainterViewModel(QObject):
+class PainterViewModel(Observable):
     """标注工具的 ViewModel —— 管理画笔/铅笔/快速选择/色阶等工具状态。
 
     **不持有 img_label 控件引用**。
     所有控件操作通过 Signal 发射，由 View 层执行。
+
+    属性变更通过继承的 ``property_changed(str, object)`` 统一通知。
     """
 
-    # ── 状态变更信号（View 层监听并应用到 img_label） ──
-    paint_mode_changed = Signal(bool)       # img_label.paint = value
-    pen_mode_changed = Signal(bool)         # img_label.use_pen / openPen()
-    pencil_mode_changed = Signal(bool)      # img_label.use_pencil / openPencil()
+    # ── 动作信号（非属性变更，保留专用信号） ──
     show_pred_changed = Signal(bool)
     show_true_changed = Signal(bool)
-
-    # ── 动作触发信号 ──
     fast_select_triggered = Signal()
     levels_augment_triggered = Signal()
     pred_to_true_requested = Signal(dict)   # pred_label 数据，View 执行 load_image
-
-    # ── 状态查询信号（需要从 img_label 读取时） ──
     label_data_requested = Signal()         # View 应返回 label 数据
 
     def __init__(
@@ -45,7 +41,7 @@ class PainterViewModel(QObject):
         proj_settings: ProjectSettings,
         exp_settings: ExperimentSettings,
         model: PainterModel,
-        parent: QObject | None = None,
+        parent: Observable | None = None,
     ) -> None:
         super().__init__(parent)
         self.proj_settings = proj_settings
@@ -84,30 +80,33 @@ class PainterViewModel(QObject):
         """检查是否可以激活画笔模式。委托给 Model。"""
         return self._painter.can_toggle_paint(label)
 
-    def toggle_paint(self) -> bool:
-        """切换画笔标注模式。返回新状态。"""
-        self._paint_active = not self._paint_active
-        self.paint_mode_changed.emit(self._paint_active)
-        return self._paint_active
+    def set_paint(self, active: bool) -> None:
+        """直接设置画笔标注模式。
 
-    def toggle_pen(self) -> None:
-        """激活钢笔模式。"""
-        self._pen_active = True
-        self._pencil_active = False
-        self.pen_mode_changed.emit(True)
-        self.pencil_mode_changed.emit(False)
+        Args:
+            active: True 激活画笔，False 停用。
+        """
+        self.set_prop("paint_active", active)
 
-    def toggle_pencil(self, task: str = "") -> None:
-        """激活铅笔模式（仅分割任务）。
+    def set_pen(self) -> None:
+        """激活钢笔模式（钢笔/铅笔互斥）。"""
+        if self._pen_active and not self._pencil_active:
+            return
+        self.set_prop("pen_active", True)
+        self.set_prop("pencil_active", False)
+
+    def set_pencil(self, task: str = "") -> None:
+        """激活铅笔模式（仅分割任务，钢笔/铅笔互斥）。
 
         Args:
             task: 当前任务类型（"segment" 等）。
         """
-        if task == "segment":
-            self._pen_active = False
-            self._pencil_active = True
-            self.pen_mode_changed.emit(False)
-            self.pencil_mode_changed.emit(True)
+        if task != "segment":
+            return
+        if self._pencil_active and not self._pen_active:
+            return
+        self.set_prop("pen_active", False)
+        self.set_prop("pencil_active", True)
 
     @property
     def pen_active(self) -> bool:

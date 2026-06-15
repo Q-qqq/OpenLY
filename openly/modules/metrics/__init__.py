@@ -5,5 +5,6 @@
 
 from openly.modules.metrics.viewmodels import MetricsViewModel
 from openly.modules.metrics.views import MetricsView
+from openly.modules.metrics.metrics_service import MetricsService
 
-__all__ = ["MetricsViewModel", "MetricsView"]
+__all__ = ["MetricsViewModel", "MetricsView", "MetricsService"]

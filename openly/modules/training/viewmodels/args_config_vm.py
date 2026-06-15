@@ -12,10 +12,11 @@ from PySide6.QtCore import QObject, Signal
 from ultralytics.utils import yaml_load, yaml_save, ROOT
 
 from openly.core.constants import ROOT as APP_ROOT
+from openly.core.observable import Observable
 from openly.core.settings import ProjectSettings, ExperimentSettings
 
 
-class ArgsConfigViewModel(QObject):
+class ArgsConfigViewModel(Observable):
     """训练/验证/预测/导出参数的 ViewModel。
 
     从 YAML 配置文件中加载参数定义，管理参数值的读取和保存。
@@ -95,7 +96,7 @@ class ArgsConfigViewModel(QObject):
 
     @param_group.setter
     def param_group(self, value: str) -> None:
-        self._param_group = value  # "train" / "val" / "predict" / "export"
+        self.set_prop("param_group", value)
 
     @property
     def task(self) -> str:
@@ -103,7 +104,7 @@ class ArgsConfigViewModel(QObject):
 
     @task.setter
     def task(self, value: str) -> None:
-        self._task = value
+        self.set_prop("task", value)
 
     def get_param_definition(self, param_key: str) -> dict | None:
         """获取单个参数的定义。
@@ -148,6 +149,7 @@ class ArgsConfigViewModel(QObject):
     def set_value(self, key: str, value: Any) -> None:
         """设置参数值。"""
         self._values[key] = value
+        self.notify_prop("values", dict(self._values))
 
     @property
     def values(self) -> dict[str, Any]:
@@ -202,11 +204,11 @@ class ArgsConfigViewModel(QObject):
     # ── 确认/取消 ──
 
     def accept(self) -> None:
-        self._ok = True
+        self.set_prop("ok", True)
         self.config_accepted.emit(self.get_values())
 
     def cancel(self) -> None:
-        self._ok = False
+        self.set_prop("ok", False)
         self.config_cancelled.emit()
 
     @property

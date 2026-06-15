@@ -12,15 +12,19 @@ from __future__ import annotations
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QColor
 
+from openly.core.observable import Observable
 from openly.ui.widgets.geometry import generate_distinct_colors
 
 
-class ClassesViewModel(QObject):
+class ClassesViewModel(Observable):
     """类别管理的 ViewModel —— 管理类别列表和颜色。
 
     不依赖 DatasetModel。外部通过 ``set_class_names()`` 初始化列表，
     通过信号 ``class_added`` / ``class_removed`` / ``class_renamed``
     通知 shell 层执行持久化操作。
+
+    属性变更通过继承的 ``property_changed(str, object)`` 统一通知。
+    CRUD 操作保留专用信号（它们是动作，不是属性）。
     """
 
     classes_changed = Signal(list)       # 类别名称列表
@@ -42,7 +46,7 @@ class ClassesViewModel(QObject):
         """外部设置初始类别列表（由 shell 在打开项目时调用）。"""
         self._class_names = list(names)
         self._generate_colors()
-        self.classes_changed.emit(self._class_names)
+        self.set_prop("class_names", list(self._class_names))
 
     # ── 类别列表 ──
 
@@ -63,7 +67,7 @@ class ClassesViewModel(QObject):
         self._class_names.append(name)
         color = self._generate_colors()
         self.class_added.emit(name, color.get(name, QColor(255, 0, 0)))
-        self.classes_changed.emit(list(self._class_names))
+        self.set_prop("class_names", list(self._class_names))
         return True
 
     def remove_class(self, name: str) -> bool:
@@ -74,7 +78,7 @@ class ClassesViewModel(QObject):
         if name in self._colors:
             del self._colors[name]
         self.class_removed.emit(name)
-        self.classes_changed.emit(list(self._class_names))
+        self.set_prop("class_names", list(self._class_names))
         return True
 
     def remove_class_at(self, row: int) -> bool:
@@ -93,7 +97,7 @@ class ClassesViewModel(QObject):
         if old_name in self._colors:
             self._colors[new_name] = self._colors.pop(old_name)
         self.class_renamed.emit(old_name, new_name)
-        self.classes_changed.emit(list(self._class_names))
+        self.set_prop("class_names", list(self._class_names))
         return True
 
     def rename_class_at(self, row: int, new_name: str) -> bool:
@@ -111,7 +115,7 @@ class ClassesViewModel(QObject):
         self._class_names.insert(row, name)
         self._generate_colors()
         self.class_inserted.emit(row, name)
-        self.classes_changed.emit(list(self._class_names))
+        self.set_prop("class_names", list(self._class_names))
         return True
 
     def reorder_class(self, from_row: int, to_row: int) -> None:
@@ -120,14 +124,14 @@ class ClassesViewModel(QObject):
             name = self._class_names.pop(from_row)
             self._class_names.insert(to_row, name)
             self.class_reordered.emit(from_row, to_row)
-            self.classes_changed.emit(list(self._class_names))
+            self.set_prop("class_names", list(self._class_names))
 
     def reorder_classes(self, new_order: list[str]) -> None:
         """重新排序类别（完整列表替换）。"""
         if set(new_order) != set(self._class_names):
             return
         self._class_names = list(new_order)
-        self.classes_changed.emit(list(self._class_names))
+        self.set_prop("class_names", list(self._class_names))
 
     # ── 颜色 ──
 
@@ -145,4 +149,5 @@ class ClassesViewModel(QObject):
             r, g, b = rgb_list[i]
             self._colors[name] = QColor(r, g, b)
         self.colors_updated.emit(dict(self._colors))
+        self.set_prop("colors", dict(self._colors))
         return dict(self._colors)

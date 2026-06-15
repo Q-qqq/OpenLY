@@ -5,5 +5,6 @@
 
 from openly.modules.experiments.viewmodels import ExperimentViewModel
 from openly.modules.experiments.views import ExperimentView, ExperimentListModel
+from openly.modules.experiments.experiment_service import ExperimentService
 
-__all__ = ["ExperimentViewModel", "ExperimentView", "ExperimentListModel"]
+__all__ = ["ExperimentViewModel", "ExperimentView", "ExperimentListModel", "ExperimentService"]

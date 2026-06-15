@@ -7,8 +7,10 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, Signal
 
+from openly.core.observable import Observable
 
-class ProgressViewModel(QObject):
+
+class ProgressViewModel(Observable):
     """进度条的 ViewModel —— 管理进度状态和消息输出。"""
 
     progress_started = Signal(str, str, list)  # title, head_text, [min, max]
@@ -46,6 +48,7 @@ class ProgressViewModel(QObject):
         self._current = self._min_val
         self._messages = [head_text]
         self._show_dialog = self.is_large_range
+        self.set_prop("show_dialog", self._show_dialog)
         self.progress_started.emit(title, head_text, range_vals)
 
     def set_value(self, value: int, text: str = "") -> None:
@@ -55,7 +58,7 @@ class ProgressViewModel(QObject):
             value: 当前值。
             text: 可选的状态消息。
         """
-        self._current = value
+        self.set_prop("current", value)
         if text:
             self._messages.append(text)
             if len(self._messages) > 1000:
@@ -64,7 +67,7 @@ class ProgressViewModel(QObject):
 
     def reset(self) -> None:
         """重置进度条。"""
-        self._current = self._min_val
+        self.set_prop("current", self._min_val)
         self._messages.clear()
         self.progress_reset.emit()
 

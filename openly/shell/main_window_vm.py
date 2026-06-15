@@ -1,6 +1,8 @@
 """主窗口 ViewModel —— 应用连线中心。
 
-替代 ``APP.Make.trainM.Ui_Train`` (~500行)，创建所有子 ViewModel 并连接跨模块信号。
+替代 ``APP.Make.trainM.Ui_Train`` (~500行)。
+跨模块连线已移至 ``application.py`` 通过 Service 完成，
+此处仅保留少量 View 层自身的信号连接。
 """
 
 from __future__ import annotations
@@ -9,14 +11,15 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
+from openly.core.observable import Observable
 from openly.shell._container import AppContainer
 
 
-class MainWindowViewModel(QObject):
-    """主窗口的 ViewModel —— 所有子模块的协调者。
+class MainWindowViewModel(Observable):
+    """主窗口的 ViewModel —— 持有 View 引用和菜单 ViewModel。
 
-    持有所有子 ViewModel/View 和 Model 的引用，
-    ``_wire_signals()`` 集中连接跨模块信号。
+    跨模块连线已由 ``OpenLYApplication._wire_all()`` 通过 Service 处理，
+    此处不再直接持有子 ViewModel/Model 引用。
     """
 
     project_opened = Signal(str)
@@ -31,93 +34,56 @@ class MainWindowViewModel(QObject):
         self.container = container
         self._ui = None
 
-        # ── 子 ViewModel ──
-        self.start_vm = None
+        # ── 菜单 ViewModel（暂未封装 Service） ──
         self.menu_vm = None
-        self.experiment_vm = None
-        self.dataset_vm = None
-        self.sift_vm = None
-        self.classes_vm = None
-        self.training_vm = None
-        self.run_vm = None
-        self.painter_vm = None
-        self.metrics_vm = None
 
-        # ── 子 View ──
-        self.canvas_view = None
+        # ── View 引用（过渡期保留，由 application.py 填充） ──
         self.annotation_panel = None
+        self.canvas_view = None
         self.experiment_view = None
-        self.classes_view = None
         self.sift_view = None
         self.run_view = None
-        self.levels_view = None
-        self.fastselect_view = None
-        self.pencilset_view = None
-
-        # ── Model ──
-        self.yolo_model = None
 
     def set_ui(self, ui) -> None:
         """注入 Qt Designer 生成的 UI 对象。"""
         self._ui = ui
 
     # ═══════════════════════════════════════════════════════
-    # 跨模块信号连接
+    # 跨模块信号连接（精简版 —— 大部分已移至 application.py）
     # ═══════════════════════════════════════════════════════
 
     def _wire_signals(self) -> None:
-        """连接跨模块信号。
+        """连接 View 层自身的信号。
 
-        替代 ``Ui_Train.eventConnect()``（~50 个信号连接）。
+        跨模块业务连线已移至 ``OpenLYApplication._wire_all()``，
+        通过 Service 之间直接连线完成。此处仅保留少量 View ↔ View 信号。
         """
         ui = self._ui
         if ui is None:
             return
 
-        # ── 实验 View ↔ ViewModel ──
-        if self.experiment_vm and self.experiment_view:
-            self.experiment_view.experiment_selected.connect(
-                self.experiment_vm.switch_experiment
-            )
+        # ── 实验 View ↔ 内部信号（ExperimentView 内部已自行连接） ──
+        # 保留：实验选中后触发切换（ExperimentView → 自身 VM）
+        if self.experiment_view:
+            c = self.container
+            if c.experiment_service and hasattr(c.experiment_service, '_vm'):
+                exp_vm = c.experiment_service._vm
+                self.experiment_view.experiment_selected.connect(
+                    exp_vm.switch_experiment
+                )
 
-        # ── 标注画布 → 类别显示（已由 AnnotationPanel 内部处理） ──
-
-        # ── 筛选 View ↔ ViewModel ──
-        if self.sift_vm and self.sift_view:
-            self.sift_vm.filter_changed.connect(
-                self.sift_view._on_filter_changed
-            )
+        # ── 筛选 View 信号 ──
+        if self.sift_view:
+            c = self.container
+            if c.dataset_service and hasattr(c.dataset_service, '_sift_vm'):
+                sift_vm = c.dataset_service._sift_vm
+                if hasattr(sift_vm, 'filter_changed') and hasattr(self.sift_view, '_on_filter_changed'):
+                    sift_vm.filter_changed.connect(self.sift_view._on_filter_changed)
 
         # ── RunView 进度 → QProgressBar ──
         if self.run_view and hasattr(ui, 'ProgressBar'):
-            self.run_view.progress_updated.connect(self._on_progress_updated)
-
-        # ── PainterViewModel → 画布（已由 AnnotationPanel 内部处理） ──
-        # （_wire_painter 在 AnnotationPanel.__init__ 中完成）
-
-        # ── ClassesViewModel → DatasetModel 持久化 ──
-        if self.classes_vm and self.dataset_vm:
-            ds_model = getattr(self.dataset_vm, 'model', None)
-            if ds_model:
-                self.classes_vm.class_added.connect(
-                    lambda name, color: ds_model.addClass(name))
-                self.classes_vm.class_removed.connect(
-                    lambda name: ds_model.deleteClass(
-                        ds_model.classes.index(name) if name in ds_model.classes else -1))
-                self.classes_vm.class_renamed.connect(
-                    lambda old, new: ds_model.renameClass(
-                        ds_model.classes.index(old) if old in ds_model.classes else -1, new))
-                self.classes_vm.class_reordered.connect(
-                    lambda frm, to: ds_model.changeClass(frm, to))
-                self.classes_vm.class_inserted.connect(
-                    lambda idx, name: ds_model.insertClass(idx, name))
-
-        # ── 数据集 ViewModel 信号 ──
-        if self.dataset_vm:
-            if hasattr(self.dataset_vm, 'Add_Images_Signal') and self.sift_vm:
-                self.dataset_vm.Add_Images_Signal.connect(
-                    lambda infos: self.sift_vm._apply_filters()
-                )
+            if hasattr(self.run_view, 'progress_updated'):
+                self.run_view.progress_updated.connect(self._on_progress_updated)
 
     # ═══════════════════════════════════════════════════════
     # 项目生命周期
@@ -128,28 +94,30 @@ class MainWindowViewModel(QObject):
         project_path = str(Path(project_path))
         self.container.bind_project(project_path)
 
+        c = self.container
+
         # 初始化数据集
-        if self.dataset_vm:
-            self.dataset_vm.init_project(project_path)
+        if c.dataset_service:
+            c.dataset_service.init_project(project_path)
 
         # 初始化筛选
-        if self.sift_vm:
-            self.sift_vm.bind_dataset(self.dataset_vm)
+        if c.dataset_service:
+            c.dataset_service.refresh_sift()
 
-        # 初始化实验
-        if self.experiment_vm:
-            pass  # 由 shell 处理实验选择对话框
+        # 初始化标注面板
+        if c.annotation_service and self.annotation_panel:
+            task = c.proj_settings.init_task
+            c.annotation_service.set_label_by_task(task)
 
-        # 初始化画布（任务切换）
-        if self.annotation_panel:
-            task = self.container.proj_settings.init_task
-            self.annotation_panel.set_label_by_task(task)
+        # 初始化类别列表
+        if c.annotation_service and c.dataset_service:
+            class_names = c.dataset_service.get_class_names()
+            c.annotation_service.set_class_names(class_names)
 
-        # 初始化类别面板
-        if self.classes_vm and self.dataset_vm:
-            ds_model = getattr(self.dataset_vm, 'model', None)
-            if ds_model and hasattr(ds_model, 'classes'):
-                self.classes_vm.set_class_names(ds_model.classes)
+        # 初始化训练引擎
+        if c.training_service:
+            ds_model = c.dataset_service.model if c.dataset_service else None
+            c.training_service.initialize(ds_model)
 
         self.project_opened.emit(project_path)
 

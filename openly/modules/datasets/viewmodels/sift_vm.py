@@ -7,8 +7,10 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, Signal
 
+from openly.core.observable import Observable
 
-class SiftViewModel(QObject):
+
+class SiftViewModel(Observable):
     """图像筛选的 ViewModel —— 按类别/日期/标签/混淆矩阵筛选图像。"""
 
     filter_changed = Signal(list)  # 筛选后的图像信息列表
@@ -36,27 +38,27 @@ class SiftViewModel(QObject):
     # ── 筛选参数 ──
 
     def set_class_filter(self, cls: str) -> None:
-        self._selected_class = cls
+        self.set_prop("selected_class", cls)
         self._apply_filters()
 
     def set_date_filter(self, date: str) -> None:
-        self._selected_date = date
+        self.set_prop("selected_date", date)
         self._apply_filters()
 
     def set_tag_filter(self, tag: str) -> None:
-        self._selected_tags = tag
+        self.set_prop("selected_tags", tag)
         self._apply_filters()
 
     def set_dataset_filter(self, ds: str) -> None:
-        self._selected_dataset = ds
+        self.set_prop("selected_dataset", ds)
         self._apply_filters()
 
     def set_sort(self, option: str) -> None:
-        self._sort_option = option
+        self.set_prop("sort_option", option)
         self._apply_filters()
 
     def set_search(self, text: str) -> None:
-        self._search_text = text
+        self.set_prop("search_text", text)
         self._apply_filters()
 
     # ── 筛选逻辑 ──

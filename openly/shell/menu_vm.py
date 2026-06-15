@@ -10,10 +10,11 @@ from pathlib import Path
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QMenu, QMenuBar, QSizePolicy
 
+from openly.core.observable import Observable
 from openly.core.settings import AppSettings
 
 
-class MenuToolViewModel(QObject):
+class MenuToolViewModel(Observable):
     """应用菜单栏的 ViewModel。
 
     Signals:
@@ -158,7 +159,7 @@ class MenuToolViewModel(QObject):
             self.style_technology_a.setChecked(False)
         elif self.style_technology_a.isChecked():
             self.style_cute_a.setChecked(False)
-        self.style_changed.emit(style)
+        self.set_prop("style", style)
 
     def _on_add_no_labels(self) -> None:
         from PySide6.QtWidgets import QFileDialog

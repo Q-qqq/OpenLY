@@ -9,19 +9,18 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject
 
+from openly.core.observable import Observable
 from openly.modules.annotation.models.pencilset_model import PencilSetModel
 
 
-class PencilSetViewModel(QObject):
+class PencilSetViewModel(Observable):
     """铅笔设置 ViewModel —— 管理铅笔模式（添加/删除）和笔触大小。
 
     **不持有 img_label 控件引用**。View 负责读取/写入控件属性。
+    状态委托给 ``PencilSetModel``，通过 ``notify_prop`` 通知变更。
     """
-
-    pencil_mode_changed = Signal(str)  # "add" / "sub"
-    pencil_size_changed = Signal(int)
 
     def __init__(self, model: PencilSetModel, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -33,8 +32,10 @@ class PencilSetViewModel(QObject):
 
     @mode.setter
     def mode(self, value: str) -> None:
+        if self._model.mode == value:
+            return
         self._model.mode = value
-        self.pencil_mode_changed.emit(value)
+        self.notify_prop("pencil_mode", value)
 
     @property
     def size(self) -> int:
@@ -42,8 +43,10 @@ class PencilSetViewModel(QObject):
 
     @size.setter
     def size(self, value: int) -> None:
+        if self._model.size == value:
+            return
         self._model.size = value
-        self.pencil_size_changed.emit(value)
+        self.notify_prop("pencil_size", value)
 
     def get_max_size(self, img=None) -> int:
         """获取基于图像尺寸的最大笔触大小。委托给 Model。"""

@@ -9,5 +9,6 @@
 from openly.modules.projects.models import ProjectInfo, ProjectListModel
 from openly.modules.projects.viewmodels import StartViewModel
 from openly.modules.projects.views import StartView
+from openly.modules.projects.project_service import ProjectService
 
-__all__ = ["ProjectInfo", "ProjectListModel", "StartViewModel", "StartView"]
+__all__ = ["ProjectInfo", "ProjectListModel", "StartViewModel", "StartView", "ProjectService"]

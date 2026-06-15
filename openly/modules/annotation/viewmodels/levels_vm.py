@@ -11,10 +11,11 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, Signal
 
+from openly.core.observable import Observable
 from openly.modules.annotation.models.levels_model import LevelsModel
 
 
-class LevelsAugmentViewModel(QObject):
+class LevelsAugmentViewModel(Observable):
     """色阶增强的 ViewModel。
 
     管理 RGB 通道的色阶参数和图像处理逻辑。
@@ -36,6 +37,7 @@ class LevelsAugmentViewModel(QObject):
     @channel.setter
     def channel(self, value: str) -> None:
         self._model.channel = value
+        self.notify_prop("channel", value)
 
     def get_levels(self, channel: str | None = None) -> list[float]:
         """获取指定通道的色阶参数。"""

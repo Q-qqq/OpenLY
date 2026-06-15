@@ -13,11 +13,12 @@ from PySide6.QtCore import QObject, Signal
 
 from ultralytics.utils import yaml_load, yaml_save, LOGGER
 
+from openly.core.observable import Observable
 from openly.core.settings import ProjectSettings, ExperimentSettings
 from openly.core.repository import SettingsRepository
 
 
-class ExperimentViewModel(QObject):
+class ExperimentViewModel(Observable):
     """实验管理的 ViewModel —— 创建、删除、重命名、切换实验。"""
 
     experiment_added = Signal(str)
@@ -198,3 +199,4 @@ class ExperimentViewModel(QObject):
             data = yaml_load(str(exp_path))
             data["description"] = description
             yaml_save(str(exp_path), data)
+            self.notify_prop("description", description)

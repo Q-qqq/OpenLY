@@ -42,7 +42,7 @@ class PencilSetView(FramelessDialog):
         )
 
         # ViewModel 信号 → img_label（View 负责桥接）
-        self.vm.pencil_mode_changed.connect(self._on_mode_changed)
+        self.vm.property_changed.connect(self._on_vm_prop_changed)
 
     # ── img_label 绑定（仅在 View 层） ──
 
@@ -78,7 +78,7 @@ class PencilSetView(FramelessDialog):
 
     # ── ViewModel 信号 → img_label ──
 
-    def _on_mode_changed(self, mode: str) -> None:
-        """ViewModel 模式变更 → 同步到 img_label。"""
-        if self._img_label is not None:
-            self._img_label.pencil_mode = mode
+    def _on_vm_prop_changed(self, name: str, value: object) -> None:
+        """ViewModel 属性变更 → 同步到 img_label。"""
+        if self._img_label is not None and name == "pencil_mode":
+            self._img_label.pencil_mode = value

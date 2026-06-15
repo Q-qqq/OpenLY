@@ -11,10 +11,11 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
+from openly.core.observable import Observable
 from openly.data.formats.converters import COCO2YOLO
 
 
-class CocoToYoloViewModel(QObject):
+class CocoToYoloViewModel(Observable):
     """COCO→YOLO 格式转换的 ViewModel。"""
 
     conversion_started = Signal()
@@ -27,14 +28,82 @@ class CocoToYoloViewModel(QObject):
     ) -> None:
         super().__init__(parent)
         self._converter = COCO2YOLO()
-        self.coco_path: str = ""
-        self.yolo_path: str = ""
-        self.train_img_dn: str = "train2017"
-        self.val_img_dn: str = "val2017"
-        self.annotation_dn: str = "annotations"
-        self.annotation_type: str = "instances"
-        self.suffix: str = ".json"
-        self.task: str = "detect"
+        self._coco_path: str = ""
+        self._yolo_path: str = ""
+        self._train_img_dn: str = "train2017"
+        self._val_img_dn: str = "val2017"
+        self._annotation_dn: str = "annotations"
+        self._annotation_type: str = "instances"
+        self._suffix: str = ".json"
+        self._task: str = "detect"
+
+    # ── 属性（使用 set_prop 自动通知变更） ──
+
+    @property
+    def coco_path(self) -> str:
+        return self._coco_path
+
+    @coco_path.setter
+    def coco_path(self, value: str) -> None:
+        self.set_prop("coco_path", value)
+
+    @property
+    def yolo_path(self) -> str:
+        return self._yolo_path
+
+    @yolo_path.setter
+    def yolo_path(self, value: str) -> None:
+        self.set_prop("yolo_path", value)
+
+    @property
+    def train_img_dn(self) -> str:
+        return self._train_img_dn
+
+    @train_img_dn.setter
+    def train_img_dn(self, value: str) -> None:
+        self.set_prop("train_img_dn", value)
+
+    @property
+    def val_img_dn(self) -> str:
+        return self._val_img_dn
+
+    @val_img_dn.setter
+    def val_img_dn(self, value: str) -> None:
+        self.set_prop("val_img_dn", value)
+
+    @property
+    def annotation_dn(self) -> str:
+        return self._annotation_dn
+
+    @annotation_dn.setter
+    def annotation_dn(self, value: str) -> None:
+        self.set_prop("annotation_dn", value)
+
+    @property
+    def annotation_type(self) -> str:
+        return self._annotation_type
+
+    @annotation_type.setter
+    def annotation_type(self, value: str) -> None:
+        self.set_prop("annotation_type", value)
+
+    @property
+    def suffix(self) -> str:
+        return self._suffix
+
+    @suffix.setter
+    def suffix(self, value: str) -> None:
+        self.set_prop("suffix", value)
+
+    @property
+    def task(self) -> str:
+        return self._task
+
+    @task.setter
+    def task(self, value: str) -> None:
+        self.set_prop("task", value)
+
+    # ── 操作 ──
 
     def browse_coco_path(self, parent=None) -> str:
         """打开文件夹选择器获取 COCO 路径。"""
@@ -57,15 +126,15 @@ class CocoToYoloViewModel(QObject):
         try:
             self.conversion_started.emit()
             self._converter(
-                self.coco_path,
-                self.yolo_path,
-                self.train_img_dn,
-                self.val_img_dn,
-                self.annotation_dn,
-                self.annotation_type,
-                self.task,
-                self.suffix,
+                self._coco_path,
+                self._yolo_path,
+                self._train_img_dn,
+                self._val_img_dn,
+                self._annotation_dn,
+                self._annotation_type,
+                self._task,
+                self._suffix,
             )
-            self.conversion_finished.emit(self.yolo_path)
+            self.conversion_finished.emit(self._yolo_path)
         except Exception as e:
             self.error_occurred.emit(str(e))

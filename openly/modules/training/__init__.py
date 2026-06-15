@@ -14,10 +14,12 @@ from openly.modules.training.viewmodels import (
 from openly.modules.training.views import (
     ArgsConfigView, ProgressView, ExtraArgsView, RunView,
 )
+from openly.modules.training.training_service import TrainingService
 
 __all__ = [
     "YoloModel", "SliceResults",
     "TrainingViewModel", "RunViewModel",
     "ArgsConfigViewModel", "ExtraArgsViewModel", "ProgressViewModel",
     "ArgsConfigView", "ProgressView", "ExtraArgsView", "RunView",
+    "TrainingService",
 ]
