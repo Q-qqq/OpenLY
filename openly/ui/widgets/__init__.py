@@ -6,7 +6,7 @@
 - ``DetectTransformerLabel`` / ``SegmentTransformerLabel`` / ``KeypointsTransformerLabel`` / ``ObbTransformerLabel`` / ``ClassifyTransformerLabel`` / ``ConfusionMatrixLabel`` —— 任务特定标注控件
 """
 
-from openly.ui.widgets.instances import QBboxes, QInstances
+from openly.share.datamodel.instances import QBboxes, QInstances
 from openly.ui.widgets.labels import (
     QSizeLabel,
     QTransformerLabel,
