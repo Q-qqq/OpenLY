@@ -9,7 +9,7 @@ from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 
 from openly.ui.commons.widget_utils import getcat
-from openly.share.datamodel.instances import QBboxes
+from openly.modules.annotation.contracts.AnnotationInstances import QBboxes
 from openly.ui.widgets.geometry import (
     box2qrect,
     judgePointInCircle,

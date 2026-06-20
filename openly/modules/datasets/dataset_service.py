@@ -13,12 +13,15 @@ from pathlib import Path
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QWidget
 
+from PySide6.QtGui import QColor
+
 from openly.core.settings import ProjectSettings, ExperimentSettings
 from openly.data.image_db import ImageDatabase
 from openly.modules.datasets.models.dataset_model import DatasetModel
 from openly.modules.datasets.viewmodels.dataset_vm import DatasetViewModel
 from openly.modules.datasets.viewmodels.sift_vm import SiftViewModel
 from openly.modules.datasets.views.sift_view import SiftView
+from openly.ui.widgets.geometry import generate_distinct_colors
 
 
 class DatasetService(QObject):
@@ -27,6 +30,7 @@ class DatasetService(QObject):
     data_loaded = Signal(dict, list)
     images_added = Signal(list)
     tip_ready = Signal(str)
+    categories_changed = Signal(list, object)  # names: list[str], colors: dict[str, QColor]
 
     def __init__(
         self,
@@ -56,6 +60,7 @@ class DatasetService(QObject):
         class_names = self._model.classes if self._model else []
         data = self._model.data if self._model else {}
         self.data_loaded.emit(data, class_names)
+        self._emit_categories_changed()
 
     # ── 类别 CRUD ──
 
@@ -64,6 +69,7 @@ class DatasetService(QObject):
             return False
         try:
             self._model.addClass(name)
+            self._emit_categories_changed()
             return True
         except Exception:
             return False
@@ -74,9 +80,11 @@ class DatasetService(QObject):
         try:
             if isinstance(name_or_index, str) and name_or_index in self._model.classes:
                 self._model.deleteClass(self._model.classes.index(name_or_index))
+                self._emit_categories_changed()
                 return True
             elif isinstance(name_or_index, int):
                 self._model.deleteClass(name_or_index)
+                self._emit_categories_changed()
                 return True
             return False
         except Exception:
@@ -88,9 +96,11 @@ class DatasetService(QObject):
         try:
             if isinstance(old, str) and old in self._model.classes:
                 self._model.renameClass(self._model.classes.index(old), new)
+                self._emit_categories_changed()
                 return True
             elif isinstance(old, int):
                 self._model.renameClass(old, new)
+                self._emit_categories_changed()
                 return True
             return False
         except Exception:
@@ -101,6 +111,7 @@ class DatasetService(QObject):
             return False
         try:
             self._model.changeClass(from_idx, to_idx)
+            self._emit_categories_changed()
             return True
         except Exception:
             return False
@@ -110,6 +121,7 @@ class DatasetService(QObject):
             return False
         try:
             self._model.insertClass(idx, name)
+            self._emit_categories_changed()
             return True
         except Exception:
             return False
@@ -118,6 +130,19 @@ class DatasetService(QObject):
         if self._model:
             return self._model.classes
         return []
+
+    def _emit_categories_changed(self) -> None:
+        """发射全量类别状态变更信号。"""
+        if self._model is None:
+            return
+        names = list(self._model.classes)
+        n = max(len(names), 1)
+        rgb_list = generate_distinct_colors(n)
+        colors: dict[str, QColor] = {}
+        for i, name in enumerate(names):
+            r, g, b = rgb_list[i]
+            colors[name] = QColor(r, g, b)
+        self.categories_changed.emit(names, colors)
 
     def get_sift_view(self, parent=None) -> QWidget:
         self._sift_vm = SiftViewModel(parent)

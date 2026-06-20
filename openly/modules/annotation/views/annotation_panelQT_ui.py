@@ -65,10 +65,10 @@ class Ui_AnnotationPanel(object):
 
         self.toolbar_separator_1 = QFrame(self.annotation_toolbar)
         self.toolbar_separator_1.setObjectName(u"toolbar_separator_1")
-        self.toolbar_separator_1.setFrameShape(QFrame.Shape.VLine)
-        self.toolbar_separator_1.setFrameShadow(QFrame.Shadow.Sunken)
         self.toolbar_separator_1.setMinimumSize(QSize(2, 0))
         self.toolbar_separator_1.setMaximumSize(QSize(2, 16777215))
+        self.toolbar_separator_1.setFrameShape(QFrame.Shape.VLine)
+        self.toolbar_separator_1.setFrameShadow(QFrame.Shadow.Sunken)
 
         self.toolbar_layout.addWidget(self.toolbar_separator_1)
 
@@ -88,10 +88,10 @@ class Ui_AnnotationPanel(object):
 
         self.toolbar_separator_2 = QFrame(self.annotation_toolbar)
         self.toolbar_separator_2.setObjectName(u"toolbar_separator_2")
-        self.toolbar_separator_2.setFrameShape(QFrame.Shape.VLine)
-        self.toolbar_separator_2.setFrameShadow(QFrame.Shadow.Sunken)
         self.toolbar_separator_2.setMinimumSize(QSize(2, 0))
         self.toolbar_separator_2.setMaximumSize(QSize(2, 16777215))
+        self.toolbar_separator_2.setFrameShape(QFrame.Shape.VLine)
+        self.toolbar_separator_2.setFrameShadow(QFrame.Shadow.Sunken)
 
         self.toolbar_layout.addWidget(self.toolbar_separator_2)
 
@@ -134,13 +134,13 @@ class Ui_AnnotationPanel(object):
         self.main_area_layout.setSpacing(0)
         self.main_area_layout.setObjectName(u"main_area_layout")
         self.main_area_layout.setContentsMargins(0, 0, 0, 0)
-        self.label_container = QWidget(self.annotation_main_area)
-        self.label_container.setObjectName(u"label_container")
-        self.label_grid_layout = QGridLayout(self.label_container)
+        self.Canvas_container = QWidget(self.annotation_main_area)
+        self.Canvas_container.setObjectName(u"Canvas_container")
+        self.label_grid_layout = QGridLayout(self.Canvas_container)
         self.label_grid_layout.setObjectName(u"label_grid_layout")
         self.label_grid_layout.setContentsMargins(2, 2, 2, 2)
 
-        self.main_area_layout.addWidget(self.label_container)
+        self.main_area_layout.addWidget(self.Canvas_container)
 
 
         self.panel_root_layout.addWidget(self.annotation_main_area)

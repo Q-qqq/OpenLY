@@ -232,12 +232,10 @@ class OpenLYApplication:
         # ── 实验切换 → 容器重新绑定 ──
         c.experiment_service.experiment_changed.connect(self._on_experiment_changed)
 
-        # ── 类别管理 → 数据集（Service 之间连线） ──
-        c.annotation_service.class_added.connect(c.dataset_service.add_category)
-        c.annotation_service.class_removed.connect(c.dataset_service.remove_category)
-        c.annotation_service.class_renamed.connect(c.dataset_service.rename_category)
-        c.annotation_service.class_reordered.connect(c.dataset_service.reorder_category)
-        c.annotation_service.class_inserted.connect(c.dataset_service.insert_category)
+        # ── 类别状态变更 → 标注刷新显示 ──
+        c.dataset_service.categories_changed.connect(
+            c.annotation_service._on_categories_changed
+        )
 
         # ── 数据集提示 → 标注 ──
         c.dataset_service.tip_ready.connect(c.annotation_service.on_tip)

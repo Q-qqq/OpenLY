@@ -14,6 +14,9 @@
    <string>Annotation Panel</string>
   </property>
   <layout class="QVBoxLayout" name="panel_root_layout">
+   <property name="spacing">
+    <number>0</number>
+   </property>
    <property name="leftMargin">
     <number>0</number>
    </property>
@@ -24,9 +27,6 @@
     <number>0</number>
    </property>
    <property name="bottomMargin">
-    <number>0</number>
-   </property>
-   <property name="spacing">
     <number>0</number>
    </property>
    <item>
@@ -136,12 +136,6 @@
       </item>
       <item>
        <widget class="QFrame" name="toolbar_separator_1">
-        <property name="frameShape">
-         <enum>QFrame::Shape::VLine</enum>
-        </property>
-        <property name="frameShadow">
-         <enum>QFrame::Shadow::Sunken</enum>
-        </property>
         <property name="minimumSize">
          <size>
           <width>2</width>
@@ -153,6 +147,12 @@
           <width>2</width>
           <height>16777215</height>
          </size>
+        </property>
+        <property name="frameShape">
+         <enum>QFrame::Shape::VLine</enum>
+        </property>
+        <property name="frameShadow">
+         <enum>QFrame::Shadow::Sunken</enum>
         </property>
        </widget>
       </item>
@@ -202,12 +202,6 @@
       </item>
       <item>
        <widget class="QFrame" name="toolbar_separator_2">
-        <property name="frameShape">
-         <enum>QFrame::Shape::VLine</enum>
-        </property>
-        <property name="frameShadow">
-         <enum>QFrame::Shadow::Sunken</enum>
-        </property>
         <property name="minimumSize">
          <size>
           <width>2</width>
@@ -219,6 +213,12 @@
           <width>2</width>
           <height>16777215</height>
          </size>
+        </property>
+        <property name="frameShape">
+         <enum>QFrame::Shape::VLine</enum>
+        </property>
+        <property name="frameShadow">
+         <enum>QFrame::Shadow::Sunken</enum>
         </property>
        </widget>
       </item>
@@ -344,7 +344,7 @@
        <number>0</number>
       </property>
       <item>
-       <widget class="QWidget" name="label_container" native="true">
+       <widget class="QWidget" name="Canvas_container" native="true">
         <layout class="QGridLayout" name="label_grid_layout">
          <property name="leftMargin">
           <number>2</number>

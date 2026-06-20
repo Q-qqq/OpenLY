@@ -12,16 +12,16 @@ from openly.modules.datasets.models import (
     LRUCache, DiskCache, ImageListModel, ImageListDelegate,
 )
 from openly.modules.datasets.viewmodels import (
-    DatasetViewModel, SiftViewModel, ClassesViewModel,
+    DatasetViewModel, SiftViewModel,
 )
-from openly.modules.datasets.views import SiftView, ClassesView
+from openly.modules.datasets.views import SiftView
 from openly.modules.datasets.dataset_service import DatasetService
 
 __all__ = [
     "ImageDatabase", "DatasetModel",
     "ThumbnailSignals", "ThumbnailLoader", "DataLoaderSignal", "DataLoader",
     "LRUCache", "DiskCache", "ImageListModel", "ImageListDelegate",
-    "DatasetViewModel", "SiftViewModel", "ClassesViewModel",
-    "SiftView", "ClassesView",
+    "DatasetViewModel", "SiftViewModel",
+    "SiftView",
     "DatasetService",
 ]

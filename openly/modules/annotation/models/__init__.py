@@ -1,8 +1,9 @@
 """标注模型层。"""
 
 from openly.modules.annotation.models.painter_model import PainterModel
-from openly.modules.annotation.models.fastselect_model import FastSelectModel
-from openly.modules.annotation.models.levels_model import LevelsModel
-from openly.modules.annotation.models.pencilset_model import PencilSetModel
+from openly.modules.annotation.views.levels_view import LevelsModel
+from openly.modules.annotation.views.pencilset_view import PencilSetModel
+
+from openly.modules.annotation.views.fastselect_view import FastSelectModel
 
 __all__ = ["PainterModel", "FastSelectModel", "LevelsModel", "PencilSetModel"]

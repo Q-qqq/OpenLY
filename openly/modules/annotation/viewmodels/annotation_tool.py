@@ -1,0 +1,668 @@
+"""AnnotationTool —— 标注工具基类（QObject + Signal + Instances + 交互状态）。
+
+继承 BaseTool（接口）和 QObject（信号），提供完整的 Instances 管理、
+绘制管线、命中检测、事件处理、右键菜单等通用逻辑。
+
+active_index / drawing / paint_enabled 由基类统一管理；
+锚点相关的命中细节含义因任务而异，由子类自行定义。
+
+子类约定:
+    子类必须覆写 _draw_task 和 hit_test；
+    可选覆写 begin_draw、deselect、_build_task_menu、cancel、clear。
+"""
+
+from __future__ import annotations
+
+import copy
+from abc import abstractmethod
+
+import numpy as np
+from PySide6.QtCore import QObject, Signal, Qt
+from PySide6.QtGui import QMouseEvent, QKeyEvent, QPainter, QColor, QAction
+from PySide6.QtWidgets import QMenu
+
+from openly.modules.annotation.contracts.AnnotationInstances import AnnotationInstances
+from openly.ui.widgets.geometry import generate_distinct_colors
+from openly.ui.widgets.canvas.transform import CoordinateTransform
+from openly.ui.widgets.canvas.tool_base import BaseTool
+from openly.modules.annotation.contracts.draw_utils import draw_box, draw_corner_points, draw_class_label
+from openly.modules.annotation.viewmodels.levels import LevelsMixin
+
+
+class AnnotationTool(LevelsMixin, BaseTool, QObject):
+    """标注工具基类。
+
+    继承 LevelsMixin + BaseTool + QObject，提供：
+    - Instances 加载与管理
+    - 绘制管线（draw → prepare → _draw_task → 叠加层）
+    - 命中检测（hit_test → find_hit）
+    - 事件处理（mouse/key）
+    - 右键菜单（build_context_menu → handle_context_action）
+
+    === 基类统一管理的状态 ===
+    - paint_enabled: 是否处于标注模式
+    - drawing: 是否正在绘制新标注
+    - active_index: 当前选中/悬停的实例索引，-1 = 无
+
+    === 子类自行管理的状态 ===
+    - 控制点/锚点（anchor_1 / anchor_2 等）—— 各任务语义不同，
+      子类在 hit_test 中更新、在事件方法中使用。
+
+    属性:
+        task (str): 任务类型标识，子类必须覆写。
+        Change_Label_Signal (Signal): 标注变更信号，参数为 (image_info_dict, instances)。
+    """
+
+    # ═══════════════════════════════════════════════════════
+    # 类属性
+    # ═══════════════════════════════════════════════════════
+
+    task: str = ""
+
+    # ═══════════════════════════════════════════════════════
+    # 信号
+    # ═══════════════════════════════════════════════════════
+
+    Change_Label_Signal = Signal(dict, object)
+
+    # ═══════════════════════════════════════════════════════
+    # 初始化
+    # ═══════════════════════════════════════════════════════
+
+    def __init__(self, parent: QObject | None = None) -> None:
+        """初始化标注工具。
+
+        Args:
+            parent: Qt 父对象，可为 None。
+        """
+        LevelsMixin.__init__(self)
+        QObject.__init__(self, parent)
+        # 实例数据
+        self._true_instances: AnnotationInstances | None = None
+        self._pred_instances: AnnotationInstances | None = None
+        self._im_file: str = ""
+        self._img: np.ndarray | None = None
+        self._cls: int = 0
+        self._colors: list = []
+
+        # 交互状态（基类统一管理）
+        self._paint_enabled: bool = False
+        self._drawing: bool = False
+        self._active_index: int = -1
+
+        # 显示开关
+        self.bounding_rect: bool = False  # 是否显示包围盒（矩形框）
+        self.show_cls: bool = True        # 是否显示类别标签
+        self.show_pred: bool = False      # 是否显示预测结果
+        self.show_true: bool = True       # 是否显示真实标注
+
+    # ═══════════════════════════════════════════════════════
+    # 状态属性
+    # ═══════════════════════════════════════════════════════
+
+    @property
+    def paint_enabled(self) -> bool:
+        """是否处于标注模式。"""
+        return self._paint_enabled
+
+    @paint_enabled.setter
+    def paint_enabled(self, v: bool) -> None:
+        self._paint_enabled = v
+
+    @property
+    def drawing(self) -> bool:
+        """是否正在绘制新标注。"""
+        return self._drawing
+
+    @property
+    def active_index(self) -> int:
+        """当前选中/悬停的实例索引，-1 = 无。"""
+        return self._active_index
+
+    # ═══════════════════════════════════════════════════════
+    # 状态方法
+    # ═══════════════════════════════════════════════════════
+
+    def begin_draw(self, index: int) -> None:
+        """开始绘制新标注。
+
+        子类可覆写以重置任务相关的锚点状态。
+
+        Args:
+            index: 新实例将写入的索引位置。
+        """
+        self._drawing = True
+        self._active_index = index
+
+    def finish_draw(self) -> None:
+        """完成绘制。"""
+        self._drawing = False
+
+    def select(self, index: int) -> None:
+        """选中指定实例。
+
+        Args:
+            index: 实例索引。
+        """
+        self._active_index = index
+
+    def deselect(self) -> None:
+        """取消选中。
+
+        子类可覆写以重置任务相关的锚点状态。
+        """
+        self._active_index = -1
+
+    def reset_state(self) -> None:
+        """重置交互状态（取消当前绘制或编辑）。"""
+        self._drawing = False
+        self._active_index = -1
+
+    # ═══════════════════════════════════════════════════════
+    # 公共属性
+    # ═══════════════════════════════════════════════════════
+
+    @property
+    def cls(self) -> int:
+        """当前类别 ID。"""
+        return self._cls
+
+    @cls.setter
+    def cls(self, value: int) -> None:
+        self._cls = value
+
+    @property
+    def colors(self) -> list:
+        """当前类别颜色表 [[r,g,b], ...]。"""
+        return self._colors
+
+    @colors.setter
+    def colors(self, value: list) -> None:
+        self._colors = value
+
+    @property
+    def true_instances(self) -> AnnotationInstances | None:
+        """真实标注实例。"""
+        return self._true_instances
+
+    @property
+    def pred_instances(self) -> AnnotationInstances | None:
+        """预测标注实例。"""
+        return self._pred_instances
+
+    @property
+    def img(self) -> np.ndarray | None:
+        """当前图像数组。"""
+        return self._img
+
+    @property
+    def has_instances(self) -> bool:
+        """是否有有效的真实标注实例。"""
+        return self._true_instances is not None and len(self._true_instances) > 0
+
+    @property
+    def names(self) -> dict:
+        """类别名映射 {id: name}。"""
+        return self._true_instances.names if self._true_instances else {}
+
+    # ═══════════════════════════════════════════════════════
+    # Instances 加载
+    # ═══════════════════════════════════════════════════════
+
+    def load_instances(
+        self,
+        true_instances: AnnotationInstances | None = None,
+        pred_instances: AnnotationInstances | None = None,
+        im_file: str = "",
+        img: np.ndarray | None = None,
+    ) -> None:
+        """加载标注实例和图像数据。
+
+        对非分类任务自动调用 denormalize 将归一化坐标转为像素坐标。
+        加载完成后生成颜色表并调用 _on_instances_loaded 钩子。
+
+        Args:
+            true_instances: 真实标注实例。
+            pred_instances: 预测标注实例。
+            im_file: 图像文件路径。
+            img: 图像数组。
+        """
+        self._true_instances = true_instances
+        self._pred_instances = pred_instances
+        self._im_file = im_file
+        self._img = img
+
+        # 非分类任务：反归一化坐标
+        if (self._true_instances is not None and self.has_instances
+                and self.task != "classify"):
+            ori_shape = self._true_instances.ori_shape
+            if ori_shape:
+                self._true_instances.denormalize(ori_shape[1], ori_shape[0])
+
+        if (self._pred_instances is not None
+                and len(self._pred_instances) > 0
+                and self.task != "classify"):
+            ori_shape = self._pred_instances.ori_shape
+            if ori_shape:
+                self._pred_instances.denormalize(ori_shape[1], ori_shape[0])
+
+        # 修正 cls 索引（防止越界）
+        if self.has_instances and self._cls >= len(self._true_instances.names):
+            self._cls = (max(0, len(self._true_instances.names) - 1)
+                         if self._true_instances.names else 0)
+
+        # 生成类别颜色表
+        self._colors = (generate_distinct_colors(len(self._true_instances.names))
+                        if self._true_instances else [])
+        self._on_instances_loaded()
+
+    def _on_instances_loaded(self) -> None:
+        """Instances 加载完成钩子。
+
+        子类可覆写以在图片切换时执行额外操作
+        （如铅笔模式下从实例重建掩膜）。
+        """
+
+    def on_init(self) -> None:
+        """模块初始化时调用。重置状态并初始化色阶。"""
+        self.reset_state()
+        self.init_levels()
+
+    def on_load_image(self) -> None:
+        """加载新图片时调用。重置交互状态。"""
+        self.reset_state()
+
+    def emit_change(self) -> None:
+        """发射 Change_Label_Signal 通知外部标注数据已变更。"""
+        self.Change_Label_Signal.emit(
+            {"image_path": self._im_file}, self._true_instances
+        )
+
+    # ═══════════════════════════════════════════════════════
+    # Instances 通用处理
+    # ═══════════════════════════════════════════════════════
+
+    @staticmethod
+    def has_data(inst: AnnotationInstances) -> bool:
+        """检查实例是否包含任意类型的标注数据。
+
+        检测 bboxes、segments、keypoints、obbs 中是否有非空数据。
+
+        Args:
+            inst: 标注实例。
+
+        Returns:
+            True 表示至少有一类标注数据非空。
+        """
+        return bool(
+            (inst.bboxes and len(inst.bboxes) > 0)
+            or (inst.segments and len(inst.segments) > 0)
+            or (inst.keypoints and len(inst.keypoints) > 0)
+            or (inst.obbs and len(inst.obbs) > 0)
+        )
+
+    @staticmethod
+    def prepare_for_display(
+        inst: AnnotationInstances, pix_w: int, pix_h: int,
+    ) -> AnnotationInstances:
+        """准备实例用于显示：深拷贝并裁剪到图像边界。
+
+        Args:
+            inst: 原始标注实例。
+            pix_w: 图像宽度（像素）。
+            pix_h: 图像高度（像素）。
+
+        Returns:
+            裁剪后的实例深拷贝。
+        """
+        inst = copy.deepcopy(inst)
+        inst.getBoundingRect()
+        if pix_w > 0 and pix_h > 0:
+            inst.clip(pix_w, pix_h)
+        return inst
+
+    # ═══════════════════════════════════════════════════════
+    # 绘制管线
+    # ═══════════════════════════════════════════════════════
+
+    def draw(
+        self,
+        painter: QPainter,
+        transform: CoordinateTransform,
+        pix_w: int,
+        pix_h: int,
+        show_true: bool = True,
+        show_pred: bool = False,
+        bounding_rect: bool = False,
+        show_cls: bool = True,
+    ) -> None:
+        """主绘制入口。
+
+        管线顺序：
+        1. 绘制色阶图像（LevelsMixin）
+        2. 根据任务类型分支：
+           - 分类任务：直接绘制标签
+           - 其他任务：prepare → 坐标转换 → _draw_task → 可选包围盒
+
+        Args:
+            painter: Qt 绘制器。
+            transform: 坐标变换器（pix ↔ screen）。
+            pix_w: 图像宽度（像素）。
+            pix_h: 图像高度（像素）。
+            show_true: 是否绘制真实标注。
+            show_pred: 是否绘制预测标注。
+            bounding_rect: 是否额外绘制包围盒矩形框。
+            show_cls: 是否显示类别标签。
+        """
+        # 色阶图像（LevelsMixin）
+        self.draw_levels(painter, transform)
+
+        # 分类任务：直接绘制，不走坐标转换
+        if self.task == "classify":
+            if show_true and self._true_instances:
+                self._draw_task(painter, self._true_instances, transform, self._colors, False)
+            if show_pred and self._pred_instances:
+                self._draw_task(painter, self._pred_instances, transform, self._colors, True)
+            return
+
+        # 非分类任务：收集需要绘制的实例对
+        items = []
+        if show_true and self._true_instances:
+            items.append((self._true_instances, False))
+        if show_pred and self._pred_instances:
+            items.append((self._pred_instances, True))
+
+        for src, is_pred in items:
+            inst = self.prepare_for_display(src, pix_w, pix_h)
+            if self.has_data(inst):
+                inst = transform.instance_pix2screen(inst)
+                self._draw_task(painter, inst, transform, self._colors, is_pred)
+                if bounding_rect:
+                    self._draw_bboxes(painter, inst, show_cls, is_pred)
+
+    @abstractmethod
+    def _draw_task(
+        self,
+        painter: QPainter,
+        instances: AnnotationInstances,
+        transform: CoordinateTransform,
+        colors: list,
+        pred: bool = False,
+    ) -> None:
+        """子类必须覆写。绘制任务专属的标注内容。
+
+        Args:
+            painter: Qt 绘制器。
+            instances: 标注实例（已转换到屏幕坐标）。
+            transform: 坐标变换器。
+            colors: 每个类别的 RGB 颜色列表。
+            pred: True 表示绘制预测结果（红色）。
+        """
+        ...
+
+    def _draw_bboxes(
+        self,
+        painter: QPainter,
+        inst: AnnotationInstances,
+        show_cls: bool = True,
+        pred: bool = False,
+    ) -> None:
+        """绘制包围盒矩形框叠加层。
+
+        在实例上额外绘制 bboxes 矩形框和类别标签，
+        用于在分割等任务中预览边界框。
+
+        Args:
+            painter: Qt 绘制器。
+            inst: 标注实例（已转换到屏幕坐标）。
+            show_cls: 是否显示类别标签。
+            pred: True 表示预测模式（红色）。
+        """
+        if not inst.bboxes:
+            return
+        red = QColor(Qt.GlobalColor.red)
+        red.setAlpha(150)
+        for i in range(len(inst.bboxes)):
+            box = inst.bboxes[i]
+            c = box.cls if box.cls >= 0 else 0
+            if c < len(self._colors):
+                color = QColor(self._colors[c][0], self._colors[c][1], self._colors[c][2])
+            else:
+                color = QColor(0, 255, 0)
+            draw_box(painter, box, color if not pred else red)
+            draw_corner_points(painter, box, Qt.GlobalColor.green if not pred else red)
+            if show_cls and self.task == "detect":
+                draw_class_label(painter, box,
+                    inst.class_name(box.cls) if not pred else
+                    f"{inst.class_name(box.cls)} {box.conf:3.2f}")
+
+    # ═══════════════════════════════════════════════════════
+    # 命中检测
+    # ═══════════════════════════════════════════════════════
+
+    @abstractmethod
+    def hit_test(
+        self,
+        instance: AnnotationInstances,
+        pos: tuple[float, float],
+        transform: CoordinateTransform,
+    ) -> tuple[int, int, Qt.CursorShape]:
+        """子类必须覆写。返回 (anchor_a, anchor_b, cursor_shape)。
+
+        子类应在返回值的同时更新自身锚点属性，供后续事件方法使用。
+
+        Args:
+            instance: 当前实例（屏幕坐标）。
+            pos: 鼠标位置 (x, y)。
+            transform: 坐标变换器。
+
+        Returns:
+            (anchor_a, anchor_b, cursor_shape) 三元组。
+        """
+        ...
+
+    def find_hit(
+        self,
+        mouse_pos: tuple[float, float],
+        transform: CoordinateTransform,
+    ) -> Qt.CursorShape:
+        """遍历 true_instances 做命中检测，更新 active_index。
+
+        Args:
+            mouse_pos: 鼠标位置 (x, y)。
+            transform: 坐标变换器。
+
+        Returns:
+            对应的光标形状，未命中时返回 CrossCursor。
+        """
+        if not self._true_instances or len(self._true_instances) == 0:
+            self.deselect()
+            return Qt.CursorShape.CrossCursor
+        for i, inst in enumerate(self._true_instances):
+            di = transform.instance_pix2screen(copy.deepcopy(inst))
+            a1, a2, cur = self.hit_test(di, mouse_pos, transform)
+            if cur != Qt.CursorShape.CrossCursor:
+                self._active_index = i
+                return cur
+        self.deselect()
+        return Qt.CursorShape.CrossCursor
+
+    # ═══════════════════════════════════════════════════════
+    # 事件处理
+    # ═══════════════════════════════════════════════════════
+
+    def on_key_press(
+        self, event: QKeyEvent, transform: CoordinateTransform,
+    ) -> bool:
+        """键盘按下事件。
+
+        子类可覆写以添加任务专属的快捷键。
+
+        Args:
+            event: 键盘事件。
+            transform: 坐标变换器。
+
+        Returns:
+            True 表示事件已处理（基类仅在 has_instances 时返回 True）。
+        """
+        if not self.has_instances:
+            return False
+        return True
+
+    def on_mouse_press(
+        self, event: QMouseEvent, transform: CoordinateTransform,
+    ) -> bool:
+        """鼠标按下事件。
+
+        子类必须覆写以实现任务专属的鼠标交互。
+
+        Args:
+            event: 鼠标事件。
+            transform: 坐标变换器。
+
+        Returns:
+            True 表示事件已处理（基类仅在 has_instances 时返回 True）。
+        """
+        if not self.has_instances:
+            return False
+        return True
+
+    def on_mouse_move(
+        self, event: QMouseEvent, transform: CoordinateTransform,
+    ) -> bool:
+        """鼠标移动事件。
+
+        子类必须覆写以实现任务专属的鼠标交互。
+
+        Args:
+            event: 鼠标事件。
+            transform: 坐标变换器。
+
+        Returns:
+            True 表示事件已处理（基类仅在 has_instances 时返回 True）。
+        """
+        if not self.has_instances:
+            return False
+        return True
+
+    def on_mouse_release(
+        self, event: QMouseEvent, transform: CoordinateTransform,
+    ) -> bool:
+        """鼠标释放事件。
+
+        子类必须覆写以实现任务专属的鼠标交互。
+
+        Args:
+            event: 鼠标事件。
+            transform: 坐标变换器。
+
+        Returns:
+            True 表示事件已处理（基类仅在 has_instances 时返回 True）。
+        """
+        if not self.has_instances:
+            return False
+        return True
+
+    # ═══════════════════════════════════════════════════════
+    # 右键菜单
+    # ═══════════════════════════════════════════════════════
+
+    def build_context_menu(self) -> QMenu | None:
+        """构建右键菜单。
+
+        菜单结构：
+        - 种类选择子菜单
+        - 矩形框显示切换
+        - 清空
+        - 显示种类切换
+        - 任务专属菜单项（由 _build_task_menu 提供）
+
+        Returns:
+            QMenu 对象，无实例时返回 None。
+        """
+        if not self.has_instances:
+            return None
+
+        menu = QMenu()
+        menu.setObjectName("right_menu")
+
+        # 种类选择子菜单
+        self._cls_menu = QMenu(title="种类", parent=menu)
+        for ci, name in self.names.items():
+            a = self._cls_menu.addAction(name)
+            a.setCheckable(True)
+            a.setChecked(name == self.names.get(self.cls, ""))
+        menu.addMenu(self._cls_menu)
+
+        # 通用菜单项
+        a_br = QAction(text="矩形框", parent=menu, checkable=True, checked=self.bounding_rect)
+        a_clr = QAction(text="清空", parent=menu)
+        menu.addActions([a_br, a_clr])
+
+        if self.task != "classify":
+            a_sc = QAction(text="显示种类", parent=menu, checkable=True, checked=self.show_cls)
+            menu.addAction(a_sc)
+
+        # 任务专属菜单项（非绘制状态）
+        if not self._drawing:
+            self._build_task_menu(menu)
+
+        return menu
+
+    def _build_task_menu(self, menu: QMenu) -> None:
+        """构建任务专属菜单项。
+
+        子类可覆写以添加特定任务的菜单项（如删除、可见性切换等）。
+
+        Args:
+            menu: 父菜单，子菜单项将添加到此。
+        """
+
+    def handle_context_action(self, action: QAction) -> bool:
+        """处理右键菜单动作。
+
+        通用的菜单动作（种类选择、矩形框切换、清空、显示种类）
+        在此处理，子类可覆写以扩展自定义动作。
+
+        Args:
+            action: 被触发的 QAction。
+
+        Returns:
+            True 表示动作已被处理。
+        """
+        if not self.has_instances:
+            return False
+        if action.text() == "矩形框":
+            self.bounding_rect = action.isChecked()
+            return True
+        if action.text() == "清空":
+            self.clear()
+            self.emit_change()
+            return True
+        if action.text() == "显示种类":
+            self.show_cls = action.isChecked()
+            return True
+        # 种类选择子菜单
+        cls_menu = getattr(self, '_cls_menu', None)
+        if cls_menu:
+            for i, a in enumerate(cls_menu.actions()):
+                if action == a:
+                    self.cls = i
+                    return True
+        return False
+
+    # ═══════════════════════════════════════════════════════
+    # 通用操作
+    # ═══════════════════════════════════════════════════════
+
+    def cancel(self) -> None:
+        """撤销最近一次操作。
+
+        子类必须覆写以实现任务专属的撤销逻辑。
+        """
+
+    def clear(self) -> None:
+        """清空当前实例的所有标注数据。
+
+        子类必须覆写以清空对应的数据类型（bboxes / segments / keypoints / obbs）。
+        """

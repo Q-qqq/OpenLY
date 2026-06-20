@@ -461,7 +461,7 @@ class DatasetModel:
 
         惰性导入 QInstances 以避免模块级别的 Qt 依赖。
         """
-        from openly.share.datamodel.instances import QInstances
+        from openly.modules.annotation.contracts.AnnotationInstances import QInstances
 
         bboxes = label.pop("bboxes", None)
         segments = label.pop("segments", None)

@@ -1,41 +1,48 @@
 """标注面板 —— 自包含的标注 QWidget。
 
-整合**顶部工具栏** + **图像 Label** + **类别面板**为一个嵌入式面板。
-替代旧 ``AnnotationCanvasView(QObject)`` + training 模块分散控件的架构。
+整合**顶部工具栏** + **AnnotationCanvas 画布** + **类别面板**为一个嵌入式面板。
 
-MVVM 原则：Panel 持有 UI 控件树，通过 PainterViewModel 管理标注状态，
-通过 ClassesViewModel 管理类别数据。所有业务逻辑委托给 ViewModel。
-
-UI 布局由 Qt Designer 定义（``annotation_panelQT.ui``），
-对应的 ``annotation_panelQT_ui.py`` 由 pyside6-uic 编译生成。
+**MVVM 原则**：Panel 不持有 Tool 引用，不直接操作 Tool。
+所有 Tool 交互通过 PainterViewModel 的方法和信号完成。
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget
 
 from openly.modules.annotation.views import annotation_panelQT_ui
 from openly.ui.commons.binding import BindingGroup
-from openly.ui.widgets.labels import (
-    QTransformerLabel,
-    QFastSelectLabel,
-    DetectTransformerLabel,
-    SegmentTransformerLabel,
-    KeypointsTransformerLabel,
-    ObbTransformerLabel,
-    ClassifyTransformerLabel,
-)
+from openly.ui.widgets.canvas.canvas import AnnotationCanvas
+from openly.ui.widgets.editable_list import EditableListWidget
+
+# ── Tool 类（仅用于 VM 注册） ──
+from openly.modules.annotation.viewmodels.detect_tool import DetectTool
+from openly.modules.annotation.viewmodels.segment_tool import SegmentTool
+from openly.modules.annotation.viewmodels.keypoint_tool import KeypointTool
+from openly.modules.annotation.viewmodels.obb_tool import ObbTool
+from openly.modules.annotation.viewmodels.classify_tool import ClassifyTool
+from openly.modules.annotation.viewmodels.annotation_tool import AnnotationTool
+from openly.modules.annotation.viewmodels.painter_vm import PainterViewModel
+
+# ── 注册 Tool 类到 VM ──
+PainterViewModel._TOOL_MAP.update({
+    "detect": DetectTool,
+    "v5detect": DetectTool,
+    "rt-detr": DetectTool,
+    "segment": SegmentTool,
+    "v5segment": SegmentTool,
+    "obb": ObbTool,
+    "pose": KeypointTool,
+    "classify": ClassifyTool,
+})
 
 
 class AnnotationPanel(QWidget):
-    """自包含标注面板 —— 工具栏 + 画布 + 类别面板。
+    """自包含标注面板 —— 工具栏 + AnnotationCanvas + 类别面板。
 
-    信号（供 shell 连接）:
-        status_message: 状态栏消息。
-        class_selected: 类别被选中。
-        next_image_requested: 请求下一张图像。
-        last_image_requested: 请求上一张图像。
+    Tool 由 PainterViewModel 管理，Panel 仅通过 VM 信号/方法交互。
+    类别列表为纯显示+选中，增删改由外部（DatasetService）负责。
     """
 
     status_message = Signal(str)
@@ -45,342 +52,224 @@ class AnnotationPanel(QWidget):
 
     def __init__(
         self,
-        painter_vm=None,
-        classes_vm=None,
+        painter_vm: PainterViewModel | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
 
         self._painter_vm = painter_vm
-        self._classes_vm = classes_vm
-        self._current_task: str = "detect"
 
-        # ── 双向绑定组（生命周期随自身销毁自动释放） ──
         self._bindings = BindingGroup(self)
 
         # ── 工具对话框（懒创建） ──
         self._fastselect_view = None
-        self._fastselect_vm = None
         self._levels_view = None
-        self._levels_vm = None
         self._pencilset_view = None
-        self._pencilset_vm = None
 
-        # ── 控件引用 ──
-        self._img_label: QFastSelectLabel | None = None
-        self._classes_view = None
+        # ── 画布（Panel 持有 Canvas，Tool 由 VM 管理） ──
+        self._canvas: AnnotationCanvas | None = None
 
-        # ── 从 Designer UI 文件加载布局 ──
+        # ── Designer UI ──
         self.ui = annotation_panelQT_ui.Ui_AnnotationPanel()
         self.ui.setupUi(self)
         self.setObjectName("annotation_panel")
+        self.ui.main_area_layout.setStretchFactor(self.ui.Canvas_container, 1)
 
-        # label_container 占满主区域剩余空间（stretch=1）
-        self.ui.main_area_layout.setStretchFactor(self.ui.label_container, 1)
+        # ── 类别列表控件（纯显示+选中） ──
+        self._class_widget = EditableListWidget(self)
+        self.ui.main_area_layout.addWidget(self._class_widget)
 
-        # ── 动态添加 ClassesView（若传入了 classes_vm） ──
-        if self._classes_vm:
-            from openly.modules.annotation.views.classes_view import ClassesView
-            self._classes_view = ClassesView(self._classes_vm, self)
-            self.ui.main_area_layout.addWidget(self._classes_view.widget)
-
-        # ── 连接工具栏按钮 ──
+        # ── 按钮 ──
         self._connect_buttons()
 
-        # ── 初始默认画布 ──
-        self.set_label_by_task("detect")
+        # ── 初始画布 ──
+        self._create_canvas()
 
-        # ── 桥接 PainterViewModel → 控件 ──
+        # ── VM 信号 → Panel ──
         if self._painter_vm:
             self._wire_painter()
 
     # ═══════════════════════════════════════════════════════
-    # 兼容属性（替代旧 AnnotationCanvasView）
+    # 属性
     # ═══════════════════════════════════════════════════════
 
     @property
     def widget(self) -> QWidget:
-        """返回自身（兼容旧 canvas_view.widget）。"""
         return self
 
     @property
-    def img_label(self) -> QFastSelectLabel | None:
-        return self._img_label
+    def canvas(self) -> AnnotationCanvas | None:
+        return self._canvas
 
     @property
-    def current_task(self) -> str:
-        return self._current_task
+    def img_label(self):
+        """向后兼容：返回画布。"""
+        return self._canvas
 
     # ═══════════════════════════════════════════════════════
-    # 工具栏 ── 按钮引用来自 Designer UI
+    # 类别列表显示
+    # ═══════════════════════════════════════════════════════
+
+    def refresh_class_list(
+        self, names: list[str], colors: dict[str, object]
+    ) -> None:
+        """刷新类别列表显示（由 AnnotationService 调用）。
+
+        Args:
+            names: 类别名称列表。
+            colors: {name: QColor} 映射。
+        """
+        color_list = [colors.get(n, None) for n in names] if colors else None
+        self._class_widget.set_items(names, color_list)
+
+    def select_class(self, row: int) -> None:
+        """选中指定行（由 PainterVM 触发）。"""
+        self._class_widget.select_item(row)
+
+    # ═══════════════════════════════════════════════════════
+    # 按钮连接（全部指向 VM 方法，不触碰 Tool）
     # ═══════════════════════════════════════════════════════
 
     def _connect_buttons(self) -> None:
-        """连接工具栏按钮 → ViewModel 方法。
-
-        有 VM 时 paint/pen/pencil 由 bind() 通过 toggled 接管，不连 clicked。
-        无 VM 时使用 clicked → 手动回退 handler。
-        """
-        if self._painter_vm:
-            # VM 路径：bind() 处理双向绑定
-            pass
-        else:
-            # 无 VM 回退
-            self.ui.Tool_paint_pb.clicked.connect(self._on_paint_clicked)
-            self.ui.Tool_pencil_pb.clicked.connect(self._on_pencil_clicked)
-            self.ui.Tool_pen_pb.clicked.connect(self._on_pen_clicked)
-        # Fast Select
         self.ui.Tool_fast_select_pb.clicked.connect(self._show_fastselect_dialog)
-        # Levels
         self.ui.Tool_levels_augment_pb.clicked.connect(self._show_levels_dialog)
-        # Show Pred
-        self.ui.Tool_show_pred_pb.clicked.connect(self._on_show_pred_clicked)
-        # Show True
-        self.ui.Tool_show_true_pb.clicked.connect(self._on_show_true_clicked)
-        # Pred to True
         self.ui.Tool_pred_to_true_pb.clicked.connect(self._on_pred_to_true_clicked)
-
-    # ── 按钮槽（无 VM 回退） ──
-
-    def _on_paint_clicked(self) -> None:
-        """无 VM 回退：直接操作 img_label。"""
-        if self._img_label:
-            self._img_label.paint = not self._img_label.paint
-            self.ui.Tool_paint_pb.setChecked(self._img_label.paint)
-
-    def _on_pencil_clicked(self) -> None:
-        """无 VM 回退：直接操作 img_label。"""
-        if self._img_label:
-            self._img_label.openPencil()
-            self.ui.Tool_pencil_pb.setChecked(True)
-            self.ui.Tool_pen_pb.setChecked(False)
-
-    def _on_pen_clicked(self) -> None:
-        """无 VM 回退：直接操作 img_label。"""
-        if self._img_label:
-            self._img_label.openPen()
-            self.ui.Tool_pen_pb.setChecked(True)
-            self.ui.Tool_pencil_pb.setChecked(False)
-
-    def _on_show_pred_clicked(self) -> None:
-        if self._painter_vm and self._img_label:
-            self._painter_vm.toggle_show_pred(self._img_label.show_pred)
-        elif self._img_label:
-            self._img_label.show_pred = not self._img_label.show_pred
-            self._img_label.update()
-
-    def _on_show_true_clicked(self) -> None:
-        if self._painter_vm and self._img_label:
-            self._painter_vm.toggle_show_true(self._img_label.show_true)
-        elif self._img_label:
-            self._img_label.show_true = not self._img_label.show_true
-            self._img_label.update()
+        # show_pred / show_true / paint / pen / pencil → _wire_painter 中连 VM
 
     def _on_pred_to_true_clicked(self) -> None:
-        if not self._img_label or not self._painter_vm:
+        if self._painter_vm is None:
             return
-        pred_label = getattr(self._img_label, 'pred_label', None)
-        im_file = getattr(self._img_label, 'im_file', '')
-        img = getattr(self._img_label, 'img', None)
-        img_shape = (img.shape[0], img.shape[1]) if img is not None else (0, 0)
+        tool = self._painter_vm.tool
+        if tool is None:
+            return
+        pred_instances = tool.pred_instances
+        pred_label = (
+            {"instances": pred_instances, "names": tool.names}
+            if pred_instances else None
+        )
+        im_file = self._canvas.im_file if self._canvas else ""
+        img_shape = (
+            (self._canvas.img.shape[0], self._canvas.img.shape[1])
+            if self._canvas and self._canvas.img is not None else (0, 0)
+        )
         self._painter_vm.pred_to_true(pred_label, im_file, img_shape)
 
     # ═══════════════════════════════════════════════════════
-    # PainterViewModel 信号 → 控件
+    # VM 信号 → Panel UI 更新
     # ═══════════════════════════════════════════════════════
 
     def _wire_painter(self) -> None:
-        """桥接 PainterViewModel ↔ 工具栏按钮 + img_label。
-
-        模式按钮用 bind('checked') 双向绑定：
-          - widget toggled → vm.set_xxx()
-          - vm.set_prop() → property_changed → btn.setChecked（bind 自动处理）
-          - pen/pencil 不可取消 → bind re-sync 自动恢复
-        """
+        """绑定 VM 信号 → Panel UI，按钮 → VM 方法。"""
         self._bindings.clear()
-        g = self._bindings
         vm = self._painter_vm
 
-        # 双向：按钮 checked ↔ VM 属性
-        g.bind(self.ui.Tool_paint_pb, 'checked',
-               to_vm=vm.set_paint, vm=vm, vm_prop='paint_active')
+        # 按钮 → VM 方法
+        self.ui.Tool_paint_pb.clicked.connect(vm.toggle_paint)
+        self.ui.Tool_pen_pb.clicked.connect(vm.activate_pen)
+        self.ui.Tool_pencil_pb.clicked.connect(vm.activate_pencil)
+        self.ui.Tool_show_pred_pb.clicked.connect(vm.toggle_show_pred)
+        self.ui.Tool_show_true_pb.clicked.connect(vm.toggle_show_true)
 
-        g.bind(self.ui.Tool_pen_pb, 'checked',
-               to_vm=lambda v: vm.set_pen() if v else None,
-               vm=vm, vm_prop='pen_active')
-
-        g.bind(self.ui.Tool_pencil_pb, 'checked',
-               to_vm=lambda v: vm.set_pencil(self._current_task) if v else None,
-               vm=vm, vm_prop='pencil_active')
-
-        # VM 属性变更 → img_label 副作用
-        vm.property_changed.connect(self._on_vm_prop_changed)
-
-        # 动作信号（非属性变更，保留显式连接）
-        vm.show_pred_changed.connect(self._on_show_pred_changed)
-        vm.show_true_changed.connect(self._on_show_true_changed)
+        # VM 信号 → UI
+        vm.paint_changed.connect(self.ui.Tool_paint_pb.setChecked)
+        vm.pen_active_changed.connect(self._on_pen_active_changed)
+        vm.pencil_active_changed.connect(self.ui.Tool_pencil_pb.setChecked)
+        vm.show_pred_changed.connect(self.ui.Tool_show_pred_pb.setChecked)
+        vm.show_pred_changed.connect(lambda _: self._canvas.update() if self._canvas else None)
+        vm.show_true_changed.connect(self.ui.Tool_show_true_pb.setChecked)
+        vm.show_true_changed.connect(lambda _: self._canvas.update() if self._canvas else None)
+        vm.tool_changed.connect(self._on_tool_changed)
+        vm.class_selected.connect(self.class_selected)
         vm.pred_to_true_requested.connect(self._on_pred_to_true)
 
-        # class_selected → classes_view
-        if self._classes_view:
-            self.class_selected.connect(self._classes_view.show_class)
+        # VM class_selected → 高亮类别列表
+        self.class_selected.connect(self._class_widget.select_item)
 
-        self._sync_show_states()
+    def _on_pen_active_changed(self, active: bool) -> None:
+        self.ui.Tool_pen_pb.setChecked(active)
 
-    def _on_vm_prop_changed(self, name: str, value: object) -> None:
-        """VM 属性变更 → img_label 副作用。
-
-        按钮 checked 状态由 bind() 自动同步，此处只处理 img_label。
-        """
-        if self._img_label is None:
-            return
-        if name == 'paint_active':
-            self._img_label.paint = value
-        elif name == 'pen_active' and value:
-            self._img_label.use_pencil = False
-            self._img_label.use_pen = True
-            self._img_label.openPen()
-        elif name == 'pencil_active' and value:
-            self._img_label.use_pencil = True
-            self._img_label.use_pen = False
-            self._img_label.openPencil()
-
-    def _on_show_pred_changed(self, show: bool) -> None:
-        self.ui.Tool_show_pred_pb.setChecked(show)
-        if self._img_label:
-            self._img_label.show_pred = show
-            self._img_label.update()
-
-    def _on_show_true_changed(self, show: bool) -> None:
-        self.ui.Tool_show_true_pb.setChecked(show)
-        if self._img_label:
-            self._img_label.show_true = show
-            self._img_label.update()
+    def _on_tool_changed(self, tool: AnnotationTool) -> None:
+        """VM 中 Tool 变更 → Canvas 同步。"""
+        if self._canvas is not None:
+            self._canvas.set_tool(tool)
 
     def _on_pred_to_true(self, pred_data: dict) -> None:
-        if self._img_label and pred_data:
-            self._img_label.load_image(self._img_label.im_file, pred_data)
-            self._img_label.pred_label = None
-            self._img_label.update()
-
-    def _sync_show_states(self) -> None:
-        """从 img_label 同步 show_pred / show_true 按钮状态。
-
-        VM 属性按钮的同步已由 BindingGroup.bind() 自动处理。
-        """
-        if self._img_label:
-            self.ui.Tool_show_pred_pb.setChecked(getattr(self._img_label, 'show_pred', False))
-            self.ui.Tool_show_true_pb.setChecked(getattr(self._img_label, 'show_true', True))
+        if self._canvas and pred_data:
+            self._canvas.load_image(pred_data["im_file"])
+            self._painter_vm.load_instances(
+                true_instances=pred_data.get("instances"),
+                pred_instances=None,
+                im_file=pred_data.get("im_file", ""),
+                img=self._canvas.img,
+            )
+            self._canvas.update()
 
     # ═══════════════════════════════════════════════════════
-    # 任务切换 & 图像加载
+    # Canvas & Tool 生命周期
     # ═══════════════════════════════════════════════════════
 
-    def set_label_by_task(self, task: str) -> None:
-        """根据任务类型创建对应的 label 控件。
+    def _create_canvas(self) -> None:
+        """创建并放置 AnnotationCanvas。"""
+        if self._canvas is not None:
+            self._canvas.Next_Image_Signal.disconnect()
+            self._canvas.Last_Image_Signal.disconnect()
+            self._canvas.Show_Status_Signal.disconnect()
+            self.ui.label_grid_layout.removeWidget(self._canvas)
+            self._canvas.deleteLater()
 
-        支持的 task: detect, v5detect, rt-detr, segment, v5segment,
-                      obb, pose, classify
-        """
-        self._current_task = task
+        self._canvas = AnnotationCanvas(self.ui.Canvas_container)
+        self._canvas.setObjectName("annotation_canvas")
+        self._canvas.Next_Image_Signal.connect(self.next_image_requested)
+        self._canvas.Last_Image_Signal.connect(self.last_image_requested)
+        self._canvas.Show_Status_Signal.connect(self.status_message)
+        self.ui.label_grid_layout.addWidget(self._canvas, 0, 0, 1, 1)
 
-        task_map = {
-            "detect": DetectTransformerLabel,
-            "v5detect": DetectTransformerLabel,
-            "rt-detr": DetectTransformerLabel,
-            "segment": SegmentTransformerLabel,
-            "v5segment": SegmentTransformerLabel,
-            "obb": ObbTransformerLabel,
-            "pose": KeypointsTransformerLabel,
-            "classify": ClassifyTransformerLabel,
-        }
-        label_cls = task_map.get(task, QTransformerLabel)
-
-        # 清理旧控件
-        if self._img_label:
-            self._img_label.Show_Status_Signal.disconnect()
-            self._img_label.Show_Classes_Signal.disconnect()
-            if hasattr(self._img_label, 'Next_Image_Signal'):
-                self._img_label.Next_Image_Signal.disconnect()
-            if hasattr(self._img_label, 'Last_Image_Signal'):
-                self._img_label.Last_Image_Signal.disconnect()
-            self.ui.label_grid_layout.removeWidget(self._img_label)
-            self._img_label.deleteLater()
-
-        # 创建新控件
-        self._img_label = label_cls(self.ui.label_container)
-        self._img_label.setObjectName("image_label")
-        self._img_label.Show_Status_Signal.connect(self.status_message)
-        self._img_label.Show_Classes_Signal.connect(self.class_selected)
-        if hasattr(self._img_label, 'Next_Image_Signal'):
-            self._img_label.Next_Image_Signal.connect(self.next_image_requested)
-        if hasattr(self._img_label, 'Last_Image_Signal'):
-            self._img_label.Last_Image_Signal.connect(self.last_image_requested)
-
-        self.ui.label_grid_layout.addWidget(self._img_label, 0, 0, 1, 1)
-
-        # 重新桥接 VM 信号 + 同步按钮状态
-        if self._painter_vm:
-            self._wire_painter()
-
-    def load_image(self, img_info: dict, true_label: dict | None = None) -> None:
-        """加载图像和标签到画布。"""
-        if self._img_label is None:
-            return
-        self._img_label.init()
-        if true_label is None:
-            self._img_label.update_img_info(img_info)
-        else:
-            self._img_label.load_image(true_label["im_file"], img_info)
-
-    def update_img_info(self, img_info: dict) -> None:
-        """仅更新图像元信息。"""
-        if self._img_label:
-            self._img_label.update_img_info(img_info)
+    def load_image(self, image_path: str) -> None:
+        """加载图像到画布。instances 由 VM 单独加载。"""
+        if self._canvas is not None:
+            self._canvas.load_image(image_path)
 
     def clear(self) -> None:
-        """清空画布。"""
-        if self._img_label:
-            self._img_label.init()
+        if self._canvas:
+            self._canvas.init()
 
     def update(self) -> None:
-        """触发重绘。"""
         super().update()
-        if self._img_label:
-            self._img_label.update()
+        if self._canvas:
+            self._canvas.update()
 
     # ═══════════════════════════════════════════════════════
-    # 工具对话框（懒创建）
+    # 工具对话框（读取 vm.tool 状态，不修改 Tool）
     # ═══════════════════════════════════════════════════════
 
     def _show_fastselect_dialog(self) -> None:
-        """懒创建并显示快速选择对话框。"""
         if self._fastselect_view is None:
-            from openly.modules.annotation.models.fastselect_model import FastSelectModel
-            from openly.modules.annotation.viewmodels.fastselect_vm import FastSelectViewModel
-            from openly.modules.annotation.views.fastselect_view import FastSelectView
+            from openly.modules.annotation.views.fastselect_view import FastSelectDialog
 
-            model = FastSelectModel()
-            self._fastselect_vm = FastSelectViewModel(model, self)
-            self._fastselect_view = FastSelectView(self._fastselect_vm, self)
-            self._fastselect_view.set_img_label(self._img_label)
+            self._fastselect_view = FastSelectDialog(self)
+
+        tool = self._painter_vm.tool if self._painter_vm else None
+        if tool is not None:
+            self._fastselect_view.set_mixin(tool)
+            self._fastselect_view.set_image(
+                self._canvas.img if self._canvas else None,
+            )
         self._fastselect_view.show()
 
     def _show_levels_dialog(self) -> None:
-        """懒创建并显示色阶增强对话框。"""
         if self._levels_view is None:
-            from openly.modules.annotation.models.levels_model import LevelsModel
-            from openly.modules.annotation.viewmodels.levels_vm import LevelsAugmentViewModel
-            from openly.modules.annotation.views.levels_view import LevelsAugmentView
+            from openly.modules.annotation.views.levels_view import LevelsAugmentDialog
 
-            model = LevelsModel()
-            self._levels_vm = LevelsAugmentViewModel(model, self)
-            self._levels_view = LevelsAugmentView(self._levels_vm, self)
-            self._levels_view.set_img_label(self._img_label)
+            self._levels_view = LevelsAugmentDialog(self)
+        tool = self._painter_vm.tool if self._painter_vm else None
+        if tool is not None:
+            self._levels_view.set_tool(tool)
+        if self._canvas is not None:
+            self._levels_view.set_image(self._canvas.img)
         self._levels_view.show()
 
     # ═══════════════════════════════════════════════════════
-    # 工具面板绑定（兼容旧 API）
+    # 兼容旧 API
     # ═══════════════════════════════════════════════════════
 
     def bind_tool_panels(
@@ -389,15 +278,20 @@ class AnnotationPanel(QWidget):
         fastselect_view=None,
         pencilset_view=None,
     ) -> None:
-        """为外部创建的工具面板提供 img_label 引用（兼容旧 API）。"""
-        if levels_view and hasattr(levels_view, 'set_img_label'):
-            levels_view.set_img_label(self._img_label)
+        tool = self._painter_vm.tool if self._painter_vm else None
+        if levels_view is not None:
+            if hasattr(levels_view, 'set_tool') and tool is not None:
+                levels_view.set_tool(tool)
+            if hasattr(levels_view, 'set_image') and self._canvas is not None:
+                levels_view.set_image(self._canvas.img)
             self._levels_view = levels_view
-        if fastselect_view and hasattr(fastselect_view, 'set_img_label'):
-            fastselect_view.set_img_label(self._img_label)
+        if fastselect_view is not None:
+            if hasattr(fastselect_view, 'set_mixin') and tool is not None:
+                fastselect_view.set_mixin(tool)
             self._fastselect_view = fastselect_view
-        if pencilset_view and hasattr(pencilset_view, 'set_img_label'):
-            pencilset_view.set_img_label(self._img_label)
+        if pencilset_view is not None:
+            if hasattr(pencilset_view, 'set_img_label') and tool is not None:
+                pencilset_view.set_img_label(tool)
             self._pencilset_view = pencilset_view
 
     # ═══════════════════════════════════════════════════════
@@ -405,7 +299,6 @@ class AnnotationPanel(QWidget):
     # ═══════════════════════════════════════════════════════
 
     def closeEvent(self, event) -> None:
-        """关闭面板时清理工具对话框。"""
         for dlg in (self._fastselect_view, self._levels_view, self._pencilset_view):
             if dlg is not None:
                 dlg.close()

@@ -1,0 +1,565 @@
+"""SegmentTool —— 分割（多边形）标注工具。
+
+通过 PencilMixin + FastSelectMixin 混入提供三种标注模式：
+- 钢笔（多边形顶点）绘制
+- 铅笔（掩膜笔刷）绘制
+- 快速选区（阈值/泛洪填充）
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from PySide6.QtCore import QObject, Qt, QPoint
+from PySide6.QtGui import QMouseEvent, QKeyEvent, QPainter, QColor, QPen, QBrush, QAction
+from PySide6.QtWidgets import QMenu
+
+from openly.modules.annotation.contracts.LYSegment import Segment, Segments
+from openly.modules.annotation.contracts.AnnotationInstances import AnnotationInstances
+from openly.ui.widgets.geometry import (
+    judgePointInCircle, judgePointUpLine,
+    get_segment_diagnol_point, points2qpolygon,
+)
+from openly.modules.annotation.viewmodels.annotation_tool import AnnotationTool
+from openly.ui.widgets.canvas.transform import CoordinateTransform
+from openly.modules.annotation.contracts.draw_utils import draw_text_with_background
+from openly.modules.annotation.viewmodels.fast_select import FastSelectMixin
+from openly.modules.annotation.viewmodels.pencil import PencilMixin
+
+
+class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
+    """分割标注 Tool —— 钢笔 + 铅笔 + 快速选区。
+
+    同时继承 PencilMixin、FastSelectMixin 和 AnnotationTool，具备：
+    - 钢笔模式：多边形的顶点添加/拖拽/插入
+    - 铅笔模式：掩膜笔刷绘制（add/erase）
+    - 快速选区：阈值/泛洪填充选区
+
+    锚点:
+        _seg_a1 / _seg_a2 表示多边形的边或顶点索引。
+        相等 = 命中顶点，不等 = 命中边。
+
+    属性:
+        task (str): 任务类型，固定为 ``"segment"``。
+        show_area (bool): 是否显示每个多边形的面积。
+        show_cls (bool): 是否显示类别标签。
+        colors (list): 当前类别颜色表。
+        _seg_a1 (int): 锚点 A（顶点/边起点索引，-1 = 无效）。
+        _seg_a2 (int): 锚点 B（顶点/边终点索引）。
+    """
+
+    task: str = "segment"
+
+    # ═══════════════════════════════════════════════════════
+    # 初始化
+    # ═══════════════════════════════════════════════════════
+
+    def __init__(self, parent: QObject | None = None) -> None:
+        """初始化分割工具。
+
+        依次调用 AnnotationTool、PencilMixin 和 FastSelectMixin 的初始化，
+        设置显示开关、锚点状态及各类回调。
+
+        Args:
+            parent: Qt 父对象，可为 None。
+        """
+        AnnotationTool.__init__(self, parent)
+        PencilMixin.__init__(self)
+        FastSelectMixin.__init__(self)
+        self.show_area: bool = False       # 是否显示多边形面积
+        self.show_cls: bool = True         # 是否显示类别标签
+        self.colors: list = []             # 当前类别颜色表（绘制时填充）
+        self._seg_a1: int = -1             # 锚点 A（-1 = 无效）
+        self._seg_a2: int = -1             # 锚点 B（-1 = 无效）
+        # 快速选择提交回调 —— 将选区多边形写入 true_instances
+        self.on_fast_select_commit = self._on_fast_select_commit
+        # 铅笔掩膜回调 —— 注入数据访问与回写
+        self.on_mask_init = self._on_mask_init
+        self.on_mask_sync = self._on_mask_sync
+
+    # ═══════════════════════════════════════════════════════
+    # 状态方法（覆写基类）
+    # ═══════════════════════════════════════════════════════
+
+    def begin_draw(self, index: int) -> None:
+        """开始绘制新多边形。
+
+        重置锚点到顶点 0，进入钢笔绘制模式。
+
+        Args:
+            index: 新实例将写入的索引位置。
+        """
+        super().begin_draw(index)
+        self._seg_a1 = self._seg_a2 = 0
+
+    def deselect(self) -> None:
+        """取消选中并重置锚点。"""
+        super().deselect()
+        self._seg_a1 = self._seg_a2 = -1
+
+    # ═══════════════════════════════════════════════════════
+    # Instances 加载钩子
+    # ═══════════════════════════════════════════════════════
+
+    def _on_instances_loaded(self) -> None:
+        """图片切换时，若处于铅笔模式则从实例重建掩膜。"""
+        if self.use_pencil:
+            self._init_mask_from_instances()
+
+    # ═══════════════════════════════════════════════════════
+    # 绘制
+    # ═══════════════════════════════════════════════════════
+
+    def _draw_task(
+        self,
+        painter: QPainter,
+        instances: AnnotationInstances,
+        transform: CoordinateTransform,
+        colors: list,
+        pred: bool = False,
+    ) -> None:
+        """绘制分割任务内容：多边形 + 叠加层。
+
+        根据当前模式：
+        - 钢笔模式（use_pen）：绘制多边形
+        - 铅笔模式（use_pencil）：绘制掩膜叠加层
+        - 快速选区模式（fast_create）：绘制快速选区叠加层
+        - 预测模式（pred）：绘制预测多边形
+
+        Args:
+            painter: Qt 绘制器。
+            instances: 标注实例（已转换到屏幕坐标）。
+            transform: 坐标变换器。
+            colors: 每个类别的 RGB 颜色列表。
+            pred: True 表示绘制预测结果。
+        """
+        self.colors = colors
+        if not pred and self.use_pen:
+            self._draw_polygons(painter, instances, transform, colors, pred=False)
+        elif pred:
+            self._draw_polygons(painter, instances, transform, colors, pred=True)
+        # 非预测模式：绘制铅笔/快速选区叠加层
+        if not pred:
+            if self.use_pencil:
+                self.draw_pencil_overlay(painter, instances, transform, colors)
+            if self.fast_create:
+                self.draw_fast_overlay(painter, instances, transform, colors)
+
+    def _draw_polygons(
+        self,
+        painter: QPainter,
+        instances: AnnotationInstances,
+        transform: CoordinateTransform,
+        colors: list,
+        pred: bool = False,
+    ) -> None:
+        """绘制多边形（填充 + 边线 + 标签）。
+
+        对每个 Segment：
+        - 少于 3 个顶点时绘制为点集
+        - 3 个及以上顶点时绘制为填充多边形
+        - 可选显示类别标签和面积
+
+        Args:
+            painter: Qt 绘制器。
+            instances: 标注实例。
+            transform: 坐标变换器。
+            colors: 颜色表。
+            pred: True 表示预测模式（红色）。
+        """
+        if instances.segments is None:
+            return
+        red = QColor(Qt.GlobalColor.red)
+        red.setAlpha(150)
+        n = len(instances.segments)
+        areas = instances.segments_area(transform.pix_width, transform.pix_height) if self.show_area else []
+        brush = QBrush(Qt.BrushStyle.SolidPattern)
+        for i in range(n):
+            seg = instances.segments[i]
+            c = seg.cls if seg.cls >= 0 else 0
+            pts = seg.points
+            color = QColor(colors[int(c)][0], colors[int(c)][1], colors[int(c)][2])
+            color.setAlpha(100)
+            brush.setColor(color if not pred else red)
+            painter.setBrush(brush)
+            qpoints = [QPoint(int(p[0]), int(p[1])) for p in pts]
+            if len(pts) < 3:
+                # 顶点不足 —— 绘制为独立点
+                painter.setPen(QPen(Qt.GlobalColor.green if not pred else red, 1, Qt.PenStyle.SolidLine))
+                painter.drawPoints(qpoints)
+                continue
+            painter.setPen(QPen(Qt.GlobalColor.green if not pred else red, 1, Qt.PenStyle.SolidLine))
+            painter.drawPolygon(qpoints, Qt.FillRule.WindingFill)
+            # 类别标签 + 面积
+            if self.show_area or self.show_cls:
+                lu, rd = get_segment_diagnol_point(pts)
+                mes = f"{instances.class_name(seg.cls)}  " * self.show_cls + f"{areas[i]:3.2f}px" * self.show_area
+                pt = QPoint(int(rd[0]), int(rd[1])) if pred else QPoint(int(lu[0]), int(lu[1]))
+                if pred and seg.conf > 0:
+                    mes += f" {seg.conf:3.2f}"
+                draw_text_with_background(painter, pt, mes, 12,
+                    Qt.GlobalColor.white if pred else Qt.GlobalColor.green)
+
+    # ═══════════════════════════════════════════════════════
+    # 命中检测
+    # ═══════════════════════════════════════════════════════
+
+    def hit_test(
+        self,
+        instance: AnnotationInstances,
+        pos: tuple[float, float],
+        transform: CoordinateTransform,
+    ) -> tuple[int, int, Qt.CursorShape]:
+        """多边形命中检测。
+
+        铅笔模式下不进行命中检测（返回 CrossCursor）。
+        钢笔模式下检测顺序：多边形边 → 顶点。
+
+        Args:
+            instance: 当前实例（屏幕坐标）。
+            pos: 鼠标位置 (x, y)。
+            transform: 坐标变换器。
+
+        Returns:
+            (anchor_a, anchor_b, cursor_shape) —— 命中边时返回
+            (i, i+1, PointingHandCursor)，命中顶点时返回
+            (i, i, SizeAllCursor)；未命中返回 (-1, -1, CrossCursor)。
+        """
+        # 铅笔模式下不检测命中
+        if self.use_pencil:
+            return -1, -1, Qt.CursorShape.CrossCursor
+        if instance.segments is None or len(instance.segments) == 0:
+            return -1, -1, Qt.CursorShape.CrossCursor
+        seg = instance.segments[0]
+        polygon = points2qpolygon(seg.points)
+        r = min(transform.viewport.width(), transform.viewport.height()) / 50
+        qpos = QPoint(int(pos[0]), int(pos[1]))
+        for i in range(polygon.count()):
+            p = polygon[i]
+            ni = i + 1 if i < polygon.count() - 1 else 0
+            # 边命中
+            if judgePointUpLine(p, polygon[ni], qpos, r):
+                self._seg_a1, self._seg_a2 = i, ni
+                return i, ni, Qt.CursorShape.PointingHandCursor
+            # 顶点命中
+            elif judgePointInCircle(p, qpos, r):
+                self._seg_a1 = self._seg_a2 = i
+                return i, i, Qt.CursorShape.SizeAllCursor
+        return -1, -1, Qt.CursorShape.CrossCursor
+
+    # ═══════════════════════════════════════════════════════
+    # 事件处理
+    # ═══════════════════════════════════════════════════════
+
+    def on_key_press(
+        self, event: QKeyEvent, transform: CoordinateTransform,
+    ) -> bool:
+        """键盘按下事件。
+
+        钢笔模式下：
+        - Enter：开始绘制新多边形
+        - Escape：取消当前绘制
+
+        Args:
+            event: 键盘事件。
+            transform: 坐标变换器。
+
+        Returns:
+            True 表示事件已处理。
+        """
+        if not super().on_key_press(event, transform):
+            return False
+        if self.use_pen:
+            if event.text() == "\r" and self.paint_enabled and not self.drawing:
+                inst = self.true_instances
+                seg = Segment(np.empty((0, 2), dtype=np.float32), cls=self.cls)
+                if inst.segments is None:
+                    inst.segments = Segments([seg])
+                else:
+                    inst.segments.addSegment(seg)
+                self.begin_draw(len(inst.segments) - 1)
+                self.emit_change()
+                return True
+            if event.text() == "\x1b" and self.drawing:
+                self.finish_draw()
+                self.cancel()
+                self.emit_change()
+                return True
+        return False
+
+    def on_mouse_press(
+        self, event: QMouseEvent, transform: CoordinateTransform,
+    ) -> bool:
+        """鼠标按下事件。
+
+        根据当前模式分发：
+        - 快速选区模式：委托 FastSelectMixin
+        - 铅笔模式：委托 PencilMixin
+        - 钢笔模式（drawing）：添加多边形顶点
+        - 钢笔模式（边命中 + 已选中）：在多边形边上插入顶点
+
+        Args:
+            event: 鼠标事件。
+            transform: 坐标变换器。
+
+        Returns:
+            True 表示事件已处理。
+        """
+        if not super().on_mouse_press(event, transform):
+            return False
+        # 快速选区模式 —— 委托 Mixin
+        if self.fast_create:
+            return self.fast_mouse_press(event, transform)
+        # 铅笔模式 —— 委托 Mixin
+        if self.use_pencil:
+            return self.pencil_mouse_press(event, transform)
+        if event.button() != Qt.MouseButton.LeftButton or not self.paint_enabled:
+            return False
+        inst = self.true_instances
+        if inst.segments is None:
+            return False
+        px, py = transform.point_screen2pix(event.x(), event.y())
+        point = np.array([px, py], dtype=np.float32)
+        if self.drawing:
+            # 绘制模式：添加顶点到当前多边形
+            idx = self.active_index
+            if 0 <= idx < len(inst.segments):
+                inst.segments[idx].points = np.concatenate(
+                    [inst.segments[idx].points, point.reshape(1, 2)], axis=0)
+                self.emit_change()
+                return True
+        # 编辑模式：在边上插入顶点
+        if self._seg_a1 != self._seg_a2 and self.active_index >= 0:
+            idx = self.active_index
+            if idx < len(inst.segments):
+                seg = inst.segments[idx]
+                pts = seg.points.tolist()
+                pts.insert(self._seg_a2, [px, py])
+                seg.points = np.array(pts, dtype=np.float32)
+                self.emit_change()
+                return True
+        return False
+
+    def on_mouse_move(
+        self, event: QMouseEvent, transform: CoordinateTransform,
+    ) -> bool:
+        """鼠标移动事件。
+
+        根据当前模式分发：
+        - 快速选区模式：委托 FastSelectMixin
+        - 铅笔模式：委托 PencilMixin
+        - 钢笔绘制模式：实时更新最后一个顶点的位置
+        - 钢笔编辑模式：拖拽已有顶点
+
+        Args:
+            event: 鼠标事件。
+            transform: 坐标变换器。
+
+        Returns:
+            True 表示事件已处理。
+        """
+        if not super().on_mouse_move(event, transform):
+            return False
+        # 快速选区 / 铅笔模式 —— 委托 Mixin
+        if self.fast_create:
+            return self.fast_mouse_move(event, transform)
+        if self.use_pencil:
+            return self.pencil_mouse_move(event, transform)
+        inst = self.true_instances
+        if inst.segments is None:
+            return False
+        # 钢笔绘制模式：更新最后一个顶点（鼠标未按下也跟踪）
+        if self.drawing and event.buttons() != Qt.MouseButton.LeftButton:
+            idx = self.active_index
+            if 0 <= idx < len(inst.segments) and len(inst.segments[idx].points) > 0:
+                px, py = transform.point_screen2pix(event.x(), event.y())
+                inst.segments[idx].points[-1] = [px, py]
+                self.emit_change()
+                return True
+        # 钢笔编辑模式：拖拽顶点（不含 Ctrl 修饰键）
+        if (self.paint_enabled and not self.drawing
+                and event.buttons() == Qt.MouseButton.LeftButton
+                and event.modifiers() != Qt.KeyboardModifier.ControlModifier
+                and self.active_index >= 0 and self._seg_a1 == self._seg_a2 >= 0):
+            idx = self.active_index
+            if idx < len(inst.segments) and self._seg_a1 < len(inst.segments[idx].points):
+                px, py = transform.point_screen2pix(event.x(), event.y())
+                inst.segments[idx].points[self._seg_a1] = [px, py]
+                self.emit_change()
+                return True
+        return False
+
+    def on_mouse_release(
+        self, event: QMouseEvent, transform: CoordinateTransform,
+    ) -> bool:
+        """鼠标释放事件。
+
+        根据当前模式分发到对应的 Mixin 处理。
+
+        Args:
+            event: 鼠标事件。
+            transform: 坐标变换器。
+
+        Returns:
+            True 表示事件已处理。
+        """
+        if not super().on_mouse_release(event, transform):
+            return False
+        if self.fast_create:
+            return self.fast_mouse_release(event, transform)
+        if self.use_pencil:
+            return self.pencil_mouse_release(event, transform)
+        return False
+
+    # ═══════════════════════════════════════════════════════
+    # 右键菜单
+    # ═══════════════════════════════════════════════════════
+
+    def _build_task_menu(self, menu: QMenu) -> None:
+        """构建任务专属右键菜单。
+
+        当命中顶点时：显示"删除点"
+        始终显示："删除标签"
+
+        Args:
+            menu: 父菜单，子菜单项将添加到此。
+        """
+        inst = self.true_instances
+        if inst.segments is None or self.active_index < 0:
+            return
+        # 命中顶点 —— 删除该顶点
+        if self._seg_a1 == self._seg_a2 >= 0:
+            del_pt = QAction(text="删除点", parent=menu)
+
+            def _del_pt() -> None:
+                """删除当前命中的顶点。"""
+                idx = self.active_index
+                if 0 <= idx < len(inst.segments):
+                    seg = inst.segments[idx]
+                    if self._seg_a1 < len(seg.points):
+                        # 删除顶点，少于 2 点时清空
+                        seg.points = (
+                            np.concatenate([
+                                seg.points[:self._seg_a1],
+                                seg.points[self._seg_a1 + 1:]
+                            ], axis=0)
+                            if len(seg.points) > 1
+                            else np.empty((0, 2), dtype=np.float32)
+                        )
+                        if len(seg.points) < 3:
+                            self._remove_segment(inst, idx)
+                        self._cleanup(inst)
+
+            del_pt.triggered.connect(_del_pt)
+            menu.addAction(del_pt)
+        # 删除整个标签
+        del_seg = QAction(text="删除标签", parent=menu)
+
+        def _del_seg() -> None:
+            """删除当前选中的多边形。"""
+            self._remove_segment(inst, self.active_index)
+
+        del_seg.triggered.connect(_del_seg)
+        menu.addAction(del_seg)
+
+    def _remove_segment(self, inst: AnnotationInstances, idx: int) -> None:
+        """从实例中移除指定索引的多边形。
+
+        Args:
+            inst: 标注实例。
+            idx: 要移除的索引。
+        """
+        n = len(inst.segments)
+        keep = [inst.segments[i] for i in range(n) if i != idx]
+        inst.segments = Segments(keep) if keep else None
+        inst.getBoundingRect()
+        self.deselect()
+
+    def _cleanup(self, inst: AnnotationInstances) -> None:
+        """清理相同顶点的多边形并更新包围盒。
+
+        Args:
+            inst: 标注实例。
+        """
+        inst.remove_same_point_segments()
+        inst.getBoundingRect()
+
+    # ═══════════════════════════════════════════════════════
+    # 通用操作
+    # ═══════════════════════════════════════════════════════
+
+    def cancel(self) -> None:
+        """撤销最近一次钢笔绘制操作。
+
+        移除最后一个多边形的最后一个顶点；
+        若多边形剩余顶点不足 3 个，则删除整个多边形。
+        """
+        inst = self.true_instances
+        if not inst.segments:
+            return
+        idx = len(inst.segments) - 1  # 最后一个多边形
+        seg = inst.segments[idx]
+        if len(seg.points) > 0:
+            seg.points = seg.points[:-1]  # 移除最后一个顶点
+        # 顶点不足 3 个 —— 删除整个多边形
+        if len(seg.points) < 3:
+            n = len(inst.segments)
+            keep = [inst.segments[i] for i in range(n) if i != idx]
+            inst.segments = Segments(keep) if keep else None
+        inst.remove_same_point_segments()
+        inst.getBoundingRect()
+
+    def clear(self) -> None:
+        """清空当前实例的所有分割多边形。"""
+        self.true_instances.segments = None
+        self.true_instances.getBoundingRect()
+
+    # ═══════════════════════════════════════════════════════
+    # 快速选区回调
+    # ═══════════════════════════════════════════════════════
+
+    def _on_fast_select_commit(self) -> None:
+        """快速选择提交回调：将 FastSelectSegment 写入 true_instances。
+
+        用于将快速选区（阈值/泛洪填充）结果转换为分割多边形。
+        提交后清空 FastSelectSegment 并触发 change 信号。
+        """
+        seg = self.FastSelectSegment
+        if seg.points is None or len(seg.points) == 0:
+            return
+        seg.cls = self.cls
+        inst = self.true_instances
+        if inst.segments is None:
+            inst.segments = Segments([seg])
+        else:
+            inst.segments.addSegment(seg)
+        inst.getBoundingRect()
+        self.FastSelectSegment = Segment()  # 重置选区
+        self.emit_change()
+
+    # ═══════════════════════════════════════════════════════
+    # 铅笔掩膜回调
+    # ═══════════════════════════════════════════════════════
+
+    def _on_mask_init(self) -> tuple | None:
+        """PencilMixin 回调：获取当前标注数据用于掩膜初始化。
+
+        返回 (instances, colors, img_shape) 用于从多边形生成初始掩膜。
+
+        Returns:
+            (instances, colors, img_shape) 三元组，数据无效时返回 None。
+        """
+        if self.img is None or self.true_instances is None:
+            return None
+        return self.true_instances, self.colors, self.img.shape
+
+    def _on_mask_sync(self, seg_list: list, cls_list: list) -> None:
+        """PencilMixin 回调：掩膜转多边形后写回 true_instances。
+
+        Args:
+            seg_list: 多边形顶点列表 [(N, 2), ...]。
+            cls_list: 每个多边形对应的类别 ID 列表。
+        """
+        segments = [Segment(pts, cls=c) for pts, c in zip(seg_list, cls_list)]
+        self.true_instances.segments = Segments(segments) if segments else None
+        self.true_instances.getBoundingRect()
+        self.emit_change()
