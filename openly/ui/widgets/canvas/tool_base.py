@@ -93,7 +93,7 @@ class BaseTool:
         ...
 
     @abstractmethod
-    def on_load_image(self) -> None:
+    def on_load_image(self, img=None) -> None:
         ...
 
     @abstractmethod

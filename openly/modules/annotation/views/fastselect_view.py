@@ -5,7 +5,7 @@
 为一个 ``FastSelectDialog`` 类。
 
 MVVM 原则：Dialog 持有 ``FastSelectMixin`` 引用以读取/写入快速选区状态，
-计算逻辑不直接触碰任何 widget。图像数据和标注上下文通过属性注入。
+计算逻辑不直接触碰任何 widget。图像数据从 ``mixin_tool.img`` 读取。
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from openly.modules.annotation.views import fast_selectQT_ui
 from openly.ui.framework.base_dialog import FramelessDialog
 
 if TYPE_CHECKING:
-    from openly.modules.annotation.viewmodels.fast_select import FastSelectMixin
+    from openly.modules.annotation.views.annotationtools.fast_select import FastSelectMixin
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -53,7 +53,7 @@ class FastSelectDialog(FramelessDialog):
     自包含数据模型、ViewModel 逻辑和 UI 控件树。
     持有 ``FastSelectMixin`` 引用以读取/写入快速选区状态。
 
-    图像数据通过 ``set_image()`` 注入，标注上下文（task, cls 等）通过属性设置。
+    图像数据从 ``mixin_tool.img`` 读取，色阶图像从 ``mixin_tool.levels_img`` 读取。
     """
 
     # ── 信号 ──────────────────────────────────────────────────
@@ -72,8 +72,7 @@ class FastSelectDialog(FramelessDialog):
         self._b_lo, self._b_up = 0, 0
 
         # ── 外部引用 ──
-        self._mixin: FastSelectMixin | None = None
-        self._img: np.ndarray | None = None
+        self._mixin_tool: FastSelectMixin | None = None
 
         # ── UI 加载 ──
         self.ui = fast_selectQT_ui.Ui_Dialog()
@@ -143,18 +142,14 @@ class FastSelectDialog(FramelessDialog):
 
         通常传入持有该 Mixin 的 Tool（如 SegmentTool）。
         """
-        if self._mixin is not None:
-            self._mixin.Create_Select_Signal.disconnect(self._on_mixin_select)
-        self._mixin = mixin
+        if self._mixin_tool is not None:
+            self._mixin_tool.Create_Select_Signal.disconnect(self._on_mixin_select)
+        self._mixin_tool = mixin
         mixin.Create_Select_Signal.connect(self._on_mixin_select)
 
     @property
-    def mixin(self) -> FastSelectMixin | None:
-        return self._mixin
-
-    def set_image(self, img: np.ndarray | None) -> None:
-        """注入当前图像数据（用于分割计算）。levels_img 从 Mixin 读取。"""
-        self._img = img
+    def mixin_tool(self) -> FastSelectMixin | None:
+        return self._mixin_tool
 
     # ═══════════════════════════════════════════════════════════
     # 生命周期
@@ -167,9 +162,9 @@ class FastSelectDialog(FramelessDialog):
     def closeEvent(self, event) -> None:
         """关闭时取消选择并断开 Mixin 信号。"""
         self._on_cancel()
-        if self._mixin is not None:
+        if self._mixin_tool is not None:
             try:
-                self._mixin.Create_Select_Signal.disconnect(self._on_mixin_select)
+                self._mixin_tool.Create_Select_Signal.disconnect(self._on_mixin_select)
             except RuntimeError:
                 pass
         super().closeEvent(event)
@@ -209,16 +204,16 @@ class FastSelectDialog(FramelessDialog):
         """启动快速选择（设置方法，激活 Mixin 选区模式）。"""
         self.method = method
         self._show_action_buttons()
-        if self._mixin is not None:
-            self._mixin._fast_active = True
-            self._mixin.fast_method = method
-            self._mixin.fast_seed_searching = False
+        if self._mixin_tool is not None:
+            self._mixin_tool._fast_active = True
+            self._mixin_tool.fast_method = method
+            self._mixin_tool.fast_seed_searching = False
 
     def _find_seed(self) -> None:
         """进入种子搜索模式。"""
         self._show_action_buttons()
-        if self._mixin is not None:
-            self._mixin.fast_seed_searching = True
+        if self._mixin_tool is not None:
+            self._mixin_tool.fast_seed_searching = True
 
     def _show_action_buttons(self) -> None:
         self.ui.Finish_pb.setVisible(True)
@@ -230,13 +225,13 @@ class FastSelectDialog(FramelessDialog):
 
     def _on_mixin_select(self) -> None:
         """Mixin 完成选区（鼠标释放）→ 触发分割计算。"""
-        if self._mixin is None:
+        if self._mixin_tool is None:
             return
         self.compute(
-            rect=self._mixin.fast_rect,
-            img=self._img,
-            levels_img=self._mixin.levels_img if self._mixin else None,
-            seed=self._mixin.seed,
+            rect=self._mixin_tool.fast_rect,
+            img=self._mixin_tool.img,
+            levels_img=self._mixin_tool.levels_img,
+            seed=self._mixin_tool.seed,
         )
 
     # ═══════════════════════════════════════════════════════════
@@ -250,8 +245,8 @@ class FastSelectDialog(FramelessDialog):
         self.method = tab_text
         # 仅在 floodfill 标签页显示通道选择
         self.ui.FF_color_ch_cbb.setVisible(tab_text == "floodfill")
-        if self._mixin is not None:
-            self._mixin.fast_method = tab_text
+        if self._mixin_tool is not None:
+            self._mixin_tool.fast_method = tab_text
         self._recompute()
 
     def _ff_changed(self) -> None:
@@ -268,12 +263,12 @@ class FastSelectDialog(FramelessDialog):
             setattr(self, m[ch][0], lo)
             setattr(self, m[ch][1], up)
 
-        if self._mixin is not None:
+        if self._mixin_tool is not None:
             self.compute(
-                rect=self._mixin.fast_rect,
-                img=self._img,
-                levels_img=self._mixin.levels_img if self._mixin else None,
-                seed=self._mixin.seed,
+                rect=self._mixin_tool.fast_rect,
+                img=self._mixin_tool.img,
+                levels_img=self._mixin_tool.levels_img,
+                seed=self._mixin_tool.seed,
             )
 
     # ═══════════════════════════════════════════════════════════
@@ -282,13 +277,13 @@ class FastSelectDialog(FramelessDialog):
 
     def _recompute(self) -> None:
         """从 Mixin 读取当前选区状态并触发重算。"""
-        if self._mixin is None or not self._mixin.fast_rect:
+        if self._mixin_tool is None or not self._mixin_tool.fast_rect:
             return
         self.compute(
-            rect=self._mixin.fast_rect,
-            img=self._img,
-            levels_img=self._mixin.levels_img if self._mixin else None,
-            seed=self._mixin.seed,
+            rect=self._mixin_tool.fast_rect,
+            img=self._mixin_tool.img,
+            levels_img=self._mixin_tool.levels_img,
+            seed=self._mixin_tool.seed,
         )
 
     @debounce(10)
@@ -302,8 +297,8 @@ class FastSelectDialog(FramelessDialog):
     ) -> None:
         """根据当前方法计算分割区域，结果写入 Mixin.FastSelectSegment。"""
         seg = self._compute_segment(rect, img, levels_img, seed)
-        if self._mixin is not None:
-            self._mixin.FastSelectSegment = seg
+        if self._mixin_tool is not None:
+            self._mixin_tool.FastSelectSegment = seg
 
     # ═══════════════════════════════════════════════════════════
     # 提交 / 取消
@@ -312,20 +307,20 @@ class FastSelectDialog(FramelessDialog):
     def _on_commit(self) -> None:
         """提交 → 调用 Mixin.on_fast_select_commit 回调。"""
         self._hide_action_buttons()
-        if self._mixin is not None:
-            self._mixin._fast_active = False
-            self._mixin.fast_rect = None
-            self._mixin.fast_seed_searching = False
-            if self._mixin.on_fast_select_commit is not None:
-                self._mixin.on_fast_select_commit()
+        if self._mixin_tool is not None:
+            self._mixin_tool._fast_active = False
+            self._mixin_tool.fast_rect = None
+            self._mixin_tool.fast_seed_searching = False
+            if self._mixin_tool.on_fast_select_commit is not None:
+                self._mixin_tool.on_fast_select_commit()
 
     def _on_cancel(self) -> None:
         """取消选择 → 清理 Mixin 状态。"""
-        if self._mixin is not None:
-            self._mixin._fast_active = False
-            self._mixin.fast_rect = None
-            self._mixin.fast_seed_searching = False
-            self._mixin.FastSelectSegment = Segment()
+        if self._mixin_tool is not None:
+            self._mixin_tool._fast_active = False
+            self._mixin_tool.fast_rect = None
+            self._mixin_tool.fast_seed_searching = False
+            self._mixin_tool.FastSelectSegment = Segment()
         self.cancelled.emit()
 
     # ═══════════════════════════════════════════════════════════

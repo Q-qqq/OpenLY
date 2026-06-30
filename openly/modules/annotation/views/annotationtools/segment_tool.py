@@ -19,11 +19,11 @@ from openly.ui.widgets.geometry import (
     judgePointInCircle, judgePointUpLine,
     get_segment_diagnol_point, points2qpolygon,
 )
-from openly.modules.annotation.viewmodels.annotation_tool import AnnotationTool
+from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 from openly.modules.annotation.contracts.draw_utils import draw_text_with_background
-from openly.modules.annotation.viewmodels.fast_select import FastSelectMixin
-from openly.modules.annotation.viewmodels.pencil import PencilMixin
+from openly.modules.annotation.views.annotationtools.fast_select import FastSelectMixin
+from openly.modules.annotation.views.annotationtools.pencil import PencilMixin
 
 
 class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):

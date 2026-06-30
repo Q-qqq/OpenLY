@@ -301,10 +301,10 @@ class Segments:
     @classmethod
     def concatenate(cls, segments_list: List["Segments"]) -> "Segments":
         """连接多个 Segments 对象为一个。
-        
+
         Args:
             segments_list: Segments 对象列表
-            
+
         Returns:
             Segments: 合并后的新 Segments 对象
         """
@@ -312,12 +312,42 @@ class Segments:
         if not segments_list:
             return cls(None)
         assert all(isinstance(seg, Segments) for seg in segments_list)
-        
+
         if len(segments_list) == 1:
             return cls([Segment(seg.points) for seg in segments_list[0].segments])
-        
+
         all_segs = []
         for Segments in segments_list:
             all_segs.extend(Segments.segments)
-        
+
         return cls(all_segs)
+
+    # ── 保存数据 ────────────────────────────────────────────
+
+    def get_save_data(self, w: int = 1, h: int = 1, normalized: bool = True) -> list[np.ndarray]:
+        """获取用于保存的归一化 segments 数据（扁平化点集）。
+
+        每个 segment 的点集被扁平化为 [x1, y1, x2, y2, ...] 格式，
+        坐标归一化到 [0,1] 范围。
+
+        Args:
+            w: 图像宽度（仅 normalized=False 时使用）。
+            h: 图像高度（仅 normalized=False 时使用）。
+            normalized: 坐标是否已归一化。
+
+        Returns:
+            扁平化的归一化点集列表，每个元素为一维 float32 数组。
+        """
+        if len(self) == 0:
+            return []
+        data = []
+        for seg in self._segments:
+            pts = seg.points.copy()
+            if not normalized:
+                pts[:, 0] = np.clip(pts[:, 0], 0, w) / w
+                pts[:, 1] = np.clip(pts[:, 1], 0, h) / h
+            else:
+                pts[:, 0] = np.clip(pts[:, 0], 0, 1)
+                pts[:, 1] = np.clip(pts[:, 1], 0, 1)
+            data.append(pts.flatten())
+        return data

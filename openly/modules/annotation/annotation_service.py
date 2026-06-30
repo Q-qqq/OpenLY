@@ -1,31 +1,26 @@
 """标注模块服务 —— 封装标注所有内部组件。
 
 对外唯一接口。外部代码只与 ``AnnotationService`` 交互，不感知内部
-``PainterModel`` / ``PainterViewModel`` / ``AnnotationPanel`` 等细节。
+``AnnotationPanel`` 等细节。
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, Signal, QTimer
+from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QWidget
 
 from openly.core.settings import ProjectSettings, ExperimentSettings
-from openly.modules.annotation.models.painter_model import PainterModel
-from openly.modules.annotation.viewmodels.painter_vm import PainterViewModel
 from openly.modules.annotation.views.annotation_panel import AnnotationPanel
 
 
 class AnnotationService(QObject):
     """标注模块对外接口。
 
-    封装标注面板、画笔工具的所有内部组件。
+    封装标注面板的所有内部组件。
     外部通过信号接收事件通知，通过方法执行操作。
-
-    Signals:
-        paint_mode_changed: 画笔模式变更 → mode_name
     """
 
-    paint_mode_changed = Signal(str)  # mode_name
+    paint_mode_changed = Signal(str)
 
     def __init__(
         self,
@@ -37,35 +32,13 @@ class AnnotationService(QObject):
         self._proj_settings = proj_settings
         self._exp_settings = exp_settings
 
-        # 内部组件（延迟创建）
-        self._painter_model: PainterModel | None = None
-        self._painter_vm: PainterViewModel | None = None
         self._panel: AnnotationPanel | None = None
 
     # ── Panel 创建 ──
 
     def create_panel(self, parent: QWidget | None = None) -> AnnotationPanel:
-        """创建标注面板，返回完整连线的 QWidget。
-
-        内部创建 PainterModel、PainterViewModel，
-        并完成所有信号连线。工具对话框由 Panel 内部懒创建。
-
-        这是标注模块对外的唯一入口。
-        """
-        self._painter_model = PainterModel(self._exp_settings)
-
-        self._painter_vm = PainterViewModel(
-            self._proj_settings,
-            self._exp_settings,
-            self._painter_model,
-            parent,
-        )
-
-        self._panel = AnnotationPanel(
-            painter_vm=self._painter_vm,
-            parent=parent,
-        )
-
+        """创建标注面板，返回完整连线的 QWidget。"""
+        self._panel = AnnotationPanel(parent=parent)
         return self._panel
 
     # ── 接收 DatasetService 状态变更 → 刷新显示 ──
@@ -78,16 +51,21 @@ class AnnotationService(QObject):
             self._panel.refresh_class_list(names, colors)
 
     def set_class_names(self, names: list[str]) -> None:
-        """外部设置类别列表（项目打开时由 shell 调用）。"""
+        """外部设置类别列表。"""
         if self._panel:
             self._panel.refresh_class_list(names, {})
 
     # ── 对外方法 ──
 
+    def bind_dataset_service(self, dataset_service) -> None:
+        """绑定 DatasetService，连接 Panel.label_changed → DatasetService.save_label。"""
+        if self._panel is not None:
+            self._panel.label_changed.connect(dataset_service.save_label)
+
     def set_label_by_task(self, task: str) -> None:
-        """按任务类型切换 Tool（由 VM 管理）。"""
-        if self._painter_vm is not None:
-            self._painter_vm.create_tool(task, self._panel)
+        """按任务类型切换 Tool。"""
+        if self._panel is not None:
+            self._panel.create_tool(task)
 
     def load_image(self, image_path: str) -> None:
         """加载图像到画布。"""
@@ -104,7 +82,7 @@ class AnnotationService(QObject):
         if self._panel and self._panel.img_label and hasattr(self._panel.img_label, 'addTip'):
             self._panel.img_label.addTip(tip)
 
-    # ── 内部访问器（仅供 shell 过渡期使用，后续移除） ──
+    # ── 内部访问器 ──
 
     @property
     def panel(self) -> AnnotationPanel | None:

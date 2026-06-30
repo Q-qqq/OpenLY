@@ -41,7 +41,7 @@ class MainWindowViewModel(Observable):
         self.annotation_panel = None
         self.canvas_view = None
         self.experiment_view = None
-        self.sift_view = None
+        self.dataset_view = None
         self.run_view = None
 
     def set_ui(self, ui) -> None:
@@ -73,12 +73,7 @@ class MainWindowViewModel(Observable):
                 )
 
         # ── 筛选 View 信号 ──
-        if self.sift_view:
-            c = self.container
-            if c.dataset_service and hasattr(c.dataset_service, '_sift_vm'):
-                sift_vm = c.dataset_service._sift_vm
-                if hasattr(sift_vm, 'filter_changed') and hasattr(self.sift_view, '_on_filter_changed'):
-                    sift_vm.filter_changed.connect(self.sift_view._on_filter_changed)
+        # DatasetView 内部已完成 View ↔ ViewModel 连线，无需额外桥接。
 
         # ── RunView 进度 → QProgressBar ──
         if self.run_view and hasattr(ui, 'ProgressBar'):

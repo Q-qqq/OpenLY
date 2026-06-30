@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainter, QColor, QPen, QFont
 
 from openly.modules.annotation.contracts.AnnotationInstances import AnnotationInstances
-from openly.modules.annotation.viewmodels.annotation_tool import AnnotationTool
+from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 
 

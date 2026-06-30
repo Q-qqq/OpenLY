@@ -454,5 +454,36 @@ class KeyPoints:
 
         return cls(all_kps)
 
+    # ── 保存数据 ────────────────────────────────────────────
+
+    def get_save_data(self, w: int = 1, h: int = 1, normalized: bool = True) -> np.ndarray:
+        """获取用于保存的归一化 keypoints 数据。
+
+        每个对象的关键点被扁平化为 [x1, y1, c1, x2, y2, c2, ...] 格式，
+        坐标归一化到 [0,1] 范围，置信度裁剪到 [0,1]。
+
+        Args:
+            w: 图像宽度（仅 normalized=False 时使用）。
+            h: 图像高度（仅 normalized=False 时使用）。
+            normalized: 坐标是否已归一化。
+
+        Returns:
+            [N, M*3] 数组，每行为扁平化的归一化关键点数据。
+        """
+        if len(self) == 0:
+            return np.empty((0, 0), dtype=np.float32)
+        data = []
+        for kp in self._keypoints_list:
+            pts = kp.points.copy()
+            if not normalized:
+                pts[:, 0] = np.clip(pts[:, 0], 0, w) / w
+                pts[:, 1] = np.clip(pts[:, 1], 0, h) / h
+            else:
+                pts[:, 0] = np.clip(pts[:, 0], 0, 1)
+                pts[:, 1] = np.clip(pts[:, 1], 0, 1)
+            pts[:, 2] = np.clip(pts[:, 2], 0.0, 1.0)
+            data.append(pts.flatten())
+        return np.array(data, dtype=np.float32)
+
     def __repr__(self) -> str:
         return f"KeyPoints(num_objects={len(self)})"

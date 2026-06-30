@@ -12,7 +12,7 @@ from PySide6.QtWidgets import *
 from ultralytics.data.utils import IMG_FORMATS
 
 from openly.ui.widgets.canvas.transform import CoordinateTransform
-from openly.modules.annotation.viewmodels.annotation_tool import AnnotationTool
+from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
 
 
 class _LabelPainterMixin:
@@ -95,13 +95,15 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
         image = Path(image)
         if not (image.exists() and image.suffix[1:].lower() in IMG_FORMATS):
             self.init(); return
-        if self._tool: self._tool.on_load_image()
+        
         self.img = cv2.imread(str(image))
         self.im_file = str(image)
         self.pix = QPixmap(self.im_file)
         self.pix_scale_x = self.pix.width() / (self.pix.width() + self.height())
         self.pix_scale_y = self.pix.height() / (self.pix.width() + self.height())
-        self.fit(); self.update()
+        self.fit(); 
+        self.update()
+        if self._tool: self._tool.on_load_image(self.img)
 
     def addTip(self, tip): self.tips.append(tip)
     def clearTips(self): self.tips.clear()

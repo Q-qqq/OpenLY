@@ -26,7 +26,7 @@ from openly.ui.widgets.geometry import generate_distinct_colors
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 from openly.ui.widgets.canvas.tool_base import BaseTool
 from openly.modules.annotation.contracts.draw_utils import draw_box, draw_corner_points, draw_class_label
-from openly.modules.annotation.viewmodels.levels import LevelsMixin
+from openly.modules.annotation.views.annotationtools.levels import LevelsMixin
 
 
 class AnnotationTool(LevelsMixin, BaseTool, QObject):
@@ -63,7 +63,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
     # 信号
     # ═══════════════════════════════════════════════════════
 
-    Change_Label_Signal = Signal(dict, object)
+    Change_Label_Signal = Signal(dict)  # 发射保存数据字典，供 DatasetModel.Save_label 使用
 
     # ═══════════════════════════════════════════════════════
     # 初始化
@@ -84,6 +84,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         self._img: np.ndarray | None = None
         self._cls: int = 0
         self._colors: list = []
+        self._train_val: str = "no_label"
 
         # 交互状态（基类统一管理）
         self._paint_enabled: bool = False
@@ -215,6 +216,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         pred_instances: AnnotationInstances | None = None,
         im_file: str = "",
         img: np.ndarray | None = None,
+        train_val: str = "no_label",
     ) -> None:
         """加载标注实例和图像数据。
 
@@ -226,11 +228,13 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
             pred_instances: 预测标注实例。
             im_file: 图像文件路径。
             img: 图像数组。
+            train_val: 数据集划分（"train" | "val" | "no_label"）。
         """
         self._true_instances = true_instances
         self._pred_instances = pred_instances
         self._im_file = im_file
         self._img = img
+        self._train_val = train_val
 
         # 非分类任务：反归一化坐标
         if (self._true_instances is not None and self.has_instances
@@ -268,15 +272,29 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         self.reset_state()
         self.init_levels()
 
-    def on_load_image(self) -> None:
-        """加载新图片时调用。重置交互状态。"""
+    def on_load_image(self, img: np.ndarray | None = None) -> None:
+        """加载新图片时调用。更新内部图像引用并重置交互状态。
+
+        Args:
+            img: 新加载的图像数组。
+        """
+        self._img = img
         self.reset_state()
 
     def emit_change(self) -> None:
-        """发射 Change_Label_Signal 通知外部标注数据已变更。"""
-        self.Change_Label_Signal.emit(
-            {"image_path": self._im_file}, self._true_instances
-        )
+        """发射 Change_Label_Signal，携带从 true_instances 提取的保存数据。
+
+        提取 normalized 坐标后通过 Change_Label_Signal 发送，
+        接收方直接调用 DatasetModel.Save_label 写入标签文件。
+        """
+        if self._true_instances is None:
+            return
+
+        save_data = self._true_instances.get_save_data()
+        save_data["im_file"] = self._im_file
+        save_data["train_val"] = self._train_val
+
+        self.Change_Label_Signal.emit(save_data)
 
     # ═══════════════════════════════════════════════════════
     # Instances 通用处理

@@ -172,12 +172,12 @@ class OpenLYApplication:
             exp_layout.addWidget(exp_widget)
 
         # ── 筛选面板 ──
-        sift_widget = c.dataset_service.get_sift_view(self._main_window)
-        vm.sift_view = c.dataset_service._sift_view  # 过渡：保留 View 引用
+        dataset_widget = c.dataset_service.get_dataset_view(self._main_window)
+        vm.dataset_view = c.dataset_service._dataset_view  # 过渡：保留 View 引用
         if hasattr(self._ui, 'Sift_images_lv'):
             sift_parent = self._ui.Sift_images_lv.parent()
             if sift_parent and sift_parent.layout():
-                sift_parent.layout().addWidget(sift_widget)
+                sift_parent.layout().addWidget(dataset_widget)
 
         # ── 运行日志面板 ──
         run_view = c.training_service.create_run_view(self._main_window)

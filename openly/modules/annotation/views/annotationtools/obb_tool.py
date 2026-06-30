@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QMenu
 from openly.modules.annotation.contracts.LYOBB import OBB, OBBS
 from openly.modules.annotation.contracts.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.geometry import judgePointInCircle, LineTool, P2P_rot_angle
-from openly.modules.annotation.viewmodels.annotation_tool import AnnotationTool
+from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 
 # ═══════════════════════════════════════════════════════

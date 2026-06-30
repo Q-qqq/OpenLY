@@ -1,6 +1,8 @@
+from __future__ import annotations
+
 from typing import List, Optional, Union
 
-
+import numpy as np
 import torch
 
 
@@ -283,10 +285,10 @@ class Bboxes:
     @classmethod
     def concatenate(cls, boxes_list: List["Bboxes"]) -> "Bboxes":
         """连接多个 Bboxes 对象为一个。
-        
+
         Args:
             boxes_list: Bboxes 对象列表
-            
+
         Returns:
             Bboxes: 合并后的新 Bboxes 对象
         """
@@ -294,12 +296,48 @@ class Bboxes:
         if not boxes_list:
             return cls(None)
         assert all(isinstance(box, Bboxes) for box in boxes_list)
-        
+
         if len(boxes_list) == 1:
             return cls(boxes_list[0].boxes.copy())
-        
+
         all_boxes = []
         for Bboxes in boxes_list:
             all_boxes.extend(Bboxes.boxes)
-        
+
         return cls(all_boxes)
+
+    # ── 保存数据 ────────────────────────────────────────────
+
+    def get_save_data(self, w: int = 1, h: int = 1, normalized: bool = True) -> np.ndarray:
+        """获取用于保存的归一化 bbox 数据（xywh 格式）。
+
+        将内部 xyxy 格式转换为 YOLO 保存格式 (cx, cy, w, h)，
+        并根据 normalized 参数进行归一化处理。
+
+        Args:
+            w: 图像宽度（仅 normalized=False 时使用）。
+            h: 图像高度（仅 normalized=False 时使用）。
+            normalized: 坐标是否已归一化。
+
+        Returns:
+            [N, 4] 数组，每行 [cx, cy, w, h]，归一化到 [0,1]。
+        """
+        if len(self) == 0:
+            return np.empty((0, 4), dtype=np.float32)
+        data = np.zeros((len(self), 4), dtype=np.float32)
+        for i, box in enumerate(self._boxes):
+            if normalized:
+                x1 = max(0.0, min(float(box.x1), 1.0))
+                y1 = max(0.0, min(float(box.y1), 1.0))
+                x2 = max(0.0, min(float(box.x2), 1.0))
+                y2 = max(0.0, min(float(box.y2), 1.0))
+            else:
+                x1 = max(0.0, min(float(box.x1), float(w))) / float(w)
+                y1 = max(0.0, min(float(box.y1), float(h))) / float(h)
+                x2 = max(0.0, min(float(box.x2), float(w))) / float(w)
+                y2 = max(0.0, min(float(box.y2), float(h))) / float(h)
+            data[i, 0] = (x1 + x2) / 2.0
+            data[i, 1] = (y1 + y2) / 2.0
+            data[i, 2] = x2 - x1
+            data[i, 3] = y2 - y1
+        return data

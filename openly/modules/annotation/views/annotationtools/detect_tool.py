@@ -16,8 +16,8 @@ from openly.modules.annotation.contracts.LYBox import Box, Bboxes
 from openly.modules.annotation.contracts.LYSegment import Segment
 from openly.modules.annotation.contracts.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.geometry import judgePointInCircle, judgePointUpLine
-from openly.modules.annotation.viewmodels.annotation_tool import AnnotationTool
-from openly.modules.annotation.viewmodels.fast_select import FastSelectMixin
+from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
+from openly.modules.annotation.views.annotationtools.fast_select import FastSelectMixin
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 from openly.modules.annotation.contracts.draw_utils import (
     box_corners, box_center, two_points_to_box,

@@ -442,6 +442,78 @@ class AnnotationInstances:
         for seg in self.segments.segments:
             seg.remove_duplicate_points()
 
+    def get_cls_list(self) -> list:
+        """获取每个实例的类别索引列表。
+
+        分类任务返回 ``[classify_cls]``；
+        其他任务从主要数据类型（segments > keypoints > obbs > bboxes）提取 cls。
+
+        Returns:
+            类别索引列表。
+        """
+        if self.classify_cls >= 0:
+            return [self.classify_cls]
+        if self._segments and len(self._segments) > 0:
+            return [seg.cls for seg in self._segments.segments]
+        elif self._keypoints and len(self._keypoints) > 0:
+            return [kp.cls for kp in self._keypoints.keypoints]
+        elif self._obbs and len(self._obbs) > 0:
+            return [obb.cls for obb in self._obbs.obbs]
+        elif self._bboxes is not None and len(self._bboxes) > 0:
+            return [box.cls for box in self._bboxes.boxes]
+        return []
+
+    def get_save_data(self) -> dict:
+        """获取用于保存的全部标注数据。
+
+        自动调用 getBoundingRect() 确保 bboxes 最新，
+        提取并归一化各类型坐标数据供 ``DatasetModel.Save_label`` 使用。
+
+        分类任务时仅返回 classify 数据，bboxes/segments 等均为空。
+
+        Returns:
+            字典，键: bboxes, segments, keypoints, obbs, classify, cls, cls_names。
+        """
+        cls_list = self.get_cls_list()
+        cls_names = list(self.names.values())
+
+        # 分类任务：无需提取几何数据
+        if self.classify_cls >= 0:
+            return {
+                "bboxes": None,
+                "segments": None,
+                "keypoints": None,
+                "obbs": None,
+                "classify": np.array([self.classify_cls, self.classify_conf], dtype=np.float32),
+                "cls": cls_list,
+                "cls_names": cls_names,
+            }
+
+        self.getBoundingRect()
+
+        ori_shape = self.ori_shape or (0, 0)
+        w, h = ori_shape[1], ori_shape[0]
+        is_norm = self.normalized
+
+        bboxes = (self.bboxes.get_save_data(w, h, is_norm)
+                  if self.bboxes is not None and len(self.bboxes) > 0 else None)
+        segments = (self.segments.get_save_data(w, h, is_norm)
+                    if self.segments is not None and len(self.segments) > 0 else None)
+        keypoints = (self.keypoints.get_save_data(w, h, is_norm)
+                     if self.keypoints is not None and len(self.keypoints) > 0 else None)
+        obbs = (self.obbs.get_save_data(w, h, is_norm)
+                if self.obbs is not None and len(self.obbs) > 0 else None)
+
+        return {
+            "bboxes": bboxes,
+            "segments": segments,
+            "keypoints": keypoints,
+            "obbs": obbs,
+            "classify": None,
+            "cls": cls_list,
+            "cls_names": cls_names,
+        }
+
     def getBoundingRect(self) -> None:
         """根据分割或关键点计算边界框。"""
         if self.segments is not None and len(self.segments) > 0:

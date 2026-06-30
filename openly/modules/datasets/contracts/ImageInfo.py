@@ -1,0 +1,95 @@
+"""图像元数据实体 —— ImageInfo。
+
+替代原始 dict，提供类型安全的属性访问。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, fields
+
+
+@dataclass
+class ImageInfo:
+    """单张图像的元数据。
+
+    对应 IMAGES 表的行数据。通过 ``_extra`` 保留动态列
+    （如 confusion_matrix_*）。
+
+    Usage::
+
+        info = ImageInfo.from_dict(db_row)
+        print(info.filename, info.width, info.height)
+
+        # 向后兼容 dict 访问
+        print(info["filename"])
+        print(info.get("tags", ""))
+        d = info.to_dict()
+    """
+
+    id: int = 0
+    image_path: str = ""
+    thumbnail_path: str = ""
+    filename: str = ""
+    last_modified: float = 0.0
+    width: int = 0
+    height: int = 0
+    categories: str = ""
+    train_val: str = "no_label"
+    tags: str = ""
+    added_date: float = 0.0
+
+    # 动态列（confusion_matrix_* 等，不在预定义字段中）
+    _extra: dict = field(default_factory=dict, repr=False)
+
+    # ── 工厂方法 ──
+
+    @classmethod
+    def from_dict(cls, data: dict) -> ImageInfo:
+        """从数据库查询结果 dict 创建实例。
+
+        Args:
+            data: 数据库行 dict，可包含额外动态列。
+
+        Returns:
+            ImageInfo 实例。
+        """
+        known = {f.name for f in fields(cls) if f.name != '_extra'}
+        base = {k: data[k] for k in known if k in data}
+        extra = {k: v for k, v in data.items() if k not in known}
+        return cls(**base, _extra=extra)
+
+    def to_dict(self) -> dict:
+        """转换为 dict（兼容需要 dict 的旧接口）。"""
+        result = {}
+        for f in fields(self):
+            if f.name == '_extra':
+                continue
+            result[f.name] = getattr(self, f.name)
+        result.update(self._extra)
+        return result
+
+    # ── 向后兼容 dict 访问 ──
+
+    def __getitem__(self, key: str):
+        """向后兼容 ``info["key"]`` 访问。"""
+        if key in self._extra:
+            return self._extra[key]
+        return getattr(self, key)
+
+    def get(self, key: str, default=None):
+        """向后兼容 ``info.get("key", default)``。"""
+        try:
+            return self[key]
+        except (KeyError, AttributeError):
+            return default
+
+    def update(self, data: ImageInfo) -> None:
+        """从另一个 ImageInfo 复制所有字段值。
+
+        Args:
+            data: 源 ImageInfo 实例。
+        """
+        known = {f.name for f in fields(self) if f.name != '_extra'}
+        for name in known:
+            setattr(self, name, getattr(data, name))
+        self._extra = dict(data._extra)
