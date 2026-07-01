@@ -433,6 +433,22 @@ class KeyPoints:
 
         self._keypoints_list[i] = keypoint
 
+    def setItemData(
+        self,
+        i: int,
+        keypoints: np.ndarray | torch.Tensor | list | None = None,
+    ) -> None:
+        """设置指定索引的关键点数据，保留 cls 和 conf。
+
+        Args:
+            i: 索引
+            keypoints: 关键点数据，形状为 [M, 3] 或 [M, 2]
+        """
+        kp = self._keypoints_list[i]
+        prev_cls = kp.cls
+        prev_conf = kp.conf
+        self._keypoints_list[i] = KeyPoint(keypoints, cls=prev_cls, conf=prev_conf)
+
     @classmethod
     def concatenate(cls, keypoints_list: List["KeyPoints"]) -> "KeyPoints":
         """连接多个 KeyPoints 对象为一个。

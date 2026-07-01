@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import copy
 import os
 import shutil
 from pathlib import Path
@@ -18,6 +17,7 @@ from typing import Any, Callable
 from ultralytics.data.utils import check_cls_dataset
 from ultralytics.nn.autobackend import check_class_names
 
+from openly.modules.datasets.contracts.label_data import LabelData
 from openly.modules.datasets.models.task_models.base import BaseTaskModel
 
 
@@ -30,8 +30,6 @@ class ClassifyTaskModel(BaseTaskModel):
     task: str = "classify"
 
     # ── 覆写识别属性 ──
-    has_label_files: bool = False
-    image_layout_is_flat: bool = False
     data_yaml_name: str = "dataset.yaml"
 
     # ═══════════════════════════════════════════════════════
@@ -87,20 +85,19 @@ class ClassifyTaskModel(BaseTaskModel):
         category: str,
         classes: list[str],
         exp_settings: Any | None,
-    ) -> tuple[dict, dict | None]:
+    ) -> tuple[LabelData, LabelData | None]:
         """获取分类任务的标签数据。
 
         真实标签：类别由目录名决定。
         预测标签：解析 "conf,cls_id" 文本格式。
         """
         # ── 真实标签 ──
-        true_label: dict = {
-            "im_file": im_file,
-            "cls": classes.index(category) if category else -1,
-            "msg": "",
-            "names": check_class_names(classes),
-            "ori_shape": (height, width),
-        }
+        true_label = LabelData(
+            im_file=im_file,
+            cls=classes.index(category) if category else -1,
+            names=check_class_names(classes),
+            ori_shape=(height, width),
+        )
 
         # ── 预测标签 ──
         pred_label = None
@@ -109,33 +106,82 @@ class ClassifyTaskModel(BaseTaskModel):
             if pred_path.exists():
                 with open(pred_path) as f:
                     pred_lb = f.read()
-                pred_label = copy.deepcopy(true_label)
                 conf, cls = pred_lb.split(",")
-                pred_label["cls"] = int(cls) if cls else -1
-                pred_label["conf"] = float(conf) if conf else 0.0
+                pred_label = LabelData(
+                    im_file=im_file,
+                    cls=int(cls) if cls else -1,
+                    conf=float(conf) if conf else 0.0,
+                    names=true_label.names,
+                    ori_shape=(height, width),
+                )
 
         return true_label, pred_label
 
     def save_label(
         self,
         im_file: str,
-        bboxes=None,
-        segments=None,
-        keypoints=None,
-        obbs=None,
-        classify=None,
-        cls=None,
-        cls_names=None,
+        label_data: LabelData,
         train_val: str = "no_label",
     ) -> None:
         """分类任务不写标签文件（类别由目录结构管理）。"""
         return
 
     # ═══════════════════════════════════════════════════════
+    # 数据增删改（文件级 I/O）
+    # ═══════════════════════════════════════════════════════
+
+    def add_data(
+        self,
+        im_file: str,
+        data_path: str,
+        train_val: str,
+    ) -> str:
+        """复制图像到数据集目录（分类任务无标签文件）。"""
+        import shutil
+        new_im_file = str(Path(data_path) / Path(im_file).name)
+        shutil.copy(im_file, data_path)
+        return new_im_file
+
+    def delete_data(
+        self,
+        im_file: str,
+        thumb_path: str,
+    ) -> None:
+        """删除图像及缩略图（分类任务无标签文件）。"""
+        import os
+        if Path(im_file).exists():
+            os.remove(im_file)
+        if Path(thumb_path).exists():
+            os.remove(thumb_path)
+
+    def change_data(
+        self,
+        img_info: Any,
+        data_path: str,
+        train_val: str,
+        proj_name: str,
+    ) -> Any:
+        """移动图像到新划分目录（分类任务按类别分子目录）。"""
+        import copy
+        import shutil
+        from openly.foundation.paths import get_path_for_project, remove_project_for_path
+
+        if img_info.train_val == train_val:
+            return img_info
+
+        im_file = get_path_for_project(img_info.image_path, proj_name)
+        new_im_file = str(Path(data_path) / Path(im_file).name)
+        shutil.move(im_file, new_im_file)
+        img_info = copy.deepcopy(img_info)
+        img_info.image_path = remove_project_for_path(new_im_file, proj_name)
+        img_info.id = 0
+        return img_info
+
+    # ═══════════════════════════════════════════════════════
     # 数据集操作
     # ═══════════════════════════════════════════════════════
 
-    def split_dataset(
+    def parse_external_dataset(
         self,
         dataset_path: str,
         classes: list[str],

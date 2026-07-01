@@ -9,9 +9,10 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
 
-import numpy as np
+if TYPE_CHECKING:
+    from openly.modules.datasets.contracts.label_data import LabelData
 
 
 class BaseTaskModel(ABC):
@@ -28,12 +29,6 @@ class BaseTaskModel(ABC):
     # ═══════════════════════════════════════════════════════
     # 识别属性（YOLO 默认值，Classify 覆写）
     # ═══════════════════════════════════════════════════════
-
-    has_label_files: bool = True
-    """是否有独立的 .txt 标签文件。YOLO=True, Classify=False。"""
-
-    image_layout_is_flat: bool = True
-    """图像是否平铺存放。YOLO=True（train/images/）, Classify=False（train/<class>/）。"""
 
     data_yaml_name: str = ""
     """数据集配置文件名（相对于 root 的子路径）。
@@ -117,7 +112,7 @@ class BaseTaskModel(ABC):
         category: str,
         classes: list[str],
         exp_settings: Any | None,
-    ) -> tuple[dict, dict | None]:
+    ) -> tuple[LabelData, LabelData | None]:
         """获取单张图像的完整标签数据（ground truth + 预测标签）。
 
         这是标注画布加载图像时的主要入口。
@@ -139,26 +134,14 @@ class BaseTaskModel(ABC):
     def save_label(
         self,
         im_file: str,
-        bboxes: np.ndarray | None = None,
-        segments: list[np.ndarray] | None = None,
-        keypoints: np.ndarray | None = None,
-        obbs: list[np.ndarray] | None = None,
-        classify: np.ndarray | None = None,
-        cls: list | None = None,
-        cls_names: list | None = None,
+        label_data: LabelData,
         train_val: str = "no_label",
     ) -> None:
         """保存标注标签到文件。
 
         Args:
             im_file: 图像文件路径。
-            bboxes: bbox 数组（归一化 xywh 格式）。
-            segments: 分割多边形列表。
-            keypoints: 关键点数组。
-            obbs: OBB 角点列表。
-            classify: 分类数据 [cls_id, conf]。
-            cls: 类别索引列表。
-            cls_names: 类别名称列表。
+            label_data: 标签数据对象，包含 bboxes、segments、keypoints、cls 等字段。
             train_val: 数据集划分。
         """
         ...
@@ -168,7 +151,7 @@ class BaseTaskModel(ABC):
     # ═══════════════════════════════════════════════════════
 
     @abstractmethod
-    def split_dataset(
+    def parse_external_dataset(
         self,
         dataset_path: str,
         classes: list[str],
@@ -197,6 +180,68 @@ class BaseTaskModel(ABC):
 
         Returns:
             混淆矩阵使用的类别名列表。
+        """
+        ...
+
+    # ═══════════════════════════════════════════════════════
+    # 数据增删改（文件级 I/O）
+    # ═══════════════════════════════════════════════════════
+
+    @abstractmethod
+    def add_data(
+        self,
+        im_file: str,
+        data_path: str,
+        train_val: str,
+    ) -> str:
+        """将单张图像及其关联文件复制到数据集目录。
+
+        YOLO 任务需同步复制标签文件，分类任务仅复制图像。
+
+        Args:
+            im_file: 源图像路径。
+            data_path: 目标目录路径。
+            train_val: 数据划分。
+
+        Returns:
+            新位置的图像路径。
+        """
+        ...
+
+    @abstractmethod
+    def delete_data(
+        self,
+        im_file: str,
+        thumb_path: str,
+    ) -> None:
+        """删除单张图像及其关联文件（标签、缩略图）。
+
+        Args:
+            im_file: 图像绝对路径。
+            thumb_path: 缩略图绝对路径。
+        """
+        ...
+
+    @abstractmethod
+    def change_data(
+        self,
+        img_info: Any,
+        data_path: str,
+        train_val: str,
+        proj_name: str,
+    ) -> Any:
+        """移动单张图像及其关联文件到新划分目录。
+
+        YOLO 任务需同步移动/删除标签文件。
+
+        Args:
+            img_info: ImageInfo 对象。
+            data_path: 目标目录路径。
+            train_val: 目标数据划分。
+            proj_name: 项目名称（用于路径前缀处理）。
+
+        Returns:
+            更新后的 ImageInfo（image_path 已转为相对路径）。
         """
         ...
 

@@ -2,26 +2,72 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 
+from ultralytics.data.utils import img2label_paths
+
+from openly.data.formats.labels import read_label_file
+from openly.modules.datasets.contracts.label_data import LabelData
 from openly.modules.datasets.models.task_models.yolo import YoloTaskModel
 
 
 class DetectTaskModel(YoloTaskModel):
-    """目标检测任务模型。
-
-    无标注数据时默认创建空 bboxes 数组。
-    """
+    """目标检测任务模型。"""
 
     task: str = "detect"
 
-    def _create_empty_instances(self):
-        """创建空 bboxes 实例容器。"""
-        from openly.modules.annotation.contracts.AnnotationInstances import QInstances
-        return QInstances(
-            bboxes=np.array([], dtype=np.float32),
-            segments=None,
-            keypoints=None,
-            bbox_format="xywh",
+    # ═══════════════════════════════════════════════════════
+    # 标签 I/O
+    # ═══════════════════════════════════════════════════════
+
+    def _read_label(self, im_file: str, classes: list[str]) -> LabelData:
+        """解析目标检测 YOLO .txt 标签。
+
+        每行 5 列：``cls cx cy w h``（归一化 xywh）。
+        """
+        label_file = img2label_paths([im_file])[0]
+        if not Path(label_file).exists():
+            return LabelData(im_file=im_file, normalized=True, bbox_format="xywh")
+
+        lb = read_label_file(label_file)
+        if not lb:
+            return LabelData(im_file=im_file, normalized=True, bbox_format="xywh")
+
+        lb_array = np.stack(lb)  # [N, 5]
+        return LabelData(
+            im_file=im_file,
+            cls=lb_array[:, 0:1],
+            bboxes=lb_array[:, 1:],
             normalized=True,
+            bbox_format="xywh",
         )
+
+    def save_label(
+        self,
+        im_file: str,
+        label_data: LabelData,
+        train_val: str = "no_label",
+    ) -> None:
+        """保存目标检测标签文件。
+
+        每行格式：``cls cx cy w h``（归一化 xywh）。
+        """
+        bboxes = label_data.bboxes
+        cls = self._cls_as_list(label_data.cls)
+
+        bboxes, cls, _, _ = self._filter_zero_area_bboxes(bboxes, cls)
+
+        label_file = img2label_paths([im_file])[0]
+        if bboxes is None or len(bboxes) == 0:
+            self._write_empty_label(label_file)
+            return
+
+        texts = []
+        for i in range(len(bboxes)):
+            c = cls[i] if cls and i < len(cls) else 0
+            line_data = [c] + bboxes[i].tolist()
+            texts.append(("%g " * len(line_data)).rstrip() % tuple(line_data))
+
+        self._write_label_lines(label_file, texts)

@@ -275,12 +275,22 @@ class Bboxes:
 
     def setItemCoords(self, i: int, x1: float, y1: float, x2: float, y2: float) -> None:
         """用 xyxy 坐标设置指定索引的边界框。
-        
+
         Args:
             i: 索引
             x1, y1, x2, y2: 左上角和右下角坐标
         """
         self._boxes[i] = Box(x1, y1, x2, y2)
+
+    def setItemData(self, i: int, x1: float, y1: float, x2: float, y2: float) -> None:
+        """设置指定索引的边界框坐标，保留 cls 和 conf。
+
+        Args:
+            i: 索引
+            x1, y1, x2, y2: 左上角和右下角坐标
+        """
+        box = self._boxes[i]
+        box.setBox(x1, y1, x2, y2)
 
     @classmethod
     def concatenate(cls, boxes_list: List["Bboxes"]) -> "Bboxes":

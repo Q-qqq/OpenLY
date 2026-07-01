@@ -342,14 +342,14 @@ class DetectTool(FastSelectMixin, AnnotationTool):
             if len(inst.bboxes) == self.active_index:
                 # 超出索引 —— 追加新框
                 px, py = transform.point_screen2pix(event.x(), event.y())
-                prev_cls = inst.bboxes[self.active_index - 1].cls if self.active_index > 0 else 0
-                inst.bboxes.addBox(Box(px, py, px, py, cls=prev_cls))
+                inst.bboxes.addBox(Box(px, py, px, py, cls=self.cls))
                 self._drag_anchor = (px, py)
                 self.emit_change()
                 return True
-            # 正常绘制 —— 更新当前框
+            # 正常绘制 —— 更新当前框（仅坐标，保留 cls/conf）
             px, py = transform.point_screen2pix(event.x(), event.y())
-            inst.bboxes.setItem(self.active_index, two_points_to_box(self._drag_anchor, (px, py)))
+            box = two_points_to_box(self._drag_anchor, (px, py))
+            inst.bboxes.setItemData(self.active_index, box.x1, box.y1, box.x2, box.y2)
             self.emit_change()
             return True
 
@@ -399,7 +399,9 @@ class DetectTool(FastSelectMixin, AnnotationTool):
         elif a1 == a2 == CENTER:
             li.bboxes.moveBox(self.active_index, ex, ey)
         pi = transform.instance_screen2pix(li)
-        inst.setItem(self.active_index, pi)
+        if pi.bboxes and self.active_index < len(pi.bboxes):
+            box = pi.bboxes[self.active_index]
+            inst.bboxes.setItemData(self.active_index, box.x1, box.y1, box.x2, box.y2)
         self.emit_change()
         return True
 

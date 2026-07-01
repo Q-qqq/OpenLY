@@ -11,7 +11,7 @@ from openly.ui.widgets.canvas.transform import CoordinateTransform
 
 
 class ClassifyTool(AnnotationTool):
-    """分类标注 Tool。使用 AnnotationInstances.classify_cls / classify_conf。"""
+    """分类标注 Tool。使用 AnnotationInstances.classify (LyClassify)。"""
 
     task: str = "classify"
 
@@ -19,7 +19,7 @@ class ClassifyTool(AnnotationTool):
         self, painter: QPainter, instances: AnnotationInstances,
         transform: CoordinateTransform, colors: list, pred: bool = False,
     ) -> None:
-        cls_val = instances.classify_cls
+        cls_val = instances.classify.cls
         if cls_val < 0:
             return
         name = instances.class_name(cls_val)
@@ -29,8 +29,8 @@ class ClassifyTool(AnnotationTool):
         painter.setFont(QFont("宋体", fs))
         ty = transform.viewport.y() + fs
         text = f"{cls_val}:{name}"
-        if pred and instances.classify_conf > 0:
-            text += f"  {instances.classify_conf:3.2f}"
+        if pred and instances.classify.conf > 0:
+            text += f"  {instances.classify.conf:3.2f}"
         painter.drawText(int(transform.viewport.x()), int(ty), text)
 
     def hit_test(self, instance, pos, transform):
@@ -43,11 +43,11 @@ class ClassifyTool(AnnotationTool):
             return False
         inst = self.true_instances
         if event.text() == "\r":
-            inst.classify_cls = self.cls
+            inst.classify.cls = self.cls
             self.emit_change()
             return True
         elif event.key() == Qt.Key.Key_Escape:
-            inst.classify_cls = -1
+            inst.classify.cls = -1
             self.emit_change()
             return True
         return False

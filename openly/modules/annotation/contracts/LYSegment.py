@@ -289,7 +289,7 @@ class Segments:
     
     def setItem(self, i: int, segment: Segment) -> None:
         """设置指定索引的分割。
-        
+
         Args:
             i: 索引
             segment: Segment 对象
@@ -297,6 +297,22 @@ class Segments:
         if not isinstance(segment, Segment):
             raise TypeError(f"Expected Segment, got {type(segment)}")
         self._segments[i] = segment
+
+    def setItemData(
+        self,
+        i: int,
+        points: np.ndarray | torch.Tensor | list | None = None,
+    ) -> None:
+        """设置指定索引的分割点集，保留 cls 和 conf。
+
+        Args:
+            i: 索引
+            points: 分割点集，形状为 [n, 2]
+        """
+        seg = self._segments[i]
+        prev_cls = seg.cls
+        prev_conf = seg.conf
+        self._segments[i] = Segment(points, cls=prev_cls, conf=prev_conf)
     
     @classmethod
     def concatenate(cls, segments_list: List["Segments"]) -> "Segments":

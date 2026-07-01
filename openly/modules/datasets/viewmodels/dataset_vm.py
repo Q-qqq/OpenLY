@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import shutil
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QFileDialog
@@ -18,6 +19,9 @@ from ultralytics.utils import PROGRESS_BAR
 from openly.core.observable import Observable
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.models.dataset_model import DatasetModel
+
+if TYPE_CHECKING:
+    from openly.modules.datasets.contracts.label_data import LabelData
 from openly.foundation.paths import get_path_for_project
 
 
@@ -84,7 +88,7 @@ class DatasetViewModel(Observable):
     def img_infos(self) -> list[ImageInfo]:
         return self._model.img_infos()
 
-    def read_label(self, im_file, width: int, height: int) -> dict:
+    def read_label(self, im_file, width: int, height: int) -> LabelData:
         return self._model.read_label(im_file, width, height)
 
     def save_label(self, im_file, instances, cls, width: int, height: int) -> None:

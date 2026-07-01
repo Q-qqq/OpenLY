@@ -113,6 +113,22 @@ class OBBS(Segments):
             raise TypeError(f"Expected OBB, got {type(obb)}")
         self._segments.append(obb)
 
+    def setItemData(
+        self,
+        i: int,
+        points: np.ndarray | torch.Tensor | list | None = None,
+    ) -> None:
+        """设置指定索引的定向框角点，保留 cls 和 conf。
+
+        Args:
+            i: 索引
+            points: 角点数据，形状为 [4, 2]
+        """
+        obb = self._segments[i]
+        prev_cls = obb.cls
+        prev_conf = obb.conf
+        self._segments[i] = OBB(points, cls=prev_cls, conf=prev_conf)
+
     @classmethod
     def concatenate(cls, obbs_list: List["OBBS"]) -> "OBBS":
         """连接多个 OBBS 对象为一个。

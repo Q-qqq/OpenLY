@@ -363,7 +363,7 @@ class Dataset(QObject):
         with open(txt_p, "w") as f:
             f.writelines(im_file + "\n" for im_file in im_files)
 
-    def split_dataset(self, dataset):
+    def parse_external_dataset(self, dataset):
         try:
             if not self.use_classify:
                 dataset = glob.glob(str(Path(dataset) / "**" / "*.yaml"), recursive=True)
@@ -438,7 +438,7 @@ class Dataset(QObject):
     
     def load_dataset(self, data):
         """加载已标注yolo数据集"""
-        train, val = self.split_dataset(data)
+        train, val = self.parse_external_dataset(data)
         if train:
             self.addData(train, "train")
         if val:

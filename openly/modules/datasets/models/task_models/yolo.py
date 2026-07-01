@@ -7,15 +7,12 @@
 - 类别 CRUD 的标签文件级联修改
 - 数据集验证与混淆矩阵
 
-子类仅需覆写 ``_create_empty_instances()`` 和（可选）``uses_keypoints``。
+子类仅需覆写 ``uses_keypoints``（可选）。
 """
 
 from __future__ import annotations
 
-import copy
 import glob as glob_module
-import os
-from abc import abstractmethod
 from multiprocessing.pool import ThreadPool
 from pathlib import Path
 from typing import Any, Callable
@@ -23,7 +20,7 @@ from typing import Any, Callable
 import numpy as np
 
 from ultralytics.data.utils import (
-    IMG_FORMATS, img2label_paths, check_det_dataset, verify_image_label,
+    IMG_FORMATS, img2label_paths, check_det_dataset,
 )
 from ultralytics.nn.autobackend import check_class_names
 from ultralytics.utils import PROGRESS_BAR, NUM_THREADS
@@ -31,6 +28,7 @@ from ultralytics.utils import PROGRESS_BAR, NUM_THREADS
 from openly.data.formats.labels import read_label_file, write_label_file
 from openly.data.validation import verify_pred_label
 from openly.foundation.paths import get_path_for_project
+from openly.modules.datasets.contracts.label_data import LabelData
 from openly.modules.datasets.models.task_models.base import BaseTaskModel
 
 
@@ -38,7 +36,6 @@ class YoloTaskModel(BaseTaskModel):
     """YOLO 任务模型共享基类。
 
     封装 detect / segment / obb / keypoints 的全部共同行为。
-    子类仅需覆写 ``_create_empty_instances()`` 返回任务特定的空实例容器。
     """
 
     # ═══════════════════════════════════════════════════════
@@ -100,21 +97,13 @@ class YoloTaskModel(BaseTaskModel):
         category: str,
         classes: list[str],
         exp_settings: Any | None,
-    ) -> tuple[dict, dict | None]:
+    ) -> tuple[LabelData, LabelData | None]:
         """获取 YOLO 任务的完整标签（ground truth + 预测）。
 
         从 .txt 标签文件读取真实标签，从实验预测路径读取预测标签。
         """
         # ── 真实标签 ──
         true_label = self._read_label(im_file, classes)
-        true_label["instances"] = self._create_instances(true_label)
-        true_label["cls"] = (
-            true_label["cls"].reshape(-1).tolist()
-            if true_label["cls"] is not None
-            else []
-        )
-        true_label["names"] = check_class_names(classes)
-        true_label["ori_shape"] = (height, width)
 
         # ── 预测标签 ──
         pred_label = None
@@ -124,81 +113,182 @@ class YoloTaskModel(BaseTaskModel):
                 with open(pred_path) as f:
                     pred_lb = f.read()
                 pred_label = self._parse_pred_label(im_file, pred_lb, classes)
-                pred_label["instances"] = self._create_instances(pred_label)
-                pred_label["names"] = true_label["names"]
 
         return true_label, pred_label
 
     def save_label(
         self,
         im_file: str,
-        bboxes: np.ndarray | None = None,
-        segments: list[np.ndarray] | None = None,
-        keypoints: np.ndarray | None = None,
-        obbs: list[np.ndarray] | None = None,
-        classify: np.ndarray | None = None,
-        cls: list | None = None,
-        cls_names: list | None = None,
+        label_data: LabelData,
         train_val: str = "no_label",
     ) -> None:
         """保存 YOLO 格式标签文件。
 
-        按输出优先级 segments > keypoints > obbs > bboxes 构建文本行。
+        子类必须覆写，以适配各自的任务格式。
         """
-        # classify 参数非空时由外部保证不调用此方法，此处防御
-        if classify is not None:
-            return
+        raise NotImplementedError(f"{self.__class__.__name__} 必须覆写 save_label()")
 
-        label_file = img2label_paths([im_file])[0]
+    # ── save_label 共享辅助方法 ──────────────────────────────
 
-        # ── 过滤零面积 bbox ──
-        if bboxes is not None and len(bboxes) > 0:
-            areas = bboxes[:, 2] * bboxes[:, 3]
-            good = areas > 0
-            if not np.all(good):
-                good_indices = np.where(good)[0]
-                bboxes = bboxes[good_indices]
-                if cls is not None:
-                    cls = [c for i, c in enumerate(cls) if good[i]]
-                if segments is not None:
-                    segments = [s for i, s in enumerate(segments) if good[i]]
-                if keypoints is not None and len(keypoints) > 0:
-                    keypoints = keypoints[good_indices]
-                if obbs is not None:
-                    obbs = [o for i, o in enumerate(obbs) if good[i]]
+    @staticmethod
+    def _cls_as_list(cls: np.ndarray | list | int | None) -> list | None:
+        """将 cls 统一转为 Python list，便于后续索引操作。"""
+        if cls is None:
+            return None
+        if isinstance(cls, list):
+            return cls
+        return cls.tolist()
 
-        # ── 无有效标签 → 写入空文件 ──
+    @staticmethod
+    def _filter_zero_area_bboxes(
+        bboxes: np.ndarray | None,
+        cls: list | None,
+        segments: list | None = None,
+        keypoints: np.ndarray | None = None,
+    ) -> tuple[np.ndarray | None, list | None, list | None, np.ndarray | None]:
+        """过滤零面积 bbox，并同步对齐 cls / segments / keypoints 数组。
+
+        各子类的 save_label 在写入前调用此方法，
+        确保无效标注被剔除且关联数组保持一致。
+        """
         if bboxes is None or len(bboxes) == 0:
-            Path(label_file).parent.mkdir(parents=True, exist_ok=True)
-            with open(label_file, "w") as f:
-                f.write("")
-            return
+            return bboxes, cls, segments, keypoints
 
-        # ── 构建 YOLO 格式文本行 ──
-        texts = []
-        for i in range(len(bboxes)):
-            c = cls[i] if cls and i < len(cls) else 0
+        areas = bboxes[:, 2] * bboxes[:, 3]
+        good = areas > 0
+        if np.all(good):
+            return bboxes, cls, segments, keypoints
 
-            if segments and i < len(segments):
-                line_data = [c] + segments[i].tolist()
-            elif keypoints is not None and len(keypoints) > 0 and i < len(keypoints):
-                line_data = [c] + keypoints[i].tolist()
-            elif obbs and i < len(obbs):
-                line_data = [c] + obbs[i].tolist()
-            else:
-                line_data = [c] + bboxes[i].tolist()
+        good_indices = np.where(good)[0]
+        bboxes = bboxes[good_indices]
+        if cls is not None:
+            cls = [c for i, c in enumerate(cls) if good[i]]
+        if segments is not None:
+            segments = [s for i, s in enumerate(segments) if good[i]]
+        if keypoints is not None and len(keypoints) > 0:
+            keypoints = keypoints[good_indices]
 
-            texts.append(("%g " * len(line_data)).rstrip() % tuple(line_data))
+        return bboxes, cls, segments, keypoints
 
+    @staticmethod
+    def _write_empty_label(label_file: str) -> None:
+        """写入空标签文件（无有效标注时）。"""
         Path(label_file).parent.mkdir(parents=True, exist_ok=True)
         with open(label_file, "w") as f:
-            f.writelines(text + "\n" for text in texts)
+            f.write("")
+
+    @staticmethod
+    def _write_label_lines(label_file: str, lines: list[str]) -> None:
+        """将文本行列表写入标签文件。"""
+        Path(label_file).parent.mkdir(parents=True, exist_ok=True)
+        with open(label_file, "w") as f:
+            f.writelines(text + "\n" for text in lines)
+
+    # ═══════════════════════════════════════════════════════
+    # 数据增删改（文件级 I/O）
+    # ═══════════════════════════════════════════════════════
+
+    def add_data(
+        self,
+        im_file: str,
+        data_path: str,
+        train_val: str,
+    ) -> str:
+        """复制图像到数据集目录，同步复制标签文件。"""
+        import shutil
+        new_im_file = str(Path(data_path) / Path(im_file).name)
+        shutil.copy(im_file, data_path)
+
+        if train_val != "no_label":
+            self._copy_label(im_file, new_im_file)
+
+        return new_im_file
+
+    def delete_data(
+        self,
+        im_file: str,
+        thumb_path: str,
+    ) -> None:
+        """删除图像及关联的标签文件和缩略图。"""
+        import os
+        if Path(im_file).exists():
+            os.remove(im_file)
+        label_file = img2label_paths([im_file])[0]
+        if Path(label_file).exists():
+            os.remove(label_file)
+        if Path(thumb_path).exists():
+            os.remove(thumb_path)
+
+    def change_data(
+        self,
+        img_info: Any,
+        data_path: str,
+        train_val: str,
+        proj_name: str,
+    ) -> Any:
+        """移动图像到新划分目录，同步处理标签文件。"""
+        import copy
+        import shutil
+        from openly.foundation.paths import get_path_for_project, remove_project_for_path
+
+        if img_info.train_val == train_val:
+            return img_info
+
+        im_file = get_path_for_project(img_info.image_path, proj_name)
+        new_im_file = str(Path(data_path) / Path(im_file).name)
+        shutil.move(im_file, str(data_path))
+        img_info = copy.deepcopy(img_info)
+        img_info.image_path = remove_project_for_path(new_im_file, proj_name)
+
+        if train_val != "no_label":
+            self._move_label(im_file, new_im_file)
+        else:
+            self._delete_label(im_file)
+
+        img_info.id = 0
+        return img_info
+
+    # ── 标签文件辅助方法 ──────────────────────────────────
+
+    @staticmethod
+    def _copy_label(src_im_file: str, dst_im_file: str) -> None:
+        """将源图像对应的标签文件复制到目标位置。"""
+        import shutil
+        label_file = img2label_paths([src_im_file])[0]
+        new_label_file = img2label_paths([dst_im_file])[0]
+        Path(new_label_file).parent.mkdir(parents=True, exist_ok=True)
+        if Path(label_file).exists():
+            shutil.copy(label_file, Path(new_label_file).parent)
+        else:
+            with open(new_label_file, "w"):
+                pass
+
+    @staticmethod
+    def _move_label(src_im_file: str, dst_im_file: str) -> None:
+        """将源图像对应的标签文件移动到目标位置。"""
+        import shutil
+        label_file = img2label_paths([src_im_file])[0]
+        new_label_file = img2label_paths([dst_im_file])[0]
+        Path(new_label_file).parent.mkdir(parents=True, exist_ok=True)
+        if Path(label_file).exists():
+            shutil.move(label_file, Path(new_label_file).parent)
+        else:
+            with open(new_label_file, "w"):
+                pass
+
+    @staticmethod
+    def _delete_label(im_file: str) -> None:
+        """删除图像对应的标签文件。"""
+        import os
+        label_file = img2label_paths([im_file])[0]
+        if Path(label_file).exists():
+            os.remove(label_file)
 
     # ═══════════════════════════════════════════════════════
     # 数据集操作
     # ═══════════════════════════════════════════════════════
 
-    def split_dataset(
+    def parse_external_dataset(
         self,
         dataset_path: str,
         classes: list[str],
@@ -368,81 +458,29 @@ class YoloTaskModel(BaseTaskModel):
     # 内部方法
     # ═══════════════════════════════════════════════════════
 
-    def _read_label(self, im_file: str, classes: list[str]) -> dict:
-        """调用 Ultralytics ``verify_image_label`` 解析 YOLO .txt 标签。
+    def _read_label(self, im_file: str, classes: list[str]) -> LabelData:
+        """解析 YOLO .txt 标签文件。
 
-        ``uses_keypoints`` 决定每行期望的列数。
+        子类必须覆写，以适配各自任务类型对 ``verify_image_label`` 的调用参数。
         """
-        label_file = img2label_paths([im_file])[0]
-        # kpt_shape 由调用方通过 data 参数传入，此处使用默认 (0,0)
-        im_file_, lb, shape, segments, keypoint, nm, nf, ne, nc, msg = verify_image_label(
-            (im_file, label_file, "", self.uses_keypoints, len(classes), 0, 0),
-        )
-        return {
-            "im_file": im_file,
-            "ori_shape": shape,
-            "cls": lb[:, 0:1] if lb is not None else np.array([], dtype=np.float32),
-            "bboxes": lb[:, 1:] if lb is not None else None,
-            "segments": segments,
-            "keypoints": keypoint,
-            "normalized": True,
-            "bbox_format": "xywh",
-            "msg": msg or "",
-        }
+        raise NotImplementedError(f"{self.__class__.__name__} 必须覆写 _read_label()")
 
     def _parse_pred_label(
         self, im_file: str, pred_label: str, classes: list[str],
-    ) -> dict:
+    ) -> LabelData:
         """调用 ``verify_pred_label`` 解析预测标签字符串。"""
-        lb, segments, keypoint, msg = verify_pred_label(
+        lb, segments, keypoint, _msg = verify_pred_label(
             im_file, pred_label, len(classes),
             self.uses_keypoints, 0, 0, "pred_label:",
         )
-        return {
-            "im_file": im_file,
-            "conf": lb[:, -1].reshape(-1).tolist() if lb is not None else None,
-            "cls": lb[:, 0:1].reshape(-1).tolist() if lb is not None else [],
-            "bboxes": lb[:, 1:-1] if lb is not None else None,
-            "segments": segments,
-            "keypoint": keypoint,
-            "normalized": True,
-            "bbox_format": "xywh",
-            "msg": msg or "",
-        }
-
-    def _create_instances(self, label: dict):
-        """从标签字典创建 QInstances 对象。
-
-        当无任何标注数据时，委托给 ``_create_empty_instances()``
-        创建任务特定的空实例容器。
-        """
-        from openly.modules.annotation.contracts.AnnotationInstances import QInstances
-
-        bboxes = label.pop("bboxes", None)
-        segments = label.pop("segments", None)
-        keypoints = label.pop("keypoints", None)
-        bbox_format = label.pop("bbox_format", "xywh")
-        normalized = label.pop("normalized", True)
-
-        if segments is not None and len(segments) == 0:
-            segments = None
-
-        if bboxes is None and segments is None and keypoints is None:
-            return self._create_empty_instances()
-
-        return QInstances(
-            bboxes, segments, keypoints,
-            bbox_format=bbox_format, normalized=normalized,
+        return LabelData(
+            im_file=im_file,
+            conf=lb[:, -1].reshape(-1).tolist() if lb is not None else None,
+            cls=lb[:, 0:1].reshape(-1).tolist() if lb is not None else [],
+            bboxes=lb[:, 1:-1] if lb is not None else None,
+            segments=segments,
+            keypoints=keypoint,
+            normalized=True,
+            bbox_format="xywh",
         )
 
-    # ── 子类覆写点 ────────────────────────────────────────
-
-    @abstractmethod
-    def _create_empty_instances(self):
-        """创建任务特定的空实例容器。
-
-        detect → 空 bboxes 数组
-        segment / obb → 空 segments 列表
-        keypoints → 空 keypoints 数组
-        """
-        ...

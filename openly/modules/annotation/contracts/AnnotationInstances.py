@@ -9,6 +9,7 @@ from PySide6.QtWidgets import *
 from pathlib import Path
 
 from openly.modules.annotation.contracts.LYBox import Box, Bboxes
+from openly.modules.annotation.contracts.LYClassify import LyClassify
 from openly.modules.annotation.contracts.LYOBB import OBB, OBBS
 from openly.modules.annotation.contracts.LYSegment import Segment, Segments
 from openly.modules.annotation.contracts.LYKeyPoint import KeyPoint, KeyPoints
@@ -18,23 +19,33 @@ class AnnotationInstances:
     """自定义 Instances 类，支持边界框、分割、关键点、定向框等多任务数据。"""
 
     @staticmethod
-    def _array_to_obbs(arr: Union[list, torch.Tensor, np.ndarray]) -> Optional[OBBS]:
+    def _array_to_obbs(
+        arr: Union[list, torch.Tensor, np.ndarray],
+        cls: Union[np.ndarray, torch.Tensor, list] = None,
+        conf: Union[np.ndarray, torch.Tensor, list] = None,
+    ) -> Optional[OBBS]:
         """将列表或数组转换为 OBBS 对象。
 
         Args:
-            arr: OBB 数据列表或数组，每个元素形状为 [4, 2]
+            arr: OBB 数据列表或数组，每个元素形状为 [4, 2]。
+            cls: 每个 OBB 的类别索引数组，长度与 arr 一致；为 None 时默认 -1。
+            conf: 每个 OBB 的置信度数组，长度与 arr 一致；为 None 时默认 0.0。
 
         Returns:
-            OBBS 对象或 None
+            OBBS 对象或 None。
         """
         if arr is None or (isinstance(arr, list) and len(arr) == 0):
             return None
 
+        clses = AnnotationInstances._normalize_classes(cls)
+        confs = AnnotationInstances._normalize_confs(conf)
+
         obbs = []
         if isinstance(arr, list):
-            for item in arr:
+            for i, item in enumerate(arr):
                 if item is not None and len(item) > 0:
-                    obbs.append(OBB(item))
+                    obbs.append(OBB(item, cls=clses[i] if i < len(clses) else -1,
+                                    conf=confs[i] if i < len(confs) else 0.0))
         else:
             if isinstance(arr, torch.Tensor):
                 arr = arr.cpu().numpy()
@@ -43,62 +54,96 @@ class AnnotationInstances:
                 arr = arr[np.newaxis, :, :]
             for i in range(arr.shape[0]):
                 if len(arr[i]) > 0:
-                    obbs.append(OBB(arr[i]))
+                    obbs.append(OBB(arr[i], cls=clses[i] if i < len(clses) else -1,
+                                    conf=confs[i] if i < len(confs) else 0.0))
 
         return OBBS(obbs) if obbs else None
 
     @staticmethod
-    def _array_to_boxes(arr: Union[torch.Tensor, np.ndarray]) -> Optional[List[Box]]:
-        """将张量或数组转换为 Box 对象列表（xyxy 格式）。"""
+    def _array_to_boxes(
+        arr: Union[torch.Tensor, np.ndarray],
+        cls: Union[np.ndarray, torch.Tensor, list] = None,
+        conf: Union[np.ndarray, torch.Tensor, list] = None,
+    ) -> Optional[List[Box]]:
+        """将张量或数组转换为 Box 对象列表（xyxy 格式）。
+
+        Args:
+            arr: 边界框数组 [N, 4]（xyxy 格式）。
+            cls: 每个 Box 的类别索引数组，长度与 arr 一致；为 None 时默认 -1。
+            conf: 每个 Box 的置信度数组，长度与 arr 一致；为 None 时默认 0.0。
+
+        Returns:
+            Box 对象列表或 None。
+        """
         if arr is None or not len(arr):
             return None
         if isinstance(arr, torch.Tensor):
             arr = arr.numpy()
+
+        clses = AnnotationInstances._normalize_classes(cls)
+        confs = AnnotationInstances._normalize_confs(conf)
+
         arr = np.atleast_2d(arr)
         boxes = []
-        for row in arr:
+        for i, row in enumerate(arr):
             if len(row) >= 4:
-                boxes.append(Box(row[0], row[1], row[2], row[3]))
+                boxes.append(Box(row[0], row[1], row[2], row[3],
+                                 cls=clses[i] if i < len(clses) else -1,
+                                 conf=confs[i] if i < len(confs) else 0.0))
         return boxes if boxes else None
 
     @staticmethod
-    def _array_to_segments(arr: Union[list, torch.Tensor, np.ndarray]) -> Optional[Segments]:
+    def _array_to_segments(
+        arr: Union[list, torch.Tensor, np.ndarray],
+        cls: Union[np.ndarray, torch.Tensor, list] = None,
+        conf: Union[np.ndarray, torch.Tensor, list] = None,
+    ) -> Optional[Segments]:
         """将列表或数组转换为 Segments 对象。
 
         Args:
-            arr: 分割数据列表或数组
+            arr: 分割数据列表或数组。
+            cls: 每个 Segment 的类别索引数组，长度与 arr 一致；为 None 时默认 -1。
+            conf: 每个 Segment 的置信度数组，长度与 arr 一致；为 None 时默认 0.0。
 
         Returns:
-            Segments 对象或 None
+            Segments 对象或 None。
         """
         if arr is None or (isinstance(arr, list) and len(arr) == 0):
             return None
 
+        clses = AnnotationInstances._normalize_classes(cls)
+        confs = AnnotationInstances._normalize_confs(conf)
+
         segments = []
         if isinstance(arr, list):
-            for item in arr:
+            for i, item in enumerate(arr):
                 if item is not None and len(item) > 0:
-                    seg = Segment(item)
-                    segments.append(seg)
+                    segments.append(Segment(item, cls=clses[i] if i < len(clses) else -1,
+                                            conf=confs[i] if i < len(confs) else 0.0))
         else:
-            # 如果是张量或数组
             arr = np.atleast_2d(arr) if isinstance(arr, np.ndarray) else arr
             for i in range(len(arr)):
                 if len(arr[i]) > 0:
-                    seg = Segment(arr[i])
-                    segments.append(seg)
+                    segments.append(Segment(arr[i], cls=clses[i] if i < len(clses) else -1,
+                                            conf=confs[i] if i < len(confs) else 0.0))
 
         return Segments(segments) if segments else None
 
     @staticmethod
-    def _array_to_keypoints(arr: Union[torch.Tensor, np.ndarray]) -> Optional[KeyPoints]:
+    def _array_to_keypoints(
+        arr: Union[torch.Tensor, np.ndarray],
+        cls: Union[np.ndarray, torch.Tensor, list] = None,
+        conf: Union[np.ndarray, torch.Tensor, list] = None,
+    ) -> Optional[KeyPoints]:
         """将张量或数组转换为 KeyPoints 对象。
 
         Args:
-            arr: 关键点数据张量或数组，形状为 [N, M, 3] 或 [N, 3]
+            arr: 关键点数据张量或数组，形状为 [N, M, 3] 或 [N, 3]。
+            cls: 每个 KeyPoint 的类别索引数组，长度与 arr 一致；为 None 时默认 -1。
+            conf: 每个 KeyPoint 的置信度数组，长度与 arr 一致；为 None 时默认 0.0。
 
         Returns:
-            KeyPoints 对象或 None
+            KeyPoints 对象或 None。
         """
         if arr is None or not len(arr):
             return None
@@ -106,25 +151,77 @@ class AnnotationInstances:
         if isinstance(arr, torch.Tensor):
             arr = arr.cpu().numpy()
 
+        clses = AnnotationInstances._normalize_classes(cls)
+        confs = AnnotationInstances._normalize_confs(conf)
+
         arr = np.atleast_2d(arr.astype(np.float32))
 
         if arr.ndim == 2:
-            # [N, 3] 或 [N, 2] → [N, 1, 3]
             arr = arr[:, np.newaxis, :]
 
-        # [N, M, 3] → N 个 KeyPoint 对象
         keypoints = []
         for i in range(arr.shape[0]):
-            keypoints.append(KeyPoint(arr[i]))
+            keypoints.append(KeyPoint(arr[i], cls=clses[i] if i < len(clses) else -1,
+                                      conf=confs[i] if i < len(confs) else 0.0))
 
         return KeyPoints(keypoints) if keypoints else None
 
+    @staticmethod
+    def _normalize_classes(
+        cls: Union[np.ndarray, torch.Tensor, list] = None,
+    ) -> np.ndarray:
+        """将类别输入统一为 numpy 数组。
+
+        Args:
+            cls: 类别索引列表/数组/张量，可为 None。
+
+        Returns:
+            1D numpy int 数组；为 None 时返回空数组。
+        """
+        if cls is None:
+            return np.array([], dtype=int)
+        if isinstance(cls, torch.Tensor):
+            cls = cls.cpu().numpy()
+        return np.atleast_1d(np.array(cls, dtype=int))
+
+    @staticmethod
+    def _normalize_confs(
+        conf: Union[np.ndarray, torch.Tensor, list] = None,
+    ) -> np.ndarray:
+        """将置信度输入统一为 numpy 数组。
+
+        Args:
+            conf: 置信度列表/数组/张量，可为 None。
+
+        Returns:
+            1D numpy float32 数组；为 None 时返回空数组。
+        """
+        if conf is None:
+            return np.array([], dtype=np.float32)
+        if isinstance(conf, torch.Tensor):
+            conf = conf.cpu().numpy()
+        return np.atleast_1d(np.array(conf, dtype=np.float32))
+
+    @staticmethod
+    def _to_classify(cls: int, conf: float = 0.0) -> LyClassify:
+        """根据类别索引和置信度创建 LyClassify 对象。
+
+        Args:
+            cls: 类别索引。
+            conf: 置信度，默认 0.0。
+
+        Returns:
+            LyClassify 对象。
+        """
+        return LyClassify(cls=cls, conf=conf)
+
     def __init__(
         self,
-        bboxes: Optional[Union[torch.Tensor, np.ndarray, Bboxes]] = None,
-        segments: Optional[Union[list, Segments]] = None,
-        keypoints: Optional[Union[torch.Tensor, np.ndarray, KeyPoints]] = None,
-        obbs: Optional[Union[torch.Tensor, np.ndarray, list, OBBS]] = None,
+        bboxes: Optional[Bboxes] = None,
+        segments: Optional[Segments] = None,
+        keypoints: Optional[KeyPoints] = None,
+        obbs: Optional[OBBS] = None,
+        classify: Optional[LyClassify] = None,
         normalized: bool = True,
         names: Optional[dict] = None,
         ori_shape: Optional[tuple] = None,
@@ -132,49 +229,31 @@ class AnnotationInstances:
         """初始化实例对象。
 
         Args:
-            bboxes: 目标检测框 [N,4]（xyxy 格式）或 Bboxes 对象，可为 None
-            segments: 分割坐标 [N,m,2] 列表或 Segments 对象，可为 None
-            keypoints: 关键点坐标 [N, M, 3] 张量/数组或 KeyPoints 对象，可为 None
-            obbs: 定向框 [N,4,2] 数组/列表或 OBBS 对象，可为 None
-            normalized: 是否为归一化坐标，默认 True
-            names: 类别名称映射 {id: name}
-            ori_shape: 原始图像尺寸 (height, width)
+            bboxes: Bboxes 对象，可为 None。
+            segments: Segments 对象，可为 None。
+            keypoints: KeyPoints 对象，可为 None。
+            obbs: OBBS 对象，可为 None。
+            classify: LyClassify 分类结果对象，可为 None（默认 cls=-1, conf=0.0）。
+            normalized: 是否为归一化坐标，默认 True。
+            names: 类别名称映射 {id: name}。
+            ori_shape: 原始图像尺寸 (height, width)。
         """
         self.normalized = normalized
         self.names: dict[int, str] = names if names is not None else {}
         self.ori_shape: Optional[tuple] = ori_shape
-        self.classify_cls: int = -1
-        self.classify_conf: float = 0.0
+        self._classify = classify if classify is not None else LyClassify()
 
-        # 处理 segments
-        if isinstance(segments, Segments):
-            self._segments = segments
-        else:
-            self._segments = self._array_to_segments(segments)
+        self._segments = segments
+        self._keypoints = keypoints
+        self._obbs = obbs
 
-        # 处理 keypoints
-        if isinstance(keypoints, KeyPoints):
-            self._keypoints = keypoints
-        else:
-            self._keypoints = self._array_to_keypoints(keypoints)
-
-        # 处理 obbs
-        if isinstance(obbs, OBBS):
-            self._obbs = obbs
-        else:
-            self._obbs = self._array_to_obbs(obbs)
-
-        # 处理 bboxes
-        if isinstance(bboxes, Bboxes):
+        if bboxes is not None:
             self._bboxes = bboxes
-        elif bboxes is None or (isinstance(bboxes, (list, np.ndarray, torch.Tensor)) and len(bboxes) == 0):
+        else:
             self._bboxes = None
             self.getBoundingRect()
             if not self._bboxes:
                 self._bboxes = Bboxes(bboxes=None)
-        else:
-            boxes = self._array_to_boxes(bboxes)
-            self._bboxes = Bboxes(bboxes=boxes)
 
     # ── 属性 ────────────────────────────────────────────────
 
@@ -183,20 +262,37 @@ class AnnotationInstances:
         return self.names.get(cls_id, str(cls_id))
 
     @property
+    def classify(self) -> LyClassify:
+        """返回分类结果 LyClassify 对象。"""
+        return self._classify
+
+    @property
+    def classify_cls(self) -> int:
+        """返回分类类别索引（向后兼容属性，委托到 self._classify.cls）。"""
+        return self._classify.cls
+
+    @classify_cls.setter
+    def classify_cls(self, value: int) -> None:
+        self._classify.cls = value
+
+    @property
+    def classify_conf(self) -> float:
+        """返回分类置信度（向后兼容属性，委托到 self._classify.conf）。"""
+        return self._classify.conf
+
+    @classify_conf.setter
+    def classify_conf(self, value: float) -> None:
+        self._classify.conf = value
+
+    @property
     def bboxes(self) -> Optional[Bboxes]:
         """返回 Bboxes 对象。"""
         return self._bboxes
 
     @bboxes.setter
-    def bboxes(self, value: Optional[Union[torch.Tensor, np.ndarray, Bboxes]]) -> None:
+    def bboxes(self, value: Optional[Bboxes]) -> None:
         """设置 bboxes。"""
-        if isinstance(value, Bboxes):
-            self._bboxes = value
-        elif value is None or (isinstance(value, (list, np.ndarray, torch.Tensor)) and len(value) == 0):
-            self._bboxes = None
-        else:
-            boxes = self._array_to_boxes(value)
-            self._bboxes = Bboxes(boxes)
+        self._bboxes = value
 
     @property
     def segments(self) -> Optional[Segments]:
@@ -204,14 +300,9 @@ class AnnotationInstances:
         return self._segments
 
     @segments.setter
-    def segments(self, value: Optional[Union[list, np.ndarray, torch.Tensor, Segments]]) -> None:
+    def segments(self, value: Optional[Segments]) -> None:
         """设置 segments。"""
-        if isinstance(value, Segments):
-            self._segments = value
-        elif value is None or (isinstance(value, (list, np.ndarray, torch.Tensor)) and len(value) == 0):
-            self._segments = None
-        else:
-            self._segments = self._array_to_segments(value)
+        self._segments = value
 
     @property
     def keypoints(self) -> Optional[KeyPoints]:
@@ -219,14 +310,9 @@ class AnnotationInstances:
         return self._keypoints
 
     @keypoints.setter
-    def keypoints(self, value: Optional[Union[torch.Tensor, np.ndarray, KeyPoints]]) -> None:
+    def keypoints(self, value: Optional[KeyPoints]) -> None:
         """设置 keypoints。"""
-        if isinstance(value, KeyPoints):
-            self._keypoints = value
-        elif value is None or (isinstance(value, (np.ndarray, torch.Tensor)) and len(value) == 0):
-            self._keypoints = None
-        else:
-            self._keypoints = self._array_to_keypoints(value)
+        self._keypoints = value
 
     @property
     def obbs(self) -> Optional[OBBS]:
@@ -234,14 +320,9 @@ class AnnotationInstances:
         return self._obbs
 
     @obbs.setter
-    def obbs(self, value: Optional[Union[torch.Tensor, np.ndarray, list, OBBS]]) -> None:
+    def obbs(self, value: Optional[OBBS]) -> None:
         """设置 obbs。"""
-        if isinstance(value, OBBS):
-            self._obbs = value
-        elif value is None or (isinstance(value, (list, np.ndarray, torch.Tensor)) and len(value) == 0):
-            self._obbs = None
-        else:
-            self._obbs = self._array_to_obbs(value)
+        self._obbs = value
 
     @property
     def bbox_areas(self) -> list:
@@ -451,8 +532,8 @@ class AnnotationInstances:
         Returns:
             类别索引列表。
         """
-        if self.classify_cls >= 0:
-            return [self.classify_cls]
+        if self._classify.cls >= 0:
+            return [self._classify.cls]
         if self._segments and len(self._segments) > 0:
             return [seg.cls for seg in self._segments.segments]
         elif self._keypoints and len(self._keypoints) > 0:
@@ -478,13 +559,13 @@ class AnnotationInstances:
         cls_names = list(self.names.values())
 
         # 分类任务：无需提取几何数据
-        if self.classify_cls >= 0:
+        if self._classify.cls >= 0:
             return {
                 "bboxes": None,
                 "segments": None,
                 "keypoints": None,
                 "obbs": None,
-                "classify": np.array([self.classify_cls, self.classify_conf], dtype=np.float32),
+                "classify": np.array([self._classify.cls, self._classify.conf], dtype=np.float32),
                 "cls": cls_list,
                 "cls_names": cls_names,
             }
@@ -571,28 +652,27 @@ class AnnotationInstances:
 
     def update(
         self,
-        bboxes: Optional[Union[torch.Tensor, np.ndarray]] = None,
-        segments: Optional[list] = None,
-        keypoints: Optional[Union[torch.Tensor, np.ndarray]] = None,
-        obbs: Optional[Union[torch.Tensor, np.ndarray, list]] = None,
+        bboxes: Optional[Bboxes] = None,
+        segments: Optional[Segments] = None,
+        keypoints: Optional[KeyPoints] = None,
+        obbs: Optional[OBBS] = None,
     ) -> None:
         """更新实例变量。
 
         Args:
-            bboxes: 边界框数据
-            segments: 分割数据
-            keypoints: 关键点数据
-            obbs: 定向框数据
+            bboxes: Bboxes 对象。
+            segments: Segments 对象。
+            keypoints: KeyPoints 对象。
+            obbs: OBBS 对象。
         """
         if bboxes is not None:
-            boxes = self._array_to_boxes(bboxes)
-            self._bboxes = Bboxes(boxes)
+            self._bboxes = bboxes
         if segments is not None:
-            self.segments = segments
+            self._segments = segments
         if keypoints is not None:
-            self.keypoints = keypoints
+            self._keypoints = keypoints
         if obbs is not None:
-            self.obbs = obbs
+            self._obbs = obbs
 
     def __getitem__(self, index: Union[int, slice]) -> "AnnotationInstances":
         """取出指定的实例。
@@ -632,7 +712,8 @@ class AnnotationInstances:
             segments=segments,
             keypoints=keypoints,
             obbs=obbs,
-            normalized=self.normalized
+            classify=self._classify,
+            normalized=self.normalized,
         )
 
     def save(self, label_file: Union[str, Path], cls: list, w: int, h: int) -> None:
@@ -766,4 +847,8 @@ class AnnotationInstances:
                     all_obbs.extend(ins.obbs.obbs)
             cat_obbs = OBBS(all_obbs) if all_obbs else None
 
-        return cls(cat_boxes, cat_segments, cat_keypoints, cat_obbs, normalized)
+        return cls(
+            cat_boxes, cat_segments, cat_keypoints, cat_obbs,
+            classify=instances_list[0]._classify,
+            normalized=normalized,
+        )
