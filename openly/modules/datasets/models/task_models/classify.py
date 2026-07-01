@@ -80,23 +80,22 @@ class ClassifyTaskModel(BaseTaskModel):
     def get_label(
         self,
         im_file: str,
-        width: int,
-        height: int,
-        category: str,
         classes: list[str],
-        exp_settings: Any | None,
+        exp_settings: Any | None = None,
     ) -> tuple[LabelData, LabelData | None]:
         """获取分类任务的标签数据。
 
-        真实标签：类别由目录名决定。
+        真实标签：类别由图像父目录名决定。
         预测标签：解析 "conf,cls_id" 文本格式。
         """
+        category = Path(im_file).parent.name
+        category = "" if category == "no_label" else category
+
         # ── 真实标签 ──
         true_label = LabelData(
             im_file=im_file,
             cls=classes.index(category) if category else -1,
             names=check_class_names(classes),
-            ori_shape=(height, width),
         )
 
         # ── 预测标签 ──
@@ -112,7 +111,6 @@ class ClassifyTaskModel(BaseTaskModel):
                     cls=int(cls) if cls else -1,
                     conf=float(conf) if conf else 0.0,
                     names=true_label.names,
-                    ori_shape=(height, width),
                 )
 
         return true_label, pred_label

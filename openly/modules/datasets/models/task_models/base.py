@@ -107,11 +107,8 @@ class BaseTaskModel(ABC):
     def get_label(
         self,
         im_file: str,
-        width: int,
-        height: int,
-        category: str,
         classes: list[str],
-        exp_settings: Any | None,
+        exp_settings: Any | None = None,
     ) -> tuple[LabelData, LabelData | None]:
         """获取单张图像的完整标签数据（ground truth + 预测标签）。
 
@@ -119,9 +116,6 @@ class BaseTaskModel(ABC):
 
         Args:
             im_file: 图像文件路径。
-            width: 图像宽度。
-            height: 图像高度。
-            category: 分类任务的类别名（仅 classify 使用）。
             classes: 类别名称列表。
             exp_settings: 实验设置（用于获取预测标签路径）。
 

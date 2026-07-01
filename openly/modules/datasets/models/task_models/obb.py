@@ -22,13 +22,17 @@ class ObbTaskModel(YoloTaskModel):
     # 标签 I/O
     # ═══════════════════════════════════════════════════════
 
-    def _read_label(self, im_file: str, classes: list[str]) -> LabelData:
+    def _read_label(
+        self,
+        im_file: str,
+        pred: bool = False,
+    ) -> LabelData:
         """解析旋转框检测 YOLO .txt 标签。
 
-        每行 6 列：``cls cx cy w h angle``（归一化 xywhr），
-        bboxes 列数由 data.yaml 格式决定。
+        真实标签每行：``cls cx cy w h angle``（归一化 xywhr）。
+        预测标签每行：``cls cx cy w h angle conf``。
         """
-        label_file = img2label_paths([im_file])[0]
+        label_file = im_file if pred else img2label_paths([im_file])[0]
         if not Path(label_file).exists():
             return LabelData(im_file=im_file, normalized=True, bbox_format="xywh")
 
@@ -36,11 +40,12 @@ class ObbTaskModel(YoloTaskModel):
         if not lb:
             return LabelData(im_file=im_file, normalized=True, bbox_format="xywh")
 
-        lb_array = np.stack(lb)  # [N, D] — cls + obb 坐标
+        lb_array = np.stack(lb)  # [N, D] — cls + obb 坐标 [+ conf]
         return LabelData(
             im_file=im_file,
             cls=lb_array[:, 0:1],
-            bboxes=lb_array[:, 1:],
+            bboxes=lb_array[:, 1:-1] if pred else lb_array[:, 1:],
+            conf=lb_array[:, -1].reshape(-1).tolist() if pred else None,
             normalized=True,
             bbox_format="xywh",
         )
@@ -58,7 +63,11 @@ class ObbTaskModel(YoloTaskModel):
         bboxes = label_data.bboxes
         cls = self._cls_as_list(label_data.cls)
 
-        bboxes, cls, _, _ = self._filter_zero_area_bboxes(bboxes, cls)
+        idx = self._nonzero_area_idx(bboxes)
+        if idx is not None:
+            bboxes = bboxes[idx]
+            if cls is not None:
+                cls = [cls[i] for i in idx]
 
         label_file = img2label_paths([im_file])[0]
         if bboxes is None or len(bboxes) == 0:

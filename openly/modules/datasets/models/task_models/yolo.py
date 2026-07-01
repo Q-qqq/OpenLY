@@ -26,7 +26,6 @@ from ultralytics.nn.autobackend import check_class_names
 from ultralytics.utils import PROGRESS_BAR, NUM_THREADS
 
 from openly.data.formats.labels import read_label_file, write_label_file
-from openly.data.validation import verify_pred_label
 from openly.foundation.paths import get_path_for_project
 from openly.modules.datasets.contracts.label_data import LabelData
 from openly.modules.datasets.models.task_models.base import BaseTaskModel
@@ -92,27 +91,24 @@ class YoloTaskModel(BaseTaskModel):
     def get_label(
         self,
         im_file: str,
-        width: int,
-        height: int,
-        category: str,
         classes: list[str],
-        exp_settings: Any | None,
+        exp_settings: Any | None = None,
     ) -> tuple[LabelData, LabelData | None]:
         """获取 YOLO 任务的完整标签（ground truth + 预测）。
 
         从 .txt 标签文件读取真实标签，从实验预测路径读取预测标签。
         """
         # ── 真实标签 ──
-        true_label = self._read_label(im_file, classes)
+        true_label = self._read_label(im_file)
 
         # ── 预测标签 ──
         pred_label = None
         if exp_settings is not None:
             pred_path = exp_settings.get_pred_path(im_file)
             if pred_path.exists():
-                with open(pred_path) as f:
-                    pred_lb = f.read()
-                pred_label = self._parse_pred_label(im_file, pred_lb, classes)
+                pred_label = self._read_label(
+                    str(pred_path), pred=True,
+                )
 
         return true_label, pred_label
 
@@ -140,35 +136,21 @@ class YoloTaskModel(BaseTaskModel):
         return cls.tolist()
 
     @staticmethod
-    def _filter_zero_area_bboxes(
-        bboxes: np.ndarray | None,
-        cls: list | None,
-        segments: list | None = None,
-        keypoints: np.ndarray | None = None,
-    ) -> tuple[np.ndarray | None, list | None, list | None, np.ndarray | None]:
-        """过滤零面积 bbox，并同步对齐 cls / segments / keypoints 数组。
+    def _nonzero_area_idx(bboxes: np.ndarray | None) -> np.ndarray | None:
+        """返回非零面积 bbox 的索引。
 
-        各子类的 save_label 在写入前调用此方法，
-        确保无效标注被剔除且关联数组保持一致。
+        Args:
+            bboxes: [N, D] bbox 数组，列 2/3 为 w/h。
+
+        Returns:
+            有效 bbox 的索引数组，无需过滤时返回 None。
         """
         if bboxes is None or len(bboxes) == 0:
-            return bboxes, cls, segments, keypoints
-
-        areas = bboxes[:, 2] * bboxes[:, 3]
-        good = areas > 0
+            return None
+        good = bboxes[:, 2] * bboxes[:, 3] > 0
         if np.all(good):
-            return bboxes, cls, segments, keypoints
-
-        good_indices = np.where(good)[0]
-        bboxes = bboxes[good_indices]
-        if cls is not None:
-            cls = [c for i, c in enumerate(cls) if good[i]]
-        if segments is not None:
-            segments = [s for i, s in enumerate(segments) if good[i]]
-        if keypoints is not None and len(keypoints) > 0:
-            keypoints = keypoints[good_indices]
-
-        return bboxes, cls, segments, keypoints
+            return None
+        return np.where(good)[0]
 
     @staticmethod
     def _write_empty_label(label_file: str) -> None:
@@ -458,29 +440,18 @@ class YoloTaskModel(BaseTaskModel):
     # 内部方法
     # ═══════════════════════════════════════════════════════
 
-    def _read_label(self, im_file: str, classes: list[str]) -> LabelData:
-        """解析 YOLO .txt 标签文件。
-
-        子类必须覆写，以适配各自任务类型对 ``verify_image_label`` 的调用参数。
-        """
-        raise NotImplementedError(f"{self.__class__.__name__} 必须覆写 _read_label()")
-
-    def _parse_pred_label(
-        self, im_file: str, pred_label: str, classes: list[str],
+    def _read_label(
+        self,
+        im_file: str,
+        pred: bool = False,
     ) -> LabelData:
-        """调用 ``verify_pred_label`` 解析预测标签字符串。"""
-        lb, segments, keypoint, _msg = verify_pred_label(
-            im_file, pred_label, len(classes),
-            self.uses_keypoints, 0, 0, "pred_label:",
-        )
-        return LabelData(
-            im_file=im_file,
-            conf=lb[:, -1].reshape(-1).tolist() if lb is not None else None,
-            cls=lb[:, 0:1].reshape(-1).tolist() if lb is not None else [],
-            bboxes=lb[:, 1:-1] if lb is not None else None,
-            segments=segments,
-            keypoints=keypoint,
-            normalized=True,
-            bbox_format="xywh",
+        """解析标签文件。
+
+        Args:
+            im_file: 图像文件路径；``pred=True`` 时直接传入标签文件路径。
+            pred: True 表示读取预测标签，False 表示读取真实标签。
+        """
+        raise NotImplementedError(
+            f"{self.__class__.__name__} 必须覆写 _read_label()",
         )
 

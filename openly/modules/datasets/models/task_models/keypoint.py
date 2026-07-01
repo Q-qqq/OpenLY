@@ -30,13 +30,18 @@ class KeypointTaskModel(YoloTaskModel):
     # 标签 I/O
     # ═══════════════════════════════════════════════════════
 
-    def _read_label(self, im_file: str, classes: list[str]) -> LabelData:
+    def _read_label(
+        self,
+        im_file: str,
+        pred: bool = False,
+    ) -> LabelData:
         """解析关键点检测 YOLO .txt 标签。
 
-        每行 5 + 3×K 列：``cls cx cy w h kx1 ky1 kv1 kx2 ky2 kv2 ...``。
+        真实标签每行：``cls cx cy w h kx1 ky1 kv1 kx2 ky2 kv2 ...``。
+        预测标签每行：``cls cx cy w h kx1 ky1 kv1 kx2 ky2 kv2 ... conf``。
         keypoints 数组包含 bbox 前导 4 列（cx, cy, w, h），以支持 save_label 回写。
         """
-        label_file = img2label_paths([im_file])[0]
+        label_file = im_file if pred else img2label_paths([im_file])[0]
         if not Path(label_file).exists():
             return LabelData(im_file=im_file, normalized=True, bbox_format="xywh")
 
@@ -44,12 +49,13 @@ class KeypointTaskModel(YoloTaskModel):
         if not lb:
             return LabelData(im_file=im_file, normalized=True, bbox_format="xywh")
 
-        lb_array = np.stack(lb)  # [N, 5+3K]
+        lb_array = np.stack(lb)  # true [N, 5+3K] / pred [N, 6+3K]
         return LabelData(
             im_file=im_file,
             cls=lb_array[:, 0:1],
             bboxes=lb_array[:, 1:5],   # cx, cy, w, h
-            keypoints=lb_array[:, 1:],  # bbox + 关键点（供 save_label 回写）
+            keypoints=lb_array[:, 1:-1] if pred else lb_array[:, 1:],
+            conf=lb_array[:, -1].reshape(-1).tolist() if pred else None,
             normalized=True,
             bbox_format="xywh",
         )
@@ -69,9 +75,13 @@ class KeypointTaskModel(YoloTaskModel):
         keypoints = label_data.keypoints
         cls = self._cls_as_list(label_data.cls)
 
-        bboxes, cls, _, keypoints = self._filter_zero_area_bboxes(
-            bboxes, cls, keypoints=keypoints,
-        )
+        idx = self._nonzero_area_idx(bboxes)
+        if idx is not None:
+            bboxes = bboxes[idx]
+            if cls is not None:
+                cls = [cls[i] for i in idx]
+            if keypoints is not None and len(keypoints) > 0:
+                keypoints = keypoints[idx]
 
         label_file = img2label_paths([im_file])[0]
         if keypoints is None or len(keypoints) == 0:

@@ -546,9 +546,7 @@ class DatasetModel:
 
         这是标注画布加载图像时的**主要入口**。
         """
-        return self._task_model.get_label(
-            im_file, width, height, category, self.classes, self.exp_settings,
-        )
+        return self._task_model.get_label(im_file, self.classes, self.exp_settings)
 
     # ── ViewModel 委托接口 ────────────────────────────────
 
@@ -569,7 +567,7 @@ class DatasetModel:
             标签字典。
         """
         true_label, _ = self._task_model.get_label(
-            im_file, width, height, "", self.classes, self.exp_settings,
+            im_file, self.classes, self.exp_settings,
         )
         return true_label
 
