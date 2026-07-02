@@ -6,13 +6,13 @@
 
 from __future__ import annotations
 
-from openly.modules.datasets.models.task_models.base import BaseTaskModel
-from openly.modules.datasets.models.task_models.yolo import YoloTaskModel
-from openly.modules.datasets.models.task_models.detect import DetectTaskModel
-from openly.modules.datasets.models.task_models.segment import SegmentTaskModel
-from openly.modules.datasets.models.task_models.keypoint import KeypointTaskModel
-from openly.modules.datasets.models.task_models.obb import ObbTaskModel
-from openly.modules.datasets.models.task_models.classify import ClassifyTaskModel
+from openly.modules.datasets.models.task_models.base import BaseTaskModel, YoloTaskModel
+from openly.modules.datasets.models.task_models.yolo_detect_task_model import YoloDetectTaskModel
+from openly.modules.datasets.models.task_models.detect_task_model import DetectTaskModel
+from openly.modules.datasets.models.task_models.segment_task_model import SegmentTaskModel
+from openly.modules.datasets.models.task_models.keypoint_task_model import KeypointTaskModel
+from openly.modules.datasets.models.task_models.obb_task_model import ObbTaskModel
+from openly.modules.datasets.models.task_models.classify_task_model import ClassifyTaskModel
 
 # ── 任务类型 → 模型类注册表 ──
 TASK_MODEL_MAP: dict[str, type[BaseTaskModel]] = {
@@ -29,6 +29,7 @@ TASK_MODEL_MAP: dict[str, type[BaseTaskModel]] = {
 __all__ = [
     "BaseTaskModel",
     "YoloTaskModel",
+    "YoloDetectTaskModel",
     "DetectTaskModel",
     "SegmentTaskModel",
     "KeypointTaskModel",

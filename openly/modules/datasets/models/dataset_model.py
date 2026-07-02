@@ -165,9 +165,7 @@ class DatasetModel:
         """
         self.task = task
         task_cls = TASK_MODEL_MAP.get(task, DetectTaskModel)
-        self._task_model = task_cls()
-        # 数据集根目录由 task model 管理
-        self._task_model.load_data(self._task_model.default_root(project_path))
+        self._task_model = task_cls(project_path)
         # 数据库文件存放在项目 data/ 子目录下
         self.db.set_db_path(str(Path(project_path) / "data" / "data.db"))
 

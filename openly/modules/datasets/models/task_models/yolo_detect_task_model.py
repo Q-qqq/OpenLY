@@ -1,13 +1,12 @@
-"""YOLO 任务模型的共享基类。
+"""YOLO 检测类任务模型的共享基类。
 
 为 detect / segment / obb / keypoints 四类 YOLO 任务提供共同的：
 - 路径布局（train/images/、val/images/）
-- data.yaml 命名与读写
 - YOLO .txt 标签文件解析与写入
 - 类别 CRUD 的标签文件级联修改
 - 数据集验证与混淆矩阵
 
-子类仅需覆写 ``uses_keypoints``（可选）。
+子类仅需覆写 ``_read_label()`` 和 ``save_label()``。
 
 不持有数据库引用 —— 受影响的图像路径由 ``DatasetModel`` 注入。
 """
@@ -30,11 +29,11 @@ from ultralytics.utils import PROGRESS_BAR, NUM_THREADS
 
 from openly.data.formats.labels import read_label_file, write_label_file
 from openly.modules.datasets.contracts.label_data import LabelData
-from openly.modules.datasets.models.task_models.base import BaseTaskModel
+from openly.modules.datasets.models.task_models.yolo_task_model import YoloTaskModel
 
 
-class YoloTaskModel(BaseTaskModel):
-    """YOLO 任务模型共享基类。
+class YoloDetectTaskModel(YoloTaskModel):
+    """YOLO 检测类任务模型共享基类。
 
     封装 detect / segment / obb / keypoints 的全部共同行为。
     """
@@ -44,24 +43,24 @@ class YoloTaskModel(BaseTaskModel):
     # ═══════════════════════════════════════════════════════
 
     def get_train_path(self) -> Path:
-        """训练集图像目录：``<dataset>/train/images/``。"""
-        p = Path(self.data.get("path", ".")) / "train" / "images"
+        """训练集图像目录：``<dataset>/images/train/``。"""
+        p = Path(self.data.get("path", ".")) / "images" / "train"
         p.mkdir(parents=True, exist_ok=True)
         return p
 
     def get_val_path(self) -> Path:
-        """验证集图像目录：``<dataset>/val/images/``。
+        """验证集图像目录：``<dataset>/images/val/``。
 
         优先 ``val/``，其次 ``validation/``，最后回退到 ``val/``。
         """
-        base = Path(self.data.get("path", "."))
+        base = Path(self.data.get("path", "."))/ "images"
         val_set = (
             base / "val" if (base / "val").exists() else
             base / "validation" if (base / "validation").exists() else
             base / "val"
         )
         val_set.mkdir(parents=True, exist_ok=True)
-        return val_set / "images"
+        return val_set 
 
     # ═══════════════════════════════════════════════════════
     # 标签 I/O

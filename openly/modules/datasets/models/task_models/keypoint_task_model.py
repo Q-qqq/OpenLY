@@ -10,10 +10,10 @@ from ultralytics.data.utils import img2label_paths
 
 from openly.data.formats.labels import read_label_file
 from openly.modules.datasets.contracts.label_data import LabelData
-from openly.modules.datasets.models.task_models.yolo import YoloTaskModel
+from openly.modules.datasets.models.task_models.yolo_detect_task_model import YoloDetectTaskModel
 
 
-class KeypointTaskModel(YoloTaskModel):
+class KeypointTaskModel(YoloDetectTaskModel):
     """关键点检测任务模型。
 
     - 启用 ``uses_keypoints`` 使标签解析支持关键点维度。

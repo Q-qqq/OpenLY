@@ -19,10 +19,10 @@ from ultralytics.nn.autobackend import check_class_names
 from ultralytics.utils import yaml_load
 
 from openly.modules.datasets.contracts.label_data import LabelData
-from openly.modules.datasets.models.task_models.base import BaseTaskModel
+from openly.modules.datasets.models.task_models.yolo_task_model import YoloTaskModel
 
 
-class ClassifyTaskModel(BaseTaskModel):
+class ClassifyTaskModel(YoloTaskModel):
     """图像分类任务模型。
 
     覆写所有 YOLO 默认属性与方法，实现基于目录结构的分类数据集管理。
@@ -37,25 +37,17 @@ class ClassifyTaskModel(BaseTaskModel):
     # 数据加载（覆写基类：从目录结构推断类别名）
     # ═══════════════════════════════════════════════════════
 
-    def load_data(self, root: str) -> None:
+    def load_data(self, root: Path) -> None:
         """从目录结构与 YAML 文件加载分类数据集元数据。
 
         类别名由 train/ 子目录名动态推断。
         """
         self.root = root
-        yaml_path = self._data_yaml_path()
+        yaml_path = root / self.data_yaml_name
         if yaml_path.exists():
             self.data = yaml_load(yaml_path)
         else:
-            self.data = {"path": "./"}
-        # 从 train/ 目录扫描类别名（覆盖 YAML 中的 names）
-        train_dir = Path(root) / "train"
-        if train_dir.exists():
-            names = sorted([x.name for x in train_dir.iterdir() if x.is_dir()])
-        else:
-            names = []
-        self.names = names
-        self.nc = len(names)
+            self.data = {"path": "./", "train":"train", "val":"val", "names":[]}
 
     # ═══════════════════════════════════════════════════════
     # 路径解析
@@ -231,8 +223,8 @@ class ClassifyTaskModel(BaseTaskModel):
 
     def on_add_class(self, cls_name: str) -> None:
         """添加类别：更新 names 并在 train/ 下创建子目录。"""
-        self.names = list(self.names) + [cls_name]
-        self.nc = len(self.names)
+        self.data["names"] = list(self.data["names"]) + [cls_name]
+        self.data["nc"] = len(self.data["names"])
         train_path = self.get_train_path()
         (train_path / cls_name).mkdir(parents=True, exist_ok=True)
         self.save_data()
@@ -266,7 +258,7 @@ class ClassifyTaskModel(BaseTaskModel):
             new_name: 新类别名称。
         """
         old_name = self.get_class_name(cls)
-        self.names[cls] = new_name
+        self.data["names"][cls] = new_name
 
         train_path = self.get_train_path()
         val_path = self.get_val_path()

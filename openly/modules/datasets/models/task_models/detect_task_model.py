@@ -1,4 +1,4 @@
-"""旋转框检测任务模型。"""
+"""目标检测任务模型。"""
 
 from __future__ import annotations
 
@@ -10,13 +10,13 @@ from ultralytics.data.utils import img2label_paths
 
 from openly.data.formats.labels import read_label_file
 from openly.modules.datasets.contracts.label_data import LabelData
-from openly.modules.datasets.models.task_models.yolo import YoloTaskModel
+from openly.modules.datasets.models.task_models.yolo_detect_task_model import YoloDetectTaskModel
 
 
-class ObbTaskModel(YoloTaskModel):
-    """旋转框检测任务模型。"""
+class DetectTaskModel(YoloDetectTaskModel):
+    """目标检测任务模型。"""
 
-    task: str = "obb"
+    task: str = "detect"
 
     # ═══════════════════════════════════════════════════════
     # 标签 I/O
@@ -27,10 +27,10 @@ class ObbTaskModel(YoloTaskModel):
         im_file: str,
         pred: bool = False,
     ) -> LabelData:
-        """解析旋转框检测 YOLO .txt 标签。
+        """解析目标检测 YOLO .txt 标签。
 
-        真实标签每行：``cls cx cy w h angle``（归一化 xywhr）。
-        预测标签每行：``cls cx cy w h angle conf``。
+        真实标签每行 5 列：``cls cx cy w h``（归一化 xywh）。
+        预测标签每行 6 列：``cls cx cy w h conf``。
         """
         label_file = im_file if pred else img2label_paths([im_file])[0]
         if not Path(label_file).exists():
@@ -40,7 +40,7 @@ class ObbTaskModel(YoloTaskModel):
         if not lb:
             return LabelData(im_file=im_file, normalized=True, bbox_format="xywh")
 
-        lb_array = np.stack(lb)  # [N, D] — cls + obb 坐标 [+ conf]
+        lb_array = np.stack(lb)  # true [N, 5] / pred [N, 6]
         return LabelData(
             im_file=im_file,
             cls=lb_array[:, 0:1],
@@ -56,9 +56,9 @@ class ObbTaskModel(YoloTaskModel):
         label_data: LabelData,
         train_val: str = "no_label",
     ) -> None:
-        """保存旋转框检测标签文件。
+        """保存目标检测标签文件。
 
-        每行格式：``cls cx cy w h angle``（归一化 xywhr）。
+        每行格式：``cls cx cy w h``（归一化 xywh）。
         """
         bboxes = label_data.bboxes
         cls = self._cls_as_list(label_data.cls)

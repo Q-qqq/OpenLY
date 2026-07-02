@@ -1,11 +1,13 @@
 """任务模型的抽象基类。
 
 定义 ``DatasetModel`` 委托给任务模型的所有接口。
-YOLO 系列（detect/segment/obb/keypoints）共享默认实现，
-``ClassifyTaskModel`` 覆写全部差异点。
 
-``BaseTaskModel`` 持有 ``data``（data.yaml 解析结果）和 ``root``（数据集路径），
-负责数据的加载、持久化、路径解析及标签文件操作。
+``BaseTaskModel`` 是纯抽象接口，定义所有任务模型必须实现的契约。
+``YoloTaskModel`` 继承 ``BaseTaskModel``，提供 YOLO 系列及 Classify 共用的：
+- data.yaml 路径解析与持久化
+- 类别名称/数量的访问器
+- 数据集根路径默认值
+
 **不持有数据库引用** —— 数据库操作由 ``DatasetModel`` 协调。
 """
 
@@ -15,7 +17,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
-from ultralytics.utils import yaml_load, yaml_save
+
 
 if TYPE_CHECKING:
     from openly.modules.datasets.contracts.label_data import LabelData
@@ -27,131 +29,18 @@ class BaseTaskModel(ABC):
     每个子类代表一种数据集任务类型（detect / segment / keypoints / obb / classify），
     封装该任务在路径布局、标签格式、类别操作、数据集验证等方面的差异。
 
-    YOLO 系列属性为默认值，ClassifyTaskModel 全部覆写。
+    纯抽象接口 —— 所有方法由子类实现。
     """
 
     task: str = ""  # 任务标识字符串，子类覆写
 
-    # ═══════════════════════════════════════════════════════
-    # 识别属性（YOLO 默认值，Classify 覆写）
-    # ═══════════════════════════════════════════════════════
-
-    @classmethod
-    def default_root(cls, project_path: str) -> str:
-        """返回该任务类型的默认数据集根路径。
-
-        YOLO 系列：根路径即为 data.yaml 文件路径。
-        Classify：根路径为包含 dataset.yaml 的目录。
+    def __init__(self, project_path: str) -> None:
+        """初始化任务模型。
 
         Args:
             project_path: 项目根路径。
-
-        Returns:
-            默认数据集根路径字符串。
         """
-        if cls.data_yaml_name:
-            # Classify: root 是目录，yaml 在 root/dataset.yaml
-            return str(Path(project_path) / "data" / "dataset")
-        else:
-            # YOLO: root 即为 yaml 文件路径
-            return str(Path(project_path) / "data" / "dataset" / "data.yaml")
-
-    data_yaml_name: str = ""
-    """数据集配置文件名（相对于 root 的子路径）。
-
-    YOLO 为空字符串（``self.root`` 直接指向 yaml 文件路径），
-    Classify 为 ``"dataset.yaml"``（yaml 在 root 目录下）。
-    """
-
-    uses_keypoints: bool = False
-    """标签解析是否启用关键点维度。仅 KeypointTaskModel 覆写为 True。"""
-
-    # ═══════════════════════════════════════════════════════
-    # 构造 & 数据管理
-    # ═══════════════════════════════════════════════════════
-
-    def __init__(self) -> None:
-        self.data: dict = {}    # data.yaml 解析结果（names, nc, path 等）
-        self.root: str = ""     # 数据集根路径
-
-    # ── 数据加载 & 持久化 ──────────────────────────────────
-
-    def load_data(self, root: str) -> None:
-        """从 YAML 文件加载数据集元数据。
-
-        Args:
-            root: 数据集根目录路径。
-        """
-        self.root = root
-        yaml_path = self._data_yaml_path()
-        if yaml_path.exists():
-            self.data = yaml_load(yaml_path)
-        else:
-            self.data = {"names": [], "path": "./"}
-
-    def save_data(self) -> None:
-        """将 data 持久化到 YAML 文件。"""
-        self.data["path"] = "./"
-        if self.data_yaml_name:
-            yaml_save(Path(self.root) / self.data_yaml_name, self.data)
-        else:
-            yaml_save(Path(self.root), self.data)
-
-    def _data_yaml_path(self) -> Path:
-        """数据集 YAML 配置文件路径。
-
-        YOLO: ``self.root`` 即为 yaml 文件路径。
-        Classify: ``self.root / dataset.yaml``。
-        """
-        if self.data_yaml_name:
-            return Path(self.root) / self.data_yaml_name
-        return Path(self.root)
-
-    # ── data 字段访问器（DatasetModel 不直接访问 self.data） ──
-
-    @property
-    def names(self) -> list[str]:
-        """类别名称列表。"""
-        return self.data.get("names", [])
-
-    @names.setter
-    def names(self, value: list[str]) -> None:
-        self.data["names"] = value
-
-    @property
-    def nc(self) -> int:
-        """类别数量。"""
-        return self.data.get("nc", 0)
-
-    @nc.setter
-    def nc(self, value: int) -> None:
-        self.data["nc"] = value
-
-    @property
-    def tags(self) -> list[str]:
-        """标签列表。"""
-        return self.data.get("tags", [])
-
-    def set_tags(self, tags: list[str]) -> None:
-        """替换标签列表并持久化。
-
-        Args:
-            tags: 新的标签列表。
-        """
-        if self.data.get("tags") != tags:
-            self.data["tags"] = tags
-            self.save_data()
-
-    def get_class_name(self, cls: int) -> str:
-        """获取指定索引的类别名称。
-
-        Args:
-            cls: 类别索引。
-
-        Returns:
-            类别名称字符串。
-        """
-        return self.data["names"][cls]
+        self.project_path: str = project_path
 
     # ═══════════════════════════════════════════════════════
     # 路径解析
@@ -322,7 +211,7 @@ class BaseTaskModel(ABC):
 
     @abstractmethod
     def on_add_class(self, cls_name: str) -> None:
-        """添加类别。修改 ``self.names`` 并持久化。
+        """添加类别。修改 names 并持久化。
 
         Args:
             cls_name: 新类别名称。
@@ -333,7 +222,7 @@ class BaseTaskModel(ABC):
     def on_delete_class(self, cls: int, im_files: list[str]) -> None:
         """删除类别。
 
-        修改 ``self.names``，重写受影响的标签文件（YOLO）
+        修改 names，重写受影响的标签文件（YOLO）
         或清理类别目录（Classify）。
 
         Args:
@@ -344,7 +233,7 @@ class BaseTaskModel(ABC):
 
     @abstractmethod
     def on_rename_class(self, cls: int, new_name: str) -> None:
-        """重命名类别。修改 ``self.names`` 并持久化。
+        """重命名类别。修改 names 并持久化。
 
         Args:
             cls: 类别索引。
@@ -356,7 +245,7 @@ class BaseTaskModel(ABC):
     def on_reorder_class(self, cls: int, to: int, im_files: list[str]) -> bool:
         """调整类别排序。
 
-        重排 ``self.names``，重写受影响的标签文件（YOLO）。
+        重排 names，重写受影响的标签文件（YOLO）。
 
         Args:
             cls: 源类别索引。
@@ -383,3 +272,6 @@ class BaseTaskModel(ABC):
             True 表示操作成功。
         """
         ...
+
+
+
