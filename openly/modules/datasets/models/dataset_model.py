@@ -39,7 +39,7 @@ from ultralytics.utils import LOGGER, PROGRESS_BAR, NUM_THREADS, yaml_save
 # ── 本地模块 ────────────────────────────────────────────
 from openly.core.settings import ProjectSettings, ExperimentSettings
 from openly.data.validation import format_im_files
-from openly.foundation.paths import get_path_for_project, remove_project_for_path
+from openly.foundation.paths import remove_project_from_path
 from openly.data.image_db import ImageDatabase
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.models.task_models import (
@@ -57,6 +57,9 @@ class DatasetModel:
 
     所有 Qt 信号已被移除，替换为可选的回调列表。
     Qt 信号接口由 ``DatasetViewModel`` 提供。
+
+    ``self.data`` 由 ``BaseTaskModel`` 持有和管理，
+    包括 data.yaml 的加载、持久化及类别 CRUD。
 
     线程安全：
     - ``self.lock`` 提供基础的线程互斥锁
@@ -90,15 +93,13 @@ class DatasetModel:
         self._task_model: BaseTaskModel | None = None  # 任务策略实例
 
         # ── 数据集状态 ──
-        self.root: str = ""           # 数据集根目录
-        self.data: dict = {}          # data.yaml 解析结果（names, nc, path 等）
         self.lock = threading.Lock()  # 线程安全锁
 
         # ── 回调注册表（替代 Qt 信号） ──
         self._callbacks: dict[str, list[Callable]] = {
             "images_added": [],       # 参数: (img_infos: list[ImageInfo])
             "images_updated": [],     # 参数: (old_files, new_infos, reselect: bool)
-            "images_deleted": [],     # 参数: (image_paths: list[str])
+            "images_deleted": [],     # 参数: (filenames: list[str])
             "tip": [],                # 参数: (message: str)
             "tags_updated": [],       # 参数: (tags: list[str])
         }
@@ -152,39 +153,25 @@ class DatasetModel:
     # 初始化 & 任务配置
     # ═══════════════════════════════════════════════════════
 
-    def init_project(self, project_path: str, dataset_root: str, proj_task: str) -> None:
+    def init_project(self, project_path: str, task: str = "") -> None:
         """初始化项目数据集。
 
-        设置数据集根目录、任务类型和数据库路径。
+        设置任务类型、数据集根目录和数据库路径。
+        数据集根目录由 task model 管理，各任务类型自行决定默认路径。
 
         Args:
             project_path: 项目根路径。
-            dataset_root: 数据集根目录。
-            proj_task: 项目任务类型（"detect" | "segment" | "pose" | "obb" | "classify"）。
-        """
-        self.root = dataset_root
-        self.set_task(proj_task)
-        # 数据库文件存放在项目 data/ 子目录下
-        self.db.set_db_path(str(Path(project_path) / "data" / "data.db"))
-
-    def set_task(self, task: str) -> None:
-        """设置任务类型并实例化对应的 TaskModel。
-
-        通过 ``TASK_MODEL_MAP`` 注册表查找匹配的任务模型类。
-
-        Args:
-            task: 任务类型字符串。
+            task: 项目任务类型（"detect" | "segment" | "pose" | "obb" | "classify"）。
         """
         self.task = task
         task_cls = TASK_MODEL_MAP.get(task, DetectTaskModel)
         self._task_model = task_cls()
-        self._check_dataset()
+        # 数据集根目录由 task model 管理
+        self._task_model.load_data(self._task_model.default_root(project_path))
+        # 数据库文件存放在项目 data/ 子目录下
+        self.db.set_db_path(str(Path(project_path) / "data" / "data.db"))
 
-    def _check_dataset(self) -> None:
-        """校验数据集目录结构与任务类型兼容性。"""
-        from openly.data.validation import check_dataset
-        if self.root:
-            check_dataset(self.root, self.task)
+
 
     # ═══════════════════════════════════════════════════════
     # 数据集属性（路径 & 元数据）
@@ -192,21 +179,21 @@ class DatasetModel:
 
     @property
     def classes(self) -> list[str]:
-        """类别名称列表，从 data.yaml 的 names 字段读取。"""
-        return self.data.get("names", [])
+        """类别名称列表。委托给 ``_task_model.names``。"""
+        return self._task_model.names if self._task_model else []
 
     @property
-    def train_path(self) -> Path:
+    def train_dir(self) -> Path:
         """训练集图像目录。委托给 ``_task_model.get_train_path()``。"""
-        return self._task_model.get_train_path(self.data) if self._task_model else Path(".")
+        return self._task_model.get_train_path() if self._task_model else Path(".")
 
     @property
-    def val_path(self) -> Path:
+    def val_dir(self) -> Path:
         """验证集图像目录。委托给 ``_task_model.get_val_path()``。"""
-        return self._task_model.get_val_path(self.data) if self._task_model else Path(".")
+        return self._task_model.get_val_path() if self._task_model else Path(".")
 
     @property
-    def no_label_path(self) -> Path:
+    def no_label_dir(self) -> Path:
         """无标签图像存放目录。
 
         位于 ``<项目名>/data/no_label/``，用于存放尚未标注的图像。
@@ -215,7 +202,7 @@ class DatasetModel:
         p.mkdir(parents=True, exist_ok=True)
         return p
 
-    def get_data_path(self, train_val: str) -> Path:
+    def get_train_val_dir(self, train_val: str) -> Path:
         """根据划分类型返回对应的数据目录。
 
         Args:
@@ -225,27 +212,15 @@ class DatasetModel:
             对应的 Path 对象。
         """
         if train_val == "train":
-            return self.train_path
+            return self.train_dir
         elif train_val == "val":
-            return self.val_path
-        return self.no_label_path
+            return self.val_dir
+        return self.no_label_dir
 
-    def save_data(self, data: dict) -> None:
-        """将 data 字典持久化到 YAML 文件并更新内存缓存。
-
-        - 非分类任务: 写入 ``<root>/data.yaml``（path 固定为 "./"）
-        - 分类任务:   写入 ``<root>/dataset.yaml``
-
-        Args:
-            data: 数据集元数据字典（names, nc, path, ...）。
-        """
-        data["path"] = "./"
-        # YOLO: self.root 即为 yaml 路径；Classify: root 是目录，yaml 在子路径
-        if self._task_model is not None and self._task_model.data_yaml_name:
-            yaml_save(Path(self.root) / self._task_model.data_yaml_name, data)
-        else:
-            yaml_save(Path(self.root), data)
-        self.data = data
+    def save_data(self) -> None:
+        """将 data 字典持久化到 YAML 文件。委托给 ``_task_model.save_data()``。"""
+        if self._task_model is not None:
+            self._task_model.save_data()
 
     # ═══════════════════════════════════════════════════════
     # 图像 I/O（读取、缩略图、文件发现）
@@ -314,11 +289,51 @@ class DatasetModel:
         old = self.db.query_images(f"WHERE filename='{filename}'")
         if old:
             info = ImageInfo.from_dict(old[0])
-            info.image_path = str(Path(im_file))
             return info
         # 数据库无记录
         raise FileNotFoundError(f"图像文件不存在: {im_file}")
 
+    def new_img_info(self, im_file: str, train_val: str = "no_label") -> ImageInfo:
+        """为新添加的图像从磁盘创建 ImageInfo。
+
+        生成缩略图、读取宽高和类别信息，返回完整的 ImageInfo 实例。
+        用于 ``addData`` 中新复制文件的元数据初始化（此时文件尚未入库）。
+
+        Args:
+            im_file: 图像文件绝对路径。
+            train_val: 数据划分（"train" | "val" | "no_label"）。
+
+        Returns:
+            新创建的 ImageInfo 实例。
+        """
+        _, h, w = self.save_thumbnail(im_file)
+        info = ImageInfo(
+            filename=Path(im_file).name,
+            width=w,
+            height=h,
+            last_modified=os.path.getmtime(im_file),
+            categories=self.get_categories(im_file),
+            train_val=train_val,
+            added_date=time.time(),
+        )
+        return info
+
+    def get_image_path(self, info: ImageInfo) -> Path:
+        """从 ImageInfo 的 filename 和 train_val 推导图像全路径。
+
+        训练图像不允许同名，通过 train_val 确定目录后拼接 filename。
+        分类任务还需通过 categories 确定子目录。
+
+        Args:
+            info: ImageInfo 实例（需包含 filename、train_val、categories）。
+
+        Returns:
+            图像文件的绝对 Path。
+        """
+        base = self.get_train_val_dir(info.train_val)
+        if self.task == "classify" and info.train_val != "no_label" and info.categories:
+            base = base / info.categories
+        return base / info.filename
 
     def get_img_files(self, img_path: str | list[str]) -> list[str]:
         """从目录或文件列表中提取所有符合格式的图像文件路径。
@@ -400,19 +415,16 @@ class DatasetModel:
             self._emit("tip", "没有可添加的文件")
             return
 
-        base_data_path = self.get_data_path(train_val)
+        train_val_dir = self.get_train_val_dir(train_val)
 
-        # ── 过滤无效文件并解析目标目录 ──
+        # ── 过滤无效文件 ──
         PROGRESS_BAR.start(f"检查文件: {train_val}", "Start...", [0, 0], True)
 
-        valid_files: list[tuple[str, str]] = []
+        valid_files: list[str] = []
         error_count = 0
         for im_file in im_files:
             if Path(im_file).exists():
-                data_dir = str(self._task_model.resolve_target_dir(
-                    im_file, base_data_path, train_val,
-                ))
-                valid_files.append((im_file, data_dir))
+                valid_files.append(im_file)
             else:
                 error_count += 1
 
@@ -426,8 +438,8 @@ class DatasetModel:
             return
 
         # 批量查重
-        existing_names = self._batch_check_existing([f for f, _ in valid_files])
-        new_files = [(f, d) for f, d in valid_files if Path(f).name not in existing_names]
+        existing_names = self._batch_check_existing(valid_files)
+        new_files = [f for f in valid_files if Path(f).name not in existing_names]
 
         skipped = len(valid_files) - len(new_files)
         if skipped > 0:
@@ -438,27 +450,20 @@ class DatasetModel:
             self._emit("tip", "没有可添加的文件（全部已存在）")
             return
 
-        # ── 并行复制并写入数据库 ──
+        # ── 并行复制并写入数据库（目标子目录由 task model 内部决定）──
         PROGRESS_BAR.start(f"加载图像：{train_val}", "Start...", [0, len(new_files)], True)
         img_infos: list[ImageInfo] = []
 
         with ThreadPool(NUM_THREADS) as pool:
             result = pool.starmap(
                 func=self._task_model.add_data,
-                iterable=[(f, d, train_val) for f, d in new_files],
+                iterable=[(f, train_val_dir, train_val) for f in new_files],
             )
             for i, new_im_file in enumerate(result):
-                info = self.get_img_info(new_im_file)
-                info.train_val = train_val
-                info.image_path = remove_project_for_path(
-                    info.image_path, self.proj_settings.name
-                )
-                info.thumbnail_path = remove_project_for_path(
-                    info.thumbnail_path, self.proj_settings.name
-                )
+                info = self.new_img_info(new_im_file, train_val)
                 img_infos.append(info)
                 self.db.addImage(**info.to_dict())
-                PROGRESS_BAR.setValue(i + 1, f"{new_files[i][0]} -> {info.image_path}")
+                PROGRESS_BAR.setValue(i + 1, f"{new_files[i][0]} -> {info.filename}")
                 if PROGRESS_BAR.isStop():
                     break
 
@@ -488,7 +493,7 @@ class DatasetModel:
         if self.task != "classify" or train_val == "no_label":
             assert cls_name == "", "changeData: cls_name 仅分类任务可用"
         PROGRESS_BAR.start(f"To {train_val}", "Start...", [0, len(img_infos)], True)
-        data_path = self.get_data_path(train_val) / cls_name if cls_name else self.get_data_path(train_val)
+        data_path = self.get_train_val_dir(train_val) / cls_name if cls_name else self.get_train_val_dir(train_val)
         data_path.mkdir(parents=True, exist_ok=True)
 
         old_im_files = []
@@ -498,16 +503,17 @@ class DatasetModel:
             result = pool.starmap(
                 func=self._task_model.change_data,
                 iterable=[
-                    (info, str(data_path), train_val, self.proj_settings.name)
+                    (info, str(self.get_image_path(info)), str(data_path), train_val)
                     for info in img_infos
                 ],
             )
             for i, info in enumerate(result):
-                old_path = img_infos[i].image_path
-                self.db.changeImage(det_image_path=old_path, **info.to_dict())
-                old_im_files.append(get_path_for_project(old_path, self.proj_settings))
+                old_info = img_infos[i]
+                old_filename = old_info.filename
+                self.db.changeImage(old_filename=old_filename, **info.to_dict())
+                old_im_files.append(str(self.get_image_path(old_info)))
                 new_img_infos.append(info)
-                PROGRESS_BAR.setValue(i + 1, f"{old_path} -> {info.image_path}")
+                PROGRESS_BAR.setValue(i + 1, f"{old_filename} -> {info.filename}")
                 if PROGRESS_BAR.isStop():
                     break
 
@@ -515,23 +521,26 @@ class DatasetModel:
         self.update_imgs_path_txt("train")
         self.update_imgs_path_txt("val")
         self._emit("images_updated", old_im_files, new_img_infos, reselect)
-        return [get_path_for_project(i.image_path, self.proj_settings) for i in new_img_infos]
+        return [str(self.get_image_path(i)) for i in new_img_infos]
 
-    def deleteData(self, image_paths: list[str]) -> None:
+    def deleteData(self, filenames: list[str]) -> None:
         """从磁盘和数据库中删除图像及其关联文件。
 
         委托 ``_task_model.delete_data()`` 处理文件删除，
         同时清理数据库记录。
 
         Args:
-            image_paths: 待删除的图像相对路径列表。
+            filenames: 待删除的图像文件名列表。
         """
-        image_paths = format_im_files(image_paths)
-        for image_path in image_paths:
-            im_file = get_path_for_project(image_path, self.proj_settings)
-            thumb = self.get_thumbnail_path(im_file)
-            self._task_model.delete_data(im_file, str(thumb))
-            self.db.deleteImage(image_path)
+        for filename in filenames:
+            rows = self.db.query_images(f"WHERE filename='{filename}'")
+            if not rows:
+                continue
+            info = ImageInfo.from_dict(rows[0])
+            im_file = str(self.get_image_path(info))
+            thumb = str(Path(self.proj_settings.name) / "data" / "thumbnails" / ("thumb_" + Path(filename).stem + ".png"))
+            self._task_model.delete_data(im_file, thumb)
+            self.db.delete_image(filename)
 
     # ═══════════════════════════════════════════════════════
     # 标签读取与解析（委托给 TaskModel）
@@ -605,7 +614,7 @@ class DatasetModel:
             f"WHERE confusion_matrix_{exp_name} IS NOT NULL "
             f"AND confusion_matrix_{exp_name} != ''",
         )
-        return [r["image_path"] for r in rows]
+        return [str(self.get_image_path(ImageInfo.from_dict(r))) for r in rows]
 
     # ═══════════════════════════════════════════════════════
     # 标签保存
@@ -646,12 +655,12 @@ class DatasetModel:
         Args:
             train_val: "train" 或 "val"。
         """
-        parent_p = Path(self.root).parent
+        parent_p = Path(self._task_model.root).parent
         txt_p = parent_p / f"{train_val}.txt"
         if train_val == "train":
-            imgs_p = self.train_path
+            imgs_p = self.train_dir
         else:
-            imgs_p = self.val_path
+            imgs_p = self.val_dir
         # 递归扫描所有文件
         im_files = glob_module.glob(str(imgs_p / "**"), recursive=True)
         # 转换为相对于 parent_p 的相对路径，使用 / 分隔符
@@ -688,102 +697,122 @@ class DatasetModel:
         Args:
             img_infos: 待更新标签的图像信息列表。
         """
-        current_tags = self.data.get("tags", [])
+        current_tags = list(self._task_model.tags) if self._task_model else []
         modified = []  # 记录本轮修改涉及的标签
         for info in img_infos:
             tag = info.tags
             if tag not in modified:
                 modified.append(tag)
-            im_file = get_path_for_project(info.image_path, self.proj_settings)
-            self.db.updateTag(info.image_path, tag)
+            self.db.update_tag(info.filename, tag)
         # 清理孤立标签：不再被任何图像使用的标签从列表中移除
         for mt in modified:
             remaining = self.db.query_images(f"WHERE tags = '{mt}'")
             if not remaining and mt in current_tags:
                 current_tags.remove(mt)
-        if current_tags != self.data.get("tags", []):
-            self.data["tags"] = current_tags
-            self.save_data(self.data)
+        if current_tags != (self._task_model.tags if self._task_model else []):
+            if self._task_model:
+                self._task_model.set_tags(current_tags)
             self._emit("tags_updated", current_tags)
 
     # ═══════════════════════════════════════════════════════
-    # 类别 CRUD（增删改插）
+    # 类别 CRUD（增删改插）—— 协调 DB 与 TaskModel
     # ═══════════════════════════════════════════════════════
     # 类别操作会影响：
-    # 1. data.yaml 中的 names 和 nc 字段
-    # 2. 所有标签文件中的类别索引
-    # 3. 数据库中的 categories 字段
-    # 4. 分类任务中的目录结构
+    # 1. data.yaml 中的 names 和 nc 字段（TaskModel 负责）
+    # 2. 所有标签文件中的类别索引（TaskModel 负责，DatasetModel 提供 im_files）
+    # 3. 数据库中的 categories 字段（DatasetModel 负责）
+    # 4. 分类任务中的目录结构（TaskModel 负责，DatasetModel 协调图像迁移）
+
+    # ── 辅助：解析 YOLO 图像路径 ──────────────────────────
+
+    def _get_yolo_im_files(self) -> list[str]:
+        """获取所有 YOLO train/val 图像文件的绝对路径列表。
+
+        用于类别 CRUD 时批量重写标签文件。
+        """
+        img_dicts = self.db.query_images("WHERE train_val='train' OR train_val='val'")
+        im_files: list[str] = []
+        proj_name = self.proj_settings.name
+        for d in img_dicts:
+            tv = d.get("train_val", "no_label")
+            if tv == "train":
+                base = f"{proj_name}/data/train/images"
+            elif tv == "val":
+                base = f"{proj_name}/data/val/images"
+            else:
+                continue
+            im_files.append(str(Path(base) / d["filename"]))
+        return im_files
 
     def addClass(self, cls_name: str) -> None:
         """添加新类别。委托给 ``_task_model.on_add_class()``。"""
-        data = self._task_model.on_add_class(dict(self.data), cls_name)
-        self.save_data(data)
+        self._task_model.on_add_class(cls_name)
         self._emit("images_updated", [], [], True)
 
     def deleteClass(self, cls: int) -> None:
         """删除指定索引的类别。
 
-        任务特定操作委托给 ``_task_model.on_delete_class()``，
-        数据库 categories 字段更新保留在协调器中。
+        协调流程：
+        1. TaskModel 处理标签文件 / 目录（传入 im_files）
+        2. DatasetModel 更新数据库 categories 字段
         """
-        data = dict(self.data)
-        cls_name = data["names"][cls]
+        cls_name = self._task_model.get_class_name(cls)
         PROGRESS_BAR.start("删除种类", f"删除 {cls_name}...", [0, 2], False)
         PROGRESS_BAR.setValue(0, f"正在删除种类 {cls_name}...")
 
-        # ── 任务特定操作（标签重写 / 图像迁移 / 目录清理）──
-        data = self._task_model.on_delete_class(
-            data, cls, self.db, self.proj_settings, self.save_data,
-        )
+        # ── 任务特定操作（标签重写 / 目录清理）──
+        im_files = self._get_yolo_im_files() if self.task != "classify" else []
+        self._task_model.on_delete_class(cls, im_files)
 
         # ── 公共操作：修改数据库中的 categories 字段 ──
         PROGRESS_BAR.setValue(1, f"正在修改数据库种类 {cls_name}...")
-        img_infos = self.db.query_images(f"WHERE categories LIKE '%{cls_name},%'")
+        img_dicts = self.db.query_images(f"WHERE categories LIKE '%{cls_name},%'")
+        img_infos: list[ImageInfo] = []
         old_im_files = []
-        for info in img_infos:
-            old_im_files.append(get_path_for_project(info.image_path, self.proj_settings))
+        for d in img_dicts:
+            info = ImageInfo.from_dict(d)
+            old_im_files.append(str(self.get_image_path(info)))
             info.categories = info.categories.replace(cls_name + ",", "")
-            self.db.changeImage(det_image_path=info.image_path, **info.to_dict())
+            self.db.changeImage(old_filename=info.filename, **info.to_dict())
+            img_infos.append(info)
 
         self._emit("images_updated", old_im_files, img_infos, True)
         PROGRESS_BAR.setValue(2, f"删除种类 {cls_name} 完成")
         PROGRESS_BAR.close()
 
     def renameClass(self, cls: int, cls_name: str) -> None:
-        """重命名指定索引的类别。任务特定操作委托给 ``_task_model``。"""
-        data = dict(self.data)
-        old_name = data["names"][cls]
+        """重命名指定索引的类别。"""
+        old_name = self._task_model.get_class_name(cls)
 
         # ── 任务特定操作（更新 data.yaml / 重命名目录）──
-        data = self._task_model.on_rename_class(data, cls, cls_name, self.db, self.proj_settings)
-        self.save_data(data)
+        self._task_model.on_rename_class(cls, cls_name)
 
         # ── 公共操作：更新数据库中所有引用该类别的图像 ──
-        img_infos = self.db.query_images(f"WHERE categories LIKE '%{old_name},%'")
+        img_dicts = self.db.query_images(f"WHERE categories LIKE '%{old_name},%'")
+        img_infos: list[ImageInfo] = []
         old_im_files = []
-        for info in img_infos:
-            old_im_files.append(get_path_for_project(info.image_path, self.proj_settings))
+        for d in img_dicts:
+            info = ImageInfo.from_dict(d)
+            old_im_files.append(str(self.get_image_path(info)))
             info.categories = info.categories.replace(old_name, cls_name)
-            self.db.changeImage(det_image_path=info.image_path, **info.to_dict())
+            self.db.changeImage(old_filename=info.filename, **info.to_dict())
+            img_infos.append(info)
         self._emit("images_updated", old_im_files, img_infos, True)
 
     def changeClass(self, cls: int, clsed: int) -> None:
-        """调整类别排序。委托给 ``_task_model.on_reorder_class()``。"""
-        data = dict(self.data)
-        result = self._task_model.on_reorder_class(data, cls, clsed, self.db, self.proj_settings)
-        if result is not None:
-            self.save_data(result)
-        self._emit("images_updated", [], [], True)
+        """调整类别排序。"""
+        im_files = self._get_yolo_im_files()
+        success = self._task_model.on_reorder_class(cls, clsed, im_files)
+        if success:
+            self._emit("images_updated", [], [], True)
 
     def insertClass(self, index: int, cls_name: str) -> None:
-        """在指定位置插入新类别。委托给 ``_task_model.on_insert_class()``。"""
+        """在指定位置插入新类别。"""
         PROGRESS_BAR.start("插入种类", f"插入 {cls_name}...", [0, 0], False)
-        data = dict(self.data)
-        result = self._task_model.on_insert_class(data, index, cls_name, self.db, self.proj_settings)
-        if result is not None:
-            self.save_data(result)
-        self._emit("images_updated", [], [], True)
+        im_files = self._get_yolo_im_files()
+        success = self._task_model.on_insert_class(index, cls_name, im_files)
+        if success:
+            self._emit("images_updated", [], [], True)
         PROGRESS_BAR.close()
 
     # ═══════════════════════════════════════════════════════
@@ -824,7 +853,7 @@ class DatasetModel:
                         im_file = str(Path(im_file).with_stem(
                             Path(im_file).stem.rsplit("_", 1)[0]
                         )).replace("slice_data", "dataset")
-                    im_file_rel = remove_project_for_path(im_file, self.proj_settings)
+                    im_file_rel = remove_project_from_path(im_file, self.proj_settings)
                     # 避免重复累加同一图像的同一混淆对
                     if im_file_rel in files_confusion and confusion in files_confusion[im_file_rel]:
                         continue

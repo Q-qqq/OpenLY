@@ -27,8 +27,6 @@ class ImageInfo:
     """
 
     id: int = 0
-    image_path: str = ""
-    thumbnail_path: str = ""
     filename: str = ""
     last_modified: float = 0.0
     width: int = 0

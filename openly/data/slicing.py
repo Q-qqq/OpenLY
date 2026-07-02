@@ -461,10 +461,10 @@ def oneImageSlice(args: tuple) -> tuple:
         overlap_h_r,
     ) = args
 
-    from openly.foundation.paths import get_path_for_project
+    from openly.foundation.paths import get_path_to_project
 
     label = dataset.getLabel(
-        get_path_for_project(img_info["image_path"]),
+        get_path_to_project(img_info["image_path"]),
         img_info["width"],
         img_info["height"],
         img_info["categories"],

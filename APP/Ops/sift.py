@@ -22,7 +22,7 @@ from ultralytics.utils import PROGRESS_BAR, threaded, LOGGER
 
 from APP  import PROJ_SETTINGS,EXPERIMENT_SETTINGS
 from APP.Data import format_im_files, getNoLabelPath,  verify_image
-from APP.Utils import get_widget, debounce, getExperimentPath, readLabelFile, get_path_for_project
+from APP.Utils import get_widget, debounce, getExperimentPath, readLabelFile, get_path_to_project
 from APP.Utils.logger import APPLogger
 from APP.Data.data_db import ImageDataDB
 from APP.Data.datasets import Dataset
@@ -344,7 +344,7 @@ class ImageListModel(QAbstractListModel):
             item = self.images[row]
             # 根据不同的role返回对应的数据
             if role == Qt.ItemDataRole.DecorationRole:
-                return self.get_thumbnail(get_path_for_project(item['thumbnail_path']))
+                return self.get_thumbnail(get_path_to_project(item['thumbnail_path']))
             elif role == Qt.ItemDataRole.DisplayRole:
                 return item["filename"]
             elif role == Qt.ItemDataRole.UserRole:
@@ -534,7 +534,7 @@ class ImageListModel(QAbstractListModel):
         upd_n = 0
         new_im_files = []
         for i, item in enumerate(self.images):   #已显示图像
-            image_path = get_path_for_project(item["image_path"])
+            image_path = get_path_to_project(item["image_path"])
             if item is not None and image_path in old_im_files:  #已显示图像在新数据内
                 old_im_ind = old_im_files.index(image_path)     #被更新图像的索引
                 new_im_files.append(new_datas[old_im_ind]["image_path"])
@@ -1150,7 +1150,7 @@ class SiftTool(QObject):
                     break
                     
                 try:
-                    im_file = get_path_for_project(image_path)
+                    im_file = get_path_to_project(image_path)
                     src_path = Path(im_file)
                     dst_path = export_path / src_path.name
                     

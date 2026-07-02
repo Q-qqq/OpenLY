@@ -128,7 +128,7 @@ class ImageListModel(QAbstractListModel):
     # ── 请求信号（外部连接以执行 I/O） ──
     CountRequested = Signal(str)  # conditions
     DataBlockRequested = Signal(int, int, str)  # offset, limit, conditions
-    DeleteDataRequested = Signal(str)  # image_path
+    DeleteDataRequested = Signal(str)  # filename
 
     def __init__(self, parent=None) -> None:
         """初始化图像列表 Model。
@@ -144,6 +144,7 @@ class ImageListModel(QAbstractListModel):
         super().__init__(parent)
         self.images: list[ImageInfo] = []
         self.total_count = 0
+        self._thumb_base: str = ""  # 缩略图目录基路径，由外部设置
 
         # 缩略图缓存
         self.thumbnails_cache = LRUCache(DEFAULT_CACHE_SIZE)
@@ -272,7 +273,7 @@ class ImageListModel(QAbstractListModel):
 
         item = self.images[row]
         if role == Qt.ItemDataRole.DecorationRole:
-            return self.get_thumbnail(item.thumbnail_path)
+            return self.get_thumbnail(self._thumb_path(item.filename))
         elif role == Qt.ItemDataRole.DisplayRole:
             return item.filename
         elif role == Qt.ItemDataRole.UserRole:
@@ -289,6 +290,23 @@ class ImageListModel(QAbstractListModel):
                 f"tags: {item.tags}"
             )
         return None
+
+    def set_thumb_base(self, path: str) -> None:
+        """设置缩略图目录基路径，由外部在初始化时调用。"""
+        self._thumb_base = path
+
+    def _thumb_path(self, filename: str) -> str:
+        """从文件名推导缩略图绝对路径。
+
+        Args:
+            filename: 原图文件名（如 ``cat.jpg``）。
+
+        Returns:
+            缩略图绝对路径（如 ``<thumb_base>/thumb_cat.png``）。
+        """
+        import os
+        stem = os.path.splitext(filename)[0] if filename else ""
+        return f"{self._thumb_base}/thumb_{stem}.png"
 
     def get_thumbnail(self, thumbnail_path: str) -> QPixmap:
         """获取缩略图（先查 LRU 内存缓存，未命中则同步从磁盘加载）。
@@ -338,30 +356,30 @@ class ImageListModel(QAbstractListModel):
         """
         self.refresh_data()
 
-    def delete_data(self, image_paths: list[str]) -> None:
+    def delete_data(self, filenames: list[str]) -> None:
         """删除图像（带进度条、支持中断）。
 
         从 images 列表中移除匹配的行，发射 DeleteDataRequested 信号
         请求外部删除关联数据，更新 total_count，并显示删除进度。
 
         Args:
-            image_paths: 要删除的图像路径列表（不会被修改）。
+            filenames: 要删除的图像文件名列表。
         """
         del_n = 0
-        del_len = len(image_paths)
-        pending: set[str] = set(image_paths)
+        del_len = len(filenames)
+        pending: set[str] = set(filenames)
         PROGRESS_BAR.start("删除样本", "start...", [0, del_len], True)
         for i in range(len(self.images) - 1, -1, -1):
             item = self.images[i]
-            if item.image_path in pending:
+            if item.filename in pending:
                 self.beginRemoveRows(QModelIndex(), i, i)
                 del self.images[i]
                 self.endRemoveRows()
                 self.total_count -= 1
-                self.DeleteDataRequested.emit(item.image_path)
-                pending.discard(item.image_path)
+                self.DeleteDataRequested.emit(item.filename)
+                pending.discard(item.filename)
                 del_n += 1
-                PROGRESS_BAR.setValue(del_n, f"删除 {item.image_path}")
+                PROGRESS_BAR.setValue(del_n, f"删除 {item.filename}")
                 if PROGRESS_BAR.isStop() or del_n == del_len:
                     break
         if not PROGRESS_BAR.isStop():

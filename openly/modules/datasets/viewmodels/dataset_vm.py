@@ -22,7 +22,6 @@ from openly.modules.datasets.models.dataset_model import DatasetModel
 
 if TYPE_CHECKING:
     from openly.modules.datasets.contracts.label_data import LabelData
-from openly.foundation.paths import get_path_for_project
 
 
 class DatasetViewModel(Observable):
@@ -247,9 +246,9 @@ class DatasetViewModel(Observable):
             return
 
         if ops == "删除":
-            image_paths = [info.image_path for info in img_infos]
-            self._model.deleteData(image_paths)
-            self.Tip_Signal.emit(f"已删除 {len(image_paths)} 张图像")
+            filenames = [info.filename for info in img_infos]
+            self._model.deleteData(filenames)
+            self.Tip_Signal.emit(f"已删除 {len(filenames)} 张图像")
 
         elif ops == "转训练集":
             self._change_data(img_infos, "train")
@@ -289,13 +288,13 @@ class DatasetViewModel(Observable):
         self._apply_filters()
         return self._model.db.query_images()
 
-    def export_images(self, image_paths: list[str]) -> None:
+    def export_images(self, img_infos: list[ImageInfo]) -> None:
         """导出选中的图像到指定目录。
 
         Args:
-            image_paths: 要导出的图像文件路径列表。
+            img_infos: 要导出的图像信息列表。
         """
-        if not image_paths:
+        if not img_infos:
             return
 
         parent_widget = self.parent()
@@ -311,13 +310,13 @@ class DatasetViewModel(Observable):
         success_count = 0
         fail_count = 0
 
-        PROGRESS_BAR.start("导出图像", "开始导出...", [0, len(image_paths)], True)
+        PROGRESS_BAR.start("导出图像", "开始导出...", [0, len(img_infos)], True)
         try:
-            for i, image_path in enumerate(image_paths):
+            for i, info in enumerate(img_infos):
                 if PROGRESS_BAR.isStop():
                     break
                 try:
-                    src = Path(get_path_for_project(image_path))
+                    src = self._model.get_image_path(info)
                     dst = export_path / src.name
                     counter = 1
                     while dst.exists():

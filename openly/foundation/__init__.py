@@ -11,15 +11,15 @@
 from openly.foundation.logging_ import AppLogger
 from openly.foundation.paths import (
     get_experiment_path,
-    get_path_for_project,
-    remove_project_for_path,
+    get_path_to_project,
+    remove_project_from_path,
 )
 from openly.foundation.decorators import debounce
 
 __all__ = [
     "AppLogger",
     "get_experiment_path",
-    "get_path_for_project",
-    "remove_project_for_path",
+    "get_path_to_project",
+    "remove_project_from_path",
     "debounce",
 ]

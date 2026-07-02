@@ -38,8 +38,6 @@ class ImageDatabase:
         c.execute(
             """CREATE TABLE IF NOT EXISTS IMAGES(
                   id INTEGER PRIMARY KEY AUTOINCREMENT,
-                  image_path TEXT UNIQUE NOT NULL,
-                  thumbnail_path TEXT UNIQUE NOT NULL,
                   filename TEXT UNIQUE NOT NULL,
                   last_modified REAL,
                   width INTEGER,
@@ -50,7 +48,7 @@ class ImageDatabase:
                   added_date REAL
                   )"""
         )
-        for idx in ("image_path", "filename", "categories", "train_val", "tags", "added_date"):
+        for idx in ("filename", "categories", "train_val", "tags", "added_date"):
             c.execute(f"CREATE INDEX IF NOT EXISTS idx_{idx} ON images ({idx})")
         conn.commit()
         conn.close()
@@ -188,15 +186,13 @@ class ImageDatabase:
 
     @staticmethod
     def _rebuild_indexes(cursor) -> None:
-        for idx in ("image_path", "filename", "categories", "train_val", "tags", "added_date"):
+        for idx in ("filename", "categories", "train_val", "tags", "added_date"):
             cursor.execute(f"CREATE INDEX IF NOT EXISTS idx_{idx} ON images ({idx})")
 
     # ── 图像 CRUD ──
 
     def add_image(
         self,
-        image_path: str | Path,
-        thumbnail_path: str | Path,
         filename: str,
         width: int,
         height: int,
@@ -207,15 +203,11 @@ class ImageDatabase:
         added_date: float,
         **confusion_matrices: Any,
     ) -> int | None:
-        """添加或更新图像记录。"""
-        image_path = str(Path(image_path))
-        thumbnail_path = str(Path(thumbnail_path))
+        """添加或更新图像记录。以 filename 为唯一键。"""
         conn = sqlite3.connect(self.db_path)
         c = conn.cursor()
 
         basic_fields = [
-            ("image_path", image_path),
-            ("thumbnail_path", thumbnail_path),
             ("filename", filename),
             ("width", width),
             ("height", height),
@@ -237,18 +229,12 @@ class ImageDatabase:
             conn.commit()
             return image_id
         except sqlite3.IntegrityError:
-            c.execute("SELECT id, image_path FROM images WHERE image_path = ?", (image_path,))
+            c.execute("SELECT id FROM images WHERE filename = ?", (filename,))
             row = c.fetchone()
-            if row is None:
-                c.execute(
-                    "SELECT id, image_path FROM images WHERE thumbnail_path = ? OR filename = ?",
-                    (thumbnail_path, filename),
-                )
-                row = c.fetchone()
             if row is not None:
-                image_id, existing_path = row
+                image_id = row[0]
                 set_clause = ", ".join(f"{f[0]} = ?" for f in all_fields)
-                c.execute(f"UPDATE images SET {set_clause} WHERE image_path = ?", vals + [existing_path])
+                c.execute(f"UPDATE images SET {set_clause} WHERE filename = ?", vals + [filename])
                 conn.commit()
                 return image_id
             raise
@@ -257,9 +243,7 @@ class ImageDatabase:
 
     def change_image(
         self,
-        det_image_path: str | Path,
-        image_path: str | Path,
-        thumbnail_path: str | Path,
+        old_filename: str,
         filename: str,
         width: int,
         height: int,
@@ -270,18 +254,14 @@ class ImageDatabase:
         added_date: float,
         **confusion_matrices: Any,
     ) -> int | None:
-        """修改或插入图像记录。"""
-        det_image_path = str(Path(det_image_path))
-        image_path = str(Path(image_path))
+        """修改或插入图像记录。以 filename 为唯一键。"""
         conn = sqlite3.connect(self.db_path)
         c = conn.cursor()
         try:
-            c.execute("SELECT id FROM images WHERE image_path = ?", (det_image_path,))
+            c.execute("SELECT id FROM images WHERE filename = ?", (old_filename,))
             result = c.fetchone()
 
             basic_fields = [
-                ("image_path", image_path),
-                ("thumbnail_path", thumbnail_path),
                 ("filename", filename),
                 ("width", width),
                 ("height", height),
@@ -296,9 +276,9 @@ class ImageDatabase:
             if result:
                 set_clause = ", ".join(f"{f[0]} = ?" for f in all_fields)
                 vals = [f[1] for f in all_fields]
-                c.execute(f"UPDATE images SET {set_clause} WHERE image_path = ?", vals + [det_image_path])
+                c.execute(f"UPDATE images SET {set_clause} WHERE filename = ?", vals + [old_filename])
                 conn.commit()
-                c.execute("SELECT id FROM images WHERE image_path = ?", (image_path,))
+                c.execute("SELECT id FROM images WHERE filename = ?", (filename,))
                 return c.fetchone()[0]
             else:
                 cols = [f[0] for f in all_fields]
@@ -313,13 +293,12 @@ class ImageDatabase:
         finally:
             conn.close()
 
-    def delete_image(self, image_path: str | Path) -> bool:
-        """删除指定路径的图像记录。"""
-        image_path = str(Path(image_path))
+    def delete_image(self, filename: str) -> bool:
+        """删除指定文件名的图像记录。"""
         conn = sqlite3.connect(self.db_path)
         try:
             c = conn.cursor()
-            c.execute("DELETE FROM images WHERE image_path = ?", (image_path,))
+            c.execute("DELETE FROM images WHERE filename = ?", (filename,))
             conn.commit()
             return c.rowcount > 0
         except sqlite3.Error as e:
@@ -357,14 +336,13 @@ class ImageDatabase:
 
     # ── 更新 ──
 
-    def update_confusion_matrix(self, image_path: str | Path, experiment_name: str, data: str) -> bool:
+    def update_confusion_matrix(self, filename: str, experiment_name: str, data: str) -> bool:
         """更新图像的混淆矩阵数据。"""
-        image_path = str(Path(image_path))
         conn = sqlite3.connect(self.db_path)
         try:
             c = conn.cursor()
             col = f"confusion_matrix_{experiment_name}"
-            c.execute(f"UPDATE images SET {col} = ? WHERE image_path = ?", (data, image_path))
+            c.execute(f"UPDATE images SET {col} = ? WHERE filename = ?", (data, filename))
             conn.commit()
             return c.rowcount > 0
         except sqlite3.Error as e:
@@ -373,13 +351,12 @@ class ImageDatabase:
         finally:
             conn.close()
 
-    def update_tag(self, image_path: str | Path, tag: str) -> bool:
+    def update_tag(self, filename: str, tag: str) -> bool:
         """更新图像的标签。"""
-        image_path = str(Path(image_path))
         conn = sqlite3.connect(self.db_path)
         try:
             c = conn.cursor()
-            c.execute("UPDATE images SET tags = ? WHERE image_path = ?", (tag, image_path))
+            c.execute("UPDATE images SET tags = ? WHERE filename = ?", (tag, filename))
             conn.commit()
             return c.rowcount > 0
         except sqlite3.Error as e:

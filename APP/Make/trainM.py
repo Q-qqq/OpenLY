@@ -31,7 +31,7 @@ from APP.Label.labels import (DetectTransformerLabel,
 from APP.Ops.classes_show import ClassesView
 from APP.Utils.plotting import PgPlotWidget
 from APP.Ops import MenuTool, RunMes, PlotMetrics
-from APP.Utils import checkProject, getExperimentPath, get_path_for_project
+from APP.Utils import checkProject, getExperimentPath, get_path_to_project
 from APP.Ops.sift import SiftTool
 from ultralytics.utils.files import increment_path
 from APP.Data.datasets import Dataset
@@ -328,7 +328,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
             yolo.Interrupt_Signal.connect(self._interrupted)
             yolo.Predict_Finish_Signal.connect(self.selectImageSlot)
             imgs_info = self.sift_tool.get_selected_images()
-            yolo.predict([get_path_for_project(img_info["image_path"]) for img_info in imgs_info])
+            yolo.predict([get_path_to_project(img_info["image_path"]) for img_info in imgs_info])
             
     
     def export_clicked(self):
@@ -467,7 +467,7 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
             self.img_label.init()
             return
         self.img_label.clearTips()
-        true_label, pred_label = self.dataset.getLabel(get_path_for_project(img_info["image_path"]),
+        true_label, pred_label = self.dataset.getLabel(get_path_to_project(img_info["image_path"]),
                                                         img_info["width"], 
                                                         img_info["height"],
                                                         img_info["categories"])

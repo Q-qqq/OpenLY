@@ -164,7 +164,7 @@ def get_categories(self, label):
 ```python
 def addData(self, im_files, train_val="no_label"):
     """添加数据"""
-    data_path = self.get_data_path(train_val)
+    data_path = self.get_train_val_path(train_val)
     
     # ... 省略中间代码 ...
     

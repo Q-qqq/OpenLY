@@ -3,6 +3,10 @@
 定义 ``DatasetModel`` 委托给任务模型的所有接口。
 YOLO 系列（detect/segment/obb/keypoints）共享默认实现，
 ``ClassifyTaskModel`` 覆写全部差异点。
+
+``BaseTaskModel`` 持有 ``data``（data.yaml 解析结果）和 ``root``（数据集路径），
+负责数据的加载、持久化、路径解析及标签文件操作。
+**不持有数据库引用** —— 数据库操作由 ``DatasetModel`` 协调。
 """
 
 from __future__ import annotations
@@ -10,6 +14,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
+
+from ultralytics.utils import yaml_load, yaml_save
 
 if TYPE_CHECKING:
     from openly.modules.datasets.contracts.label_data import LabelData
@@ -30,6 +36,26 @@ class BaseTaskModel(ABC):
     # 识别属性（YOLO 默认值，Classify 覆写）
     # ═══════════════════════════════════════════════════════
 
+    @classmethod
+    def default_root(cls, project_path: str) -> str:
+        """返回该任务类型的默认数据集根路径。
+
+        YOLO 系列：根路径即为 data.yaml 文件路径。
+        Classify：根路径为包含 dataset.yaml 的目录。
+
+        Args:
+            project_path: 项目根路径。
+
+        Returns:
+            默认数据集根路径字符串。
+        """
+        if cls.data_yaml_name:
+            # Classify: root 是目录，yaml 在 root/dataset.yaml
+            return str(Path(project_path) / "data" / "dataset")
+        else:
+            # YOLO: root 即为 yaml 文件路径
+            return str(Path(project_path) / "data" / "dataset" / "data.yaml")
+
     data_yaml_name: str = ""
     """数据集配置文件名（相对于 root 的子路径）。
 
@@ -41,49 +67,104 @@ class BaseTaskModel(ABC):
     """标签解析是否启用关键点维度。仅 KeypointTaskModel 覆写为 True。"""
 
     # ═══════════════════════════════════════════════════════
+    # 构造 & 数据管理
+    # ═══════════════════════════════════════════════════════
+
+    def __init__(self) -> None:
+        self.data: dict = {}    # data.yaml 解析结果（names, nc, path 等）
+        self.root: str = ""     # 数据集根路径
+
+    # ── 数据加载 & 持久化 ──────────────────────────────────
+
+    def load_data(self, root: str) -> None:
+        """从 YAML 文件加载数据集元数据。
+
+        Args:
+            root: 数据集根目录路径。
+        """
+        self.root = root
+        yaml_path = self._data_yaml_path()
+        if yaml_path.exists():
+            self.data = yaml_load(yaml_path)
+        else:
+            self.data = {"names": [], "path": "./"}
+
+    def save_data(self) -> None:
+        """将 data 持久化到 YAML 文件。"""
+        self.data["path"] = "./"
+        if self.data_yaml_name:
+            yaml_save(Path(self.root) / self.data_yaml_name, self.data)
+        else:
+            yaml_save(Path(self.root), self.data)
+
+    def _data_yaml_path(self) -> Path:
+        """数据集 YAML 配置文件路径。
+
+        YOLO: ``self.root`` 即为 yaml 文件路径。
+        Classify: ``self.root / dataset.yaml``。
+        """
+        if self.data_yaml_name:
+            return Path(self.root) / self.data_yaml_name
+        return Path(self.root)
+
+    # ── data 字段访问器（DatasetModel 不直接访问 self.data） ──
+
+    @property
+    def names(self) -> list[str]:
+        """类别名称列表。"""
+        return self.data.get("names", [])
+
+    @names.setter
+    def names(self, value: list[str]) -> None:
+        self.data["names"] = value
+
+    @property
+    def nc(self) -> int:
+        """类别数量。"""
+        return self.data.get("nc", 0)
+
+    @nc.setter
+    def nc(self, value: int) -> None:
+        self.data["nc"] = value
+
+    @property
+    def tags(self) -> list[str]:
+        """标签列表。"""
+        return self.data.get("tags", [])
+
+    def set_tags(self, tags: list[str]) -> None:
+        """替换标签列表并持久化。
+
+        Args:
+            tags: 新的标签列表。
+        """
+        if self.data.get("tags") != tags:
+            self.data["tags"] = tags
+            self.save_data()
+
+    def get_class_name(self, cls: int) -> str:
+        """获取指定索引的类别名称。
+
+        Args:
+            cls: 类别索引。
+
+        Returns:
+            类别名称字符串。
+        """
+        return self.data["names"][cls]
+
+    # ═══════════════════════════════════════════════════════
     # 路径解析
     # ═══════════════════════════════════════════════════════
 
     @abstractmethod
-    def get_train_path(self, data: dict) -> Path:
-        """训练集图像目录。
-
-        Args:
-            data: data.yaml 解析结果（path、names 等）。
-
-        Returns:
-            训练集图像存放目录。
-        """
+    def get_train_path(self) -> Path:
+        """训练集图像目录。"""
         ...
 
     @abstractmethod
-    def get_val_path(self, data: dict) -> Path:
-        """验证集图像目录。
-
-        Args:
-            data: data.yaml 解析结果。
-
-        Returns:
-            验证集图像存放目录。
-        """
-        ...
-
-    @abstractmethod
-    def resolve_target_dir(
-        self, im_file: str, base_data_path: Path, train_val: str,
-    ) -> Path:
-        """根据任务类型解析图像的目标存放目录。
-
-        分类任务中图像按父目录名（类别名）存入子目录。
-
-        Args:
-            im_file: 源图像路径。
-            base_data_path: 基准数据目录。
-            train_val: 数据划分（"train" | "val" | "no_label"）。
-
-        Returns:
-            目标目录 Path。
-        """
+    def get_val_path(self) -> Path:
+        """验证集图像目录。"""
         ...
 
     # ═══════════════════════════════════════════════════════
@@ -135,7 +216,7 @@ class BaseTaskModel(ABC):
 
         Args:
             im_file: 图像文件路径。
-            label_data: 标签数据对象，包含 bboxes、segments、keypoints、cls 等字段。
+            label_data: 标签数据对象。
             train_val: 数据集划分。
         """
         ...
@@ -185,17 +266,15 @@ class BaseTaskModel(ABC):
     def add_data(
         self,
         im_file: str,
-        data_path: str,
+        train_val_dir: Path,
         train_val: str,
     ) -> str:
         """将单张图像及其关联文件复制到数据集目录。
 
-        YOLO 任务需同步复制标签文件，分类任务仅复制图像。
-
         Args:
             im_file: 源图像路径。
-            data_path: 目标目录路径。
-            train_val: 数据划分。
+            train_val_dir: 训练/验证集根目录。
+            train_val: 数据划分（"train" | "val" | "no_label"）。
 
         Returns:
             新位置的图像路径。
@@ -220,136 +299,87 @@ class BaseTaskModel(ABC):
     def change_data(
         self,
         img_info: Any,
+        old_im_file: str,
         data_path: str,
         train_val: str,
-        proj_name: str,
     ) -> Any:
         """移动单张图像及其关联文件到新划分目录。
 
-        YOLO 任务需同步移动/删除标签文件。
-
         Args:
             img_info: ImageInfo 对象。
+            old_im_file: 图像当前绝对路径。
             data_path: 目标目录路径。
             train_val: 目标数据划分。
-            proj_name: 项目名称（用于路径前缀处理）。
 
         Returns:
-            更新后的 ImageInfo（image_path 已转为相对路径）。
+            更新后的 ImageInfo。
         """
         ...
 
     # ═══════════════════════════════════════════════════════
-    # 类别 CRUD
+    # 类别 CRUD（操作标签文件与目录，不访问数据库）
     # ═══════════════════════════════════════════════════════
 
     @abstractmethod
-    def on_add_class(self, data: dict, cls_name: str) -> dict:
-        """添加类别后的任务特定操作。
+    def on_add_class(self, cls_name: str) -> None:
+        """添加类别。修改 ``self.names`` 并持久化。
 
         Args:
-            data: 当前 data 字典。
             cls_name: 新类别名称。
-
-        Returns:
-            更新后的 data 字典。
         """
         ...
 
     @abstractmethod
-    def on_delete_class(
-        self,
-        data: dict,
-        cls: int,
-        db: Any,
-        proj_settings: Any,
-        save_cb: Callable[[dict], None],
-    ) -> dict:
-        """删除类别的任务特定操作。
+    def on_delete_class(self, cls: int, im_files: list[str]) -> None:
+        """删除类别。
 
-        包括标签文件重写（YOLO）或图像迁移与目录删除（Classify）。
+        修改 ``self.names``，重写受影响的标签文件（YOLO）
+        或清理类别目录（Classify）。
 
         Args:
-            data: 当前 data 字典。
             cls: 待删除的类别索引。
-            db: ImageDatabase 实例。
-            proj_settings: 项目设置。
-            save_cb: data 持久化回调（仅 YOLO 调用）。
-
-        Returns:
-            更新后的 data 字典。
+            im_files: 受影响的图像文件路径列表（YOLO 用于定位标签文件）。
         """
         ...
 
     @abstractmethod
-    def on_rename_class(
-        self,
-        data: dict,
-        cls: int,
-        new_name: str,
-        db: Any,
-        proj_settings: Any,
-    ) -> dict:
-        """重命名类别的任务特定操作。
+    def on_rename_class(self, cls: int, new_name: str) -> None:
+        """重命名类别。修改 ``self.names`` 并持久化。
 
         Args:
-            data: 当前 data 字典。
             cls: 类别索引。
             new_name: 新类别名称。
-            db: ImageDatabase 实例。
-            proj_settings: 项目设置。
-
-        Returns:
-            更新后的 data 字典。
         """
         ...
 
     @abstractmethod
-    def on_reorder_class(
-        self,
-        data: dict,
-        cls: int,
-        to: int,
-        db: Any,
-        proj_settings: Any,
-    ) -> dict | None:
-        """调整类别排序的任务特定操作。
+    def on_reorder_class(self, cls: int, to: int, im_files: list[str]) -> bool:
+        """调整类别排序。
 
-        不支持重排的任务（Classify）返回 None。
+        重排 ``self.names``，重写受影响的标签文件（YOLO）。
 
         Args:
-            data: 当前 data 字典。
             cls: 源类别索引。
             to: 目标类别索引。
-            db: ImageDatabase 实例。
-            proj_settings: 项目设置。
+            im_files: 受影响的图像文件路径列表。
 
         Returns:
-            更新后的 data 字典，不支持时返回 None。
+            True 表示操作成功。
         """
         ...
 
     @abstractmethod
-    def on_insert_class(
-        self,
-        data: dict,
-        index: int,
-        cls_name: str,
-        db: Any,
-        proj_settings: Any,
-    ) -> dict | None:
-        """插入类别的任务特定操作。
+    def on_insert_class(self, index: int, cls_name: str, im_files: list[str]) -> bool:
+        """插入类别。
 
-        不支持插入的任务（Classify）返回 None。
+        在指定位置插入，重写受影响的标签文件（YOLO）。
 
         Args:
-            data: 当前 data 字典。
             index: 插入位置索引。
             cls_name: 新类别名称。
-            db: ImageDatabase 实例。
-            proj_settings: 项目设置。
+            im_files: 受影响的图像文件路径列表。
 
         Returns:
-            更新后的 data 字典，不支持时返回 None。
+            True 表示操作成功。
         """
         ...

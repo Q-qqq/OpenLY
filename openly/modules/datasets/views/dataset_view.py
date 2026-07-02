@@ -96,6 +96,8 @@ class DatasetView(QObject):
 
         # 创建 Model（不持有 DB 或 dataset 引用）
         self._lv_model = ImageListModel(self.ui.images_lv)
+        thumb_base = f"{dataset_vm.model.proj_settings.name}/data/thumbnails"
+        self._lv_model.set_thumb_base(thumb_base)
         delegate = ImageListDelegate(self.ui.images_lv)
         self.ui.images_lv.setModel(self._lv_model)
         self.ui.images_lv.setItemDelegate(delegate)
@@ -265,7 +267,6 @@ class DatasetView(QObject):
         if not img_infos:
             return
 
-        image_paths = [info.image_path for info in img_infos]
         dataset = self.ui.dataset_cbb.currentText()
 
         menu = QMenu(self._widget)
@@ -293,7 +294,7 @@ class DatasetView(QObject):
 
         export_a = QAction(text="导出原图", parent=menu)
         export_a.setToolTip("导出所选图像的原图")
-        export_a.triggered.connect(lambda: self.vm.export_images(image_paths))
+        export_a.triggered.connect(lambda: self.vm.export_images(img_infos))
 
         menu.addAction(delete_a)
         if dataset == "训练集":

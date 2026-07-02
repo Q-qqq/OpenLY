@@ -30,7 +30,7 @@ def get_experiment_path(
     return str(Path(project) / "experiments" / experiment)
 
 
-def get_path_for_project(path: str, proj_settings: ProjectSettings) -> str:
+def get_path_to_project(path: str, proj_settings: ProjectSettings) -> str:
     """将相对路径转换为项目的绝对路径。
 
     Args:
@@ -43,7 +43,7 @@ def get_path_for_project(path: str, proj_settings: ProjectSettings) -> str:
     return str(Path(proj_settings.name) / path)
 
 
-def remove_project_for_path(path: str, proj_settings: ProjectSettings) -> str:
+def remove_project_from_path(path: str, proj_settings: ProjectSettings) -> str:
     """将绝对路径转换为相对于项目根目录的路径。
 
     Args:

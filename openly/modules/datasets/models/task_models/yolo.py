@@ -8,6 +8,8 @@
 - 数据集验证与混淆矩阵
 
 子类仅需覆写 ``uses_keypoints``（可选）。
+
+不持有数据库引用 —— 受影响的图像路径由 ``DatasetModel`` 注入。
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from typing import Any, Callable
 
 import numpy as np
 
+from openly.modules.datasets.contracts import ImageInfo
 from ultralytics.data.utils import (
     IMG_FORMATS, img2label_paths, check_det_dataset,
 )
@@ -26,7 +29,6 @@ from ultralytics.nn.autobackend import check_class_names
 from ultralytics.utils import PROGRESS_BAR, NUM_THREADS
 
 from openly.data.formats.labels import read_label_file, write_label_file
-from openly.foundation.paths import get_path_for_project
 from openly.modules.datasets.contracts.label_data import LabelData
 from openly.modules.datasets.models.task_models.base import BaseTaskModel
 
@@ -41,18 +43,18 @@ class YoloTaskModel(BaseTaskModel):
     # 路径解析
     # ═══════════════════════════════════════════════════════
 
-    def get_train_path(self, data: dict) -> Path:
+    def get_train_path(self) -> Path:
         """训练集图像目录：``<dataset>/train/images/``。"""
-        p = Path(data.get("path", ".")) / "train" / "images"
+        p = Path(self.data.get("path", ".")) / "train" / "images"
         p.mkdir(parents=True, exist_ok=True)
         return p
 
-    def get_val_path(self, data: dict) -> Path:
+    def get_val_path(self) -> Path:
         """验证集图像目录：``<dataset>/val/images/``。
 
         优先 ``val/``，其次 ``validation/``，最后回退到 ``val/``。
         """
-        base = Path(data.get("path", "."))
+        base = Path(self.data.get("path", "."))
         val_set = (
             base / "val" if (base / "val").exists() else
             base / "validation" if (base / "validation").exists() else
@@ -60,13 +62,6 @@ class YoloTaskModel(BaseTaskModel):
         )
         val_set.mkdir(parents=True, exist_ok=True)
         return val_set / "images"
-
-    def resolve_target_dir(
-        self, im_file: str, base_data_path: Path, train_val: str,
-    ) -> Path:
-        """YOLO 任务：图像平铺存放，目标目录即为 base_data_path。"""
-        base_data_path.mkdir(parents=True, exist_ok=True)
-        return base_data_path
 
     # ═══════════════════════════════════════════════════════
     # 标签 I/O
@@ -137,14 +132,7 @@ class YoloTaskModel(BaseTaskModel):
 
     @staticmethod
     def _nonzero_area_idx(bboxes: np.ndarray | None) -> np.ndarray | None:
-        """返回非零面积 bbox 的索引。
-
-        Args:
-            bboxes: [N, D] bbox 数组，列 2/3 为 w/h。
-
-        Returns:
-            有效 bbox 的索引数组，无需过滤时返回 None。
-        """
+        """返回非零面积 bbox 的索引。"""
         if bboxes is None or len(bboxes) == 0:
             return None
         good = bboxes[:, 2] * bboxes[:, 3] > 0
@@ -173,13 +161,14 @@ class YoloTaskModel(BaseTaskModel):
     def add_data(
         self,
         im_file: str,
-        data_path: str,
+        train_val_dir: Path,
         train_val: str,
     ) -> str:
         """复制图像到数据集目录，同步复制标签文件。"""
         import shutil
-        new_im_file = str(Path(data_path) / Path(im_file).name)
-        shutil.copy(im_file, data_path)
+        train_val_dir.mkdir(parents=True, exist_ok=True)
+        new_im_file = str(train_val_dir / Path(im_file).name)
+        shutil.copy(im_file, str(train_val_dir))
 
         if train_val != "no_label":
             self._copy_label(im_file, new_im_file)
@@ -203,31 +192,26 @@ class YoloTaskModel(BaseTaskModel):
 
     def change_data(
         self,
-        img_info: Any,
+        img_info: ImageInfo,
+        old_im_file: str,
         data_path: str,
         train_val: str,
-        proj_name: str,
     ) -> Any:
         """移动图像到新划分目录，同步处理标签文件。"""
         import copy
         import shutil
-        from openly.foundation.paths import get_path_for_project, remove_project_for_path
 
         if img_info.train_val == train_val:
             return img_info
 
-        im_file = get_path_for_project(img_info.image_path, proj_name)
-        new_im_file = str(Path(data_path) / Path(im_file).name)
-        shutil.move(im_file, str(data_path))
+        new_im_file = str(Path(data_path) / Path(old_im_file).name)
+        shutil.move(old_im_file, str(data_path))
         img_info = copy.deepcopy(img_info)
-        img_info.image_path = remove_project_for_path(new_im_file, proj_name)
 
         if train_val != "no_label":
-            self._move_label(im_file, new_im_file)
+            self._move_label(old_im_file, new_im_file)
         else:
-            self._delete_label(im_file)
-
-        img_info.id = 0
+            self._delete_label(old_im_file)
         return img_info
 
     # ── 标签文件辅助方法 ──────────────────────────────────
@@ -276,10 +260,7 @@ class YoloTaskModel(BaseTaskModel):
         classes: list[str],
         emit_cb: Callable[[str, str], None],
     ) -> tuple[list[str] | None, list[str] | None]:
-        """通过 ``check_det_dataset`` 解析 YOLO 数据集。
-
-        验证外部数据集的类别与当前项目类别的兼容性。
-        """
+        """通过 ``check_det_dataset`` 解析 YOLO 数据集。"""
         try:
             yamls = glob_module.glob(
                 str(Path(dataset_path) / "**" / "*.yaml"), recursive=True,
@@ -313,27 +294,22 @@ class YoloTaskModel(BaseTaskModel):
         return classes + ["null"]
 
     # ═══════════════════════════════════════════════════════
-    # 类别 CRUD
+    # 类别 CRUD（操作标签文件，不访问数据库）
     # ═══════════════════════════════════════════════════════
 
-    def on_add_class(self, data: dict, cls_name: str) -> dict:
-        """添加类别：仅更新 data dict。"""
-        data["names"] = list(data.get("names", [])) + [cls_name]
-        data["nc"] = len(data["names"])
-        return data
+    def on_add_class(self, cls_name: str) -> None:
+        """添加类别：更新 names 并持久化。"""
+        self.names = list(self.names) + [cls_name]
+        self.nc = len(self.names)
+        self.save_data()
 
-    def on_delete_class(
-        self,
-        data: dict,
-        cls: int,
-        db: Any,
-        proj_settings: Any,
-        save_cb: Callable[[dict], None],
-    ) -> dict:
-        """删除类别：重写所有标签文件，移除该类并递减后续索引。"""
-        # ── 修改所有 train/val 标签文件 ──
-        img_infos = db.query_images("WHERE train_val='train' OR train_val='val'")
-        im_files = [get_path_for_project(i["image_path"], proj_settings) for i in img_infos]
+    def on_delete_class(self, cls: int, im_files: list[str]) -> None:
+        """删除类别：重写所有标签文件，移除该类并递减后续索引。
+
+        Args:
+            cls: 待删除的类别索引。
+            im_files: 所有 train/val 图像文件路径，用于定位标签文件。
+        """
         label_files = img2label_paths(im_files)
         with ThreadPool(NUM_THREADS) as pool:
             results = pool.imap(func=read_label_file, iterable=label_files)
@@ -348,41 +324,33 @@ class YoloTaskModel(BaseTaskModel):
                         new_lb.append(b)
                 if len(new_lb) != len(lb) or changed:
                     write_label_file(label_file, new_lb)
-        # 更新 data.yaml
-        data["names"].pop(cls)
-        data["nc"] = len(data["names"])
-        save_cb(data)
-        return data
+        self.names.pop(cls)
+        self.nc = len(self.names)
+        self.save_data()
 
-    def on_rename_class(
-        self,
-        data: dict,
-        cls: int,
-        new_name: str,
-        db: Any,
-        proj_settings: Any,
-    ) -> dict:
-        """重命名类别：更新 data.yaml 名称。"""
-        data["names"][cls] = new_name
-        return data
+    def on_rename_class(self, cls: int, new_name: str) -> None:
+        """重命名类别：更新 names 并持久化。
 
-    def on_reorder_class(
-        self,
-        data: dict,
-        cls: int,
-        to: int,
-        db: Any,
-        proj_settings: Any,
-    ) -> dict:
-        """调整类别排序：重排 names 列表并重写所有标签文件的类别索引。"""
-        names = list(data["names"])
+        Args:
+            cls: 类别索引。
+            new_name: 新类别名称。
+        """
+        self.names[cls] = new_name
+        self.save_data()
+
+    def on_reorder_class(self, cls: int, to: int, im_files: list[str]) -> bool:
+        """调整类别排序：重排 names 并重写所有标签文件的类别索引。
+
+        Args:
+            cls: 源类别索引。
+            to: 目标类别索引。
+            im_files: 所有 train/val 图像文件路径。
+        """
+        names = list(self.names)
         cls_name = names.pop(cls)
         names.insert(to, cls_name)
-        data["names"] = names
+        self.names = names
 
-        # ── 修改所有标签文件中的类别索引 ──
-        img_infos = db.query_images("WHERE train_val='train' OR train_val='val'")
-        im_files = [get_path_for_project(i["image_path"], proj_settings) for i in img_infos]
         label_files = img2label_paths(im_files)
         with ThreadPool(NUM_THREADS) as pool:
             results = pool.imap(func=read_label_file, iterable=label_files)
@@ -402,25 +370,22 @@ class YoloTaskModel(BaseTaskModel):
                     new_lb.append(b)
                 if changed:
                     write_label_file(label_file, new_lb)
-        return data
+        self.save_data()
+        return True
 
-    def on_insert_class(
-        self,
-        data: dict,
-        index: int,
-        cls_name: str,
-        db: Any,
-        proj_settings: Any,
-    ) -> dict:
-        """插入类别：在指定位置插入，后续索引 +1，重写所有标签文件。"""
-        names = list(data.get("names", []))
+    def on_insert_class(self, index: int, cls_name: str, im_files: list[str]) -> bool:
+        """插入类别：在指定位置插入，后续索引 +1，重写所有标签文件。
+
+        Args:
+            index: 插入位置索引。
+            cls_name: 新类别名称。
+            im_files: 所有 train/val 图像文件路径。
+        """
+        names = list(self.names)
         names.insert(index, cls_name)
-        data["names"] = names
-        data["nc"] = len(names)
+        self.names = names
+        self.nc = len(names)
 
-        # ── 将 index 及之后的类别索引全部 +1 ──
-        img_infos = db.query_images("WHERE train_val='train' OR train_val='val'")
-        im_files = [get_path_for_project(i["image_path"], proj_settings) for i in img_infos]
         label_files = img2label_paths(im_files)
         with ThreadPool(NUM_THREADS) as pool:
             results = pool.imap(func=read_label_file, iterable=label_files)
@@ -434,7 +399,8 @@ class YoloTaskModel(BaseTaskModel):
                     new_lb.append(b)
                 if changed:
                     write_label_file(label_file, new_lb)
-        return data
+        self.save_data()
+        return True
 
     # ═══════════════════════════════════════════════════════
     # 内部方法
@@ -454,4 +420,3 @@ class YoloTaskModel(BaseTaskModel):
         raise NotImplementedError(
             f"{self.__class__.__name__} 必须覆写 _read_label()",
         )
-

@@ -16,6 +16,7 @@ from typing import Any, Callable
 
 from ultralytics.data.utils import check_cls_dataset
 from ultralytics.nn.autobackend import check_class_names
+from ultralytics.utils import yaml_load
 
 from openly.modules.datasets.contracts.label_data import LabelData
 from openly.modules.datasets.models.task_models.base import BaseTaskModel
@@ -33,21 +34,45 @@ class ClassifyTaskModel(BaseTaskModel):
     data_yaml_name: str = "dataset.yaml"
 
     # ═══════════════════════════════════════════════════════
+    # 数据加载（覆写基类：从目录结构推断类别名）
+    # ═══════════════════════════════════════════════════════
+
+    def load_data(self, root: str) -> None:
+        """从目录结构与 YAML 文件加载分类数据集元数据。
+
+        类别名由 train/ 子目录名动态推断。
+        """
+        self.root = root
+        yaml_path = self._data_yaml_path()
+        if yaml_path.exists():
+            self.data = yaml_load(yaml_path)
+        else:
+            self.data = {"path": "./"}
+        # 从 train/ 目录扫描类别名（覆盖 YAML 中的 names）
+        train_dir = Path(root) / "train"
+        if train_dir.exists():
+            names = sorted([x.name for x in train_dir.iterdir() if x.is_dir()])
+        else:
+            names = []
+        self.names = names
+        self.nc = len(names)
+
+    # ═══════════════════════════════════════════════════════
     # 路径解析
     # ═══════════════════════════════════════════════════════
 
-    def get_train_path(self, data: dict) -> Path:
+    def get_train_path(self) -> Path:
         """训练集图像目录：``<dataset>/train/``。"""
-        p = Path(data.get("path", ".")) / "train"
+        p = Path(self.data.get("path", ".")) / "train"
         p.mkdir(parents=True, exist_ok=True)
         return p
 
-    def get_val_path(self, data: dict) -> Path:
+    def get_val_path(self) -> Path:
         """验证集图像目录：``<dataset>/val/``。
 
         优先 ``val/``，其次 ``validation/``，回退到 ``val/``。
         """
-        base = Path(data.get("path", "."))
+        base = Path(self.data.get("path", "."))
         val_set = (
             base / "val" if (base / "val").exists() else
             base / "validation" if (base / "validation").exists() else
@@ -55,18 +80,6 @@ class ClassifyTaskModel(BaseTaskModel):
         )
         val_set.mkdir(parents=True, exist_ok=True)
         return val_set
-
-    def resolve_target_dir(
-        self, im_file: str, base_data_path: Path, train_val: str,
-    ) -> Path:
-        """分类任务：图像按父目录名（类别）存入子目录。"""
-        if train_val != "no_label":
-            cls_name = Path(im_file).parent.name
-            target = base_data_path / cls_name
-        else:
-            target = base_data_path
-        target.mkdir(parents=True, exist_ok=True)
-        return target
 
     # ═══════════════════════════════════════════════════════
     # 标签 I/O
@@ -131,13 +144,19 @@ class ClassifyTaskModel(BaseTaskModel):
     def add_data(
         self,
         im_file: str,
-        data_path: str,
+        train_val_dir: Path,
         train_val: str,
     ) -> str:
-        """复制图像到数据集目录（分类任务无标签文件）。"""
+        """复制图像到数据集目录（分类任务按类别分子目录，无标签文件）。"""
         import shutil
-        new_im_file = str(Path(data_path) / Path(im_file).name)
-        shutil.copy(im_file, data_path)
+        if train_val != "no_label":
+            cls_name = Path(im_file).parent.name
+            target = train_val_dir / cls_name
+        else:
+            target = train_val_dir
+        target.mkdir(parents=True, exist_ok=True)
+        new_im_file = str(target / Path(im_file).name)
+        shutil.copy(im_file, str(target))
         return new_im_file
 
     def delete_data(
@@ -155,23 +174,20 @@ class ClassifyTaskModel(BaseTaskModel):
     def change_data(
         self,
         img_info: Any,
+        old_im_file: str,
         data_path: str,
         train_val: str,
-        proj_name: str,
     ) -> Any:
         """移动图像到新划分目录（分类任务按类别分子目录）。"""
         import copy
         import shutil
-        from openly.foundation.paths import get_path_for_project, remove_project_for_path
 
         if img_info.train_val == train_val:
             return img_info
 
-        im_file = get_path_for_project(img_info.image_path, proj_name)
-        new_im_file = str(Path(data_path) / Path(im_file).name)
-        shutil.move(im_file, new_im_file)
+        new_im_file = str(Path(data_path) / Path(old_im_file).name)
+        shutil.move(old_im_file, new_im_file)
         img_info = copy.deepcopy(img_info)
-        img_info.image_path = remove_project_for_path(new_im_file, proj_name)
         img_info.id = 0
         return img_info
 
@@ -210,72 +226,50 @@ class ClassifyTaskModel(BaseTaskModel):
         return list(classes)
 
     # ═══════════════════════════════════════════════════════
-    # 类别 CRUD
+    # 类别 CRUD（操作目录与 data.yaml，不访问数据库）
     # ═══════════════════════════════════════════════════════
 
-    def on_add_class(self, data: dict, cls_name: str) -> dict:
-        """添加类别：更新 data dict 并在 train/ 下创建子目录。"""
-        data["names"] = list(data.get("names", [])) + [cls_name]
-        data["nc"] = len(data["names"])
-        # 创建 train/<cls_name>/ 子目录
-        train_path = self.get_train_path(data)
+    def on_add_class(self, cls_name: str) -> None:
+        """添加类别：更新 names 并在 train/ 下创建子目录。"""
+        self.names = list(self.names) + [cls_name]
+        self.nc = len(self.names)
+        train_path = self.get_train_path()
         (train_path / cls_name).mkdir(parents=True, exist_ok=True)
-        return data
+        self.save_data()
 
-    def on_delete_class(
-        self,
-        data: dict,
-        cls: int,
-        db: Any,
-        proj_settings: Any,
-        save_cb: Callable[[dict], None],
-    ) -> dict:
-        """删除类别：迁移受影响图像到 no_label，删除类别目录。
+    def on_delete_class(self, cls: int, im_files: list[str] = None) -> None:
+        """删除类别：清理 train/<cls>/ 和 val/<cls>/ 目录。
 
-        不修改 data dict（分类任务的类别名由目录推断）。
+        图像迁移（DB 查询 + 文件移动）由 ``DatasetModel`` 协调。
+
+        Args:
+            cls: 待删除的类别索引。
+            im_files: 未使用（分类任务由目录结构管理）。
         """
-        cls_name = data["names"][cls]
-        train_path = self.get_train_path(data)
-        val_path = self.get_val_path(data)
-
-        # 迁移数据库中的图像 → no_label
-        img_infos = db.query_images(f"WHERE categories LIKE '%{cls_name},%'")
-        for info in img_infos:
-            old_im_file = (
-                Path(proj_settings.name) / info.image_path
-                if not Path(info.image_path).is_absolute()
-                else Path(info.image_path)
-            )
-            no_label_dir = Path(proj_settings.name) / "data" / "no_label"
-            no_label_dir.mkdir(parents=True, exist_ok=True)
-            if old_im_file.exists():
-                shutil.move(str(old_im_file), str(no_label_dir))
-            info.train_val = "no_label"
-
-        # 清理类别目录
+        _ = im_files  # 分类任务无需标签重写
+        cls_name = self.get_class_name(cls)
+        train_path = self.get_train_path()
+        val_path = self.get_val_path()
         for base in (train_path, val_path):
             try:
                 os.rmdir(base / cls_name)
             except OSError:
                 pass  # 目录非空时忽略
+        # 分类任务不修改 names（类别名由目录推断）
+        self.save_data()
 
-        # 分类任务不更新 data dict（类别名由目录推断）
-        return data
+    def on_rename_class(self, cls: int, new_name: str) -> None:
+        """重命名类别：同时重命名 train/<old>/ 和 val/<old>/ 目录。
 
-    def on_rename_class(
-        self,
-        data: dict,
-        cls: int,
-        new_name: str,
-        db: Any,
-        proj_settings: Any,
-    ) -> dict:
-        """重命名类别：同时重命名 train/<old>/ 和 val/<old>/ 目录。"""
-        old_name = data["names"][cls]
-        data["names"][cls] = new_name
+        Args:
+            cls: 类别索引。
+            new_name: 新类别名称。
+        """
+        old_name = self.get_class_name(cls)
+        self.names[cls] = new_name
 
-        train_path = self.get_train_path(data)
-        val_path = self.get_val_path(data)
+        train_path = self.get_train_path()
+        val_path = self.get_val_path()
         try:
             os.rename(train_path / old_name, train_path / new_name)
         except OSError:
@@ -284,26 +278,12 @@ class ClassifyTaskModel(BaseTaskModel):
             os.rename(val_path / old_name, val_path / new_name)
         except OSError:
             pass
-        return data
+        self.save_data()
 
-    def on_reorder_class(
-        self,
-        data: dict,
-        cls: int,
-        to: int,
-        db: Any,
-        proj_settings: Any,
-    ) -> dict | None:
+    def on_reorder_class(self, cls: int, to: int, im_files: list[str]) -> bool:
         """分类任务不支持类别重排。"""
-        return None
+        return False
 
-    def on_insert_class(
-        self,
-        data: dict,
-        index: int,
-        cls_name: str,
-        db: Any,
-        proj_settings: Any,
-    ) -> dict | None:
+    def on_insert_class(self, index: int, cls_name: str, im_files: list[str]) -> bool:
         """分类任务不支持插入类别。"""
-        return None
+        return False
