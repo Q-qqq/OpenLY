@@ -47,12 +47,12 @@ class BaseTaskModel(ABC):
     # ═══════════════════════════════════════════════════════
 
     @abstractmethod
-    def get_train_path(self) -> Path:
+    def get_train_dir(self) -> Path:
         """训练集图像目录。"""
         ...
 
     @abstractmethod
-    def get_val_path(self) -> Path:
+    def get_val_dir(self) -> Path:
         """验证集图像目录。"""
         ...
 

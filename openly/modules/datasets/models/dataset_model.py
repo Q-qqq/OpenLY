@@ -180,26 +180,6 @@ class DatasetModel:
         """类别名称列表。委托给 ``_task_model.names``。"""
         return self._task_model.names if self._task_model else []
 
-    @property
-    def train_dir(self) -> Path:
-        """训练集图像目录。委托给 ``_task_model.get_train_path()``。"""
-        return self._task_model.get_train_path() if self._task_model else Path(".")
-
-    @property
-    def val_dir(self) -> Path:
-        """验证集图像目录。委托给 ``_task_model.get_val_path()``。"""
-        return self._task_model.get_val_path() if self._task_model else Path(".")
-
-    @property
-    def no_label_dir(self) -> Path:
-        """无标签图像存放目录。
-
-        位于 ``<项目名>/data/no_label/``，用于存放尚未标注的图像。
-        """
-        p = Path(self.proj_settings.name) / "data" / "no_label"
-        p.mkdir(parents=True, exist_ok=True)
-        return p
-
     def get_train_val_dir(self, train_val: str) -> Path:
         """根据划分类型返回对应的数据目录。
 
@@ -210,10 +190,12 @@ class DatasetModel:
             对应的 Path 对象。
         """
         if train_val == "train":
-            return self.train_dir
+            return self._task_model.get_train_dir()
         elif train_val == "val":
-            return self.val_dir
-        return self.no_label_dir
+            return self._task_model.get_val_dir()
+        p = Path(self.proj_settings.name) / "data" / "no_label"
+        p.mkdir(parents=True, exist_ok=True)
+        return p
 
     def save_data(self) -> None:
         """将 data 字典持久化到 YAML 文件。委托给 ``_task_model.save_data()``。"""
@@ -291,7 +273,7 @@ class DatasetModel:
         # 数据库无记录
         raise FileNotFoundError(f"图像文件不存在: {im_file}")
 
-    def new_img_info(self, im_file: str, train_val: str = "no_label") -> ImageInfo:
+    def create_img_info(self, im_file: str, train_val: str = "no_label") -> ImageInfo:
         """为新添加的图像从磁盘创建 ImageInfo。
 
         生成缩略图、读取宽高和类别信息，返回完整的 ImageInfo 实例。
@@ -458,15 +440,12 @@ class DatasetModel:
                 iterable=[(f, train_val_dir, train_val) for f in new_files],
             )
             for i, new_im_file in enumerate(result):
-                info = self.new_img_info(new_im_file, train_val)
+                info = self.create_img_info(new_im_file, train_val)
                 img_infos.append(info)
                 self.db.addImage(**info.to_dict())
                 PROGRESS_BAR.setValue(i + 1, f"{new_files[i][0]} -> {info.filename}")
                 if PROGRESS_BAR.isStop():
                     break
-
-        if train_val != "no_label" and self.task != "classify":
-            self.update_imgs_path_txt(train_val)
 
         self._emit("images_added", img_infos)
         PROGRESS_BAR.close()
@@ -495,7 +474,7 @@ class DatasetModel:
         data_path.mkdir(parents=True, exist_ok=True)
 
         old_im_files = []
-        new_img_infos = []
+        create_img_infos = []
 
         with ThreadPool(NUM_THREADS) as pool:
             result = pool.starmap(
@@ -510,7 +489,7 @@ class DatasetModel:
                 old_filename = old_info.filename
                 self.db.changeImage(old_filename=old_filename, **info.to_dict())
                 old_im_files.append(str(self.get_image_path(old_info)))
-                new_img_infos.append(info)
+                create_img_infos.append(info)
                 PROGRESS_BAR.setValue(i + 1, f"{old_filename} -> {info.filename}")
                 if PROGRESS_BAR.isStop():
                     break
@@ -518,8 +497,8 @@ class DatasetModel:
         PROGRESS_BAR.close()
         self.update_imgs_path_txt("train")
         self.update_imgs_path_txt("val")
-        self._emit("images_updated", old_im_files, new_img_infos, reselect)
-        return [str(self.get_image_path(i)) for i in new_img_infos]
+        self._emit("images_updated", old_im_files, create_img_infos, reselect)
+        return [str(self.get_image_path(i)) for i in create_img_infos]
 
     def deleteData(self, filenames: list[str]) -> None:
         """从磁盘和数据库中删除图像及其关联文件。
@@ -644,30 +623,7 @@ class DatasetModel:
     # 数据集管理（划分、导入、标签索引）
     # ═══════════════════════════════════════════════════════
 
-    def update_imgs_path_txt(self, train_val: str) -> None:
-        """更新 train.txt / val.txt 图像路径索引文件。
-
-        扫描对应划分目录下的所有有效图像，生成相对于数据集父目录的路径列表。
-        该文件供 Ultralytics 训练时读取图像列表。
-
-        Args:
-            train_val: "train" 或 "val"。
-        """
-        parent_p = Path(self._task_model.root).parent
-        txt_p = parent_p / f"{train_val}.txt"
-        if train_val == "train":
-            imgs_p = self.train_dir
-        else:
-            imgs_p = self.val_dir
-        # 递归扫描所有文件
-        im_files = glob_module.glob(str(imgs_p / "**"), recursive=True)
-        # 转换为相对于 parent_p 的相对路径，使用 / 分隔符
-        im_files = [
-            "." + f.replace(str(parent_p), "").replace("\\", "/")
-            for f in im_files if Path(f).suffix.replace(".", "") in IMG_FORMATS
-        ]
-        with open(txt_p, "w") as f:
-            f.writelines(im_file + "\n" for im_file in im_files)
+    
 
     def parse_external_dataset(self, dataset_path: str) -> tuple[list[str] | None, list[str] | None]:
         """解析外部数据集。委托给 ``_task_model.parse_external_dataset()``。"""

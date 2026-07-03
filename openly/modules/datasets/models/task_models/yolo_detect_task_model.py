@@ -38,29 +38,7 @@ class YoloDetectTaskModel(YoloTaskModel):
     封装 detect / segment / obb / keypoints 的全部共同行为。
     """
 
-    # ═══════════════════════════════════════════════════════
-    # 路径解析
-    # ═══════════════════════════════════════════════════════
 
-    def get_train_path(self) -> Path:
-        """训练集图像目录：``<dataset>/images/train/``。"""
-        p = Path(self.data.get("path", ".")) / "images" / "train"
-        p.mkdir(parents=True, exist_ok=True)
-        return p
-
-    def get_val_path(self) -> Path:
-        """验证集图像目录：``<dataset>/images/val/``。
-
-        优先 ``val/``，其次 ``validation/``，最后回退到 ``val/``。
-        """
-        base = Path(self.data.get("path", "."))/ "images"
-        val_set = (
-            base / "val" if (base / "val").exists() else
-            base / "validation" if (base / "validation").exists() else
-            base / "val"
-        )
-        val_set.mkdir(parents=True, exist_ok=True)
-        return val_set 
 
     # ═══════════════════════════════════════════════════════
     # 标签 I/O
@@ -419,3 +397,27 @@ class YoloDetectTaskModel(YoloTaskModel):
         raise NotImplementedError(
             f"{self.__class__.__name__} 必须覆写 _read_label()",
         )
+
+    def update_imgs_path_txt(self, train_val: str) -> None:
+        """更新 train.txt / val.txt 图像路径索引文件。
+
+        扫描对应划分目录下的所有有效图像，生成相对于数据集父目录的路径列表。
+        该文件供 Ultralytics 训练时读取图像列表。
+
+        Args:
+            train_val: "train" 或 "val"。
+        """
+        txt_p = self.root / f"{train_val}.txt"
+        if train_val == "train":
+            imgs_p = self.get_train_dir()
+        else:
+            imgs_p = self.get_val_dir()
+        # 递归扫描所有文件
+        im_files = glob_module.glob(str(imgs_p / "**"), recursive=True)
+        # 转换为相对于 data_root 的相对路径，使用 / 分隔符
+        im_files = [
+            "." + f.replace(str(self.root), "").replace("\\", "/")
+            for f in im_files if Path(f).suffix.replace(".", "") in IMG_FORMATS
+        ]
+        with open(txt_p, "w") as f:
+            f.writelines(im_file + "\n" for im_file in im_files)

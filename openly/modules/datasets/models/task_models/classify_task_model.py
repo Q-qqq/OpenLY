@@ -53,13 +53,13 @@ class ClassifyTaskModel(YoloTaskModel):
     # 路径解析
     # ═══════════════════════════════════════════════════════
 
-    def get_train_path(self) -> Path:
+    def get_train_dir(self) -> Path:
         """训练集图像目录：``<dataset>/train/``。"""
         p = Path(self.data.get("path", ".")) / "train"
         p.mkdir(parents=True, exist_ok=True)
         return p
 
-    def get_val_path(self) -> Path:
+    def get_val_dir(self) -> Path:
         """验证集图像目录：``<dataset>/val/``。
 
         优先 ``val/``，其次 ``validation/``，回退到 ``val/``。
@@ -225,7 +225,7 @@ class ClassifyTaskModel(YoloTaskModel):
         """添加类别：更新 names 并在 train/ 下创建子目录。"""
         self.data["names"] = list(self.data["names"]) + [cls_name]
         self.data["nc"] = len(self.data["names"])
-        train_path = self.get_train_path()
+        train_path = self.get_train_dir()
         (train_path / cls_name).mkdir(parents=True, exist_ok=True)
         self.save_data()
 
@@ -240,8 +240,8 @@ class ClassifyTaskModel(YoloTaskModel):
         """
         _ = im_files  # 分类任务无需标签重写
         cls_name = self.get_class_name(cls)
-        train_path = self.get_train_path()
-        val_path = self.get_val_path()
+        train_path = self.get_train_dir()
+        val_path = self.get_val_dir()
         for base in (train_path, val_path):
             try:
                 os.rmdir(base / cls_name)
@@ -260,8 +260,8 @@ class ClassifyTaskModel(YoloTaskModel):
         old_name = self.get_class_name(cls)
         self.data["names"][cls] = new_name
 
-        train_path = self.get_train_path()
-        val_path = self.get_val_path()
+        train_path = self.get_train_dir()
+        val_path = self.get_val_dir()
         try:
             os.rename(train_path / old_name, train_path / new_name)
         except OSError:

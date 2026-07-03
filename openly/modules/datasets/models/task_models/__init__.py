@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from openly.modules.datasets.models.task_models.base import BaseTaskModel, YoloTaskModel
+from openly.modules.datasets.models.task_models.base_task_model import BaseTaskModel, YoloTaskModel
 from openly.modules.datasets.models.task_models.yolo_detect_task_model import YoloDetectTaskModel
 from openly.modules.datasets.models.task_models.detect_task_model import DetectTaskModel
 from openly.modules.datasets.models.task_models.segment_task_model import SegmentTaskModel
