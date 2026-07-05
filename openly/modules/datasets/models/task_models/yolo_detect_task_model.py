@@ -16,7 +16,7 @@ from __future__ import annotations
 import glob as glob_module
 from multiprocessing.pool import ThreadPool
 from pathlib import Path
-from typing import Any, Callable
+from typing import Callable
 
 import numpy as np
 
@@ -28,7 +28,7 @@ from ultralytics.nn.autobackend import check_class_names
 from ultralytics.utils import PROGRESS_BAR, NUM_THREADS
 
 from openly.data.formats.labels import read_label_file, write_label_file
-from openly.modules.datasets.contracts.label_data import LabelData
+from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.modules.datasets.models.task_models.yolo_task_model import YoloTaskModel
 
 
@@ -38,56 +38,63 @@ class YoloDetectTaskModel(YoloTaskModel):
     封装 detect / segment / obb / keypoints 的全部共同行为。
     """
 
+    def get_image_fill_path(self, fileName: str, train_val: str, category: str = None) -> Path:
+        """从filename 和 train_val 推导图像全路径。
 
+        训练图像不允许同名，通过 train_val 确定目录后拼接 filename。
+        分类任务还需通过 categories 确定子目录。
+
+        Args:
+            fileName: 图像文件名。
+            train_val: 训练/验证集标识。
+            category: 类别名称（用于分类任务）。
+
+        Returns:
+            图像文件的绝对 Path。
+        """
+        base = self.get_train_dir() if train_val == "train" else self.get_val_dir()
+        return base / fileName
 
     # ═══════════════════════════════════════════════════════
     # 标签 I/O
     # ═══════════════════════════════════════════════════════
 
-    def get_categories(self, label: str | list, classes: list[str]) -> str:
+    def get_categories(self, img_info: ImageInfo) -> str:
         """从 YOLO .txt 标签文件解析类别名称。
 
         提取标签中所有唯一类别 ID，映射为名称后用逗号连接。
         末尾逗号用于 SQL LIKE '%name,%' 精确匹配。
         """
-        if isinstance(label, str):
-            label_file = img2label_paths([label])[0]
-            if not Path(label_file).exists():
-                return ""
-            lb = read_label_file(label_file)
-        else:
-            lb = label
+        im_file = self.get_image_fill_path(img_info.filename, img_info.train_val)
+        label_file = img2label_paths([str(im_file)])[0]
+        if not Path(label_file).exists():
+            return ""
+        lb = read_label_file(label_file)
         cls = [int(l[0]) for l in lb]
-        return ",".join([classes[c] for c in np.unique(cls)]) + "," if cls else ""
+        return ",".join([self.names[c] for c in np.unique(cls)]) + "," if cls else ""
 
-    def get_label(
-        self,
-        im_file: str,
-        classes: list[str],
-        exp_settings: Any | None = None,
-    ) -> tuple[LabelData, LabelData | None]:
-        """获取 YOLO 任务的完整标签（ground truth + 预测）。
+    def get_true_label(self, img_info: ImageInfo) -> AnnotationInstances:
+        """获取 YOLO 任务的真实标签。
 
-        从 .txt 标签文件读取真实标签，从实验预测路径读取预测标签。
+        从 .txt 标签文件读取。
         """
-        # ── 真实标签 ──
-        true_label = self._read_label(im_file)
+        im_file = str(self.get_image_fill_path(img_info.filename, img_info.train_val))
+        return self._read_label(im_file)
 
-        # ── 预测标签 ──
-        pred_label = None
-        if exp_settings is not None:
-            pred_path = exp_settings.get_pred_path(im_file)
-            if pred_path.exists():
-                pred_label = self._read_label(
-                    str(pred_path), pred=True,
-                )
+    def get_pred_label(self, img_info: ImageInfo, pred_label_dir: str) -> AnnotationInstances | None:
+        """获取 YOLO 任务的预测标签。
 
-        return true_label, pred_label
+        从预测目录读取 .txt 标签文件。
+        """
+        pred_path = Path(pred_label_dir) / f"{Path(img_info.filename).stem}.txt"
+        if pred_path.exists():
+            return self._read_label(str(pred_path), pred=True)
+        return None
 
     def save_label(
         self,
         im_file: str,
-        label_data: LabelData,
+        instances: AnnotationInstances,
         train_val: str = "no_label",
     ) -> None:
         """保存 YOLO 格式标签文件。
@@ -135,61 +142,61 @@ class YoloDetectTaskModel(YoloTaskModel):
     # 数据增删改（文件级 I/O）
     # ═══════════════════════════════════════════════════════
 
-    def add_data(
+    def add_image(
         self,
-        im_file: str,
-        train_val_dir: Path,
+        image_info: ImageInfo,
         train_val: str,
     ) -> str:
-        """复制图像到数据集目录，同步复制标签文件。"""
+        """复制图像到数据集目录，同步复制标签文件。
+
+        仅处理 train / val。no_label 由 ``DatasetModel`` 层负责。
+        """
         import shutil
-        train_val_dir.mkdir(parents=True, exist_ok=True)
-        new_im_file = str(train_val_dir / Path(im_file).name)
-        shutil.copy(im_file, str(train_val_dir))
-
-        if train_val != "no_label":
-            self._copy_label(im_file, new_im_file)
-
+        target_dir = self.get_train_dir() if train_val == "train" else self.get_val_dir()
+        target_dir.mkdir(parents=True, exist_ok=True)
+        new_im_file = str(target_dir / Path(image_info.filename).name)
+        shutil.copy(image_info.filename, str(target_dir))
+        self._copy_label(image_info.filename, new_im_file)
         return new_im_file
 
-    def delete_data(
-        self,
-        im_file: str,
-        thumb_path: str,
-    ) -> None:
-        """删除图像及关联的标签文件和缩略图。"""
-        import os
-        if Path(im_file).exists():
-            os.remove(im_file)
-        label_file = img2label_paths([im_file])[0]
-        if Path(label_file).exists():
-            os.remove(label_file)
-        if Path(thumb_path).exists():
-            os.remove(thumb_path)
 
-    def change_data(
+
+    def change_image(
         self,
-        img_info: ImageInfo,
-        old_im_file: str,
-        data_path: str,
+        image_info: ImageInfo,
         train_val: str,
-    ) -> Any:
-        """移动图像到新划分目录，同步处理标签文件。"""
-        import copy
+    ) -> str:
+        """移动图像及标签文件到新划分目录。
+
+        仅处理 train / val 之间的移动。no_label 由 ``DatasetModel`` 层负责。
+        """
         import shutil
 
-        if img_info.train_val == train_val:
-            return img_info
+        target_dir = self.get_train_dir() if train_val == "train" else self.get_val_dir()
+        target_dir.mkdir(parents=True, exist_ok=True)
 
-        new_im_file = str(Path(data_path) / Path(old_im_file).name)
-        shutil.move(old_im_file, str(data_path))
-        img_info = copy.deepcopy(img_info)
+        old_im_file = self.get_image_fill_path(
+            image_info.filename, image_info.train_val, image_info.categories,
+        )
+        dst = str(target_dir / image_info.filename)
+        shutil.move(str(old_im_file), str(target_dir))
+        self._move_label(str(old_im_file), dst)
+        return dst
+    
+    def delete_image(self, image_info: ImageInfo) -> None:
+        """删除图像及关联的标签文件。
 
-        if train_val != "no_label":
-            self._move_label(old_im_file, new_im_file)
-        else:
-            self._delete_label(old_im_file)
-        return img_info
+        缩略图由 ``DatasetModel`` 层负责删除。
+        """
+        import os
+        im_file = self.get_image_fill_path(
+            image_info.filename, image_info.train_val, image_info.categories,
+        )
+        if Path(im_file).exists():
+            os.remove(im_file)
+        label_file = img2label_paths([str(im_file)])[0]
+        if Path(label_file).exists():
+            os.remove(label_file)
 
     # ── 标签文件辅助方法 ──────────────────────────────────
 
@@ -387,7 +394,7 @@ class YoloDetectTaskModel(YoloTaskModel):
         self,
         im_file: str,
         pred: bool = False,
-    ) -> LabelData:
+    ) -> AnnotationInstances:
         """解析标签文件。
 
         Args:

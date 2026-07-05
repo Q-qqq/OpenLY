@@ -15,12 +15,13 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Callable
 
 
 
 if TYPE_CHECKING:
-    from openly.modules.datasets.contracts.label_data import LabelData
+    from openly.share.datamodel.AnnotationInstances import AnnotationInstances
+    from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 
 
 class BaseTaskModel(ABC):
@@ -55,18 +56,30 @@ class BaseTaskModel(ABC):
     def get_val_dir(self) -> Path:
         """验证集图像目录。"""
         ...
+    
+    @abstractmethod
+    def get_image_fill_path(self, imageName, train_val: str, category: str) -> Path:
+        """获取图像文件的完整路径。
 
+        Args:
+            imageName: 图像文件名。
+            train_val: 数据划分（"train" | "val" | "no_label"）。
+            category: 类别名称。
+
+        Returns:
+            图像文件完整路径。
+        """
+        ...
     # ═══════════════════════════════════════════════════════
     # 标签 I/O
     # ═══════════════════════════════════════════════════════
 
     @abstractmethod
-    def get_categories(self, label: str | list, classes: list[str]) -> str:
+    def get_categories(self, img_info: ImageInfo) -> str:
         """从标签中提取类别名称字符串。
 
         Args:
-            label: 图像文件路径（str）或已解析的标签列表。
-            classes: 类别名称列表。
+            img_info: 图像信息对象。
 
         Returns:
             逗号分隔的类别名称字符串。
@@ -74,23 +87,27 @@ class BaseTaskModel(ABC):
         ...
 
     @abstractmethod
-    def get_label(
-        self,
-        im_file: str,
-        classes: list[str],
-        exp_settings: Any | None = None,
-    ) -> tuple[LabelData, LabelData | None]:
-        """获取单张图像的完整标签数据（ground truth + 预测标签）。
-
-        这是标注画布加载图像时的主要入口。
+    def get_true_label(self, img_info: ImageInfo) -> AnnotationInstances:
+        """获取单张图像的真实标签数据。
 
         Args:
-            im_file: 图像文件路径。
-            classes: 类别名称列表。
-            exp_settings: 实验设置（用于获取预测标签路径）。
+            img_info: 图像信息对象。
 
         Returns:
-            (true_label, pred_label) 元组，pred_label 无预测时为 None。
+            真实标签数据（AnnotationInstances）。
+        """
+        ...
+
+    @abstractmethod
+    def get_pred_label(self, img_info: ImageInfo, pred_label_dir: str) -> AnnotationInstances | None:
+        """获取单张图像的预测标签数据。
+
+        Args:
+            img_info: 图像信息对象。
+            pred_label_dir: 预测标签文件所在目录。
+
+        Returns:
+            预测标签数据，无预测文件时返回 None。
         """
         ...
 
@@ -98,14 +115,14 @@ class BaseTaskModel(ABC):
     def save_label(
         self,
         im_file: str,
-        label_data: LabelData,
+        instances: AnnotationInstances,
         train_val: str = "no_label",
     ) -> None:
         """保存标注标签到文件。
 
         Args:
             im_file: 图像文件路径。
-            label_data: 标签数据对象。
+            instances: 标注实例数据（AnnotationInstances）。
             train_val: 数据集划分。
         """
         ...
@@ -152,18 +169,18 @@ class BaseTaskModel(ABC):
     # ═══════════════════════════════════════════════════════
 
     @abstractmethod
-    def add_data(
+    def add_image(
         self,
-        im_file: str,
-        train_val_dir: Path,
+        image_info: ImageInfo,
         train_val: str,
     ) -> str:
         """将单张图像及其关联文件复制到数据集目录。
 
+        仅处理 train / val。no_label 由 ``DatasetModel`` 层负责。
+
         Args:
-            im_file: 源图像路径。
-            train_val_dir: 训练/验证集根目录。
-            train_val: 数据划分（"train" | "val" | "no_label"）。
+            image_info: 源图像信息。
+            train_val: 数据划分（"train" | "val"）。
 
         Returns:
             新位置的图像路径。
@@ -171,37 +188,33 @@ class BaseTaskModel(ABC):
         ...
 
     @abstractmethod
-    def delete_data(
-        self,
-        im_file: str,
-        thumb_path: str,
-    ) -> None:
-        """删除单张图像及其关联文件（标签、缩略图）。
+    def delete_image(self, image_info: ImageInfo) -> None:
+        """删除单张图像及其关联标签文件。
+
+        缩略图由 ``DatasetModel`` 层负责删除。
 
         Args:
-            im_file: 图像绝对路径。
-            thumb_path: 缩略图绝对路径。
+            image_info: 图像信息。
         """
         ...
 
     @abstractmethod
-    def change_data(
+    def change_image(
         self,
-        img_info: Any,
-        old_im_file: str,
-        data_path: str,
+        image_info: ImageInfo,
         train_val: str,
-    ) -> Any:
+    ) -> str:
         """移动单张图像及其关联文件到新划分目录。
 
+        仅处理 train / val 之间的移动。目标目录由子类根据 ``train_val``
+        自行确定。
+
         Args:
-            img_info: ImageInfo 对象。
-            old_im_file: 图像当前绝对路径。
-            data_path: 目标目录路径。
-            train_val: 目标数据划分。
+            image_info: 图像信息。
+            train_val: 目标数据划分（"train" | "val"）。
 
         Returns:
-            更新后的 ImageInfo。
+            新位置的图像路径。
         """
         ...
 

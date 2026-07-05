@@ -9,8 +9,8 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, QPoint, QRect
 from PySide6.QtGui import QPainter, QPen, QBrush, QColor, QFont, QFontMetrics
 
-from openly.modules.annotation.contracts.LYBox import Box
-from openly.modules.annotation.contracts.LYSegment import Segment
+from openly.share.datamodel.LYBox import Box
+from openly.share.datamodel.LYSegment import Segment
 
 
 # ── Box ↔ QRect 转换 ────────────────────────────────────────

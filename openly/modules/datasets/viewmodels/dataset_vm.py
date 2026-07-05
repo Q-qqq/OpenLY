@@ -21,7 +21,7 @@ from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.models.dataset_model import DatasetModel
 
 if TYPE_CHECKING:
-    from openly.modules.datasets.contracts.label_data import LabelData
+    from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 
 
 class DatasetViewModel(Observable):
@@ -87,8 +87,8 @@ class DatasetViewModel(Observable):
     def img_infos(self) -> list[ImageInfo]:
         return self._model.img_infos()
 
-    def read_label(self, im_file, width: int, height: int) -> LabelData:
-        return self._model.read_label(im_file, width, height)
+    def read_label(self, im_file, width: int, height: int) -> AnnotationInstances:
+        return self._model.getLabel(im_file, width, height)[0]
 
     def save_label(self, im_file, instances, cls, width: int, height: int) -> None:
         self._model.save_label(im_file, instances, cls, width, height)
@@ -247,7 +247,7 @@ class DatasetViewModel(Observable):
 
         if ops == "删除":
             filenames = [info.filename for info in img_infos]
-            self._model.deleteData(filenames)
+            self._model.deleteImage(filenames)
             self.Tip_Signal.emit(f"已删除 {len(filenames)} 张图像")
 
         elif ops == "转训练集":
@@ -269,18 +269,7 @@ class DatasetViewModel(Observable):
             img_infos: 图像信息列表。
             target: 目标状态（"train" / "val" / "no_label"）。
         """
-        cls = ""
-        if self._model.use_classify and target in ("train", "val"):
-            # 收集类别 —— 多类别时留空由调用方决定
-            unique_categories = set()
-            for info in img_infos:
-                c = info.categories
-                if c:
-                    unique_categories.add(c)
-            if len(unique_categories) == 1:
-                cls = unique_categories.pop()
-
-        self._model.changeData(img_infos, target, cls)
+        self._model.changeImage(img_infos, target)
         self._apply_filters()
 
     def select_all(self) -> list:
@@ -316,7 +305,7 @@ class DatasetViewModel(Observable):
                 if PROGRESS_BAR.isStop():
                     break
                 try:
-                    src = self._model.get_image_path(info)
+                    src = self._model.get_image_full_path(info)
                     dst = export_path / src.name
                     counter = 1
                     while dst.exists():

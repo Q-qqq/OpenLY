@@ -19,7 +19,7 @@ from PySide6.QtCore import Signal
 from openly.ui.commons.debounce_qt import debounce
 from ultralytics.utils import threaded
 
-from openly.modules.annotation.contracts.LYSegment import Segment
+from openly.share.datamodel.LYSegment import Segment
 from openly.modules.annotation.views import fast_selectQT_ui
 from openly.ui.framework.base_dialog import FramelessDialog
 

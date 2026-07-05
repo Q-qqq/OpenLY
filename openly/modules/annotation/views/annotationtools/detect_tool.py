@@ -12,9 +12,9 @@ from PySide6.QtCore import QObject, Qt, QPoint
 from PySide6.QtGui import QPainter, QColor, QKeyEvent, QMouseEvent, QAction
 from PySide6.QtWidgets import QMenu
 
-from openly.modules.annotation.contracts.LYBox import Box, Bboxes
-from openly.modules.annotation.contracts.LYSegment import Segment
-from openly.modules.annotation.contracts.AnnotationInstances import AnnotationInstances
+from openly.share.datamodel.LYBox import Box, Bboxes
+from openly.share.datamodel.LYSegment import Segment
+from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.geometry import judgePointInCircle, judgePointUpLine
 from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
 from openly.modules.annotation.views.annotationtools.fast_select import FastSelectMixin

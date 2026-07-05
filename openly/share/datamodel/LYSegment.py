@@ -2,7 +2,7 @@ from typing import List, Optional, Union
 
 import numpy as np
 import torch
-from openly.modules.annotation.contracts.LYBox import Box, Bboxes
+from openly.share.datamodel.LYBox import Box, Bboxes
 
 
 class Segment:

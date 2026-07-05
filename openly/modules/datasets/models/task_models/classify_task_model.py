@@ -12,13 +12,14 @@ from __future__ import annotations
 import os
 import shutil
 from pathlib import Path
-from typing import Any, Callable
+from typing import Callable
 
 from ultralytics.data.utils import check_cls_dataset
 from ultralytics.nn.autobackend import check_class_names
 from ultralytics.utils import yaml_load
 
-from openly.modules.datasets.contracts.label_data import LabelData
+from openly.modules.datasets.contracts import ImageInfo
+from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.modules.datasets.models.task_models.yolo_task_model import YoloTaskModel
 
 
@@ -72,58 +73,74 @@ class ClassifyTaskModel(YoloTaskModel):
         )
         val_set.mkdir(parents=True, exist_ok=True)
         return val_set
+    
+    def get_image_fill_path(self, fileName: str, train_val: str, category: str = None) -> Path:
+        """从filename 和 train_val 推导图像全路径。
 
+        训练图像不允许同名，通过 train_val 确定目录后拼接 filename。
+        分类任务还需通过 categories 确定子目录。
+
+        Args:
+            fileName: 图像文件名。
+            train_val: 训练/验证集标识。
+            category: 类别名称（用于分类任务）。
+
+        Returns:
+            图像文件的绝对 Path。
+        """
+        if category is None or category == "":
+            raise ValueError("分类任务需要指定类别名称")
+        base = self.get_train_dir() if train_val == "train" else self.get_val_dir()
+        return base / category / fileName
     # ═══════════════════════════════════════════════════════
     # 标签 I/O
-    # ═══════════════════════════════════════════════════════
+    # ════════════════════════════════════════════════════
+    def get_categories(self, img_info: ImageInfo) -> str:
+        """分类任务：类别名由目录结构决定，直接返回 img_info.categories。"""
+        return img_info.categories
 
-    def get_categories(self, label: str | list, classes: list[str]) -> str:
-        """分类任务：类别名 = 图像父目录名。"""
-        cls_name = Path(label).parent.name
-        return cls_name if cls_name != "no_label" else ""
+    def get_true_label(self, img_info: ImageInfo) -> AnnotationInstances:
+        """获取分类任务的真实标签。
 
-    def get_label(
-        self,
-        im_file: str,
-        classes: list[str],
-        exp_settings: Any | None = None,
-    ) -> tuple[LabelData, LabelData | None]:
-        """获取分类任务的标签数据。
-
-        真实标签：类别由图像父目录名决定。
-        预测标签：解析 "conf,cls_id" 文本格式。
+        类别由图像父目录名决定。
         """
-        category = Path(im_file).parent.name
-        category = "" if category == "no_label" else category
+        category = img_info.categories or ""
+        if img_info.train_val in ("train", "val") and category:
+            im_file = str(self.get_image_fill_path(img_info.filename, img_info.train_val, category))
+        else:
+            im_file = ""
 
-        # ── 真实标签 ──
-        true_label = LabelData(
+        cls_id = self.names.index(category) if category else -1
+        return AnnotationInstances(
+            classify=AnnotationInstances._to_classify(cls_id),
+            names=check_class_names(self.names),
             im_file=im_file,
-            cls=classes.index(category) if category else -1,
-            names=check_class_names(classes),
         )
 
-        # ── 预测标签 ──
-        pred_label = None
-        if exp_settings is not None:
-            pred_path = exp_settings.get_pred_path(im_file)
-            if pred_path.exists():
-                with open(pred_path) as f:
-                    pred_lb = f.read()
-                conf, cls = pred_lb.split(",")
-                pred_label = LabelData(
-                    im_file=im_file,
-                    cls=int(cls) if cls else -1,
-                    conf=float(conf) if conf else 0.0,
-                    names=true_label.names,
-                )
+    def get_pred_label(self, img_info: ImageInfo, pred_label_dir: str) -> AnnotationInstances | None:
+        """获取分类任务的预测标签。
 
-        return true_label, pred_label
+        解析 "conf,cls_id" 文本格式。
+        """
+        pred_path = Path(pred_label_dir) / f"{Path(img_info.filename).stem}.txt"
+        if not pred_path.exists():
+            return None
+
+        with open(pred_path) as f:
+            pred_lb = f.read()
+        conf, cls_name = pred_lb.split(",")
+        cls_id = int(cls_name) if cls_name else -1
+        conf_val = float(conf) if conf else 0.0
+        return AnnotationInstances(
+            classify=AnnotationInstances._to_classify(cls_id, conf_val),
+            names=check_class_names(self.names),
+            im_file=str(pred_path),
+        )
 
     def save_label(
         self,
         im_file: str,
-        label_data: LabelData,
+        instances: AnnotationInstances,
         train_val: str = "no_label",
     ) -> None:
         """分类任务不写标签文件（类别由目录结构管理）。"""
@@ -133,55 +150,66 @@ class ClassifyTaskModel(YoloTaskModel):
     # 数据增删改（文件级 I/O）
     # ═══════════════════════════════════════════════════════
 
-    def add_data(
+    def add_image(
         self,
-        im_file: str,
-        train_val_dir: Path,
+        image_info: ImageInfo,
         train_val: str,
     ) -> str:
-        """复制图像到数据集目录（分类任务按类别分子目录，无标签文件）。"""
+        """复制图像到数据集目录（分类任务按类别分子目录）。
+
+        仅处理 train / val。no_label 由 ``DatasetModel`` 层负责。
+        """
         import shutil
-        if train_val != "no_label":
-            cls_name = Path(im_file).parent.name
-            target = train_val_dir / cls_name
-        else:
-            target = train_val_dir
+        target_dir = self.get_train_dir() if train_val == "train" else self.get_val_dir()
+        cls_name = image_info.categories
+        target = target_dir / cls_name
         target.mkdir(parents=True, exist_ok=True)
-        new_im_file = str(target / Path(im_file).name)
-        shutil.copy(im_file, str(target))
+        new_im_file = str(target / Path(image_info.filename).name)
+        shutil.copy(image_info.filename, str(target))
         return new_im_file
 
-    def delete_data(
-        self,
-        im_file: str,
-        thumb_path: str,
-    ) -> None:
-        """删除图像及缩略图（分类任务无标签文件）。"""
-        import os
-        if Path(im_file).exists():
-            os.remove(im_file)
-        if Path(thumb_path).exists():
-            os.remove(thumb_path)
 
-    def change_data(
+
+    def change_image(
         self,
-        img_info: Any,
-        old_im_file: str,
-        data_path: str,
+        image_info: ImageInfo,
         train_val: str,
-    ) -> Any:
-        """移动图像到新划分目录（分类任务按类别分子目录）。"""
-        import copy
+    ) -> str:
+        """移动图像到新划分目录（分类任务按类别分子目录）。
+
+        仅处理 train / val 之间的移动。类别子目录从源路径推导。
+        no_label 由 ``DatasetModel`` 层负责。
+        """
         import shutil
 
-        if img_info.train_val == train_val:
-            return img_info
+        target_dir = self.get_train_dir() if train_val == "train" else self.get_val_dir()
 
-        new_im_file = str(Path(data_path) / Path(old_im_file).name)
-        shutil.move(old_im_file, new_im_file)
-        img_info = copy.deepcopy(img_info)
-        img_info.id = 0
-        return img_info
+        # 分类任务：从 ImageInfo 推导类别子目录
+        cat = image_info.categories
+        if cat is None or cat == "":
+            raise ValueError("分类任务需要指定类别名称")
+        
+        target_dir = target_dir / cat
+        target_dir.mkdir(parents=True, exist_ok=True)
+
+        old_im_file = self.get_image_fill_path(
+            image_info.filename, image_info.train_val, image_info.categories,
+        )
+        dst = str(target_dir / image_info.filename)
+        shutil.move(str(old_im_file), str(target_dir))
+        return dst
+    
+    def delete_image(self, image_info: ImageInfo) -> None:
+        """删除图像（分类任务无标签文件）。
+
+        缩略图由 ``DatasetModel`` 层负责删除。
+        """
+        import os
+        im_file = self.get_image_fill_path(
+            image_info.filename, image_info.train_val, image_info.categories,
+        )
+        if Path(im_file).exists():
+            os.remove(im_file)
 
     # ═══════════════════════════════════════════════════════
     # 数据集操作

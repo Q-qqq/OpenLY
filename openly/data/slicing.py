@@ -469,15 +469,15 @@ def oneImageSlice(args: tuple) -> tuple:
         img_info["height"],
         img_info["categories"],
     )[0]
-    im_h, im_w = label["ori_shape"]
+    im_h, im_w = label.ori_shape if label.ori_shape else (img_info["height"], img_info["width"])
     slices = get_sahi_slices(im_w, im_h, slice_w, slice_h, overlap_w_r, overlap_h_r)
 
     result = slice_apply_label(
-        copy.deepcopy(label["instances"]),
-        label["im_file"],
+        copy.deepcopy(label),
+        label.im_file,
         im_w,
         im_h,
-        label["cls"],
+        label.get_cls_list(),
         slices,
         slice_imgs_dir,
         slice_labels_dir,

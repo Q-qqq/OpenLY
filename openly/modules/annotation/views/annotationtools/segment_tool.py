@@ -13,8 +13,8 @@ from PySide6.QtCore import QObject, Qt, QPoint
 from PySide6.QtGui import QMouseEvent, QKeyEvent, QPainter, QColor, QPen, QBrush, QAction
 from PySide6.QtWidgets import QMenu
 
-from openly.modules.annotation.contracts.LYSegment import Segment, Segments
-from openly.modules.annotation.contracts.AnnotationInstances import AnnotationInstances
+from openly.share.datamodel.LYSegment import Segment, Segments
+from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.geometry import (
     judgePointInCircle, judgePointUpLine,
     get_segment_diagnol_point, points2qpolygon,

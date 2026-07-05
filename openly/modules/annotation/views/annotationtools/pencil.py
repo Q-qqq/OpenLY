@@ -12,7 +12,7 @@ import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QMouseEvent, QPainter, QPen, QColor, QBrush, QPixmap, QImage
 
-from openly.modules.annotation.contracts.AnnotationInstances import AnnotationInstances
+from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 
 

@@ -3,7 +3,7 @@ from typing import List, Optional, Union
 import numpy as np
 import torch
 
-from openly.modules.annotation.contracts.LYSegment import Segment, Segments
+from openly.share.datamodel.LYSegment import Segment, Segments
 
 
 class OBB(Segment):

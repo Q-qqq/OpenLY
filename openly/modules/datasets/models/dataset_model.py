@@ -26,7 +26,7 @@ from multiprocessing.pool import ThreadPool
 from pathlib import Path
 from typing import Any, Callable
 
-from openly.modules.datasets.contracts.label_data import LabelData
+from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 
 # ── 第三方库 ────────────────────────────────────────────
 import cv2
@@ -126,29 +126,6 @@ class DatasetModel:
         for cb in self._callbacks.get(event, []):
             cb(*args)
 
-    # ── 向后兼容属性（委托给 task_model） ──────────────────
-
-    @property
-    def use_classify(self) -> bool:
-        """是否分类任务。"""
-        return self.task == "classify"
-
-    @property
-    def use_detect(self) -> bool:
-        return self.task in ("detect", "v5detect")
-
-    @property
-    def use_segments(self) -> bool:
-        return self.task in ("segment", "v5segment")
-
-    @property
-    def use_keypoints(self) -> bool:
-        return self.task == "pose"
-
-    @property
-    def use_obb(self) -> bool:
-        return self.task == "obb"
-
     # ═══════════════════════════════════════════════════════
     # 初始化 & 任务配置
     # ═══════════════════════════════════════════════════════
@@ -196,12 +173,6 @@ class DatasetModel:
         p = Path(self.proj_settings.name) / "data" / "no_label"
         p.mkdir(parents=True, exist_ok=True)
         return p
-
-    def save_data(self) -> None:
-        """将 data 字典持久化到 YAML 文件。委托给 ``_task_model.save_data()``。"""
-        if self._task_model is not None:
-            self._task_model.save_data()
-
     # ═══════════════════════════════════════════════════════
     # 图像 I/O（读取、缩略图、文件发现）
     # ═══════════════════════════════════════════════════════
@@ -210,20 +181,7 @@ class DatasetModel:
         """从数据库查询所有图像信息并转换为 ImageInfo 列表。"""
         return [ImageInfo.from_dict(r) for r in self.db.query_images()]
 
-    def read_image(self, im_file: str) -> tuple[np.ndarray, tuple[int, int]]:
-        """读取图像文件，返回像素数组和尺寸。
-
-        Args:
-            im_file: 图像文件路径。
-
-        Returns:
-            (img: [H, W, C] numpy 数组, (h, w): 高宽元组)。
-        """
-        img = cv2_readimg(im_file)
-        h, w = img.shape[:2]
-        return img, (h, w)
-
-    def get_thumbnail_path(self, im_file: str) -> Path:
+    def _get_thumbnail_path(self, im_file: str) -> Path:
         """根据原图路径计算缩略图存储路径。
 
         缩略图存放在 ``<项目>/data/thumbnails/thumb_<原图名>.png``。
@@ -232,31 +190,39 @@ class DatasetModel:
         thumb_dir.mkdir(parents=True, exist_ok=True)
         return thumb_dir / ("thumb_" + Path(im_file).stem + ".png")
 
-    def save_thumbnail(self, im_file: str) -> tuple[Path, int, int]:
+    def _save_thumbnail(self, img: np.ndarray, im_file: str, h: int, w: int) -> Path:
         """生成并保存缩略图（如不存在）。
 
         缩略图缩放策略：将最大边缩放到 200 像素。
 
         Args:
-            im_file: 原图路径。
+            img: 已读取的图像数组。
+            im_file: 原图路径（用于生成缩略图文件名）。
+            h: 原图高度。
+            w: 原图宽度。
 
         Returns:
-            (thumb_path, h, w): 缩略图路径及原图高宽。
+            thumb_path: 缩略图路径。
         """
-        thumb_path = self.get_thumbnail_path(im_file)
-        img, (h, w) = self.read_image(im_file)
+        thumb_path = self._get_thumbnail_path(im_file)
         if not thumb_path.exists():
             # 计算缩放比例，使最大边不超过 200px
             s = min(200 / h, 200 / w) if h > 0 and w > 0 else 1.0
             thumb = cv2.resize(img, (int(w * s), int(h * s)), interpolation=cv2.INTER_LINEAR)
             cv2.imwrite(str(thumb_path), thumb)
-        return thumb_path, h, w
+        return thumb_path
+    
+    
+    def _delete_thumbnail(self, im_file: str) -> None:
+        """删除指定图像的缩略图文件（如存在）。"""
+        thumb = self._get_thumbnail_path(im_file)
+        if thumb.exists():
+            os.remove(str(thumb))
 
     def get_img_info(self, im_file: str) -> ImageInfo:
         """获取单张图像的完整信息。
 
-        优先从数据库查询已有记录，否则创建新的 ImageInfo
-        （包括生成缩略图和读取类别信息）。
+        从数据库查询已有记录
 
         Args:
             im_file: 图像文件路径。
@@ -273,36 +239,36 @@ class DatasetModel:
         # 数据库无记录
         raise FileNotFoundError(f"图像文件不存在: {im_file}")
 
-    def create_img_info(self, im_file: str, train_val: str = "no_label") -> ImageInfo:
-        """为新添加的图像从磁盘创建 ImageInfo。
+    def create_img_info(self, im_file: str, h: int, w: int, train_val: str = "no_label") -> ImageInfo:
+        """为新添加的图像创建 ImageInfo。
 
-        生成缩略图、读取宽高和类别信息，返回完整的 ImageInfo 实例。
-        用于 ``addData`` 中新复制文件的元数据初始化（此时文件尚未入库）。
+        用于 ``addImage`` 中新复制文件的元数据初始化（此时文件尚未入库）。
 
         Args:
             im_file: 图像文件绝对路径。
+            h: 原图高度。
+            w: 原图宽度。
             train_val: 数据划分（"train" | "val" | "no_label"）。
 
         Returns:
             新创建的 ImageInfo 实例。
         """
-        _, h, w = self.save_thumbnail(im_file)
         info = ImageInfo(
             filename=Path(im_file).name,
             width=w,
             height=h,
             last_modified=os.path.getmtime(im_file),
-            categories=self.get_categories(im_file),
+            categories="",
             train_val=train_val,
             added_date=time.time(),
         )
         return info
 
-    def get_image_path(self, info: ImageInfo) -> Path:
+    def get_image_full_path(self, info: ImageInfo) -> Path:
         """从 ImageInfo 的 filename 和 train_val 推导图像全路径。
 
-        训练图像不允许同名，通过 train_val 确定目录后拼接 filename。
-        分类任务还需通过 categories 确定子目录。
+        train / val 委托给 ``_task_model.get_image_fill_path()``，
+        no_label 由本方法自行拼接。
 
         Args:
             info: ImageInfo 实例（需包含 filename、train_val、categories）。
@@ -310,10 +276,12 @@ class DatasetModel:
         Returns:
             图像文件的绝对 Path。
         """
-        base = self.get_train_val_dir(info.train_val)
-        if self.task == "classify" and info.train_val != "no_label" and info.categories:
-            base = base / info.categories
-        return base / info.filename
+        if info.train_val in ("train", "val"):
+            return self._task_model.get_image_fill_path(
+                info.filename, info.train_val, info.categories,
+            )
+        # no_label：自行拼接路径
+        return self.get_train_val_dir("no_label") / info.filename
 
     def get_img_files(self, img_path: str | list[str]) -> list[str]:
         """从目录或文件列表中提取所有符合格式的图像文件路径。
@@ -376,14 +344,15 @@ class DatasetModel:
             existing.update(r["filename"] for r in rows)
         return existing
 
-    def addData(self, im_files: list[str], train_val: str = "no_label") -> None:
+    def addImage(self, im_files: list[str], train_val: str = "no_label") -> None:
         """批量添加图像到数据集。
 
         流程：
         1. 格式化路径并过滤无效文件
         2. 批量查重（已存在于数据库中的跳过）
-        3. 委托 ``_task_model.add_data()`` 并行复制图像及标签
-        4. 写入数据库并触发回调
+        3. train / val：委托 ``_task_model.add_image()`` 并行复制图像及标签
+        4. no_label：由 ``DatasetModel`` 直接复制图像
+        5. 写入数据库并触发回调
 
         Args:
             im_files: 待添加的图像文件路径列表。
@@ -394,8 +363,6 @@ class DatasetModel:
         if not im_files:
             self._emit("tip", "没有可添加的文件")
             return
-
-        train_val_dir = self.get_train_val_dir(train_val)
 
         # ── 过滤无效文件 ──
         PROGRESS_BAR.start(f"检查文件: {train_val}", "Start...", [0, 0], True)
@@ -430,137 +397,206 @@ class DatasetModel:
             self._emit("tip", "没有可添加的文件（全部已存在）")
             return
 
-        # ── 并行复制并写入数据库（目标子目录由 task model 内部决定）──
+        # ── 选择 wrapper：文件操作 ──
+        if train_val == "no_label":
+            func = self._copy_to_no_label
+            iterable = [(f,) for f in new_files]
+        else:
+            func = self._task_model.add_image
+            iterable = [
+                (ImageInfo(filename=f, categories=Path(f).parent.name), train_val)
+                for f in new_files
+            ]
+
+        # ── 并行复制并写入数据库 ──
         PROGRESS_BAR.start(f"加载图像：{train_val}", "Start...", [0, len(new_files)], True)
         img_infos: list[ImageInfo] = []
 
         with ThreadPool(NUM_THREADS) as pool:
-            result = pool.starmap(
-                func=self._task_model.add_data,
-                iterable=[(f, train_val_dir, train_val) for f in new_files],
-            )
-            for i, new_im_file in enumerate(result):
-                info = self.create_img_info(new_im_file, train_val)
+            new_im_files = pool.starmap(func=func, iterable=iterable)
+            for i, new_im_file in enumerate(new_im_files):
+                img = cv2_readimg(new_im_file)
+                h, w = img.shape[:2]
+                self._save_thumbnail(img, new_im_file, h, w)
+                info = self.create_img_info(new_im_file, h, w, train_val)
                 img_infos.append(info)
                 self.db.addImage(**info.to_dict())
-                PROGRESS_BAR.setValue(i + 1, f"{new_files[i][0]} -> {info.filename}")
+                PROGRESS_BAR.setValue(i + 1, f"{Path(new_files[i]).name} -> {info.filename}")
                 if PROGRESS_BAR.isStop():
                     break
 
         self._emit("images_added", img_infos)
         PROGRESS_BAR.close()
 
-    def changeData(
-        self, img_infos: list[ImageInfo], train_val: str, cls_name: str = "", reselect: bool = True,
+    # ── ThreadPool wrapper：no_label 文件复制 ──
+
+    def _copy_to_no_label(self, im_file: str) -> str:
+        """在线程池中执行：复制图像到 no_label 目录。"""
+        import shutil
+        no_label_dir = self.get_train_val_dir("no_label")
+        new_path = str(Path(no_label_dir) / Path(im_file).name)
+        shutil.copy(im_file, new_path)
+        return new_path
+
+    def changeImage(
+        self, img_infos: list[ImageInfo], train_val: str
     ) -> list[str]:
         """批量移动图像到指定数据划分。
 
-        通过 ``ThreadPool`` 并行移动文件，委托 ``_task_model.change_data()``
-        处理图像及标签文件的迁移。
+        - train / val：委托 ``_task_model.change_image()`` 处理图像及标签迁移。
+        - no_label：由 ``DatasetModel`` 先将图像移到 no_label 目录，
+          再调用 ``_task_model.delete_image()`` 清理原位置的标签文件。
+
+        文件移动与 ImageInfo 构造在 ``ThreadPool`` 中并行完成，
+        DB 写入在结果收集时顺序执行。
 
         Args:
             img_infos: 待移动的图像信息列表。
             train_val: 目标划分（"train" | "val" | "no_label"）。
-            cls_name: 分类任务的子目录名（仅 classify 使用）。
-            reselect: 是否触发重选信号。
 
         Returns:
             移动后图像文件路径列表。
         """
-        if self.task != "classify" or train_val == "no_label":
-            assert cls_name == "", "changeData: cls_name 仅分类任务可用"
         PROGRESS_BAR.start(f"To {train_val}", "Start...", [0, len(img_infos)], True)
-        data_path = self.get_train_val_dir(train_val) / cls_name if cls_name else self.get_train_val_dir(train_val)
-        data_path.mkdir(parents=True, exist_ok=True)
 
-        old_im_files = []
-        create_img_infos = []
+        # ── 选择 wrapper：文件操作 + ImageInfo 构造 ──
+        if train_val == "no_label":
+            func = self._move_to_no_label
+            iterable = [
+                (info, str(self.get_image_full_path(info)))
+                for info in img_infos
+            ]
+        else:
+            func = self._task_model.change_image
+            iterable = [
+                (str(self.get_image_full_path(info)), train_val)
+                for info in img_infos
+            ]
+
+        # ── 并行：文件移动 + ImageInfo 构造 ──
 
         with ThreadPool(NUM_THREADS) as pool:
-            result = pool.starmap(
-                func=self._task_model.change_data,
-                iterable=[
-                    (info, str(self.get_image_path(info)), str(data_path), train_val)
-                    for info in img_infos
-                ],
-            )
-            for i, info in enumerate(result):
-                old_info = img_infos[i]
-                old_filename = old_info.filename
-                self.db.changeImage(old_filename=old_filename, **info.to_dict())
-                old_im_files.append(str(self.get_image_path(old_info)))
-                create_img_infos.append(info)
-                PROGRESS_BAR.setValue(i + 1, f"{old_filename} -> {info.filename}")
+            new_image_paths = pool.starmap(func=func, iterable=iterable)
+            for i, new_image_path in enumerate(new_image_paths):
+                img_info = img_infos[i]
+                img_info.train_val = train_val
+                self.db.changeImage(old_filename=img_info.filename, **img_info.to_dict())
+                PROGRESS_BAR.setValue(i + 1, f"{img_info.filename} -> {train_val}")
                 if PROGRESS_BAR.isStop():
                     break
 
         PROGRESS_BAR.close()
-        self.update_imgs_path_txt("train")
-        self.update_imgs_path_txt("val")
-        self._emit("images_updated", old_im_files, create_img_infos, reselect)
-        return [str(self.get_image_path(i)) for i in create_img_infos]
+        return [str(self.get_image_full_path(i)) for i in img_infos]
 
-    def deleteData(self, filenames: list[str]) -> None:
+    # ── ThreadPool wrapper：文件操作 ──
+
+
+    def _move_to_no_label(
+        self, info: ImageInfo, old_im_file: str
+    ) -> str:
+        """在线程池中执行：移到 no_label + 清理 task model 资产。"""
+        import shutil
+
+        if info.train_val == "no_label":
+            return info
+
+        no_label_dir = self.get_train_val_dir("no_label")
+        new_image_path = Path(no_label_dir) / Path(old_im_file).name
+        shutil.move(old_im_file, str(new_image_path))
+
+        self._delete_thumbnail(old_im_file)
+        self._task_model.delete_image(info)
+        return new_image_path
+
+
+
+    def deleteImage(self, filenames: list[str]) -> None:
         """从磁盘和数据库中删除图像及其关联文件。
 
-        委托 ``_task_model.delete_data()`` 处理文件删除，
-        同时清理数据库记录。
+        no_label 由 DatasetModel 直接删除图像文件，
+        train/val 委托 ``_task_model.delete_image()`` 处理图像及标签文件。
+        缩略图统一由 DatasetModel 层清理。
+        文件删除在 ThreadPool 中并行执行。
 
         Args:
             filenames: 待删除的图像文件名列表。
         """
+        # ── 收集所有 ImageInfo ──
+        infos: list[ImageInfo] = []
         for filename in filenames:
             rows = self.db.query_images(f"WHERE filename='{filename}'")
-            if not rows:
-                continue
-            info = ImageInfo.from_dict(rows[0])
-            im_file = str(self.get_image_path(info))
-            thumb = str(Path(self.proj_settings.name) / "data" / "thumbnails" / ("thumb_" + Path(filename).stem + ".png"))
-            self._task_model.delete_data(im_file, thumb)
-            self.db.delete_image(filename)
+            if rows:
+                infos.append(ImageInfo.from_dict(rows[0]))
+
+        if not infos:
+            return
+
+        # ── 并行删除文件 ──
+        PROGRESS_BAR.start("删除样本", "Start...", [0, len(infos)], True)
+
+        with ThreadPool(NUM_THREADS) as pool:
+            results = pool.imap(func=self._delete_one_image, iterable=infos)
+            for i, _ in enumerate(results):
+                self.db.delete_image(infos[i].filename)
+                PROGRESS_BAR.setValue(i + 1, f"删除 {infos[i].filename}")
+                if PROGRESS_BAR.isStop():
+                    break
+
+        PROGRESS_BAR.close()
+    
+    def _delete_one_image(self, info: ImageInfo) -> None:
+        """在线程池中执行：删除缩略图、图像及标签文件。
+
+        no_label 由 DatasetModel 直接删除图像，
+        train/val 委托 ``_task_model.delete_image()`` 处理。
+        """
+        im_file = str(self.get_image_full_path(info))
+        self._delete_thumbnail(im_file)
+        if info.train_val in ("train", "val"):
+            self._task_model.delete_image(info)
+        else:
+            if Path(im_file).exists():
+                os.remove(im_file)
 
     # ═══════════════════════════════════════════════════════
     # 标签读取与解析（委托给 TaskModel）
     # ═══════════════════════════════════════════════════════
 
-    def get_categories(self, label: str | list) -> str:
-        """从标签中读取类别名称。委托给 ``_task_model.get_categories()``。"""
-        return self._task_model.get_categories(label, self.classes)
-
-    def getLabel(self, im_file: str, width: int, height: int, category: str = "") -> tuple[LabelData, LabelData | None]:
-        """获取单张图像的完整标签数据。委托给 ``_task_model.get_label()``。
+    def getLabel(self, im_file: str, width: int, height: int, category: str = "") -> tuple[AnnotationInstances, AnnotationInstances | None]:
+        """获取单张图像的完整标签数据。委托给 ``_task_model``。
 
         这是标注画布加载图像时的**主要入口**。
         """
-        return self._task_model.get_label(im_file, self.classes, self.exp_settings)
+        # ── 从 im_file 构造 ImageInfo ──
+        p = Path(im_file)
+        parts = p.parts
+        train_val = "no_label"
+        if "train" in parts:
+            train_val = "train"
+        elif "val" in parts or "validation" in parts:
+            train_val = "val"
+        img_info = ImageInfo(filename=p.name, train_val=train_val, categories=category)
+
+        # ── 真实标签 ──
+        true_label = self._task_model.get_true_label(img_info)
+        true_label.ori_shape = (height, width)
+
+        # ── 预测标签 ──
+        pred_label = None
+        if self.exp_settings:
+            pred_label_dir = str(self.exp_settings.path / "labels")
+            pred_label = self._task_model.get_pred_label(img_info, pred_label_dir)
+            if pred_label is not None:
+                pred_label.ori_shape = (height, width)
+
+        return true_label, pred_label
 
     # ── ViewModel 委托接口 ────────────────────────────────
-
-    @property
-    def class_names(self) -> list[str]:
-        """类别名称列表。与 ``classes`` 等价，供 ViewModel 使用。"""
-        return self.classes
-
-    def read_label(self, im_file: str, width: int, height: int) -> LabelData:
-        """读取单张图像的真值标签。委托给 ``_task_model``。
-
-        Args:
-            im_file: 图像文件路径。
-            width: 图像宽度。
-            height: 图像高度。
-
-        Returns:
-            标签字典。
-        """
-        true_label, _ = self._task_model.get_label(
-            im_file, self.classes, self.exp_settings,
-        )
-        return true_label
 
     def save_label(
         self, im_file: str, instances, cls: list, width: int, height: int,
     ) -> None:
-        """保存标注标签。从 instances 提取数据后委托给 ``_task_model``。
+        """保存标注标签。直接委托给 ``_task_model``。
 
         Args:
             im_file: 图像文件路径。
@@ -570,17 +606,10 @@ class DatasetModel:
             height: 图像高度。
         """
         if instances is None:
-            label_data = LabelData(im_file=im_file, cls=cls)
+            inst = AnnotationInstances(im_file=im_file)
         else:
-            save_data = instances.get_save_data()
-            label_data = LabelData(
-                im_file=im_file,
-                bboxes=save_data.get("bboxes"),
-                segments=save_data.get("segments"),
-                keypoints=save_data.get("keypoints"),
-                cls=save_data.get("cls", cls),
-            )
-        self._task_model.save_label(im_file, label_data)
+            inst = instances
+        self._task_model.save_label(im_file, inst)
 
     def get_confusion_im_files(self) -> list[str]:
         """获取包含混淆矩阵数据的图像文件路径列表。"""
@@ -591,7 +620,7 @@ class DatasetModel:
             f"WHERE confusion_matrix_{exp_name} IS NOT NULL "
             f"AND confusion_matrix_{exp_name} != ''",
         )
-        return [str(self.get_image_path(ImageInfo.from_dict(r))) for r in rows]
+        return [str(self.get_image_full_path(ImageInfo.from_dict(r))) for r in rows]
 
     # ═══════════════════════════════════════════════════════
     # 标签保存
@@ -609,15 +638,70 @@ class DatasetModel:
         cls_names: list | None = None,
         train_val: str = "no_label",
     ) -> None:
-        """保存标注标签。委托给 ``_task_model.save_label()``。"""
-        label_data = LabelData(
+        """保存标注标签。从 save_data 原始数组构造 AnnotationInstances 后委托给 ``_task_model.save_label()``。
+
+        bboxes 为 xywh 归一化格式（来自 Bboxes.get_save_data），需转为 xyxy。
+        """
+        from openly.share.datamodel.LYBox import Box, Bboxes
+        from openly.share.datamodel.LYSegment import Segment, Segments
+        from openly.share.datamodel.LYKeyPoint import KeyPoint, KeyPoints
+        from openly.share.datamodel.LYOBB import OBB, OBBS
+
+        names_dict = {i: name for i, name in enumerate(cls_names)} if cls_names else {}
+        cls_list = cls or []
+
+        # ── 构造 Bboxes（xywh → xyxy） ──
+        boxes_obj = None
+        if bboxes is not None and len(bboxes) > 0:
+            box_list: list[Box] = []
+            for i, row in enumerate(bboxes):
+                cx, cy, w, h = row[0], row[1], row[2], row[3]
+                x1, y1 = cx - w / 2, cy - h / 2
+                x2, y2 = cx + w / 2, cy + h / 2
+                c = cls_list[i] if i < len(cls_list) else -1
+                box_list.append(Box(x1, y1, x2, y2, cls=c))
+            boxes_obj = Bboxes(box_list)
+
+        # ── 构造 Segments ──
+        segs_obj = None
+        if segments is not None and len(segments) > 0:
+            seg_list: list[Segment] = []
+            for i, pts_flat in enumerate(segments):
+                pts = pts_flat.reshape(-1, 2)
+                c = cls_list[i] if i < len(cls_list) else -1
+                seg_list.append(Segment(pts, cls=c))
+            segs_obj = Segments(seg_list)
+
+        # ── 构造 KeyPoints ──
+        kps_obj = None
+        if keypoints is not None and len(keypoints) > 0:
+            kp_list: list[KeyPoint] = []
+            for i, row in enumerate(keypoints):
+                kp_pts = row.reshape(-1, 3)
+                c = cls_list[i] if i < len(cls_list) else -1
+                kp_list.append(KeyPoint(kp_pts, cls=c))
+            kps_obj = KeyPoints(kp_list)
+
+        # ── 构造 OBBS ──
+        obbs_obj = None
+        if obbs is not None and len(obbs) > 0:
+            obb_list: list[OBB] = []
+            for i, pts_flat in enumerate(obbs):
+                pts = pts_flat.reshape(-1, 2)
+                c = cls_list[i] if i < len(cls_list) else -1
+                obb_list.append(OBB(pts, cls=c))
+            obbs_obj = OBBS(obb_list)
+
+        inst = AnnotationInstances(
+            bboxes=boxes_obj,
+            segments=segs_obj,
+            keypoints=kps_obj,
+            obbs=obbs_obj,
+            normalized=True,
+            names=names_dict,
             im_file=im_file,
-            bboxes=bboxes,
-            segments=segments,
-            keypoints=keypoints,
-            cls=cls or [],
         )
-        self._task_model.save_label(im_file, label_data, train_val)
+        self._task_model.save_label(im_file, inst, train_val)
 
     # ═══════════════════════════════════════════════════════
     # 数据集管理（划分、导入、标签索引）
@@ -639,9 +723,9 @@ class DatasetModel:
         """
         train, val = self.parse_external_dataset(data_path)
         if train:
-            self.addData(train, "train")
+            self.addImage(train, "train")
         if val:
-            self.addData(val, "val")
+            self.addImage(val, "val")
 
     def setTags(self, img_infos: list[ImageInfo]) -> None:
         """设置图像的标签（tag）并更新数据库。
@@ -725,7 +809,7 @@ class DatasetModel:
         old_im_files = []
         for d in img_dicts:
             info = ImageInfo.from_dict(d)
-            old_im_files.append(str(self.get_image_path(info)))
+            old_im_files.append(str(self.get_image_full_path(info)))
             info.categories = info.categories.replace(cls_name + ",", "")
             self.db.changeImage(old_filename=info.filename, **info.to_dict())
             img_infos.append(info)
@@ -747,7 +831,7 @@ class DatasetModel:
         old_im_files = []
         for d in img_dicts:
             info = ImageInfo.from_dict(d)
-            old_im_files.append(str(self.get_image_path(info)))
+            old_im_files.append(str(self.get_image_full_path(info)))
             info.categories = info.categories.replace(old_name, cls_name)
             self.db.changeImage(old_filename=info.filename, **info.to_dict())
             img_infos.append(info)

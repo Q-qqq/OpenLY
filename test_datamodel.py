@@ -12,8 +12,8 @@ from pathlib import Path
 project_root = Path(__file__).parent
 sys.path.insert(0, str(project_root))
 
-from openly.modules.annotation.contracts.LYSegment import Segment, Segments
-from openly.modules.annotation.contracts.LYKeyPoint import KeyPoint, KeyPoints
+from openly.share.datamodel.LYSegment import Segment, Segments
+from openly.share.datamodel.LYKeyPoint import KeyPoint, KeyPoints
 
 
 def test_segment():

@@ -121,25 +121,7 @@ class YoloTaskModel(BaseTaskModel):
         )
         val_set.mkdir(parents=True, exist_ok=True)
         return val_set 
-    
-    def get_image_fill_path(self, fileName: str, train_val: str, categories: str = None) -> Path:
-        """从filename 和 train_val 推导图像全路径。
 
-        训练图像不允许同名，通过 train_val 确定目录后拼接 filename。
-        分类任务还需通过 categories 确定子目录。
-
-        Args:
-            fileName: 图像文件名。
-            train_val: 训练/验证集标识。
-            categories: 类别名称（用于分类任务）。
-
-        Returns:
-            图像文件的绝对 Path。
-        """
-        base = self.get_train_dir() if train_val == "train" else self.get_val_dir()
-        if self.task == "classify" and train_val != "no_label" and categories:
-            base = base / categories
-        return base / fileName
 
     def set_tags(self, tags: list[str]) -> None:
         """替换标签列表并持久化。

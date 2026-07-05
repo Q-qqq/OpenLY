@@ -9,8 +9,8 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QMouseEvent, QPainter, QPen
 
-from openly.modules.annotation.contracts.AnnotationInstances import AnnotationInstances
-from openly.modules.annotation.contracts.LYSegment import Segment
+from openly.share.datamodel.AnnotationInstances import AnnotationInstances
+from openly.share.datamodel.LYSegment import Segment
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 
 

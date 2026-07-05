@@ -116,8 +116,8 @@ class DatasetView(QObject):
         )
 
         # ── 连接 dataset_vm 信号 → Model 增删方法 ──
-        dataset_vm.Add_Images_Signal.connect(self._lv_model.add_data)
-        dataset_vm.Delete_Images_Signal.connect(self._lv_model.delete_data)
+        dataset_vm.Add_Images_Signal.connect(self._lv_model.add_image)
+        dataset_vm.Delete_Images_Signal.connect(self._lv_model.delete_image)
 
     # ═══════════════════════════════════════════════════════
     # 信号连接

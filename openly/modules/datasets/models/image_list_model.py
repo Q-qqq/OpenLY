@@ -134,7 +134,7 @@ class ImageListModel(QAbstractListModel):
         """初始化图像列表 Model。
 
         不持有任何数据库引用或 dataset 引用。
-        增删方法（add_data / delete_data）暴露为公开方法，
+        增删方法（add_image / delete_image）暴露为公开方法，
         供外部通过信号绑定。数据请求通过 CountRequested / DataBlockRequested /
         DeleteDataRequested 信号发出，由外部连接并执行实际 I/O。
 
@@ -349,14 +349,14 @@ class ImageListModel(QAbstractListModel):
 
     # ── 公开增删方法（供外部信号绑定） ──
 
-    def add_data(self, img_infos: list) -> None:
+    def add_image(self, img_infos: list) -> None:
         """响应添加数据事件，完全刷新列表。
 
         发射 CountRequested 信号请求外部重新查询总数和数据。
         """
         self.refresh_data()
 
-    def delete_data(self, filenames: list[str]) -> None:
+    def delete_image(self, filenames: list[str]) -> None:
         """删除图像（带进度条、支持中断）。
 
         从 images 列表中移除匹配的行，发射 DeleteDataRequested 信号

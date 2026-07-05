@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 
 from PySide6.QtCore import QRect
 
-from openly.modules.annotation.contracts.AnnotationInstances import AnnotationInstances
+from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 
 
 @dataclass

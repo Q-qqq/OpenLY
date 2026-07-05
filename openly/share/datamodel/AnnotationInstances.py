@@ -8,11 +8,11 @@ from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 from pathlib import Path
 
-from openly.modules.annotation.contracts.LYBox import Box, Bboxes
-from openly.modules.annotation.contracts.LYClassify import LyClassify
-from openly.modules.annotation.contracts.LYOBB import OBB, OBBS
-from openly.modules.annotation.contracts.LYSegment import Segment, Segments
-from openly.modules.annotation.contracts.LYKeyPoint import KeyPoint, KeyPoints
+from openly.share.datamodel.LYBox import Box, Bboxes
+from openly.share.datamodel.LyClassify import LyClassify
+from openly.share.datamodel.LYOBB import OBB, OBBS
+from openly.share.datamodel.LYSegment import Segment, Segments
+from openly.share.datamodel.LYKeyPoint import KeyPoint, KeyPoints
 
 
 class AnnotationInstances:
@@ -225,6 +225,7 @@ class AnnotationInstances:
         normalized: bool = True,
         names: Optional[dict] = None,
         ori_shape: Optional[tuple] = None,
+        im_file: str = "",
     ) -> None:
         """初始化实例对象。
 
@@ -237,10 +238,12 @@ class AnnotationInstances:
             normalized: 是否为归一化坐标，默认 True。
             names: 类别名称映射 {id: name}。
             ori_shape: 原始图像尺寸 (height, width)。
+            im_file: 图像文件路径。
         """
         self.normalized = normalized
         self.names: dict[int, str] = names if names is not None else {}
         self.ori_shape: Optional[tuple] = ori_shape
+        self.im_file: str = im_file
         self._classify = classify if classify is not None else LyClassify()
 
         self._segments = segments
@@ -486,6 +489,16 @@ class AnnotationInstances:
                 obb.points[:, 0] = np.clip(obb.points[:, 0], wmin, wmax)
                 obb.points[:, 1] = np.clip(obb.points[:, 1], hmin, hmax)
 
+    def convert_bbox(self, fmt: str) -> None:
+        """bbox 格式转换（兼容 ultralytics Instances 接口）。
+
+        Bboxes 内部始终为 xyxy，此方法为兼容性空操作。
+
+        Args:
+            fmt: 目标格式（如 "xyxy"），忽略。
+        """
+        pass
+
     def remove_zero_area_boxes(self) -> Optional[torch.Tensor]:
         """移除面积为0的标签。"""
         self.getBoundingRect()
@@ -714,6 +727,9 @@ class AnnotationInstances:
             obbs=obbs,
             classify=self._classify,
             normalized=self.normalized,
+            names=self.names,
+            ori_shape=self.ori_shape,
+            im_file=self.im_file,
         )
 
     def save(self, label_file: Union[str, Path], cls: list, w: int, h: int) -> None:
@@ -851,4 +867,7 @@ class AnnotationInstances:
             cat_boxes, cat_segments, cat_keypoints, cat_obbs,
             classify=instances_list[0]._classify,
             normalized=normalized,
+            names=instances_list[0].names,
+            ori_shape=instances_list[0].ori_shape,
+            im_file=instances_list[0].im_file,
         )

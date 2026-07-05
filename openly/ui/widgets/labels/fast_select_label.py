@@ -7,7 +7,7 @@ from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 
-from openly.modules.annotation.contracts.AnnotationInstances import QBboxes
+from openly.share.datamodel.AnnotationInstances import QBboxes
 from openly.ui.widgets.geometry import segment2Box, twoPoints2box
 from openly.ui.widgets.labels.transformer_label import QTransformerLabel
 

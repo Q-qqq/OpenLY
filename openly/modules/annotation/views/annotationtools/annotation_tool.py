@@ -21,7 +21,7 @@ from PySide6.QtCore import QObject, Signal, Qt
 from PySide6.QtGui import QMouseEvent, QKeyEvent, QPainter, QColor, QAction
 from PySide6.QtWidgets import QMenu
 
-from openly.modules.annotation.contracts.AnnotationInstances import AnnotationInstances
+from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.geometry import generate_distinct_colors
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 from openly.ui.widgets.canvas.tool_base import BaseTool
