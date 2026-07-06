@@ -139,9 +139,8 @@ class ClassifyTaskModel(YoloTaskModel):
 
     def save_label(
         self,
-        im_file: str,
+        img_info: ImageInfo,
         instances: AnnotationInstances,
-        train_val: str = "no_label",
     ) -> None:
         """分类任务不写标签文件（类别由目录结构管理）。"""
         return
@@ -257,17 +256,23 @@ class ClassifyTaskModel(YoloTaskModel):
         (train_path / cls_name).mkdir(parents=True, exist_ok=True)
         self.save_data()
 
-    def on_delete_class(self, cls: int, im_files: list[str] = None) -> None:
-        """删除类别：清理 train/<cls>/ 和 val/<cls>/ 目录。
-
-        图像迁移（DB 查询 + 文件移动）由 ``DatasetModel`` 协调。
+    def on_delete_class(self, cls: int, img_infos: list[ImageInfo]) -> None:
+        """删除类别：删除该类别下所有图像文件，并清理空目录。
 
         Args:
             cls: 待删除的类别索引。
-            im_files: 未使用（分类任务由目录结构管理）。
+            img_infos: 所有 train/val 图像元数据列表。
         """
-        _ = im_files  # 分类任务无需标签重写
         cls_name = self.get_class_name(cls)
+
+        # ── 删除该类别下的所有图像文件 ──
+        for info in img_infos:
+            if info.categories == cls_name:
+                im_file = self.get_image_fill_path(info.filename, info.train_val, info.categories)
+                if im_file.exists():
+                    os.remove(im_file)
+
+        # ── 清理空类别目录 ──
         train_path = self.get_train_dir()
         val_path = self.get_val_dir()
         for base in (train_path, val_path):
@@ -275,7 +280,7 @@ class ClassifyTaskModel(YoloTaskModel):
                 os.rmdir(base / cls_name)
             except OSError:
                 pass  # 目录非空时忽略
-        # 分类任务不修改 names（类别名由目录推断）
+
         self.save_data()
 
     def on_rename_class(self, cls: int, new_name: str) -> None:
@@ -300,10 +305,12 @@ class ClassifyTaskModel(YoloTaskModel):
             pass
         self.save_data()
 
-    def on_reorder_class(self, cls: int, to: int, im_files: list[str]) -> bool:
+    def on_reorder_class(self, cls: int, to: int, img_infos: list[ImageInfo]) -> bool:
         """分类任务不支持类别重排。"""
+        _ = img_infos  # 接口一致性
         return False
 
-    def on_insert_class(self, index: int, cls_name: str, im_files: list[str]) -> bool:
+    def on_insert_class(self, index: int, cls_name: str, img_infos: list[ImageInfo]) -> bool:
         """分类任务不支持插入类别。"""
+        _ = img_infos  # 接口一致性
         return False

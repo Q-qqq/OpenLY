@@ -172,20 +172,85 @@ class DatasetService(QObject):
 
         Args:
             data: 由 AnnotationTool.emit_change 通过 PainterVM.label_changed
-                  发射的保存数据字典，直接传递给 DatasetModel.Save_label。
+                  发射的保存数据字典。
         """
         if self._model is not None:
-            self._model.Save_label(
-                im_file=data.get("im_file", ""),
-                bboxes=data.get("bboxes"),
-                segments=data.get("segments"),
-                keypoints=data.get("keypoints"),
-                obbs=data.get("obbs"),
-                classify=data.get("classify"),
-                cls=data.get("cls", []),
-                cls_names=data.get("cls_names", []),
-                train_val=data.get("train_val", "no_label"),
-            )
+            im_file = data.get("im_file", "")
+            instances = self._build_instances(data, im_file)
+            self._model.Save_label(instances)
+
+    @staticmethod
+    def _build_instances(data: dict, im_file: str) -> AnnotationInstances:
+        """从 save_data 原始数组构造 AnnotationInstances。
+
+        bboxes 为 xywh 归一化格式（来自 Bboxes.get_save_data），需转为 xyxy。
+        """
+        from openly.share.datamodel.AnnotationInstances import AnnotationInstances
+        from openly.share.datamodel.LYBox import Box, Bboxes
+        from openly.share.datamodel.LYSegment import Segment, Segments
+        from openly.share.datamodel.LYKeyPoint import KeyPoint, KeyPoints
+        from openly.share.datamodel.LYOBB import OBB, OBBS
+
+        bboxes = data.get("bboxes")
+        segments = data.get("segments")
+        keypoints = data.get("keypoints")
+        obbs = data.get("obbs")
+        cls_data = data.get("cls", []) or []
+        cls_names = data.get("cls_names", []) or []
+
+        names_dict = {i: name for i, name in enumerate(cls_names)} if cls_names else {}
+
+        # ── 构造 Bboxes（xywh → xyxy） ──
+        boxes_obj = None
+        if bboxes is not None and len(bboxes) > 0:
+            box_list: list[Box] = []
+            for i, row in enumerate(bboxes):
+                cx, cy, w, h = row[0], row[1], row[2], row[3]
+                x1, y1 = cx - w / 2, cy - h / 2
+                x2, y2 = cx + w / 2, cy + h / 2
+                c = cls_data[i] if i < len(cls_data) else -1
+                box_list.append(Box(x1, y1, x2, y2, cls=c))
+            boxes_obj = Bboxes(box_list)
+
+        # ── 构造 Segments ──
+        segs_obj = None
+        if segments is not None and len(segments) > 0:
+            seg_list: list[Segment] = []
+            for i, pts_flat in enumerate(segments):
+                pts = pts_flat.reshape(-1, 2)
+                c = cls_data[i] if i < len(cls_data) else -1
+                seg_list.append(Segment(pts, cls=c))
+            segs_obj = Segments(seg_list)
+
+        # ── 构造 KeyPoints ──
+        kps_obj = None
+        if keypoints is not None and len(keypoints) > 0:
+            kp_list: list[KeyPoint] = []
+            for i, row in enumerate(keypoints):
+                kp_pts = row.reshape(-1, 3)
+                c = cls_data[i] if i < len(cls_data) else -1
+                kp_list.append(KeyPoint(kp_pts, cls=c))
+            kps_obj = KeyPoints(kp_list)
+
+        # ── 构造 OBBS ──
+        obbs_obj = None
+        if obbs is not None and len(obbs) > 0:
+            obb_list: list[OBB] = []
+            for i, pts_flat in enumerate(obbs):
+                pts = pts_flat.reshape(-1, 2)
+                c = cls_data[i] if i < len(cls_data) else -1
+                obb_list.append(OBB(pts, cls=c))
+            obbs_obj = OBBS(obb_list)
+
+        return AnnotationInstances(
+            bboxes=boxes_obj,
+            segments=segs_obj,
+            keypoints=kps_obj,
+            obbs=obbs_obj,
+            normalized=True,
+            names=names_dict,
+            im_file=im_file,
+        )
 
     def emit_tip(self, message: str) -> None:
         self.tip_ready.emit(message)

@@ -114,16 +114,14 @@ class BaseTaskModel(ABC):
     @abstractmethod
     def save_label(
         self,
-        im_file: str,
+        img_info: ImageInfo,
         instances: AnnotationInstances,
-        train_val: str = "no_label",
     ) -> None:
         """保存标注标签到文件。
 
         Args:
-            im_file: 图像文件路径。
+            img_info: 图像元数据。
             instances: 标注实例数据（AnnotationInstances）。
-            train_val: 数据集划分。
         """
         ...
 
@@ -232,7 +230,7 @@ class BaseTaskModel(ABC):
         ...
 
     @abstractmethod
-    def on_delete_class(self, cls: int, im_files: list[str]) -> None:
+    def on_delete_class(self, cls: int, img_infos: list[ImageInfo]) -> None:
         """删除类别。
 
         修改 names，重写受影响的标签文件（YOLO）
@@ -240,7 +238,7 @@ class BaseTaskModel(ABC):
 
         Args:
             cls: 待删除的类别索引。
-            im_files: 受影响的图像文件路径列表（YOLO 用于定位标签文件）。
+            img_infos: 所有 train/val 图像元数据列表（用于定位标签文件）。
         """
         ...
 
@@ -255,7 +253,7 @@ class BaseTaskModel(ABC):
         ...
 
     @abstractmethod
-    def on_reorder_class(self, cls: int, to: int, im_files: list[str]) -> bool:
+    def on_reorder_class(self, cls: int, to: int, img_infos: list[ImageInfo]) -> bool:
         """调整类别排序。
 
         重排 names，重写受影响的标签文件（YOLO）。
@@ -263,7 +261,7 @@ class BaseTaskModel(ABC):
         Args:
             cls: 源类别索引。
             to: 目标类别索引。
-            im_files: 受影响的图像文件路径列表。
+            img_infos: 所有 train/val 图像元数据列表。
 
         Returns:
             True 表示操作成功。
@@ -271,7 +269,7 @@ class BaseTaskModel(ABC):
         ...
 
     @abstractmethod
-    def on_insert_class(self, index: int, cls_name: str, im_files: list[str]) -> bool:
+    def on_insert_class(self, index: int, cls_name: str, img_infos: list[ImageInfo]) -> bool:
         """插入类别。
 
         在指定位置插入，重写受影响的标签文件（YOLO）。
@@ -279,7 +277,7 @@ class BaseTaskModel(ABC):
         Args:
             index: 插入位置索引。
             cls_name: 新类别名称。
-            im_files: 受影响的图像文件路径列表。
+            img_infos: 所有 train/val 图像元数据列表。
 
         Returns:
             True 表示操作成功。

@@ -7,6 +7,7 @@ from pathlib import Path
 from ultralytics.data.utils import img2label_paths
 
 from openly.data.formats.labels import read_label_file
+from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.share.datamodel.LYBox import Box, Bboxes
 from openly.share.datamodel.LYSegment import Segment, Segments
@@ -65,14 +66,14 @@ class SegmentTaskModel(YoloDetectTaskModel):
 
     def save_label(
         self,
-        im_file: str,
+        img_info: ImageInfo,
         instances: AnnotationInstances,
-        train_val: str = "no_label",
     ) -> None:
         """保存实例分割标签文件。
 
         每行格式：``cls x1 y1 x2 y2 ...``（多边形顶点，归一化）。
         """
+        im_file = instances.im_file or str(self.get_image_fill_path(img_info.filename, img_info.train_val))
         segments_obj = instances.segments
         cls = instances.get_cls_list()
 

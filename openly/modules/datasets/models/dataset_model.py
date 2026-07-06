@@ -219,25 +219,24 @@ class DatasetModel:
         if thumb.exists():
             os.remove(str(thumb))
 
-    def get_img_info(self, im_file: str) -> ImageInfo:
+    def get_img_info(self, filename: str) -> ImageInfo:
         """获取单张图像的完整信息。
 
-        从数据库查询已有记录
+        从数据库查询已有记录。
 
         Args:
-            im_file: 图像文件路径。
+            filename: 图像文件名。
 
         Returns:
-            ImageInfo 实例，train_val 默认为 "no_label"。
+            ImageInfo 实例。
+
+        Raises:
+            FileNotFoundError: 数据库中无该文件名记录。
         """
-        filename = Path(im_file).name
-        # 尝试从数据库获取已有信息
         old = self.db.query_images(f"WHERE filename='{filename}'")
         if old:
-            info = ImageInfo.from_dict(old[0])
-            return info
-        # 数据库无记录
-        raise FileNotFoundError(f"图像文件不存在: {im_file}")
+            return ImageInfo.from_dict(old[0])
+        raise FileNotFoundError(f"图像文件不存在: {filename}")
 
     def create_img_info(self, im_file: str, h: int, w: int, train_val: str = "no_label") -> ImageInfo:
         """为新添加的图像创建 ImageInfo。
@@ -593,24 +592,6 @@ class DatasetModel:
 
     # ── ViewModel 委托接口 ────────────────────────────────
 
-    def save_label(
-        self, im_file: str, instances, cls: list, width: int, height: int,
-    ) -> None:
-        """保存标注标签。直接委托给 ``_task_model``。
-
-        Args:
-            im_file: 图像文件路径。
-            instances: QInstances 或 AnnotationInstances 实例。
-            cls: 类别索引列表。
-            width: 图像宽度。
-            height: 图像高度。
-        """
-        if instances is None:
-            inst = AnnotationInstances(im_file=im_file)
-        else:
-            inst = instances
-        self._task_model.save_label(im_file, inst)
-
     def get_confusion_im_files(self) -> list[str]:
         """获取包含混淆矩阵数据的图像文件路径列表。"""
         exp_name = self.exp_settings.name if self.exp_settings else ""
@@ -626,82 +607,22 @@ class DatasetModel:
     # 标签保存
     # ═══════════════════════════════════════════════════════
 
-    def Save_label(
-        self,
-        im_file: str,
-        bboxes: np.ndarray | None = None,
-        segments: list[np.ndarray] | None = None,
-        keypoints: np.ndarray | None = None,
-        obbs: list[np.ndarray] | None = None,
-        classify: np.ndarray | None = None,
-        cls: list | None = None,
-        cls_names: list | None = None,
-        train_val: str = "no_label",
-    ) -> None:
-        """保存标注标签。从 save_data 原始数组构造 AnnotationInstances 后委托给 ``_task_model.save_label()``。
+    def Save_label(self, instances: AnnotationInstances) -> None:
+        """保存标注标签。委托给 ``_task_model.save_label()``。
 
-        bboxes 为 xywh 归一化格式（来自 Bboxes.get_save_data），需转为 xyxy。
+        no_label 图像首次保存标注时，自动移到 train 目录。
+
+        Args:
+            instances: 标注实例数据（需设置 ``im_file``）。
         """
-        from openly.share.datamodel.LYBox import Box, Bboxes
-        from openly.share.datamodel.LYSegment import Segment, Segments
-        from openly.share.datamodel.LYKeyPoint import KeyPoint, KeyPoints
-        from openly.share.datamodel.LYOBB import OBB, OBBS
+        img_info = self.get_img_info(Path(instances.im_file).name)
 
-        names_dict = {i: name for i, name in enumerate(cls_names)} if cls_names else {}
-        cls_list = cls or []
+        # no_label → train：首次标注自动归入训练集
+        if img_info.train_val == "no_label":
+            new_paths = self.changeImage([img_info], "train")
+            instances.im_file = new_paths[0]
 
-        # ── 构造 Bboxes（xywh → xyxy） ──
-        boxes_obj = None
-        if bboxes is not None and len(bboxes) > 0:
-            box_list: list[Box] = []
-            for i, row in enumerate(bboxes):
-                cx, cy, w, h = row[0], row[1], row[2], row[3]
-                x1, y1 = cx - w / 2, cy - h / 2
-                x2, y2 = cx + w / 2, cy + h / 2
-                c = cls_list[i] if i < len(cls_list) else -1
-                box_list.append(Box(x1, y1, x2, y2, cls=c))
-            boxes_obj = Bboxes(box_list)
-
-        # ── 构造 Segments ──
-        segs_obj = None
-        if segments is not None and len(segments) > 0:
-            seg_list: list[Segment] = []
-            for i, pts_flat in enumerate(segments):
-                pts = pts_flat.reshape(-1, 2)
-                c = cls_list[i] if i < len(cls_list) else -1
-                seg_list.append(Segment(pts, cls=c))
-            segs_obj = Segments(seg_list)
-
-        # ── 构造 KeyPoints ──
-        kps_obj = None
-        if keypoints is not None and len(keypoints) > 0:
-            kp_list: list[KeyPoint] = []
-            for i, row in enumerate(keypoints):
-                kp_pts = row.reshape(-1, 3)
-                c = cls_list[i] if i < len(cls_list) else -1
-                kp_list.append(KeyPoint(kp_pts, cls=c))
-            kps_obj = KeyPoints(kp_list)
-
-        # ── 构造 OBBS ──
-        obbs_obj = None
-        if obbs is not None and len(obbs) > 0:
-            obb_list: list[OBB] = []
-            for i, pts_flat in enumerate(obbs):
-                pts = pts_flat.reshape(-1, 2)
-                c = cls_list[i] if i < len(cls_list) else -1
-                obb_list.append(OBB(pts, cls=c))
-            obbs_obj = OBBS(obb_list)
-
-        inst = AnnotationInstances(
-            bboxes=boxes_obj,
-            segments=segs_obj,
-            keypoints=kps_obj,
-            obbs=obbs_obj,
-            normalized=True,
-            names=names_dict,
-            im_file=im_file,
-        )
-        self._task_model.save_label(im_file, inst, train_val)
+        self._task_model.save_label(img_info, instances)
 
     # ═══════════════════════════════════════════════════════
     # 数据集管理（划分、导入、标签索引）
@@ -763,29 +684,17 @@ class DatasetModel:
 
     # ── 辅助：解析 YOLO 图像路径 ──────────────────────────
 
-    def _get_yolo_im_files(self) -> list[str]:
-        """获取所有 YOLO train/val 图像文件的绝对路径列表。
+    def _get_train_val_img_infos(self) -> list[ImageInfo]:
+        """获取所有 train/val 图像元数据列表。
 
         用于类别 CRUD 时批量重写标签文件。
         """
         img_dicts = self.db.query_images("WHERE train_val='train' OR train_val='val'")
-        im_files: list[str] = []
-        proj_name = self.proj_settings.name
-        for d in img_dicts:
-            tv = d.get("train_val", "no_label")
-            if tv == "train":
-                base = f"{proj_name}/data/train/images"
-            elif tv == "val":
-                base = f"{proj_name}/data/val/images"
-            else:
-                continue
-            im_files.append(str(Path(base) / d["filename"]))
-        return im_files
+        return [ImageInfo.from_dict(d) for d in img_dicts]
 
     def addClass(self, cls_name: str) -> None:
         """添加新类别。委托给 ``_task_model.on_add_class()``。"""
         self._task_model.on_add_class(cls_name)
-        self._emit("images_updated", [], [], True)
 
     def deleteClass(self, cls: int) -> None:
         """删除指定索引的类别。
@@ -799,8 +708,8 @@ class DatasetModel:
         PROGRESS_BAR.setValue(0, f"正在删除种类 {cls_name}...")
 
         # ── 任务特定操作（标签重写 / 目录清理）──
-        im_files = self._get_yolo_im_files() if self.task != "classify" else []
-        self._task_model.on_delete_class(cls, im_files)
+        img_infos = self._get_train_val_img_infos()
+        self._task_model.on_delete_class(cls, img_infos)
 
         # ── 公共操作：修改数据库中的 categories 字段 ──
         PROGRESS_BAR.setValue(1, f"正在修改数据库种类 {cls_name}...")
@@ -839,16 +748,16 @@ class DatasetModel:
 
     def changeClass(self, cls: int, clsed: int) -> None:
         """调整类别排序。"""
-        im_files = self._get_yolo_im_files()
-        success = self._task_model.on_reorder_class(cls, clsed, im_files)
+        img_infos = self._get_train_val_img_infos()
+        success = self._task_model.on_reorder_class(cls, clsed, img_infos)
         if success:
             self._emit("images_updated", [], [], True)
 
     def insertClass(self, index: int, cls_name: str) -> None:
         """在指定位置插入新类别。"""
         PROGRESS_BAR.start("插入种类", f"插入 {cls_name}...", [0, 0], False)
-        im_files = self._get_yolo_im_files()
-        success = self._task_model.on_insert_class(index, cls_name, im_files)
+        img_infos = self._get_train_val_img_infos()
+        success = self._task_model.on_insert_class(index, cls_name, img_infos)
         if success:
             self._emit("images_updated", [], [], True)
         PROGRESS_BAR.close()

@@ -93,9 +93,8 @@ class YoloDetectTaskModel(YoloTaskModel):
 
     def save_label(
         self,
-        im_file: str,
+        img_info: ImageInfo,
         instances: AnnotationInstances,
-        train_val: str = "no_label",
     ) -> None:
         """保存 YOLO 格式标签文件。
 
@@ -287,13 +286,14 @@ class YoloDetectTaskModel(YoloTaskModel):
         self.nc = len(self.names)
         self.save_data()
 
-    def on_delete_class(self, cls: int, im_files: list[str]) -> None:
+    def on_delete_class(self, cls: int, img_infos: list[ImageInfo]) -> None:
         """删除类别：重写所有标签文件，移除该类并递减后续索引。
 
         Args:
             cls: 待删除的类别索引。
-            im_files: 所有 train/val 图像文件路径，用于定位标签文件。
+            img_infos: 所有 train/val 图像元数据列表，用于定位标签文件。
         """
+        im_files = [str(self.get_image_fill_path(i.filename, i.train_val)) for i in img_infos]
         label_files = img2label_paths(im_files)
         with ThreadPool(NUM_THREADS) as pool:
             results = pool.imap(func=read_label_file, iterable=label_files)
@@ -322,19 +322,20 @@ class YoloDetectTaskModel(YoloTaskModel):
         self.names[cls] = new_name
         self.save_data()
 
-    def on_reorder_class(self, cls: int, to: int, im_files: list[str]) -> bool:
+    def on_reorder_class(self, cls: int, to: int, img_infos: list[ImageInfo]) -> bool:
         """调整类别排序：重排 names 并重写所有标签文件的类别索引。
 
         Args:
             cls: 源类别索引。
             to: 目标类别索引。
-            im_files: 所有 train/val 图像文件路径。
+            img_infos: 所有 train/val 图像元数据列表。
         """
         names = list(self.names)
         cls_name = names.pop(cls)
         names.insert(to, cls_name)
         self.names = names
 
+        im_files = [str(self.get_image_fill_path(i.filename, i.train_val)) for i in img_infos]
         label_files = img2label_paths(im_files)
         with ThreadPool(NUM_THREADS) as pool:
             results = pool.imap(func=read_label_file, iterable=label_files)
@@ -357,19 +358,20 @@ class YoloDetectTaskModel(YoloTaskModel):
         self.save_data()
         return True
 
-    def on_insert_class(self, index: int, cls_name: str, im_files: list[str]) -> bool:
+    def on_insert_class(self, index: int, cls_name: str, img_infos: list[ImageInfo]) -> bool:
         """插入类别：在指定位置插入，后续索引 +1，重写所有标签文件。
 
         Args:
             index: 插入位置索引。
             cls_name: 新类别名称。
-            im_files: 所有 train/val 图像文件路径。
+            img_infos: 所有 train/val 图像元数据列表。
         """
         names = list(self.names)
         names.insert(index, cls_name)
         self.names = names
         self.nc = len(names)
 
+        im_files = [str(self.get_image_fill_path(i.filename, i.train_val)) for i in img_infos]
         label_files = img2label_paths(im_files)
         with ThreadPool(NUM_THREADS) as pool:
             results = pool.imap(func=read_label_file, iterable=label_files)

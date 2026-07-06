@@ -90,8 +90,8 @@ class DatasetViewModel(Observable):
     def read_label(self, im_file, width: int, height: int) -> AnnotationInstances:
         return self._model.getLabel(im_file, width, height)[0]
 
-    def save_label(self, im_file, instances, cls, width: int, height: int) -> None:
-        self._model.save_label(im_file, instances, cls, width, height)
+    def save_label(self, img_info: ImageInfo, instances, cls, width: int, height: int) -> None:
+        self._model.save_label(img_info, instances, cls, width, height)
 
     def get_confusion_im_files(self) -> list[str]:
         return self._model.get_confusion_im_files()

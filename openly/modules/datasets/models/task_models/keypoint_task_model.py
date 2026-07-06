@@ -9,6 +9,7 @@ import numpy as np
 from ultralytics.data.utils import img2label_paths
 
 from openly.data.formats.labels import read_label_file
+from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.share.datamodel.LYBox import Box, Bboxes
 from openly.share.datamodel.LYKeyPoint import KeyPoint, KeyPoints
@@ -79,14 +80,14 @@ class KeypointTaskModel(YoloDetectTaskModel):
 
     def save_label(
         self,
-        im_file: str,
+        img_info: ImageInfo,
         instances: AnnotationInstances,
-        train_val: str = "no_label",
     ) -> None:
         """保存关键点检测标签文件。
 
         每行格式：``cls cx cy w h px1 py1 pv1 px2 py2 pv2 ...``。
         """
+        im_file = instances.im_file or str(self.get_image_fill_path(img_info.filename, img_info.train_val))
         bboxes_obj = instances.bboxes
         keypoints_obj = instances.keypoints
         cls = instances.get_cls_list()
