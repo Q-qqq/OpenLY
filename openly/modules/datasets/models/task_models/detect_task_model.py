@@ -6,9 +6,6 @@ from pathlib import Path
 
 import numpy as np
 
-from ultralytics.data.utils import img2label_paths
-
-from openly.data.formats.labels import read_label_file
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.share.datamodel.LYBox import Box, Bboxes
@@ -35,11 +32,11 @@ class DetectTaskModel(YoloDetectTaskModel):
         预测标签每行 6 列：``cls cx cy w h conf``。
         转换为 AnnotationInstances（内部 xyxy 格式）。
         """
-        label_file = im_file if pred else img2label_paths([im_file])[0]
+        label_file = im_file if pred else self.img2label_paths([im_file])[0]
         if not Path(label_file).exists():
             return AnnotationInstances(normalized=True, im_file=im_file)
 
-        lb = read_label_file(label_file)
+        lb = self.read_label_file(label_file)
         if not lb:
             return AnnotationInstances(normalized=True, im_file=im_file)
 
@@ -75,7 +72,7 @@ class DetectTaskModel(YoloDetectTaskModel):
         cls = instances.get_cls_list()
 
         if bboxes_obj is None or len(bboxes_obj) == 0:
-            label_file = img2label_paths([im_file])[0]
+            label_file = self.img2label_paths([im_file])[0]
             self._write_empty_label(label_file)
             return
 
@@ -92,12 +89,12 @@ class DetectTaskModel(YoloDetectTaskModel):
                 good_cls.append(c)
 
         if not good_boxes:
-            label_file = img2label_paths([im_file])[0]
+            label_file = self.img2label_paths([im_file])[0]
             self._write_empty_label(label_file)
             return
 
-        label_file = img2label_paths([im_file])[0]
-        texts = []
+        label_file = self.img2label_paths([im_file])[0]
+        line_datas = []
         for i, box in enumerate(good_boxes):
             c = good_cls[i]
             # xyxy → xywh（归一化）
@@ -105,7 +102,6 @@ class DetectTaskModel(YoloDetectTaskModel):
             cy = (box.y1 + box.y2) / 2
             w = box.x2 - box.x1
             h = box.y2 - box.y1
-            line_data = [c, cx, cy, w, h]
-            texts.append(("%g " * len(line_data)).rstrip() % tuple(line_data))
+            line_datas.append([c, cx, cy, w, h])
 
-        self._write_label_lines(label_file, texts)
+        self.write_label_file(label_file, line_datas)

@@ -7,9 +7,6 @@ from pathlib import Path
 
 import numpy as np
 
-from ultralytics.data.utils import img2label_paths
-
-from openly.data.formats.labels import read_label_file
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.share.datamodel.LYOBB import OBB, OBBS
@@ -86,11 +83,11 @@ class ObbTaskModel(YoloDetectTaskModel):
         真实标签每行：``cls cx cy w h angle``（归一化 xywhr）。
         预测标签每行：``cls cx cy w h angle conf``。
         """
-        label_file = im_file if pred else img2label_paths([im_file])[0]
+        label_file = im_file if pred else self.img2label_paths([im_file])[0]
         if not Path(label_file).exists():
             return AnnotationInstances(normalized=True, im_file=im_file)
 
-        lb = read_label_file(label_file)
+        lb = self.read_label_file(label_file)
         if not lb:
             return AnnotationInstances(normalized=True, im_file=im_file)
 
@@ -124,17 +121,16 @@ class ObbTaskModel(YoloDetectTaskModel):
         cls = instances.get_cls_list()
 
         if obbs_obj is None or len(obbs_obj) == 0:
-            label_file = img2label_paths([im_file])[0]
+            label_file = self.img2label_paths([im_file])[0]
             self._write_empty_label(label_file)
             return
 
         obbs = obbs_obj.obbs
-        label_file = img2label_paths([im_file])[0]
-        texts = []
+        label_file = self.img2label_paths([im_file])[0]
+        line_datas = []
         for i, obb in enumerate(obbs):
             c = cls[i] if cls and i < len(cls) else 0
             cx, cy, w, h, angle = self._corners_to_xywhr(obb.points)
-            line_data = [c, cx, cy, w, h, angle]
-            texts.append(("%g " * len(line_data)).rstrip() % tuple(line_data))
+            line_datas.append([c, cx, cy, w, h, angle])
 
-        self._write_label_lines(label_file, texts)
+        self.write_label_file(label_file, line_datas)

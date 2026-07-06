@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
 
 
@@ -134,14 +134,12 @@ class BaseTaskModel(ABC):
         self,
         dataset_path: str,
         classes: list[str],
-        emit_cb: Callable[[str, str], None],
     ) -> tuple[list[str] | None, list[str] | None]:
         """解析外部数据集的 train/val 文件列表。
 
         Args:
             dataset_path: 数据集根路径。
             classes: 当前项目的类别名称列表。
-            emit_cb: 回调函数 (event, message)。
 
         Returns:
             (train_files, val_files) 元组，失败时返回 (None, None)。

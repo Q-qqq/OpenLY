@@ -24,7 +24,6 @@ import threading
 import time
 from multiprocessing.pool import ThreadPool
 from pathlib import Path
-from typing import Any, Callable
 
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 
@@ -94,37 +93,6 @@ class DatasetModel:
 
         # ── 数据集状态 ──
         self.lock = threading.Lock()  # 线程安全锁
-
-        # ── 回调注册表（替代 Qt 信号） ──
-        self._callbacks: dict[str, list[Callable]] = {
-            "images_added": [],       # 参数: (img_infos: list[ImageInfo])
-            "images_updated": [],     # 参数: (old_files, new_infos, reselect: bool)
-            "images_deleted": [],     # 参数: (filenames: list[str])
-            "tip": [],                # 参数: (message: str)
-            "tags_updated": [],       # 参数: (tags: list[str])
-        }
-
-    # ── 回调管理 ──────────────────────────────────────────
-
-    def on(self, event: str, callback: Callable) -> None:
-        """注册事件回调。
-
-        Args:
-            event: 事件名称（"images_added" | "images_updated" | ...）。
-            callback: 回调函数，签名需与事件约定一致。
-        """
-        if event in self._callbacks:
-            self._callbacks[event].append(callback)
-
-    def _emit(self, event: str, *args: Any) -> None:
-        """触发事件，调用所有注册的回调。
-
-        Args:
-            event: 事件名称。
-            *args: 传递给回调的参数。
-        """
-        for cb in self._callbacks.get(event, []):
-            cb(*args)
 
     # ═══════════════════════════════════════════════════════
     # 初始化 & 任务配置
@@ -360,7 +328,6 @@ class DatasetModel:
         im_files = format_im_files(im_files)
 
         if not im_files:
-            self._emit("tip", "没有可添加的文件")
             return
 
         # ── 过滤无效文件 ──
@@ -375,25 +342,18 @@ class DatasetModel:
                 error_count += 1
 
         if error_count:
-            self._emit("tip", f"跳过 {error_count} 个不存在的文件")
             LOGGER.warning(f"跳过 {error_count} 个不存在的文件")
 
         if not valid_files:
             PROGRESS_BAR.close()
-            self._emit("tip", "没有可添加的文件（所有文件均不存在）")
             return
 
         # 批量查重
         existing_names = self._batch_check_existing(valid_files)
         new_files = [f for f in valid_files if Path(f).name not in existing_names]
 
-        skipped = len(valid_files) - len(new_files)
-        if skipped > 0:
-            self._emit("tip", f"跳过 {skipped} 个已存在的文件")
-
         if not new_files:
             PROGRESS_BAR.close()
-            self._emit("tip", "没有可添加的文件（全部已存在）")
             return
 
         # ── 选择 wrapper：文件操作 ──
@@ -424,7 +384,7 @@ class DatasetModel:
                 if PROGRESS_BAR.isStop():
                     break
 
-        self._emit("images_added", img_infos)
+
         PROGRESS_BAR.close()
 
     # ── ThreadPool wrapper：no_label 文件复制 ──
@@ -632,7 +592,7 @@ class DatasetModel:
 
     def parse_external_dataset(self, dataset_path: str) -> tuple[list[str] | None, list[str] | None]:
         """解析外部数据集。委托给 ``_task_model.parse_external_dataset()``。"""
-        return self._task_model.parse_external_dataset(dataset_path, self.classes, self._emit)
+        return self._task_model.parse_external_dataset(dataset_path, self.classes)
 
     def load_dataset(self, data_path: str) -> None:
         """导入外部数据集。
@@ -671,7 +631,6 @@ class DatasetModel:
         if current_tags != (self._task_model.tags if self._task_model else []):
             if self._task_model:
                 self._task_model.set_tags(current_tags)
-            self._emit("tags_updated", current_tags)
 
     # ═══════════════════════════════════════════════════════
     # 类别 CRUD（增删改插）—— 协调 DB 与 TaskModel
@@ -723,7 +682,6 @@ class DatasetModel:
             self.db.changeImage(old_filename=info.filename, **info.to_dict())
             img_infos.append(info)
 
-        self._emit("images_updated", old_im_files, img_infos, True)
         PROGRESS_BAR.setValue(2, f"删除种类 {cls_name} 完成")
         PROGRESS_BAR.close()
 
@@ -736,30 +694,21 @@ class DatasetModel:
 
         # ── 公共操作：更新数据库中所有引用该类别的图像 ──
         img_dicts = self.db.query_images(f"WHERE categories LIKE '%{old_name},%'")
-        img_infos: list[ImageInfo] = []
-        old_im_files = []
         for d in img_dicts:
             info = ImageInfo.from_dict(d)
-            old_im_files.append(str(self.get_image_full_path(info)))
             info.categories = info.categories.replace(old_name, cls_name)
             self.db.changeImage(old_filename=info.filename, **info.to_dict())
-            img_infos.append(info)
-        self._emit("images_updated", old_im_files, img_infos, True)
 
     def changeClass(self, cls: int, clsed: int) -> None:
         """调整类别排序。"""
         img_infos = self._get_train_val_img_infos()
-        success = self._task_model.on_reorder_class(cls, clsed, img_infos)
-        if success:
-            self._emit("images_updated", [], [], True)
+        self._task_model.on_reorder_class(cls, clsed, img_infos)
 
     def insertClass(self, index: int, cls_name: str) -> None:
         """在指定位置插入新类别。"""
         PROGRESS_BAR.start("插入种类", f"插入 {cls_name}...", [0, 0], False)
         img_infos = self._get_train_val_img_infos()
-        success = self._task_model.on_insert_class(index, cls_name, img_infos)
-        if success:
-            self._emit("images_updated", [], [], True)
+        self._task_model.on_insert_class(index, cls_name, img_infos)
         PROGRESS_BAR.close()
 
     # ═══════════════════════════════════════════════════════

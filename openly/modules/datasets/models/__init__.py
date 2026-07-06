@@ -2,9 +2,9 @@
 
 from openly.data.image_db import ImageDatabase
 from openly.modules.datasets.models.dataset_model import DatasetModel
-from openly.modules.datasets.models.image_list_model import (
-    LRUCache, ImageListModel, ImageListDelegate,
-)
+from openly.modules.datasets.models.lru_cache import LRUCache
+from openly.modules.datasets.viewmodels.image_list_vm import ImageListModel
+from openly.modules.datasets.views.image_list_delegate import ImageListDelegate
 
 __all__ = [
     "ImageDatabase", "DatasetModel",

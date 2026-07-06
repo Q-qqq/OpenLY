@@ -15,9 +15,8 @@ from PySide6.QtWidgets import (
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.viewmodels.dataset_vm import DatasetViewModel
 from openly.modules.datasets.views import datasetQT_ui
-from openly.modules.datasets.models.image_list_model import (
-    ImageListModel, ImageListDelegate,
-)
+from openly.modules.datasets.viewmodels.image_list_vm import ImageListModel
+from openly.modules.datasets.views.image_list_delegate import ImageListDelegate
 from openly.foundation.logging_ import AppLogger
 
 
@@ -94,11 +93,13 @@ class DatasetView(QObject):
         """
         db = dataset_vm.model.db
 
-        # 创建 Model（不持有 DB 或 dataset 引用）
+        # 创建 Model（不持有 DB 或渲染资源）
         self._lv_model = ImageListModel(self.ui.images_lv)
+
+        # 创建 Delegate（View 层负责缩略图加载和缓存）
         thumb_base = f"{dataset_vm.model.proj_settings.name}/data/thumbnails"
-        self._lv_model.set_thumb_base(thumb_base)
-        delegate = ImageListDelegate(self.ui.images_lv)
+        delegate = ImageListDelegate(thumb_base, self.ui.images_lv)
+
         self.ui.images_lv.setModel(self._lv_model)
         self.ui.images_lv.setItemDelegate(delegate)
 

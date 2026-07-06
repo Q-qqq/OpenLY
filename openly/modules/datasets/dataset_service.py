@@ -50,8 +50,6 @@ class DatasetService(QObject):
         self._model = DatasetModel(self._proj_settings, self._exp_settings, self._db)
         self._model.init_project(project_path, self._proj_settings.init_task)
         self._vm = DatasetViewModel(self._model)
-        self._model.on("images_added", lambda *args: self.images_added.emit(list(args)))
-        self._model.on("tip", lambda msg: self.tip_ready.emit(str(msg)))
         class_names = self._model.classes if self._model else []
         data = self._model._task_model.data if self._model and self._model._task_model else {}
         self.data_loaded.emit(data, class_names)

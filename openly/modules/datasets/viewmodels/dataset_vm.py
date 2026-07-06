@@ -49,7 +49,6 @@ class DatasetViewModel(Observable):
     def __init__(self, model: DatasetModel, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._model = model
-        self._wire_callbacks()
 
         # ── 筛选状态 ──
         self._selected_class: str = ""
@@ -63,14 +62,6 @@ class DatasetViewModel(Observable):
     @property
     def model(self) -> DatasetModel:
         return self._model
-
-    def _wire_callbacks(self) -> None:
-        """将模型回调桥接到 Qt 信号。"""
-        self._model.on("images_added", lambda *args: self.Add_Images_Signal.emit(list(args)))
-        self._model.on("images_updated", lambda *args: self.Update_Images_Signal.emit(*args))
-        self._model.on("images_deleted", lambda *args: self.Delete_Images_Signal.emit(list(args)))
-        self._model.on("tip", lambda msg: self.Tip_Signal.emit(str(msg)))
-        self._model.on("tags_updated", lambda *args: self.Update_Tags_Signal.emit(list(args)))
 
     # ═══════════════════════════════════════════════════════
     # 委托方法（已有）

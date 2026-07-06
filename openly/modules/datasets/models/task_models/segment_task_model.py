@@ -4,9 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ultralytics.data.utils import img2label_paths
-
-from openly.data.formats.labels import read_label_file
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.share.datamodel.LYBox import Box, Bboxes
@@ -34,11 +31,11 @@ class SegmentTaskModel(YoloDetectTaskModel):
         预测标签每行变长：``cls x1 y1 x2 y2 ... conf``。
         从多边形顶点计算包围框，segments 保存原始多边形顶点。
         """
-        label_file = im_file if pred else img2label_paths([im_file])[0]
+        label_file = im_file if pred else self.img2label_paths([im_file])[0]
         if not Path(label_file).exists():
             return AnnotationInstances(normalized=True, im_file=im_file)
 
-        lb = read_label_file(label_file)
+        lb = self.read_label_file(label_file)
         if not lb:
             return AnnotationInstances(normalized=True, im_file=im_file)
 
@@ -78,7 +75,7 @@ class SegmentTaskModel(YoloDetectTaskModel):
         cls = instances.get_cls_list()
 
         if segments_obj is None or len(segments_obj) == 0:
-            label_file = img2label_paths([im_file])[0]
+            label_file = self.img2label_paths([im_file])[0]
             self._write_empty_label(label_file)
             return
 
@@ -98,15 +95,14 @@ class SegmentTaskModel(YoloDetectTaskModel):
             good_cls = list(cls) if cls else [0] * len(good_segments)
 
         if not good_segments:
-            label_file = img2label_paths([im_file])[0]
+            label_file = self.img2label_paths([im_file])[0]
             self._write_empty_label(label_file)
             return
 
-        label_file = img2label_paths([im_file])[0]
-        texts = []
+        label_file = self.img2label_paths([im_file])[0]
+        line_datas = []
         for i, seg in enumerate(good_segments):
             c = good_cls[i] if i < len(good_cls) else 0
-            line_data = [c] + seg.points.flatten().tolist()
-            texts.append(("%g " * len(line_data)).rstrip() % tuple(line_data))
+            line_datas.append([c] + seg.points.flatten().tolist())
 
-        self._write_label_lines(label_file, texts)
+        self.write_label_file(label_file, line_datas)

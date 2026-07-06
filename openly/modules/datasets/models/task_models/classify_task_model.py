@@ -12,11 +12,10 @@ from __future__ import annotations
 import os
 import shutil
 from pathlib import Path
-from typing import Callable
 
 from ultralytics.data.utils import check_cls_dataset
 from ultralytics.nn.autobackend import check_class_names
-from ultralytics.utils import yaml_load
+from ultralytics.utils import LOGGER, yaml_load
 
 from openly.modules.datasets.contracts import ImageInfo
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
@@ -218,7 +217,6 @@ class ClassifyTaskModel(YoloTaskModel):
         self,
         dataset_path: str,
         classes: list[str],
-        emit_cb: Callable[[str, str], None],
     ) -> tuple[list[str] | None, list[str] | None]:
         """通过 ``check_cls_dataset`` 解析分类数据集。"""
         try:
@@ -237,7 +235,7 @@ class ClassifyTaskModel(YoloTaskModel):
             val_files = get_im_files(data["val"])
             return train_files, val_files
         except Exception as e:
-            emit_cb("tip", str(e))
+            LOGGER.warning(str(e))
             return None, None
 
     def get_confusion_classes(self, classes: list[str]) -> list[str]:

@@ -6,9 +6,6 @@ from pathlib import Path
 
 import numpy as np
 
-from ultralytics.data.utils import img2label_paths
-
-from openly.data.formats.labels import read_label_file
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.share.datamodel.LYBox import Box, Bboxes
@@ -43,11 +40,11 @@ class KeypointTaskModel(YoloDetectTaskModel):
         真实标签每行：``cls cx cy w h kx1 ky1 kv1 kx2 ky2 kv2 ...``。
         预测标签每行：``cls cx cy w h kx1 ky1 kv1 kx2 ky2 kv2 ... conf``。
         """
-        label_file = im_file if pred else img2label_paths([im_file])[0]
+        label_file = im_file if pred else self.img2label_paths([im_file])[0]
         if not Path(label_file).exists():
             return AnnotationInstances(normalized=True, im_file=im_file)
 
-        lb = read_label_file(label_file)
+        lb = self.read_label_file(label_file)
         if not lb:
             return AnnotationInstances(normalized=True, im_file=im_file)
 
@@ -93,7 +90,7 @@ class KeypointTaskModel(YoloDetectTaskModel):
         cls = instances.get_cls_list()
 
         if keypoints_obj is None or len(keypoints_obj) == 0:
-            label_file = img2label_paths([im_file])[0]
+            label_file = self.img2label_paths([im_file])[0]
             self._write_empty_label(label_file)
             return
 
@@ -113,16 +110,15 @@ class KeypointTaskModel(YoloDetectTaskModel):
             good_cls = list(cls) if cls else [0] * len(good_kps)
 
         if not good_kps:
-            label_file = img2label_paths([im_file])[0]
+            label_file = self.img2label_paths([im_file])[0]
             self._write_empty_label(label_file)
             return
 
-        label_file = img2label_paths([im_file])[0]
-        texts = []
+        label_file = self.img2label_paths([im_file])[0]
+        line_datas = []
         for i, kp in enumerate(good_kps):
             c = good_cls[i] if i < len(good_cls) else 0
             # 关键点的 points 是 [M, 3]，flatten 即 [x1,y1,v1,x2,y2,v2,...]
-            line_data = [c] + kp.points.flatten().tolist()
-            texts.append(("%g " * len(line_data)).rstrip() % tuple(line_data))
+            line_datas.append([c] + kp.points.flatten().tolist())
 
-        self._write_label_lines(label_file, texts)
+        self.write_label_file(label_file, line_datas)
