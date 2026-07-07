@@ -17,8 +17,7 @@ from PySide6.QtCore import (
     QTimer,
 )
 
-from ultralytics.utils import PROGRESS_BAR
-
+from openly.modules.datasets.contracts.DataMutation import DataMutation
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 
 # ═══════════════════════════════════════════════════════════
@@ -52,26 +51,24 @@ class ImageListModel(QAbstractListModel):
     请求信号（Model → 外部，需外部连接并执行 I/O 后回调）:
         CountRequested: 请求查询总数，外部查询后调用 set_total_count()。
         DataBlockRequested: 请求加载数据块，外部查询后调用 append_data()。
-        DeleteDataRequested: 请求删除单条图像的外部关联数据。
     """
 
     # ── 通知信号 ──
     Update_Imglabel_Signal = Signal(dict)
-    Reselect_Image_Signal = Signal()
+    Reselect_Image_Signal = Signal(int)  # 建议选中的行索引，-1 表示无建议
     Update_Totalcount_Signal = Signal(int)
 
     # ── 请求信号（外部连接以执行 I/O） ──
     CountRequested = Signal(str)  # conditions
     DataBlockRequested = Signal(int, int, str)  # offset, limit, conditions
-    DeleteDataRequested = Signal(str)  # filename
 
     def __init__(self, parent=None) -> None:
         """初始化图像列表 Model。
 
         不持有任何数据库引用或渲染资源。
         增删方法（add_image / delete_image）暴露为公开方法，
-        供外部通过信号绑定。数据请求通过 CountRequested / DataBlockRequested /
-        DeleteDataRequested 信号发出，由外部连接并执行实际 I/O。
+        供外部通过信号绑定。数据请求通过 CountRequested / DataBlockRequested
+        信号发出，由外部连接并执行实际 I/O。
 
         Args:
             parent: Qt 父对象（通常为 QListView）。
@@ -159,13 +156,14 @@ class ImageListModel(QAbstractListModel):
 
         清空已有数据，发射 CountRequested 信号请求外部重新查询总数。
         外部查询完成后调用 set_total_count() → 自动触发 DataBlockRequested。
+        完成后建议选中第 0 行（由 View 层执行）。
         """
         self.beginResetModel()
         self.images = []
         self._fetching = False
         self.endResetModel()
         self.CountRequested.emit(self.filter_conditions)
-        QTimer.singleShot(100, lambda: self.Reselect_Image_Signal.emit())
+        QTimer.singleShot(100, lambda: self.Reselect_Image_Signal.emit(0))
 
     # ═══════════════════════════════════════════════════════
     # 数据块加载（发射请求信号）
@@ -236,50 +234,112 @@ class ImageListModel(QAbstractListModel):
         self.refresh_data()
 
     # ═══════════════════════════════════════════════════════
-    # 公开增删方法（供外部信号绑定）
+    # 增删改精准更新（由 DatasetViewModel.data_mutated 驱动）
     # ═══════════════════════════════════════════════════════
 
-    def add_image(self, img_infos: list) -> None:
-        """响应添加数据事件，完全刷新列表。
+    def handle_mutation(self, mutation: DataMutation) -> None:
+        """根据 mutation 执行精准更新，避免全量刷新。
 
-        发射 CountRequested 信号请求外部重新查询总数和数据。
+        - deleted：从内存列表移除，Qt 自动保留滚动位置。
+        - modified：就地更新对应字段，emit dataChanged。
+        - added：追加到列表末尾。
+
+        外部（dataset_view.py）将 ``DatasetViewModel.data_mutated``
+        连接到此方法。
+
+        Args:
+            mutation: 描述变更的 DataMutation 对象。
         """
+        if mutation.action == "deleted":
+            self._remove_rows(mutation.filenames)
+        elif mutation.action == "modified":
+            self._update_rows(mutation)
+        elif mutation.action == "added":
+            self._insert_rows(mutation.new_infos)
+
+    # ── 精准移除 ──────────────────────────────────────────
+
+    def _remove_rows(self, filenames: list[str]) -> None:
+        """精准移除指定行，Qt 自动保留滚动位置。
+
+        从后往前删除避免索引偏移，删除后选中被删位置的下一项。
+
+        Args:
+            filenames: 要移除的图像文件名列表。
+        """
+        target_set = set(filenames)
+        indices = [i for i, item in enumerate(self.images) if item.filename in target_set]
+        if not indices:
+            return
+
+        first_removed = indices[0]
+        for idx in reversed(indices):
+            self.beginRemoveRows(QModelIndex(), idx, idx)
+            del self.images[idx]
+            self.endRemoveRows()
+
+        self.total_count -= len(indices)
+        self.Update_Totalcount_Signal.emit(self.total_count)
+
+        # 选中被删位置的下一项（若已是末尾则选新的末尾）
+        target = min(first_removed, len(self.images) - 1)
+        QTimer.singleShot(50, lambda: self.Reselect_Image_Signal.emit(target))
+
+    # ── 精准更新 ──────────────────────────────────────────
+
+    def _update_rows(self, mutation: DataMutation) -> None:
+        """就地更新匹配行的指定字段，emit dataChanged。
+
+        支持两种修改类型：
+        - train_val：更新 ``ImageInfo.train_val`` 字段。
+        - tags：更新 ``ImageInfo.tags`` 字段。
+
+        Args:
+            mutation: 携带 field + value / tags_map 的 DataMutation。
+        """
+        target_set = set(mutation.filenames)
+        changed_indices: list[int] = []
+
+        if mutation.field == "train_val":
+            new_val = mutation.value
+            for i, item in enumerate(self.images):
+                if item.filename in target_set:
+                    item.train_val = new_val
+                    changed_indices.append(i)
+        elif mutation.field == "tags":
+            for i, item in enumerate(self.images):
+                if item.filename in mutation.tags_map:
+                    item.tags = mutation.tags_map[item.filename]
+                    changed_indices.append(i)
+
+        for idx in changed_indices:
+            model_idx = self.index(idx, 0)
+            self.dataChanged.emit(model_idx, model_idx, [Qt.ItemDataRole.UserRole])
+
+    # ── 精准插入 ──────────────────────────────────────────
+
+    def _insert_rows(self, new_infos: list[dict]) -> None:
+        """追加新行到列表末尾。
+
+        Args:
+            new_infos: ImageInfo 字典列表。
+        """
+        if not new_infos:
+            return
+        new_items = [ImageInfo.from_dict(d) for d in new_infos]
+        start = len(self.images)
+        self.beginInsertRows(QModelIndex(), start, start + len(new_items) - 1)
+        self.images.extend(new_items)
+        self.endInsertRows()
+        self.total_count += len(new_items)
+        self.Update_Totalcount_Signal.emit(self.total_count)
+
+    # ── 兼容旧接口 ────────────────────────────────────────
+
+    def add_image(self, img_infos: list | None = None) -> None:
+        """兼容旧调用方，触发全量刷新。"""
         self.refresh_data()
 
     def delete_image(self, filenames: list[str]) -> None:
-        """删除图像（带进度条、支持中断）。
-
-        从 images 列表中移除匹配的行，发射 DeleteDataRequested 信号
-        请求外部删除关联数据，更新 total_count，并显示删除进度。
-
-        Args:
-            filenames: 要删除的图像文件名列表。
-        """
-        del_n = 0
-        del_len = len(filenames)
-        pending: set[str] = set(filenames)
-        PROGRESS_BAR.start("删除样本", "start...", [0, del_len], True)
-        for i in range(len(self.images) - 1, -1, -1):
-            item = self.images[i]
-            if item.filename in pending:
-                self.beginRemoveRows(QModelIndex(), i, i)
-                del self.images[i]
-                self.endRemoveRows()
-                self.total_count -= 1
-                self.DeleteDataRequested.emit(item.filename)
-                pending.discard(item.filename)
-                del_n += 1
-                PROGRESS_BAR.setValue(del_n, f"删除 {item.filename}")
-                if PROGRESS_BAR.isStop() or del_n == del_len:
-                    break
-        if not PROGRESS_BAR.isStop():
-            for img_path in list(pending):
-                self.total_count -= 1
-                self.DeleteDataRequested.emit(img_path)
-                del_n += 1
-                PROGRESS_BAR.setValue(del_n, f"删除 {img_path}")
-                if PROGRESS_BAR.isStop() or del_n == del_len:
-                    break
-        PROGRESS_BAR.close()
-        self.Update_Totalcount_Signal.emit(self.total_count)
-        self.Reselect_Image_Signal.emit()
+        """兼容旧调用方，触发全量刷新。"""
+        self.refresh_data()

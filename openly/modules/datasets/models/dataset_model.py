@@ -36,10 +36,9 @@ from ultralytics.data.utils import IMG_FORMATS, cv2_readimg
 from ultralytics.utils import LOGGER, PROGRESS_BAR, NUM_THREADS, yaml_save
 
 # ── 本地模块 ────────────────────────────────────────────
-from openly.core.settings import ProjectSettings, ExperimentSettings
 from openly.data.validation import format_im_files
-from openly.foundation.paths import remove_project_from_path
 from openly.data.image_db import ImageDatabase
+from openly.modules.datasets.contracts.ConfusionMatrix import ConfusionMatrix
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.models.task_models import (
     TASK_MODEL_MAP, BaseTaskModel, DetectTaskModel,
@@ -69,23 +68,16 @@ class DatasetModel:
     # 构造函数 & 回调管理
     # ═══════════════════════════════════════════════════════
 
-    def __init__(
-        self,
-        proj_settings: ProjectSettings,
-        exp_settings: ExperimentSettings,
-        db: ImageDatabase | None = None,
-    ) -> None:
+    def __init__(self, db: ImageDatabase | None = None) -> None:
         """初始化数据集模型。
 
         Args:
-            proj_settings: 项目设置（包含项目名称、路径等）。
-            exp_settings: 实验设置（包含预测结果路径等）。
             db: 图像数据库实例，为 None 时自动创建默认实例。
         """
         # ── 外部依赖 ──
-        self.proj_settings = proj_settings
-        self.exp_settings = exp_settings
         self.db = db or ImageDatabase()
+        self._experiment_path: str = ""  # 当前实验目录路径，由外部通过 set_experiment 注入
+        self._confusion_matrix: ConfusionMatrix | None = None  # 混淆矩阵，由 set_experiment 初始化
 
         # ── 任务状态 ──
         self.task: str = ""                        # 当前任务类型字符串
@@ -93,6 +85,37 @@ class DatasetModel:
 
         # ── 数据集状态 ──
         self.lock = threading.Lock()  # 线程安全锁
+
+    def set_experiment(self, experiment_path: str) -> None:
+        """设置当前实验路径并初始化混淆矩阵。
+
+        用于读取预测标签目录和混淆矩阵实验名。
+        从 ``{experiment_path}/metrics/Confusion_Matrix_Imfiles.yaml`` 加载混淆矩阵。
+
+        Args:
+            experiment_path: 实验目录路径。
+        """
+        self._experiment_path = experiment_path
+
+        # ── 初始化混淆矩阵 ──
+        cm_path = Path(experiment_path) / "metrics" / "Confusion_Matrix_Imfiles.yaml"
+        try:
+            self._confusion_matrix = ConfusionMatrix.load(cm_path, self.classes)
+        except FileNotFoundError:
+            self._confusion_matrix = None
+
+    @property
+    def project_path(self) -> str:
+        """项目根路径。委托给 ``_task_model``。"""
+        return self._task_model.project_path if self._task_model else ""
+
+    @property
+    def confusion_matrix(self) -> ConfusionMatrix | None:
+        """当前实验的混淆矩阵。
+
+        由 ``set_experiment()`` 初始化，实验未设置时返回 None。
+        """
+        return self._confusion_matrix
 
     # ═══════════════════════════════════════════════════════
     # 初始化 & 任务配置
@@ -138,12 +161,38 @@ class DatasetModel:
             return self._task_model.get_train_dir()
         elif train_val == "val":
             return self._task_model.get_val_dir()
-        p = Path(self.proj_settings.name) / "data" / "no_label"
+        p = Path(self.project_path) / "data" / "no_label"
         p.mkdir(parents=True, exist_ok=True)
         return p
     # ═══════════════════════════════════════════════════════
     # 图像 I/O（读取、缩略图、文件发现）
     # ═══════════════════════════════════════════════════════
+
+    # ── 数据库查询委托（供 ViewModel 使用）────────────
+
+    def query_images(
+        self, conditions: str = "", start_row: int = 0, load_count: int = 1_000_000_000
+    ) -> list[dict]:
+        """查询图像记录，返回原始字典列表。
+
+        对 ``self.db.query_images()`` 的薄封装，供 ViewModel 筛选逻辑使用。
+
+        Args:
+            conditions: SQL WHERE 条件字符串（含 "WHERE" 关键字）。
+            start_row: 分页起始行。
+            load_count: 最大返回行数。
+        """
+        return self.db.query_images(conditions, start_row, load_count)
+
+    def query_count(self, conditions: str = "") -> int:
+        """查询符合条件的图像记录总数。
+
+        对 ``self.db.query_count()`` 的薄封装，供 ViewModel 筛选逻辑使用。
+
+        Args:
+            conditions: SQL WHERE 条件字符串（含 "WHERE" 关键字）。
+        """
+        return self.db.query_count(conditions)
 
     def img_infos(self) -> list[ImageInfo]:
         """从数据库查询所有图像信息并转换为 ImageInfo 列表。"""
@@ -154,7 +203,7 @@ class DatasetModel:
 
         缩略图存放在 ``<项目>/data/thumbnails/thumb_<原图名>.png``。
         """
-        thumb_dir = Path(self.proj_settings.name) / "data" / "thumbnails"
+        thumb_dir = Path(self.project_path) / "data" / "thumbnails"
         thumb_dir.mkdir(parents=True, exist_ok=True)
         return thumb_dir / ("thumb_" + Path(im_file).stem + ".png")
 
@@ -542,26 +591,13 @@ class DatasetModel:
 
         # ── 预测标签 ──
         pred_label = None
-        if self.exp_settings:
-            pred_label_dir = str(self.exp_settings.path / "labels")
+        if self._experiment_path:
+            pred_label_dir = str(Path(self._experiment_path) / "labels")
             pred_label = self._task_model.get_pred_label(img_info, pred_label_dir)
             if pred_label is not None:
                 pred_label.ori_shape = (height, width)
 
         return true_label, pred_label
-
-    # ── ViewModel 委托接口 ────────────────────────────────
-
-    def get_confusion_im_files(self) -> list[str]:
-        """获取包含混淆矩阵数据的图像文件路径列表。"""
-        exp_name = self.exp_settings.name if self.exp_settings else ""
-        if not exp_name:
-            return []
-        rows = self.db.query_images(
-            f"WHERE confusion_matrix_{exp_name} IS NOT NULL "
-            f"AND confusion_matrix_{exp_name} != ''",
-        )
-        return [str(self.get_image_full_path(ImageInfo.from_dict(r))) for r in rows]
 
     # ═══════════════════════════════════════════════════════
     # 标签保存
@@ -616,21 +652,12 @@ class DatasetModel:
         Args:
             img_infos: 待更新标签的图像信息列表。
         """
-        current_tags = list(self._task_model.tags) if self._task_model else []
         modified = []  # 记录本轮修改涉及的标签
         for info in img_infos:
             tag = info.tags
             if tag not in modified:
                 modified.append(tag)
             self.db.update_tag(info.filename, tag)
-        # 清理孤立标签：不再被任何图像使用的标签从列表中移除
-        for mt in modified:
-            remaining = self.db.query_images(f"WHERE tags = '{mt}'")
-            if not remaining and mt in current_tags:
-                current_tags.remove(mt)
-        if current_tags != (self._task_model.tags if self._task_model else []):
-            if self._task_model:
-                self._task_model.set_tags(current_tags)
 
     # ═══════════════════════════════════════════════════════
     # 类别 CRUD（增删改插）—— 协调 DB 与 TaskModel
@@ -710,59 +737,6 @@ class DatasetModel:
         img_infos = self._get_train_val_img_infos()
         self._task_model.on_insert_class(index, cls_name, img_infos)
         PROGRESS_BAR.close()
-
-    # ═══════════════════════════════════════════════════════
-    # 混淆矩阵
-    # ═══════════════════════════════════════════════════════
-
-    def saveConfusion(self, experiment_name: str, confusion_matrix: list) -> np.ndarray | None:
-        """保存混淆矩阵数据。
-
-        将混淆矩阵转换为数值矩阵并持久化到：
-        - 数据库（按图像记录 T:P 对应关系）
-        - 实验设置（confusion 字段）
-        - YAML 文件（实验的 confusion.yaml）
-
-        Args:
-            experiment_name: 实验名称。
-            confusion_matrix: 混淆矩阵，格式为 confusion_matrix[pred_class][true_class]
-                              = 该预测-真实类别对的图像列表。
-
-        Returns:
-            [nc, nc] 的数值混淆矩阵，输入无效时返回 None。
-        """
-        if not experiment_name or not confusion_matrix:
-            return None
-        files_confusion: dict[str, str] = {}
-        classes_name = self._task_model.get_confusion_classes(self.classes)
-        classes_num = len(classes_name)
-        numeric = np.zeros((classes_num, classes_num))
-
-        # ── 构建类别级和图像级的混淆记录 ──
-        for pi in range(len(confusion_matrix)):
-            for ti in range(len(confusion_matrix[pi])):
-                numeric[pi, ti] = len(confusion_matrix[pi][ti])
-                confusion = f"T:{classes_name[ti]}-P:{classes_name[pi]},"
-                for im_file in confusion_matrix[pi][ti]:
-                    # slice 模式：恢复原始文件名
-                    if self.exp_settings.get("slice", False):
-                        im_file = str(Path(im_file).with_stem(
-                            Path(im_file).stem.rsplit("_", 1)[0]
-                        )).replace("slice_data", "dataset")
-                    im_file_rel = remove_project_from_path(im_file, self.proj_settings)
-                    # 避免重复累加同一图像的同一混淆对
-                    if im_file_rel in files_confusion and confusion in files_confusion[im_file_rel]:
-                        continue
-                    files_confusion.setdefault(im_file_rel, "")
-                    files_confusion[im_file_rel] += confusion
-
-        # ── 持久化 ──
-        for im_file, conf_data in files_confusion.items():
-            self.db.updateConfusionMatrix(im_file, experiment_name, conf_data)
-
-        self.exp_settings.update({"confusion": numeric.tolist()})
-        yaml_save(self.exp_settings.confusion_path, {})
-        return numeric
 
     # ═══════════════════════════════════════════════════════
     # 统计信息

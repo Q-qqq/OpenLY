@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget
 
@@ -22,6 +24,9 @@ from openly.modules.annotation.views.annotationtools import (
     ObbTool,
     ClassifyTool,
 )
+
+if TYPE_CHECKING:
+    from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 
 # ── Tool 类注册表 ─────────────────────────────────────────
 _TOOL_MAP: dict[str, type] = {
@@ -46,7 +51,7 @@ class AnnotationPanel(QWidget):
     status_message = Signal(str)
     next_image_requested = Signal()
     last_image_requested = Signal()
-    label_changed = Signal(dict)  # 标注保存数据 → AnnotationService → DatasetService
+    label_changed = Signal(AnnotationInstances)  # 标注保存数据 → AnnotationService → DatasetService
 
     def __init__(
         self,

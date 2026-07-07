@@ -63,7 +63,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
     # 信号
     # ═══════════════════════════════════════════════════════
 
-    Change_Label_Signal = Signal(dict)  # 发射保存数据字典，供 DatasetModel.Save_label 使用
+    Change_Label_Signal = Signal(AnnotationInstances)  # 发射 AnnotationInstances，供 DatasetModel.Save_label 使用
 
     # ═══════════════════════════════════════════════════════
     # 初始化
@@ -282,19 +282,13 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         self.reset_state()
 
     def emit_change(self) -> None:
-        """发射 Change_Label_Signal，携带从 true_instances 提取的保存数据。
+        """发射 Change_Label_Signal，直接携带 true_instances。
 
-        提取 normalized 坐标后通过 Change_Label_Signal 发送，
         接收方直接调用 DatasetModel.Save_label 写入标签文件。
         """
         if self._true_instances is None:
             return
-
-        save_data = self._true_instances.get_save_data()
-        save_data["im_file"] = self._im_file
-        save_data["train_val"] = self._train_val
-
-        self.Change_Label_Signal.emit(save_data)
+        self.Change_Label_Signal.emit(self._true_instances)
 
     # ═══════════════════════════════════════════════════════
     # Instances 通用处理

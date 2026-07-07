@@ -123,16 +123,6 @@ class YoloTaskModel(BaseTaskModel):
         return val_set 
 
 
-    def set_tags(self, tags: list[str]) -> None:
-        """替换标签列表并持久化。
-
-        Args:
-            tags: 新的标签列表。
-        """
-        if self.data.get("tags") != tags:
-            self.data["tags"] = tags
-            self.save_data()
-
     def get_class_name(self, cls: int) -> str:
         """获取指定索引的类别名称。
 

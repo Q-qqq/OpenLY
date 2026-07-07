@@ -93,11 +93,11 @@ class MainWindowViewModel(Observable):
 
         # 初始化数据集
         if c.dataset_service:
-            c.dataset_service.init_project(project_path)
+            c.dataset_service.init_project(project_path, c.proj_settings.init_task)
 
         # 初始化筛选
         if c.dataset_service:
-            c.dataset_service.refresh_sift()
+            c.dataset_service.refresh_dataset()
 
         # 初始化标注面板
         if c.annotation_service and self.annotation_panel:
@@ -111,8 +111,7 @@ class MainWindowViewModel(Observable):
 
         # 初始化训练引擎
         if c.training_service:
-            ds_model = c.dataset_service.model if c.dataset_service else None
-            c.training_service.initialize(ds_model)
+            c.training_service.initialize()
 
         self.project_opened.emit(project_path)
 

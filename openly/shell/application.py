@@ -103,27 +103,11 @@ class OpenLYApplication:
         c.experiment_service = ExperimentService(
             c.proj_settings, c.exp_settings, c.settings_repo, self._main_window,
         )
-        c.dataset_service = DatasetService(c.proj_settings, c.exp_settings, self._main_window)
+        c.dataset_service = DatasetService(self._main_window)
         c.annotation_service = AnnotationService(c.proj_settings, c.exp_settings, self._main_window)
         c.training_service = TrainingService(c.proj_settings, c.exp_settings, self._main_window)
         c.metrics_service = MetricsService(c.exp_settings, self._main_window)
         c.converter_service = ConverterService(self._main_window)
-
-        # ── 实验 DB 列回调 → 数据集 ──
-        def on_db_column_change(action: str, name: str, old_name: str = "") -> None:
-            ds = c.dataset_service
-            if not ds or not ds.db:
-                return
-            if action == "add":
-                ds.db.add_experiment_column(name)
-            elif action == "remove":
-                ds.db.remove_experiment_column(name)
-            elif action == "rename":
-                ds.db.rename_experiment_column(old_name, name)
-            elif action == "copy":
-                ds.db.copy_experiment_column(old_name, name)
-
-        c.experiment_service.set_db_callback(on_db_column_change)
 
         # ── 菜单（暂不封装为 Service，保持原有方式） ──
         from openly.shell.menu_vm import MenuToolViewModel
@@ -172,7 +156,7 @@ class OpenLYApplication:
             exp_layout.addWidget(exp_widget)
 
         # ── 筛选面板 ──
-        dataset_widget = c.dataset_service.get_dataset_view(self._main_window)
+        dataset_widget = c.dataset_service.get_dataset_view()
         vm.dataset_view = c.dataset_service._dataset_view  # 过渡：保留 View 引用
         if hasattr(self._ui, 'Sift_images_lv'):
             sift_parent = self._ui.Sift_images_lv.parent()
@@ -233,16 +217,8 @@ class OpenLYApplication:
         c.experiment_service.experiment_changed.connect(self._on_experiment_changed)
 
         # ── 类别状态变更 → 标注刷新显示 ──
-        c.dataset_service.categories_changed.connect(
-            c.annotation_service._on_categories_changed
-        )
-
-        # ── 数据集提示 → 标注 ──
-        c.dataset_service.tip_ready.connect(c.annotation_service.on_tip)
-
-        # ── 数据集图像添加 → 筛选刷新 ──
-        c.dataset_service.images_added.connect(
-            lambda *args: c.dataset_service.refresh_sift()
+        c.dataset_service.classes_changed.connect(
+            c.annotation_service._on_classes_changed
         )
 
         # ── 进度条 LOGGER 桥接 ──

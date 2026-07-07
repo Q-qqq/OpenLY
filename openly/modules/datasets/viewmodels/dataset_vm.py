@@ -17,6 +17,8 @@ from PySide6.QtWidgets import QFileDialog
 from ultralytics.utils import PROGRESS_BAR
 
 from openly.core.observable import Observable
+from openly.modules.datasets.contracts.ConfusionMatrix import ConfusionMatrix
+from openly.modules.datasets.contracts.DataMutation import DataMutation
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.models.dataset_model import DatasetModel
 
@@ -30,21 +32,15 @@ class DatasetViewModel(Observable):
     包含筛选/搜索/批量操作逻辑（原 SiftViewModel）。
     """
 
-    # ── 数据变更信号（已有） ──
-    Add_Images_Signal = Signal(list)
-    Update_Images_Signal = Signal(list, list, bool)
-    Delete_Images_Signal = Signal(list)
-    Tip_Signal = Signal(str)
-    Update_Tags_Signal = Signal(list)
+    # ── 数据变更信号 ──
+    data_mutated = Signal(DataMutation)   # 增/删/改后 emit，ImageListModel 精准更新
+    classes_changed = Signal(list)        # 种类增/删/改/排序后 emit，View 刷新下拉框
 
-    # ── 筛选相关信号（新增） ──
-    filter_changed = Signal(list)
-    total_count_changed = Signal(int)
-    class_options_changed = Signal(list)
-    tag_options_changed = Signal(list)
-    confusion_options_changed = Signal(list)
-    ops_options_changed = Signal(list)
-    selection_changed = Signal(dict)
+    # ── 筛选相关信号 ──
+    total_count_changed = Signal(int)   # 筛选总数变更
+    # ── 日期哨兵值（等于该值时不筛选） ──
+    DATE_MIN = "2000-01-01"
+    DATE_MAX = "2099-12-31"
 
     def __init__(self, model: DatasetModel, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -52,7 +48,8 @@ class DatasetViewModel(Observable):
 
         # ── 筛选状态 ──
         self._selected_class: str = ""
-        self._selected_date: str = ""
+        self._date_start: str = self.DATE_MIN
+        self._date_end: str = self.DATE_MAX
         self._selected_tags: str = ""
         self._selected_confusion: str = ""
         self._selected_dataset: str = "all"
@@ -64,6 +61,50 @@ class DatasetViewModel(Observable):
         return self._model
 
     # ═══════════════════════════════════════════════════════
+    # 初始化（级联委托给 Model）
+    # ═══════════════════════════════════════════════════════
+
+    def init_project(self, project_path: str, init_task: str) -> None:
+        """初始化项目数据集。委托给 Model。
+
+        Args:
+            project_path: 项目根路径。
+            init_task: 任务类型。
+        """
+        self._model.init_project(project_path, init_task)
+
+    def set_experiment(self, experiment_path: str) -> None:
+        """设置当前实验路径。委托给 Model。
+
+        Args:
+            experiment_path: 实验目录路径。
+        """
+        self._model.set_experiment(experiment_path)
+
+    # ═══════════════════════════════════════════════════════
+    # 项目 & 实验状态（从 Model 读取，供 View 使用）
+    # ═══════════════════════════════════════════════════════
+
+    @property
+    def project_path(self) -> str:
+        """项目根路径。委托给 Model。"""
+        return self._model.project_path
+
+    def get_confusion_options(self) -> list[str]:
+        """从 Model 读取混淆矩阵并转换为下拉选项。
+
+        View 通过此方法获取数据，而非直接访问 ``vm.model.confusion_matrix``。
+        """
+        cm = self._model.confusion_matrix
+        if cm is None:
+            return []
+        return [
+            ConfusionMatrix.make_key(gt, pred)
+            for gt in cm.classes
+            for pred in cm.classes
+        ]
+
+    # ═══════════════════════════════════════════════════════
     # 委托方法（已有）
     # ═══════════════════════════════════════════════════════
 
@@ -72,8 +113,24 @@ class DatasetViewModel(Observable):
         return self._model.task
 
     @property
-    def class_names(self) -> dict:
-        return self._model.class_names
+    def class_names(self) -> list[str]:
+        return self._model.classes
+
+    def add_class(self, name: str) -> None:
+        """添加新种类。"""
+        self._model.addClass(name)
+
+    def delete_class(self, idx: int) -> None:
+        """删除指定索引的种类。"""
+        self._model.deleteClass(idx)
+
+    def rename_class(self, idx: int, new_name: str) -> None:
+        """重命名指定索引的种类。"""
+        self._model.renameClass(idx, new_name)
+
+    def reorder_class(self, from_idx: int, to_idx: int) -> None:
+        """调整种类排序。"""
+        self._model.changeClass(from_idx, to_idx)
 
     def img_infos(self) -> list[ImageInfo]:
         return self._model.img_infos()
@@ -84,9 +141,6 @@ class DatasetViewModel(Observable):
     def save_label(self, img_info: ImageInfo, instances, cls, width: int, height: int) -> None:
         self._model.save_label(img_info, instances, cls, width, height)
 
-    def get_confusion_im_files(self) -> list[str]:
-        return self._model.get_confusion_im_files()
-
     # ═══════════════════════════════════════════════════════
     # 筛选参数 setter
     # ═══════════════════════════════════════════════════════
@@ -95,14 +149,19 @@ class DatasetViewModel(Observable):
         self._selected_class = cls.strip()
         self._apply_filters()
 
-    def set_date_filter(self, date: str) -> None:
-        self._selected_date = date
+    def set_date_range(self, start: str, end: str) -> None:
+        """设置日期筛选范围。
+
+        Args:
+            start: 起始日期 "yyyy-MM-dd"，等于 DATE_MIN 时不限制。
+            end: 结束日期 "yyyy-MM-dd"，等于 DATE_MAX 时不限制。
+        """
+        self._date_start = start
+        self._date_end = end
         self._apply_filters()
 
     def set_dataset_filter(self, ds: str) -> None:
         self._selected_dataset = ds
-        # 数据集切换时更新操作选项
-        self._update_ops_options(ds)
         self._apply_filters()
 
     def set_tag_filter(self, tag: str) -> None:
@@ -128,7 +187,8 @@ class DatasetViewModel(Observable):
     def reset_filters(self) -> None:
         """重置所有筛选条件。"""
         self._selected_class = ""
-        self._selected_date = ""
+        self._date_start = self.DATE_MIN
+        self._date_end = self.DATE_MAX
         self._selected_tags = ""
         self._selected_confusion = ""
         self._selected_dataset = "all"
@@ -142,7 +202,7 @@ class DatasetViewModel(Observable):
 
     def _apply_filters(self) -> None:
         """构建 SQL WHERE 条件并查询数据库。"""
-        if self._model is None or self._model.db is None:
+        if self._model is None:
             return
 
         conditions = []
@@ -152,19 +212,11 @@ class DatasetViewModel(Observable):
         if id_text and id_text.isnumeric():
             conditions.append(f"id = {int(id_text)}")
 
-        # 日期过滤
-        date = self._selected_date
-        if date and date != "所有日期":
-            if date == "今日":
-                conditions.append("date(datetime(added_date, 'unixepoch')) = date('now')")
-            elif date == "本周":
-                conditions.append("strftime('%Y-%W', datetime(added_date, 'unixepoch')) = strftime('%Y-%W', 'now')")
-            elif date == "本月":
-                conditions.append("strftime('%Y-%m', datetime(added_date, 'unixepoch')) = strftime('%Y-%m', 'now')")
-            elif date == "今年":
-                conditions.append("strftime('%Y', datetime(added_date, 'unixepoch')) = strftime('%Y', 'now')")
-            else:
-                conditions.append(f"date(datetime(added_date, 'unixepoch')) = date('{date}')")
+        # 日期范围过滤
+        if self._date_start and self._date_start != self.DATE_MIN:
+            conditions.append(f"date(datetime(added_date, 'unixepoch')) >= date('{self._date_start}')")
+        if self._date_end and self._date_end != self.DATE_MAX:
+            conditions.append(f"date(datetime(added_date, 'unixepoch')) <= date('{self._date_end}')")
 
         # 数据集过滤
         ds = self._selected_dataset
@@ -191,8 +243,14 @@ class DatasetViewModel(Observable):
         # 混淆矩阵过滤
         confusion = self._selected_confusion
         if confusion and confusion != "all":
-            exp_name = self._model.exp_settings.name if self._model.exp_settings else ""
-            conditions.append(f"confusion_matrix_{exp_name} LIKE '%{confusion},%'")
+            cm = self._model.confusion_matrix
+            if cm is not None:
+                filenames = cm.key_filenames(confusion)
+                if filenames:
+                    placeholders = "', '".join(filenames)
+                    conditions.append(f"filename IN ('{placeholders}')")
+                else:
+                    conditions.append("1=0")  # 该 cell 无图像，强制空结果
 
         # 标签过滤
         tag = self._selected_tags
@@ -205,26 +263,12 @@ class DatasetViewModel(Observable):
             conditions.append(f"filename LIKE '%{search}%'")
 
         where = "WHERE " + " AND ".join(conditions) if conditions else ""
-        results = self._model.db.query_images(where)
-        total = self._model.db.queryCount(where)
-        self.filter_changed.emit(results)
+        total = self._model.query_count(where)
         self.total_count_changed.emit(total)
 
     # ═══════════════════════════════════════════════════════
     # 批量操作
     # ═══════════════════════════════════════════════════════
-
-    def _update_ops_options(self, dataset: str) -> None:
-        """根据当前数据集生成可用操作列表。"""
-        if dataset == "训练集":
-            ops = ["删除", "转验证集", "转未标注集", "设置标签"]
-        elif dataset == "验证集":
-            ops = ["删除", "转训练集", "转未标注集", "设置标签"]
-        elif dataset in ("未标注集", "no_label"):
-            ops = ["删除", "转训练集", "转验证集", "设置标签"]
-        else:
-            ops = ["删除", "转训练集", "转验证集", "转未标注集", "设置标签"]
-        self.ops_options_changed.emit(ops)
 
     def batch_operation(self, ops: str, img_infos: list[ImageInfo]) -> None:
         """执行批量操作。
@@ -236,37 +280,54 @@ class DatasetViewModel(Observable):
         if not img_infos:
             return
 
+        filenames = [info.filename for info in img_infos]
+
         if ops == "删除":
-            filenames = [info.filename for info in img_infos]
             self._model.deleteImage(filenames)
-            self.Tip_Signal.emit(f"已删除 {len(filenames)} 张图像")
+            mutation = DataMutation(action="deleted", filenames=filenames)
 
-        elif ops == "转训练集":
-            self._change_data(img_infos, "train")
-
-        elif ops == "转验证集":
-            self._change_data(img_infos, "val")
-
-        elif ops == "转未标注集":
-            self._change_data(img_infos, "no_label")
+        elif ops in ("转训练集", "转验证集", "转未标注集"):
+            target_map = {"转训练集": "train", "转验证集": "val", "转未标注集": "no_label"}
+            target = target_map[ops]
+            self._model.changeImage(img_infos, target)
+            mutation = DataMutation(
+                action="modified", filenames=filenames, field="train_val", value=target
+            )
 
         elif ops == "设置标签":
             self._model.setTags(img_infos)
+            tags_map = {info.filename: info.tags for info in img_infos}
+            mutation = DataMutation(
+                action="modified", filenames=filenames, field="tags", tags_map=tags_map
+            )
 
-    def _change_data(self, img_infos: list[ImageInfo], target: str) -> None:
-        """修改图像 train_val 状态。
+        else:
+            return
+
+        self.data_mutated.emit(mutation)
+        self._apply_filters()
+
+    def add_images(self, im_files: list[str], train_val: str = "no_label") -> None:
+        """批量添加图像到数据集。
 
         Args:
-            img_infos: 图像信息列表。
-            target: 目标状态（"train" / "val" / "no_label"）。
+            im_files: 待添加的图像文件路径列表。
+            train_val: 目标数据划分（"train" | "val" | "no_label"）。
         """
-        self._model.changeImage(img_infos, target)
+        self._model.addImage(im_files, train_val)
+        # 查询新增记录以构建精准插入的 ImageInfo
+        new_filenames = [Path(f).name for f in im_files]
+        placeholders = ", ".join([f"'{fn}'" for fn in new_filenames])
+        rows = self._model.db.query_images(f"WHERE filename IN ({placeholders})")
+        new_infos = [ImageInfo.from_dict(r).to_dict() for r in rows]
+        mutation = DataMutation(action="added", new_infos=new_infos)
+        self.data_mutated.emit(mutation)
         self._apply_filters()
 
     def select_all(self) -> list:
         """返回当前筛选条件下的全部图像信息。"""
         self._apply_filters()
-        return self._model.db.query_images()
+        return self._model.query_images()
 
     def export_images(self, img_infos: list[ImageInfo]) -> None:
         """导出选中的图像到指定目录。
@@ -310,4 +371,4 @@ class DatasetViewModel(Observable):
         finally:
             PROGRESS_BAR.close()
 
-        self.Tip_Signal.emit(f"导出完成 — 成功: {success_count}, 失败: {fail_count}")
+

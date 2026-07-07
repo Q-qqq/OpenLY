@@ -43,10 +43,10 @@ class AnnotationService(QObject):
 
     # ── 接收 DatasetService 状态变更 → 刷新显示 ──
 
-    def _on_categories_changed(
+    def _on_classes_changed(
         self, names: list[str], colors: dict[str, object]
     ) -> None:
-        """DatasetService 类别状态变更 → 刷新 Panel 显示。"""
+        """DatasetService 种类状态变更 → 刷新 Panel 显示。"""
         if self._panel:
             self._panel.refresh_class_list(names, colors)
 
@@ -76,11 +76,6 @@ class AnnotationService(QObject):
         """清空画布。"""
         if self._panel:
             self._panel.clear()
-
-    def on_tip(self, tip: str) -> None:
-        """接收外部提示信息并显示在画布上。"""
-        if self._panel and self._panel.img_label and hasattr(self._panel.img_label, 'addTip'):
-            self._panel.img_label.addTip(tip)
 
     # ── 内部访问器 ──
 

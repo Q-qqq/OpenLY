@@ -7,13 +7,16 @@
     <x>0</x>
     <y>0</y>
     <width>960</width>
-    <height>640</height>
+    <height>337</height>
    </rect>
   </property>
   <property name="windowTitle">
    <string>数据集筛选</string>
   </property>
   <layout class="QVBoxLayout" name="root_layout">
+   <property name="spacing">
+    <number>0</number>
+   </property>
    <property name="leftMargin">
     <number>0</number>
    </property>
@@ -24,9 +27,6 @@
     <number>0</number>
    </property>
    <property name="bottomMargin">
-    <number>0</number>
-   </property>
-   <property name="spacing">
     <number>0</number>
    </property>
    <item>
@@ -129,11 +129,14 @@
            <rect>
             <x>0</x>
             <y>0</y>
-            <width>400</width>
-            <height>550</height>
+            <width>559</width>
+            <height>290</height>
            </rect>
           </property>
           <layout class="QVBoxLayout" name="scroll_layout">
+           <property name="spacing">
+            <number>2</number>
+           </property>
            <property name="leftMargin">
             <number>0</number>
            </property>
@@ -145,9 +148,6 @@
            </property>
            <property name="bottomMargin">
             <number>0</number>
-           </property>
-           <property name="spacing">
-            <number>2</number>
            </property>
            <item>
             <widget class="QWidget" name="nav_widget" native="true">
@@ -297,48 +297,33 @@
                  <number>2</number>
                 </property>
                 <item>
-                 <widget class="QComboBox" name="date_cbb">
+                 <widget class="QDateEdit" name="date_start_de">
                   <property name="font">
                    <font>
                     <family>Segoe UI</family>
                     <pointsize>12</pointsize>
                    </font>
                   </property>
-                  <property name="focusPolicy">
-                   <enum>Qt::FocusPolicy::ClickFocus</enum>
+                  <property name="specialValueText">
+                   <string>起始日期</string>
                   </property>
-                  <property name="editable">
-                   <bool>false</bool>
+                  <property name="minimumDate">
+                   <date>
+                    <year>2000</year>
+                    <month>1</month>
+                    <day>1</day>
+                   </date>
                   </property>
-                  <item>
-                   <property name="text">
-                    <string>所有日期</string>
-                   </property>
-                  </item>
-                  <item>
-                   <property name="text">
-                    <string>今日</string>
-                   </property>
-                  </item>
-                  <item>
-                   <property name="text">
-                    <string>本周</string>
-                   </property>
-                  </item>
-                  <item>
-                   <property name="text">
-                    <string>本月</string>
-                   </property>
-                  </item>
-                  <item>
-                   <property name="text">
-                    <string>今年</string>
-                   </property>
-                  </item>
+                  <property name="displayFormat">
+                   <string>yyyy-M-d</string>
+                  </property>
+                  <property name="calendarPopup">
+                   <bool>true</bool>
+                  </property>
                  </widget>
                 </item>
                 <item>
-                 <widget class="QPushButton" name="date_pb">
+                 <widget class="QLabel" name="date_to_l">
                   <property name="font">
                    <font>
                     <family>Segoe UI</family>
@@ -346,9 +331,59 @@
                    </font>
                   </property>
                   <property name="text">
-                   <string>指定日期</string>
+                   <string>—</string>
                   </property>
                  </widget>
+                </item>
+                <item>
+                 <widget class="QDateEdit" name="date_end_de">
+                  <property name="font">
+                   <font>
+                    <family>Segoe UI</family>
+                    <pointsize>12</pointsize>
+                   </font>
+                  </property>
+                  <property name="maximumDate">
+                   <date>
+                    <year>2099</year>
+                    <month>12</month>
+                    <day>31</day>
+                   </date>
+                  </property>
+                  <property name="minimumDate">
+                   <date>
+                    <year>2000</year>
+                    <month>1</month>
+                    <day>1</day>
+                   </date>
+                  </property>
+                  <property name="displayFormat">
+                   <string>yyyy-M-d</string>
+                  </property>
+                  <property name="calendarPopup">
+                   <bool>true</bool>
+                  </property>
+                  <property name="date">
+                   <date>
+                    <year>2099</year>
+                    <month>12</month>
+                    <day>31</day>
+                   </date>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <spacer name="horizontalSpacer">
+                  <property name="orientation">
+                   <enum>Qt::Orientation::Horizontal</enum>
+                  </property>
+                  <property name="sizeHint" stdset="0">
+                   <size>
+                    <width>40</width>
+                    <height>20</height>
+                   </size>
+                  </property>
+                 </spacer>
                 </item>
                </layout>
               </item>
@@ -409,19 +444,51 @@
                </widget>
               </item>
               <item row="2" column="1">
-               <widget class="QComboBox" name="class_cbb">
-                <property name="font">
-                 <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
-                 </font>
+               <layout class="QHBoxLayout" name="class_row">
+                <property name="spacing">
+                 <number>2</number>
                 </property>
                 <item>
-                 <property name="text">
-                  <string>all</string>
-                 </property>
+                 <widget class="QComboBox" name="class_cbb">
+                  <property name="font">
+                   <font>
+                    <family>Segoe UI</family>
+                    <pointsize>12</pointsize>
+                   </font>
+                  </property>
+                  <item>
+                   <property name="text">
+                    <string>all</string>
+                   </property>
+                  </item>
+                 </widget>
                 </item>
-               </widget>
+                <item>
+                 <widget class="QPushButton" name="class_ops_pb">
+                  <property name="minimumSize">
+                   <size>
+                    <width>30</width>
+                    <height>0</height>
+                   </size>
+                  </property>
+                  <property name="maximumSize">
+                   <size>
+                    <width>30</width>
+                    <height>16777215</height>
+                   </size>
+                  </property>
+                  <property name="font">
+                   <font>
+                    <family>Segoe UI</family>
+                    <pointsize>12</pointsize>
+                   </font>
+                  </property>
+                  <property name="text">
+                   <string>☰</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
               </item>
               <item row="3" column="0">
                <widget class="QLabel" name="filter_confusion_l">
@@ -506,6 +573,9 @@
            <item>
             <widget class="QWidget" name="batch_widget" native="true">
              <layout class="QHBoxLayout" name="batch_layout">
+              <property name="spacing">
+               <number>5</number>
+              </property>
               <property name="leftMargin">
                <number>2</number>
               </property>
@@ -518,9 +588,25 @@
               <property name="bottomMargin">
                <number>2</number>
               </property>
-              <property name="spacing">
-               <number>5</number>
-              </property>
+              <item>
+               <widget class="QPushButton" name="select_all_pb">
+                <property name="maximumSize">
+                 <size>
+                  <width>50</width>
+                  <height>16777215</height>
+                 </size>
+                </property>
+                <property name="font">
+                 <font>
+                  <family>Segoe UI</family>
+                  <pointsize>12</pointsize>
+                 </font>
+                </property>
+                <property name="text">
+                 <string>全选</string>
+                </property>
+               </widget>
+              </item>
               <item>
                <widget class="QComboBox" name="ops_cbb">
                 <property name="font">
@@ -554,25 +640,6 @@
                   <string>设置标签</string>
                  </property>
                 </item>
-               </widget>
-              </item>
-              <item>
-               <widget class="QPushButton" name="select_all_pb">
-                <property name="maximumSize">
-                 <size>
-                  <width>50</width>
-                  <height>16777215</height>
-                 </size>
-                </property>
-                <property name="font">
-                 <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
-                 </font>
-                </property>
-                <property name="text">
-                 <string>全选</string>
-                </property>
                </widget>
               </item>
               <item>
