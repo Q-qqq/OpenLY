@@ -1,4 +1,4 @@
-from ultralytics.utils import yaml_load, yaml_save
+from openly.foundation.file_io import read_yaml, write_yaml
 from pathlib import Path
 from openly.modules.datasets.models.task_models.base_task_model import BaseTaskModel
 
@@ -64,13 +64,13 @@ class YoloTaskModel(BaseTaskModel):
             yaml_path: YAML 文件路径。
         """
         if yaml_path.exists():
-            self.data = yaml_load(yaml_path)
+            self.data = read_yaml(yaml_path)
         else:
             self.data = {"path": "./", "train": "images/train", "val": "images/val", "names": []}
 
     def save_data(self) -> None:
         """将 data 持久化到 YAML 文件。"""
-        yaml_save(Path(self.root) / self.data_yaml_name, self.data)
+        write_yaml(Path(self.root) / self.data_yaml_name, self.data)
 
 
     # ── data 字段访问器（DatasetModel 不直接访问 self.data） ──

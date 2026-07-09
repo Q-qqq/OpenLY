@@ -212,12 +212,9 @@ class AnnotationPanel(QWidget):
     # 类别列表显示
     # ═══════════════════════════════════════════════════════
 
-    def refresh_class_list(
-        self, names: list[str], colors: dict[str, object]
-    ) -> None:
-        """刷新类别列表显示。"""
-        color_list = [colors.get(n, None) for n in names] if colors else None
-        self._class_widget.set_items(names, color_list)
+    def refresh_class_list(self, names: list[str]) -> None:
+        """刷新类别列表显示，颜色由 EditableListWidget 内部自动生成。"""
+        self._class_widget.set_items(names, None)
 
     def select_class(self, row: int) -> None:
         """选中指定行。"""

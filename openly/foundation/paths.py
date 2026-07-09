@@ -7,7 +7,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from openly.core.settings import ProjectSettings, ExperimentSettings
+from openly.shell.contracts.project_settings import ProjectSettings
+from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
 
 
 def get_experiment_path(

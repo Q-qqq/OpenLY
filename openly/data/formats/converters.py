@@ -23,7 +23,9 @@ import numpy as np
 import torch
 
 from ultralytics.data.utils import IMG_FORMATS, cv2_readimg
-from ultralytics.utils import LOGGER, NUM_THREADS, PROGRESS_BAR, yaml_save
+from ultralytics.utils import LOGGER, NUM_THREADS, PROGRESS_BAR
+
+from openly.foundation.file_io import write_yaml
 from ultralytics.utils.ops import xyxy2xywh
 
 from openly.data.validation import verify_image
@@ -245,7 +247,7 @@ class VOC2YOLO:
         if self.test_files:
             data.pop("val")
             data["test"] = "test.txt"
-        yaml_save(self.yolo_path + "\\dataset.yaml", data)
+        write_yaml(self.yolo_path + "\\dataset.yaml", data)
         PROGRESS_BAR.setValue(i + 1, "转换完成！")
 
 
@@ -436,7 +438,7 @@ class COCO2YOLO:
             "train": "train.txt",
             "val": "val.txt",
         }
-        yaml_save(Path(yolo_path) / "data.yaml", data)
+        write_yaml(Path(yolo_path) / "data.yaml", data)
 
 
 # ── PNG → YOLO ───────────────────────────────────────────────
@@ -478,7 +480,7 @@ class PNG2YOLO:
             self._to_yolo("train", i, ori_train_imfiles, segments, yolo_p)
             names.append(cls_name)
         data["names"] = names
-        yaml_save(f"{yolo_p}//dataset.yaml", data)
+        write_yaml(f"{yolo_p}//dataset.yaml", data)
 
         if seg_val_p and Path(seg_val_p).exists() and ori_val_p and Path(ori_val_p).exists():
             val_cls_dirs = glob.glob(f"{seg_val_p}//**")

@@ -5,7 +5,7 @@ from pathlib import Path
 from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
-from ultralytics.utils import yaml_load
+from openly.foundation.file_io import read_yaml
 
 from openly.ui.widgets.labels._common import LabelPainterMixin
 
@@ -45,7 +45,7 @@ class ConfusionMatrixLabel(LabelPainterMixin, QLabel):
     def load_from_yaml(self, matrix_yaml, cls_names):
         """从 YAML 文件加载混淆矩阵。"""
         if Path(matrix_yaml).exists():
-            confusion_matrix = yaml_load(matrix_yaml)
+            confusion_matrix = read_yaml(matrix_yaml)
             if not confusion_matrix:
                 return
             self.matrix_data = [

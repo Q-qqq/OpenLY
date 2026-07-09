@@ -4,5 +4,6 @@
 """
 
 from openly.share.enums.tasks import TaskType
+from openly.share.enums.models import ModelType
 
-__all__ = ["TaskType"]
+__all__ = ["TaskType", "ModelType"]

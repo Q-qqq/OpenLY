@@ -25,24 +25,24 @@ import time
 from multiprocessing.pool import ThreadPool
 from pathlib import Path
 
-from openly.share.datamodel.AnnotationInstances import AnnotationInstances
-
 # ── 第三方库 ────────────────────────────────────────────
 import cv2
 import numpy as np
 
 # ── Ultralytics 工具 ────────────────────────────────────
 from ultralytics.data.utils import IMG_FORMATS, cv2_readimg
-from ultralytics.utils import LOGGER, PROGRESS_BAR, NUM_THREADS, yaml_save
+from ultralytics.utils import LOGGER, PROGRESS_BAR, NUM_THREADS
 
 # ── 本地模块 ────────────────────────────────────────────
 from openly.data.validation import format_im_files
 from openly.data.image_db import ImageDatabase
+from openly.foundation.file_io import write_yaml
 from openly.modules.datasets.contracts.ConfusionMatrix import ConfusionMatrix
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.models.task_models import (
     TASK_MODEL_MAP, BaseTaskModel, DetectTaskModel,
 )
+from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 
 
 class DatasetModel:

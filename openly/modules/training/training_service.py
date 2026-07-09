@@ -9,7 +9,8 @@ from __future__ import annotations
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QWidget
 
-from openly.core.settings import ProjectSettings, ExperimentSettings
+from openly.shell.contracts.project_settings import ProjectSettings
+from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
 from openly.modules.training.models.yolo_model import YoloModel
 from openly.modules.training.viewmodels.training_vm import TrainingViewModel
 from openly.modules.training.viewmodels.run_vm import RunViewModel

@@ -22,7 +22,9 @@ import torch
 
 from ultralytics.data.utils import cv2_readimg
 from ultralytics.engine.results import Results
-from ultralytics.utils import NUM_THREADS, PROGRESS_BAR, yaml_save
+from ultralytics.utils import NUM_THREADS, PROGRESS_BAR
+
+from openly.foundation.file_io import write_yaml
 
 if TYPE_CHECKING:
     from ultralytics.utils.instance import Instances
@@ -630,5 +632,5 @@ def createSliceDataset(
         "overlap_h_r": overlap_h_r,
         "bg_scale": bg_scale,
     }
-    yaml_save(Path(slice_dir) / "dataset.yaml", dataset_cfg)
+    write_yaml(Path(slice_dir) / "dataset.yaml", dataset_cfg)
     PROGRESS_BAR.close()

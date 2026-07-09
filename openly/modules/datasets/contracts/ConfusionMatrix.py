@@ -70,13 +70,13 @@ class ConfusionMatrix:
         Raises:
             FileNotFoundError: YAML 文件不存在。
         """
-        from ultralytics.utils import yaml_load
+        from openly.foundation.file_io import read_yaml
 
         yaml_path = Path(yaml_path)
         if not yaml_path.exists():
             raise FileNotFoundError(f"混淆矩阵文件不存在: {yaml_path}")
 
-        raw = yaml_load(str(yaml_path))
+        raw = read_yaml(str(yaml_path))
         cm = cls(classes=list(classes))
 
         # 初始化所有 cell 为空列表
@@ -138,7 +138,7 @@ class ConfusionMatrix:
         Args:
             yaml_path: 输出路径。
         """
-        from ultralytics.utils import yaml_save
+        from openly.foundation.file_io import write_yaml
 
         data: dict[str, dict[str, list[str]]] = {}
         for pred_name in self.classes:
@@ -152,7 +152,7 @@ class ConfusionMatrix:
 
         yaml_path = Path(yaml_path)
         yaml_path.parent.mkdir(parents=True, exist_ok=True)
-        yaml_save(str(yaml_path), data)
+        write_yaml(str(yaml_path), data)
 
     # ═══════════════════════════════════════════════════════
     # 数据写入

@@ -34,7 +34,11 @@ class DatasetViewModel(Observable):
 
     # ── 数据变更信号 ──
     data_mutated = Signal(DataMutation)   # 增/删/改后 emit，ImageListModel 精准更新
-    classes_changed = Signal(list)        # 种类增/删/改/排序后 emit，View 刷新下拉框
+    classes_changed = Signal(list)        # 种类变更后 emit，View 刷新下拉框
+
+    # ── 生命周期信号 ──
+    project_initialized = Signal()        # init_project 完成后 emit，View 做一次性 UI 设置
+    experiment_set = Signal()             # set_experiment 完成后 emit，View 刷新混淆矩阵选项
 
     # ── 筛选相关信号 ──
     total_count_changed = Signal(int)   # 筛选总数变更
@@ -65,21 +69,24 @@ class DatasetViewModel(Observable):
     # ═══════════════════════════════════════════════════════
 
     def init_project(self, project_path: str, init_task: str) -> None:
-        """初始化项目数据集。委托给 Model。
+        """初始化项目数据集。委托给 Model，完成后通知 View。
 
         Args:
             project_path: 项目根路径。
             init_task: 任务类型。
         """
         self._model.init_project(project_path, init_task)
+        self.classes_changed.emit(list(self._model.classes))
+        self.project_initialized.emit()
 
     def set_experiment(self, experiment_path: str) -> None:
-        """设置当前实验路径。委托给 Model。
+        """设置当前实验路径。委托给 Model，完成后通知 View。
 
         Args:
             experiment_path: 实验目录路径。
         """
         self._model.set_experiment(experiment_path)
+        self.experiment_set.emit()
 
     # ═══════════════════════════════════════════════════════
     # 项目 & 实验状态（从 Model 读取，供 View 使用）

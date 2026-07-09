@@ -1,0 +1,244 @@
+"""实验纯数据模型 —— 无 Qt 依赖。
+
+负责实验目录的磁盘操作和 YAML 读写。所有方法均为纯 Python，
+直接返回操作结果，由上层 ViewModel 解释。
+
+通过 ``init_project(project_path)`` 绑定项目目录，
+实验列表缓存于 ``_experiment_names``，CRUD 直接操作实验文件夹。
+"""
+
+from __future__ import annotations
+
+import shutil
+import time
+from pathlib import Path
+
+from openly.foundation.file_io import read_yaml, write_yaml
+from ultralytics.utils.files import increment_path
+
+from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
+
+
+class ExperimentModel:
+    """实验 CRUD 纯数据模型 —— 管理实验目录和设置文件。
+
+    职责边界：
+    - 通过 init_project 绑定项目目录，扫描并缓存实验列表
+    - 提供实验的创建、删除、重命名、复制、切换等纯逻辑
+    - 持有当前实验的 ExperimentSettings 实例
+    - CRUD 操作同步更新缓存的实验名称列表
+
+    无 Qt 依赖。信号由 ``ExperimentViewModel`` 按需发射。
+    """
+
+    def __init__(self) -> None:
+        """初始化实验模型（不绑定任何项目）。"""
+        self._project_path: str = ""
+        self._exp_settings: ExperimentSettings = ExperimentSettings()
+        self._experiment_names: list[str] = []
+
+    # ═══════════════════════════════════════════════════════
+    # 项目绑定
+    # ═══════════════════════════════════════════════════════
+
+    def init_project(self, project_path: str) -> None:
+        """绑定项目目录，扫描并缓存实验列表。
+
+        Args:
+            project_path: 项目根目录路径。
+        """
+        self._project_path = str(Path(project_path))
+        self._scan()
+
+    # ═══════════════════════════════════════════════════════
+    # 属性
+    # ═══════════════════════════════════════════════════════
+
+    @property
+    def project_path(self) -> str:
+        """项目根目录路径。"""
+        return self._project_path
+
+    @property
+    def experiment_names(self) -> list[str]:
+        """缓存的实验名称列表（由 init_project 和 CRUD 操作维护）。"""
+        return self._experiment_names
+
+    @property
+    def current_experiment(self) -> str:
+        """当前选中的实验名称（即 exp_settings.name）。"""
+        return self._exp_settings.name
+
+    @current_experiment.setter
+    def current_experiment(self, name: str) -> None:
+        self._exp_settings.name = name
+
+    @property
+    def exp_settings(self) -> ExperimentSettings:
+        """当前实验的设置实例。"""
+        return self._exp_settings
+
+    # ═══════════════════════════════════════════════════════
+    # 内部
+    # ═══════════════════════════════════════════════════════
+
+    def _scan(self) -> None:
+        """扫描磁盘目录，刷新实验名称缓存。"""
+        if not self._project_path:
+            self._experiment_names = []
+            return
+        exp_dir = Path(self._project_path) / "experiments"
+        if not exp_dir.exists():
+            self._experiment_names = []
+            return
+        self._experiment_names = sorted([
+            d.name for d in exp_dir.iterdir()
+            if d.is_dir() and (d / "SETTINGS.json").exists()
+        ])
+
+    def _exp_path(self, name: str) -> Path:
+        return Path(self._project_path) / "experiments" / name
+
+    def _settings_path(self, name: str) -> Path:
+        return self._exp_path(name) / "SETTINGS.json"
+
+    # ═══════════════════════════════════════════════════════
+    # 查询
+    # ═══════════════════════════════════════════════════════
+
+    def get_description(self, name: str) -> str:
+        path = self._settings_path(name)
+        if path.exists():
+            data = read_yaml(str(path))
+            return data.get("description", "暂无描述")
+        return "暂无描述"
+
+    def set_description(self, name: str, description: str) -> None:
+        path = self._settings_path(name)
+        if path.exists():
+            data = read_yaml(str(path))
+            data["description"] = description
+            write_yaml(str(path), data)
+
+    # ═══════════════════════════════════════════════════════
+    # 实验设置持久化
+    # ═══════════════════════════════════════════════════════
+
+    def load_settings(self, name: str) -> None:
+        """从 YAML 加载实验设置到 ``self._exp_settings``。"""
+        file_path = self._settings_path(name)
+        new_settings = ExperimentSettings(name=name)
+
+        if file_path.exists():
+            data = read_yaml(str(file_path))
+            for k in new_settings.keys():
+                if k in data:
+                    setattr(new_settings, k, data[k])
+
+        for field_name in new_settings.keys():
+            if hasattr(self._exp_settings, field_name):
+                setattr(self._exp_settings, field_name, getattr(new_settings, field_name))
+
+    def save_settings(self) -> None:
+        """将 ``self._exp_settings`` 持久化到 YAML。"""
+        from dataclasses import asdict
+
+        self._exp_settings.save_time = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
+        file_path = self._settings_path(self._exp_settings.name)
+        data = {k: v for k, v in asdict(self._exp_settings).items()
+                if not k.startswith("_")}
+        write_yaml(str(file_path), data)
+
+    # ═══════════════════════════════════════════════════════
+    # CRUD
+    # ═══════════════════════════════════════════════════════
+
+    def add_experiment(self, name: str = "") -> str:
+        """创建新实验。名称为空则自动生成。
+
+        Returns:
+            新实验名称，失败返回空字符串。
+        """
+        if not name:
+            base = Path(self._project_path) / "experiments" / "experiment"
+            name = Path(increment_path(base, sep="_")).name
+        elif self._exp_path(name).exists():
+            return ""
+
+        exp_path = self._exp_path(name)
+        exp_path.mkdir(parents=True, exist_ok=True)
+
+        self._exp_settings.name = name
+        self._exp_settings.description = "新建实验"
+        self.save_settings()
+
+        self._experiment_names.append(name)
+        self._experiment_names.sort()
+        return name
+
+    def remove_experiment(self, name: str) -> bool:
+        """删除实验。不能删除当前打开的实验。"""
+        if name == self._exp_settings.name:
+            return False
+
+        exp_path = self._exp_path(name)
+        if exp_path.exists():
+            shutil.rmtree(str(exp_path))
+
+        if name in self._experiment_names:
+            self._experiment_names.remove(name)
+        return True
+
+    def rename_experiment(self, old_name: str, new_name: str) -> bool:
+        """重命名实验目录。"""
+        if not new_name or new_name == old_name:
+            return False
+
+        old_path = self._exp_path(old_name)
+        new_path = self._exp_path(new_name)
+
+        if new_path.exists():
+            return False
+
+        if old_path.exists():
+            old_path.rename(new_path)
+
+        if self._exp_settings.name == old_name:
+            self._exp_settings.name = new_name
+
+        if old_name in self._experiment_names:
+            idx = self._experiment_names.index(old_name)
+            self._experiment_names[idx] = new_name
+            self._experiment_names.sort()
+        return True
+
+    def switch_experiment(self, name: str) -> bool:
+        """切换到指定实验，加载其设置。"""
+        exp_path = self._exp_path(name)
+        if not exp_path.exists():
+            return False
+
+        self.load_settings(name)
+        return True
+
+    def copy_experiment(self, source_name: str) -> str:
+        """复制实验，自动生成目标名称。"""
+        source_path = self._exp_path(source_name)
+        if not source_path.exists():
+            return ""
+
+        base = Path(self._project_path) / "experiments" / f"copy_{source_name}"
+        target_path = increment_path(base, sep="_")
+        target_name = Path(target_path).name
+
+        shutil.copytree(str(source_path), str(target_path))
+
+        settings_path = target_path / "SETTINGS.json"
+        if settings_path.exists():
+            data = read_yaml(str(settings_path))
+            data["description"] = f"{source_name}的复制实验"
+            write_yaml(str(settings_path), data)
+
+        self._experiment_names.append(target_name)
+        self._experiment_names.sort()
+        return target_name

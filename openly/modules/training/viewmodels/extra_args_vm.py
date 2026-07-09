@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
-from ultralytics.utils import yaml_save
+from openly.foundation.file_io import write_yaml
 
 from openly.core.observable import Observable
 from openly.core.settings import AppSettings, ExperimentSettings

@@ -11,7 +11,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QMenu, QMenuBar, QSizePolicy
 
 from openly.core.observable import Observable
-from openly.core.settings import AppSettings
+from openly.shell.contracts.app_settings import AppSettings
 
 
 class MenuToolViewModel(Observable):

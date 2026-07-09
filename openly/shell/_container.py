@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from openly.core.settings import AppSettings, ProjectSettings, ExperimentSettings
-from openly.core.repository import SettingsRepository
+from openly.shell.contracts.app_settings import AppSettings
+from openly.shell.contracts.project_settings import ProjectSettings
+from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
 
 
 @dataclass
@@ -22,10 +23,8 @@ class AppContainer:
     app_settings: AppSettings = field(default_factory=AppSettings)
     proj_settings: ProjectSettings = field(default_factory=ProjectSettings)
     exp_settings: ExperimentSettings = field(default_factory=ExperimentSettings)
-    settings_repo: SettingsRepository = field(default_factory=SettingsRepository)
 
     # ── 模块 Service（由 shell 在 _create_viewmodels 中创建） ──
-    project_service: object | None = None
     experiment_service: object | None = None
     dataset_service: object | None = None
     annotation_service: object | None = None
@@ -35,12 +34,9 @@ class AppContainer:
 
     def bind_project(self, project_path: str) -> None:
         """绑定项目设置和实验设置。"""
-        self.proj_settings = self.settings_repo.load_project_settings(
-            project_path, self.app_settings
-        )
+        self.proj_settings = ProjectSettings.load(project_path)
 
     def bind_experiment(self, experiment_name: str) -> None:
         """绑定实验设置。"""
-        self.exp_settings = self.settings_repo.load_experiment_settings(
-            experiment_name, self.proj_settings
-        )
+        if self.experiment_service:
+            self.experiment_service._vm.load_settings(experiment_name)

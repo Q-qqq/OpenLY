@@ -15,8 +15,9 @@ from pathlib import Path
 
 from ultralytics.data.utils import check_cls_dataset
 from ultralytics.nn.autobackend import check_class_names
-from ultralytics.utils import LOGGER, yaml_load
+from ultralytics.utils import LOGGER
 
+from openly.foundation.file_io import read_yaml
 from openly.modules.datasets.contracts import ImageInfo
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.modules.datasets.models.task_models.yolo_task_model import YoloTaskModel
@@ -45,7 +46,7 @@ class ClassifyTaskModel(YoloTaskModel):
         self.root = root
         yaml_path = root / self.data_yaml_name
         if yaml_path.exists():
-            self.data = yaml_load(yaml_path)
+            self.data = read_yaml(yaml_path)
         else:
             self.data = {"path": "./", "train":"train", "val":"val", "names":[]}
 

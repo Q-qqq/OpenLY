@@ -11,13 +11,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, Signal
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QWidget
 
 from openly.modules.datasets.models.dataset_model import DatasetModel
 from openly.modules.datasets.viewmodels.dataset_vm import DatasetViewModel
 from openly.modules.datasets.views.dataset_view import DatasetView
-from openly.ui.widgets.geometry import generate_distinct_colors
 
 if TYPE_CHECKING:
     from openly.share.datamodel.AnnotationInstances import AnnotationInstances
@@ -29,7 +27,7 @@ class DatasetService(QObject):
     """数据集模块对外接口。"""
 
     # ── 对外信号 ──
-    classes_changed = Signal(list, object)  # names: list[str], colors: dict[str, QColor]
+    classes_changed = Signal(list)  # names: list[str]
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -47,28 +45,25 @@ class DatasetService(QObject):
     def init_project(self, project_path: str, init_task: str) -> None:
         """初始化项目数据集。
 
-        级联初始化：View → ViewModel → Model。
-        Service 只调 View，下层由各层自行委托。
+        VM 完成 Model 初始化后发射 ``project_initialized`` 和 ``classes_changed``，
+        View 自动响应刷新 UI，Service 通过已连接的 ``classes_changed`` 中继对外通知。
 
         Args:
             project_path: 项目根路径。
             init_task: 任务类型（"detect" | "segment" | "pose" | "obb" | "classify"）。
         """
         project_path = str(Path(project_path))
-        self._dataset_view.init_project(project_path, init_task)
-
-        # ── 发射初始状态（级联调用已同步完成 Model 初始化）──
-        self._emit_classes_changed()
+        self._vm.init_project(project_path, init_task)
 
     def set_experiment(self, experiment_path: str) -> None:
         """设置当前实验路径并初始化混淆矩阵。
 
-        级联初始化：View → ViewModel → Model。
+        VM 完成 Model 设置后发射 ``experiment_set``，View 自动刷新混淆矩阵选项。
 
         Args:
             experiment_path: 实验目录路径。
         """
-        self._dataset_view.set_experiment(experiment_path)
+        self._vm.set_experiment(experiment_path)
 
 
     # ═══════════════════════════════════════════════════════
@@ -79,19 +74,9 @@ class DatasetService(QObject):
         """获取当前种类名称列表。"""
         return list(self._model.classes)
 
-    def _emit_classes_changed(self) -> None:
-        """发射全量种类状态变更信号。
-
-        由 init_project 初始调用，后续由 ViewModel.classes_changed 触发。
-        """
-        names = list(self._model.classes)
-        n = max(len(names), 1)
-        rgb_list = generate_distinct_colors(n)
-        colors: dict[str, QColor] = {}
-        for i, name in enumerate(names):
-            r, g, b = rgb_list[i]
-            colors[name] = QColor(r, g, b)
-        self.classes_changed.emit(names, colors)
+    def _emit_classes_changed(self, names: list[str]) -> None:
+        """中继 ViewModel.classes_changed → Service.classes_changed。"""
+        self.classes_changed.emit(names)
 
     # ═══════════════════════════════════════════════════════
     # 视图

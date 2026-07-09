@@ -12,9 +12,11 @@ from random import sample
 from PIL import Image, ImageOps
 
 from ultralytics.data.utils import IMG_FORMATS, exif_size, FORMATS_HELP_MSG, check_det_dataset, img2label_paths
-from ultralytics.utils import LOGGER, ROOT, yaml_load, yaml_save
+from ultralytics.utils import LOGGER, ROOT
 from ultralytics.utils.checks import check_file
 from ultralytics.nn.tasks import guess_model_task, yaml_model_load, parse_model, attempt_load_one_weight
+
+from openly.foundation.file_io import read_yaml, write_yaml
 
 
 def get_default_dataset(root: str | Path, task: str) -> dict:
@@ -194,9 +196,9 @@ def check_dataset(root: str | Path | None, task: str) -> Path:
         root = Path(root) / "dataset.yaml"
     root = Path(root)
     if not root.exists():
-        yaml_save(root, get_default_dataset(root.parent, task))
+        write_yaml(root, get_default_dataset(root.parent, task))
 
-    data = yaml_load(root)
+    data = read_yaml(root)
     if not Path(data["path"]).is_absolute():
         path = (root.parent / data["path"]).resolve()
         if not path.exists():

@@ -93,7 +93,7 @@ class MainWindowViewModel(Observable):
 
         # 初始化数据集
         if c.dataset_service:
-            c.dataset_service.init_project(project_path, c.proj_settings.init_task)
+            c.dataset_service.init_project(project_path, c.proj_settings.task)
 
         # 初始化筛选
         if c.dataset_service:
@@ -101,7 +101,7 @@ class MainWindowViewModel(Observable):
 
         # 初始化标注面板
         if c.annotation_service and self.annotation_panel:
-            task = c.proj_settings.init_task
+            task = c.proj_settings.task
             c.annotation_service.set_label_by_task(task)
 
         # 初始化类别列表

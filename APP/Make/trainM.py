@@ -40,7 +40,10 @@ from APP.Utils.smooth_list_view import SmoothListView
 from APP.Frameless.main import MainWindow
 from APP.Make.argsconfigM import ArgsConfig
 from APP.Make.message_dialogM import MessageDialog
-from APP.Ops.experiments import ExperimentsTool
+from openly.modules.experiments import ExperimentService
+from openly.shell.contracts.project_settings import ProjectSettings
+from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
+from openly.core.repository import SettingsRepository
 from APP.DeepLearning.yolo import Yolo
 
 class Train(MainWindow):
@@ -140,13 +143,24 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
                           self.plot_metrics,
                           self.dataset,
                           )
-        self.experiments_tool = ExperimentsTool(self.parent(),
-                                                self.Experiments_show_lv,
-                                                self.Experimen_desc_l,
-                                                self.Panel_experiments_add_pb,
-                                                self.Panel_experiments_sub_pb,
-                                                self.dataset,
-                                                self.run)
+        # 新建 settings 实例（与旧 PROJ_SETTINGS/EXPERIMENT_SETTINGS 读写同一 YAML）
+        self._settings_repo = SettingsRepository()
+        self._proj_settings = ProjectSettings()
+        self._exp_settings = ExperimentSettings()
+
+        self._experiment_service = ExperimentService(
+            self._proj_settings, self._exp_settings,
+            self._settings_repo, self.parent(),
+        )
+        self._experiment_service.bind_dataset(self.dataset)
+        # 将新 View 控件嵌入旧面板布局
+        self._experiment_widget = self._experiment_service.get_experiment_view(self.parent())
+        self.Panel_expriments_f.layout().addWidget(self._experiment_widget)
+        # 隐藏旧的独立控件（新 View 自带列表 + 描述 + 按钮）
+        self.Experiments_show_lv.hide()
+        self.Experimen_desc_l.hide()
+        self.Panel_experiments_add_pb.hide()
+        self.Panel_experiments_sub_pb.hide()
         self.menu_tool = MenuTool(self.parent(), self.Head_layout)
         self.start_w = Start(self.parent())
         width = self.parent().width()
@@ -218,7 +232,8 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.Panel_results_close_pb.clicked.connect(lambda: self.Label_results_splitter.setSizes([width, 0]))
 
         #实验信号
-        self.experiments_tool.Change_Task_Signal.connect(self.changeTaskSlot)
+        self._experiment_service.task_changed.connect(self.changeTaskSlot)
+        self._experiment_service.experiment_changed.connect(self._on_experiment_changed)
         
         # 筛选工具信号
         self.connect_sift_tool_signals()
@@ -394,12 +409,18 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
         self.dataset.init_project(PROJ_SETTINGS["name"], str(PROJ_SETTINGS.dataset), PROJ_SETTINGS["init_task"])
         self.sift_tool.init_project()
         self.classes_view.init_project()
-        self.experiments_tool.initProject(project)
+
+        # 加载新 settings（与旧 PROJ_SETTINGS 读写同一 YAML）
+        self._proj_settings = self._settings_repo.load_project_settings(project)
+        self._experiment_service.init_project(self._proj_settings)
 
         if experiment == "" or experiment not in experiments:
-            experiment = self.experiments_tool.addNewExperiment()
+            experiment = self._experiment_service.create_experiment(name="", task=PROJ_SETTINGS["init_task"])
+            if experiment:
+                PROJ_SETTINGS.load(project)  # 同步旧设置（新实验写入后重新加载）
         else:
-            self.experiments_tool.selectExperimentByName(experiment)
+            self._experiment_service.switch_experiment(experiment)
+            # switch_experiment → experiment_changed → _on_experiment_changed 处理同步
         self.start_w.close()
 
     def updateClassCbbSlot(self, classes):
@@ -589,8 +610,9 @@ class Ui_Train(QObject, trainQT_ui.Ui_MainWindow):
                 return False
         return True
 
-        
-
-
-
+    def _on_experiment_changed(self, name: str) -> None:
+        """实验切换 → 初始化指标绘图 + 同步旧设置。"""
+        PROJ_SETTINGS["current_experiment"] = name
+        EXPERIMENT_SETTINGS.load(name)
+        self.run.plot_metrics.init_metrics()
 

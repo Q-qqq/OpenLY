@@ -9,11 +9,14 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QObject, Signal
-from ultralytics.utils import yaml_load, yaml_save, ROOT
+from ultralytics.utils import ROOT
+
+from openly.foundation.file_io import read_yaml, write_yaml
 
 from openly.core.constants import ROOT as APP_ROOT
 from openly.core.observable import Observable
-from openly.core.settings import ProjectSettings, ExperimentSettings
+from openly.shell.contracts.project_settings import ProjectSettings
+from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
 
 
 class ArgsConfigViewModel(Observable):
@@ -63,7 +66,7 @@ class ArgsConfigViewModel(Observable):
         """
         if cfg_path is None:
             cfg_path = APP_ROOT / "APP" / "resources" / "cfg" / "cfg_status.yaml"
-        self._config_schema = yaml_load(str(cfg_path)) or {}
+        self._config_schema = read_yaml(str(cfg_path)) or {}
         return self._config_schema
 
     def load_experiment_config(self, cfg_path: str | Path) -> dict:
@@ -77,7 +80,7 @@ class ArgsConfigViewModel(Observable):
         """
         path = Path(cfg_path)
         if path.exists():
-            self._experiment_config = yaml_load(str(path)) or {}
+            self._experiment_config = read_yaml(str(path)) or {}
         else:
             self._experiment_config = {}
         return self._experiment_config
@@ -86,7 +89,7 @@ class ArgsConfigViewModel(Observable):
         """保存实验配置。"""
         path = Path(cfg_path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        yaml_save(str(path), self._values)
+        write_yaml(str(path), self._values)
 
     # ── 参数访问 ──
 

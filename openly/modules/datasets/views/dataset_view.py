@@ -106,28 +106,13 @@ class DatasetView(QObject):
         lv.customContextMenuRequested.connect(self._on_context_menu)
         lv.selectionModel().selectionChanged.connect(self._on_selection_changed)
 
-    def init_project(self, project_path: str, init_task: str) -> None:
-        """初始化项目相关数据。
-
-        级联委托：ViewModel → Model，完成后取 project_path 设置缩略图路径。
-
-        Args:
-            project_path: 项目根路径。
-            init_task: 任务类型。
-        """
-        self.vm.init_project(project_path, init_task)
+    def _on_project_initialized(self) -> None:
+        """VM 项目初始化完成 → 设置缩略图路径。"""
         thumb_base = f"{self.vm.project_path}/data/thumbnails"
         self._delegate.set_thumb_base(thumb_base)
 
-    def set_experiment(self, experiment_path: str) -> None:
-        """刷新混淆矩阵下拉选项。
-
-        级联委托：ViewModel → Model，完成后从 ViewModel 取转换后的下拉选项。
-
-        Args:
-            experiment_path: 实验目录路径。
-        """
-        self.vm.set_experiment(experiment_path)
+    def _on_experiment_set(self) -> None:
+        """VM 实验设置完成 → 刷新混淆矩阵下拉选项。"""
         options = self.vm.get_confusion_options()
         if options:
             self.set_confusion_options(options)
@@ -157,6 +142,8 @@ class DatasetView(QObject):
         # ── VM → View ──
         self.vm.total_count_changed.connect(self._on_total_changed)
         self.vm.classes_changed.connect(self._on_classes_changed)
+        self.vm.project_initialized.connect(self._on_project_initialized)
+        self.vm.experiment_set.connect(self._on_experiment_set)
 
     # ═══════════════════════════════════════════════════════
     # 公开控件填充方法

@@ -9,7 +9,8 @@ from __future__ import annotations
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QWidget
 
-from openly.core.settings import ProjectSettings, ExperimentSettings
+from openly.shell.contracts.project_settings import ProjectSettings
+from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
 from openly.modules.annotation.views.annotation_panel import AnnotationPanel
 
 
@@ -43,17 +44,15 @@ class AnnotationService(QObject):
 
     # ── 接收 DatasetService 状态变更 → 刷新显示 ──
 
-    def _on_classes_changed(
-        self, names: list[str], colors: dict[str, object]
-    ) -> None:
+    def _on_classes_changed(self, names: list[str]) -> None:
         """DatasetService 种类状态变更 → 刷新 Panel 显示。"""
         if self._panel:
-            self._panel.refresh_class_list(names, colors)
+            self._panel.refresh_class_list(names)
 
     def set_class_names(self, names: list[str]) -> None:
         """外部设置类别列表。"""
         if self._panel:
-            self._panel.refresh_class_list(names, {})
+            self._panel.refresh_class_list(names)
 
     # ── 对外方法 ──
 

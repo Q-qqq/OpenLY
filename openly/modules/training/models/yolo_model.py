@@ -20,10 +20,13 @@ import torch
 from ultralytics import YOLO, RTDETR
 from ultralytics.data.utils import cv2_readimg
 from ultralytics.nn.tasks import guess_model_scale, torch_safe_load
-from ultralytics.utils import LOGGER, PROGRESS_BAR, threaded, yaml_load, yaml_save
+from ultralytics.utils import LOGGER, PROGRESS_BAR, threaded
 from ultralytics.utils.checks import check_yaml
 
-from openly.core.settings import ProjectSettings, ExperimentSettings
+from openly.foundation.file_io import read_yaml, write_yaml
+
+from openly.shell.contracts.project_settings import ProjectSettings
+from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
 from openly.modules.training.models.slice_results import SliceResults
 
 
@@ -83,7 +86,7 @@ class YoloModel:
         if Path(model).suffix in (".yaml", ".yam"):
             model_path = check_yaml(model)
             s = guess_model_scale(model_path)
-            model_cfg = yaml_load(model_path)
+            model_cfg = read_yaml(model_path)
             scales = model_cfg.get("scales", {})
             if s != "":
                 LOGGER.info(f"模型 {model} 已指定模型尺寸 {s}，无法更改")
@@ -107,7 +110,7 @@ class YoloModel:
             )
             if not new_model_path.parent.exists():
                 new_model_path.parent.mkdir(parents=True, exist_ok=True)
-            yaml_save(new_model_path, model_cfg)
+            write_yaml(new_model_path, model_cfg)
             return str(new_model_path)
         return model
 
@@ -140,7 +143,7 @@ class YoloModel:
             if configs.get("resume"):
                 model_path = configs.get("model", "")
                 if model_path in ("last.pt", "best.pt"):
-                    model_path = str(self.exp_settings.path / "weights" / model_path)
+                    model_path = str(self.exp_settings.path_for(self.proj_settings.name) / "weights" / model_path)
                     configs["model"] = model_path
                 assert Path(model_path).exists(), f"模型 {model_path} 不存在"
                 assert Path(model_path).suffix in (".pt", ".pth"), (
@@ -194,7 +197,7 @@ class YoloModel:
 
             if do_slice:
                 if configs.get("resume"):
-                    slice_data = yaml_load(self.slice_dataset)
+                    slice_data = read_yaml(self.slice_dataset)
                     slice_sz = max(
                         slice_data.get("slice_w", 256),
                         slice_data.get("slice_h", 256),
@@ -236,19 +239,19 @@ class YoloModel:
         try:
             LOGGER.valing = True
 
-            train_cfg_path = self.exp_settings.train_cfg_path
+            train_cfg_path = self.exp_settings.train_cfg_path_for(self.proj_settings.name)
             if not train_cfg_path.exists():
                 LOGGER.warning("实验未进行过训练，无法获得必要参数")
                 return
 
-            train_configs = yaml_load(train_cfg_path)
+            train_configs = read_yaml(train_cfg_path)
             configs = self.configs.copy()
             configs.update(val_configs)
 
             # ── 模型路径 ──
             model_path = configs.pop("model", "")
             if model_path in ("last.pt", "best.pt"):
-                model_path = str(self.exp_settings.path / "weights" / model_path)
+                model_path = str(self.exp_settings.path_for(self.proj_settings.name) / "weights" / model_path)
             if not Path(model_path).exists():
                 raise FileNotFoundError(f"模型文件 {model_path} 不存在")
             if Path(model_path).suffix not in (".pt", ".pth"):
@@ -300,19 +303,19 @@ class YoloModel:
         try:
             LOGGER.predicting = True
 
-            train_cfg_path = self.exp_settings.train_cfg_path
+            train_cfg_path = self.exp_settings.train_cfg_path_for(self.proj_settings.name)
             if not train_cfg_path.exists():
                 LOGGER.warning("实验未进行过训练，无法获得必要参数")
                 return
 
-            train_configs = yaml_load(train_cfg_path)
+            train_configs = read_yaml(train_cfg_path)
             configs = self.configs.copy()
             configs.update(predict_configs)
 
             # ── 模型路径 ──
             model_path = configs.pop("model", "")
             if model_path in ("last.pt", "best.pt"):
-                model_path = str(self.exp_settings.path / "weights" / model_path)
+                model_path = str(self.exp_settings.path_for(self.proj_settings.name) / "weights" / model_path)
             if not Path(model_path).exists():
                 raise FileNotFoundError(f"模型文件 {model_path} 不存在")
             if Path(model_path).suffix not in (".pt", ".pth"):
@@ -366,19 +369,19 @@ class YoloModel:
     def export(self, **export_configs: Any) -> None:
         """导出模型（@threaded 后台线程）。"""
         try:
-            train_cfg_path = self.exp_settings.train_cfg_path
+            train_cfg_path = self.exp_settings.train_cfg_path_for(self.proj_settings.name)
             if not train_cfg_path.exists():
                 LOGGER.warning("实验未进行过训练，无法获得必要参数")
                 return
 
-            train_configs = yaml_load(train_cfg_path)
+            train_configs = read_yaml(train_cfg_path)
             configs = self.configs.copy()
             configs.update(export_configs)
 
             # ── 模型路径 ──
             model_path = configs.pop("model", "")
             if model_path in ("last.pt", "best.pt"):
-                model_path = str(self.exp_settings.path / "weights" / model_path)
+                model_path = str(self.exp_settings.path_for(self.proj_settings.name) / "weights" / model_path)
             if not Path(model_path).exists():
                 raise FileNotFoundError(f"模型文件 {model_path} 不存在")
 
