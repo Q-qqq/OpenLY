@@ -280,6 +280,13 @@ class AnnotationPanel(QWidget):
         if self._canvas is not None:
             self._canvas.load_image(image_path)
 
+    def reset_tool(self) -> None:
+        """重置当前 Tool 状态，不清空图像。"""
+        if self._tool is not None:
+            self._tool.on_init()
+            if self._canvas:
+                self._canvas.update()
+
     def clear(self) -> None:
         if self._canvas:
             self._canvas.init()

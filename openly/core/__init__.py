@@ -5,12 +5,15 @@
 - YAML 持久化仓库
 - 应用级常量
 - MVVM Observable 基类（ViewModel 属性变更通知）
+- BaseService 基类（模块 Service 公共父类）
 """
 
+from openly.core.base_service import BaseService
 from openly.core.constants import __version__, ROOT, get_app_root
 from openly.core.observable import Observable
 
 __all__ = [
+    "BaseService",
     "AppSettings",
     "ProjectSettings",
     "ExperimentSettings",

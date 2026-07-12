@@ -11,10 +11,11 @@ from typing import Any
 from PySide6.QtCore import QObject, Signal
 from ultralytics.utils import ROOT
 
-from openly.foundation.file_io import read_yaml, write_yaml
+from openly.foundation.file_io import write_yaml
 
-from openly.core.constants import ROOT as APP_ROOT
 from openly.core.observable import Observable
+from openly.modules.training.config.param_schema import ParamDef
+from openly.modules.training.config.yolo_param_schema import YOLOParamSchema
 from openly.shell.contracts.project_settings import ProjectSettings
 from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
 
@@ -22,7 +23,7 @@ from openly.modules.experiments.contracts.experiment_settings import ExperimentS
 class ArgsConfigViewModel(Observable):
     """训练/验证/预测/导出参数的 ViewModel。
 
-    从 YAML 配置文件中加载参数定义，管理参数值的读取和保存。
+    通过 ``YOLOParamSchema`` 类获取参数定义，管理参数值的读取和保存。
     UI 控件的动态创建属于 View 层职责。
     """
 
@@ -50,24 +51,10 @@ class ArgsConfigViewModel(Observable):
         self._task: str = "detect"
         self._ok: bool = False
         self._values: dict[str, Any] = {}
-        self._config_schema: dict = {}
+        self._config_schema: YOLOParamSchema = YOLOParamSchema()
         self._experiment_config: dict = {}
 
     # ── 配置加载 ──
-
-    def load_schema(self, cfg_path: str | Path | None = None) -> dict:
-        """加载参数配置 schema。
-
-        Args:
-            cfg_path: cfg_status.yaml 路径。
-
-        Returns:
-            配置 schema 字典。
-        """
-        if cfg_path is None:
-            cfg_path = APP_ROOT / "APP" / "resources" / "cfg" / "cfg_status.yaml"
-        self._config_schema = read_yaml(str(cfg_path)) or {}
-        return self._config_schema
 
     def load_experiment_config(self, cfg_path: str | Path) -> dict:
         """加载实验已保存的配置。
@@ -80,6 +67,7 @@ class ArgsConfigViewModel(Observable):
         """
         path = Path(cfg_path)
         if path.exists():
+            from openly.foundation.file_io import read_yaml
             self._experiment_config = read_yaml(str(path)) or {}
         else:
             self._experiment_config = {}
@@ -109,21 +97,16 @@ class ArgsConfigViewModel(Observable):
     def task(self, value: str) -> None:
         self.set_prop("task", value)
 
-    def get_param_definition(self, param_key: str) -> dict | None:
+    def get_param_definition(self, param_key: str) -> ParamDef | None:
         """获取单个参数的定义。
 
         Args:
             param_key: 参数键名。
 
         Returns:
-            参数定义字典（包含 type, default, range, description 等）。
+            参数定义，若未找到返回 None。
         """
-        # 按参数组和等级查找
-        for group_name, params in self._config_schema.items():
-            if isinstance(params, dict):
-                if param_key in params:
-                    return params[param_key]
-        return None
+        return self._config_schema.get(param_key, self.param_group, self.task)
 
     def get_params_for_level(self, level: str) -> list[str]:
         """获取指定经验等级的参数键列表。
@@ -135,7 +118,7 @@ class ArgsConfigViewModel(Observable):
             参数键列表。
         """
         level_key = self.LEVEL_KEYS.get(level, "beginner")
-        level_params = self._config_schema.get("levels", {}).get(level_key, [])
+        level_params = self._config_schema.level_params.get(level_key, [])
         return list(level_params) if level_params else []
 
     def get_value(self, key: str, default: Any = None) -> Any:
@@ -146,13 +129,24 @@ class ArgsConfigViewModel(Observable):
             return self._experiment_config[key]
         param_def = self.get_param_definition(key)
         if param_def:
-            return param_def.get("default", default)
+            return param_def.default if param_def.default is not None else default
         return default
 
     def set_value(self, key: str, value: Any) -> None:
-        """设置参数值。"""
+        """设置参数值，并触发级联事件。"""
         self._values[key] = value
         self.notify_prop("values", dict(self._values))
+
+        # 参数变化 → 级联更新
+        updates = self._config_schema.on_value_changed(key, value, self.param_group, self.task)
+        if not updates.is_empty():
+            self.notify_prop("param_updates", updates)
+
+    def reset_values(self) -> None:
+        """重置所有参数修改，恢复为实验配置或默认值。"""
+        self._values = {}
+        self._experiment_config = {}
+        self.notify_prop("values", {})
 
     @property
     def values(self) -> dict[str, Any]:

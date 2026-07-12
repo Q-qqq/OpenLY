@@ -1,6 +1,6 @@
 """实验模块服务 —— 管理 ExperimentViewModel/View 生命周期。
 
-通过 ``init_project(project_path)`` 绑定项目上下文，实验列表
+通过 ``initial(project_settings)`` 绑定项目上下文，实验列表
 通过扫描项目目录下 ``experiments/`` 文件夹获取。
 
 外部代码通过 ``_vm`` 属性直接访问 ViewModel 进行 CRUD 操作。
@@ -8,14 +8,20 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QWidget
 
+from openly.core.base_service import BaseService
 from openly.modules.experiments.viewmodels.experiment_vm import ExperimentViewModel
 from openly.modules.experiments.views.experiment_view import ExperimentView
 
+if TYPE_CHECKING:
+    from openly.shell.contracts.project_settings import ProjectSettings
 
-class ExperimentService(QObject):
+
+class ExperimentService(BaseService):
     """实验模块服务 —— 管理 VM/View 生命周期和信号转发。
 
     Signals:
@@ -39,20 +45,20 @@ class ExperimentService(QObject):
     # 初始化
     # ═══════════════════════════════════════════════════════
 
-    def init_project(self, project_path: str) -> None:
-        """绑定项目上下文（切换到新项目时调用）。
+    def initial(self, project_settings: ProjectSettings) -> None:
+        """按项目设置初始化实验模块。
 
         扫描 ``{project_path}/experiments/`` 目录获取实验列表。
 
         Args:
-            project_path: 项目根目录路径。
+            project_settings: 项目设置数据对象。
         """
-        self._vm.init_project(project_path)
+        self._vm.init_project(project_settings.name)
 
     # ═══════════════════════════════════════════════════════
     # View
     # ═══════════════════════════════════════════════════════
 
-    def get_experiment_view(self) -> QWidget:
+    def get_widget(self) -> QWidget:
         """返回实验列表面板的根控件。"""
         return self._view.widget

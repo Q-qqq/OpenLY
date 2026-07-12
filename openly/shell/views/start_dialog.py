@@ -120,15 +120,6 @@ class StartDialog(FramelessDialog):
 
         if not project_path.exists() or not settings_file.exists():
             return False
-
-        data = read_yaml(str(settings_file))
-        if data.get("current_experiment", None) is None:
-            return False
-
-        version = data.get("version", "")
-        if not version:
-            return False
-
         return True
 
     # =============================================================

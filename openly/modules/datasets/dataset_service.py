@@ -13,17 +13,19 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QWidget
 
+from openly.core.base_service import BaseService
 from openly.modules.datasets.models.dataset_model import DatasetModel
 from openly.modules.datasets.viewmodels.dataset_vm import DatasetViewModel
 from openly.modules.datasets.views.dataset_view import DatasetView
 
 if TYPE_CHECKING:
     from openly.share.datamodel.AnnotationInstances import AnnotationInstances
+    from openly.shell.contracts.project_settings import ProjectSettings
 
 logger = logging.getLogger(__name__)
 
 
-class DatasetService(QObject):
+class DatasetService(BaseService):
     """数据集模块对外接口。"""
 
     # ── 对外信号 ──
@@ -42,17 +44,17 @@ class DatasetService(QObject):
     # 初始化
     # ═══════════════════════════════════════════════════════
 
-    def init_project(self, project_path: str, init_task: str) -> None:
-        """初始化项目数据集。
+    def initial(self, project_settings: ProjectSettings) -> None:
+        """按项目设置初始化数据集。
 
         VM 完成 Model 初始化后发射 ``project_initialized`` 和 ``classes_changed``，
         View 自动响应刷新 UI，Service 通过已连接的 ``classes_changed`` 中继对外通知。
 
         Args:
-            project_path: 项目根路径。
-            init_task: 任务类型（"detect" | "segment" | "pose" | "obb" | "classify"）。
+            project_settings: 项目设置数据对象。
         """
-        project_path = str(Path(project_path))
+        project_path = str(Path(project_settings.name))
+        init_task = str(project_settings.task)
         self._vm.init_project(project_path, init_task)
 
     def set_experiment(self, experiment_path: str) -> None:
@@ -82,7 +84,7 @@ class DatasetService(QObject):
     # 视图
     # ═══════════════════════════════════════════════════════
 
-    def get_dataset_view(self) -> QWidget:
+    def get_widget(self) -> QWidget:
         """返回 DatasetView 的根 widget，供 shell 嵌入主窗口布局。"""
         return self._dataset_view.widget
 

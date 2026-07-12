@@ -1,0 +1,1125 @@
+"""YOLO/Ultralytics 参数配置 Schema。
+
+``YOLOParamSchema`` 将所有 YOLO 训练/验证/预测/导出参数定义为类变量，
+每个变量是 ``ParamDef`` 实例。通过 ``get(key)`` 按属性名查找。
+
+用法::
+
+    schema = YOLOParamSchema()
+    schema.get("epochs")            # → ParamDef(name="学习周期", default=100, ...)
+    schema.dispatch_change("task", "segment")  # → ParamUpdates(refresh_items={"model"})
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from openly.modules.training.config.param_schema import (
+    ParamDef,
+    ParamSchema,
+    ParamUpdates,
+)
+
+
+# ═══════════════════════════════════════════════════════
+# 模型选项数据（YOLO 特有）
+# ═══════════════════════════════════════════════════════
+
+_TRAIN_MODEL_ITEMS: dict[str, list[str]] = {
+    "detect": [
+        "yolov12.yaml", "yolo12.yaml", "yolo11.yaml",
+        "yolov10x.yaml", "yolov10s.yaml", "yolov10n.yaml",
+        "yolov10m.yaml", "yolov10l.yaml", "yolov10b.yaml",
+        "yolov9t.yaml", "yolov9s.yaml", "yolov9m.yaml",
+        "yolov9e.yaml", "yolov9c.yaml",
+        "yolov8.yaml", "yolov8-p6.yaml", "yolov8-p2.yaml",
+        "yolov8-ghost.yaml", "yolov8-ghost-p6.yaml", "yolov8-ghost-p2.yaml",
+        "yolov6.yaml", "yolov5.yaml", "yolov5-p6.yaml",
+        "yolov3.yaml", "yolov3-tiny.yaml", "yolov3-spp.yaml",
+    ],
+    "v5detect": ["yolov5-anchors.yaml"],
+    "segment": [
+        "yolo12-seg.yaml", "yolo11-seg.yaml",
+        "yolov9e-seg.yaml", "yolov9c-seg.yaml",
+        "yolov8-seg.yaml", "yolov8-seg-p6.yaml",
+    ],
+    "v5segment": ["yolov5-seg-anchors.yaml"],
+    "pose": [
+        "yolo12-pose.yaml", "yolo11-pose.yaml",
+        "yolov8-pose.yaml", "yolov8-pose-p6.yaml",
+    ],
+    "classify": [
+        "yolo12-cls.yaml", "yolo11-cls.yaml", "yolo11-cls-resnet18.yaml",
+        "yolov8-cls-resnet101.yaml", "yolov8-cls-resnet50.yaml",
+    ],
+    "obb": [
+        "yolo12-obb.yaml", "yolo11-obb.yaml", "yolov8-obb.yaml",
+    ],
+    "rt-detr": [
+        "yolov8-rtdetr.yaml", "rtdetr-x.yaml",
+        "rtdetr-resnet101.yaml", "rtdetr-resnet50.yaml", "rtdetr-l.yaml",
+    ],
+    "world": [
+        "yolov8-worldv2.yaml", "yolov8-world.yaml",
+    ],
+    "resume_check": ["last.pt"],
+}
+
+_VAL_PREDICT_EXPORT_MODEL_ITEMS: list[str] = ["last.pt", "best.pt"]
+
+_MODEL_ITEMS: dict[str, dict[str, list[str]]] = {
+    "train": {**_TRAIN_MODEL_ITEMS},
+    "val": _VAL_PREDICT_EXPORT_MODEL_ITEMS,
+    "predict": _VAL_PREDICT_EXPORT_MODEL_ITEMS,
+    "export": _VAL_PREDICT_EXPORT_MODEL_ITEMS,
+}
+
+_TASK_ITEMS: dict[str, list[str]] = {
+    "detect": ["detect", "v5detect", "rt-detr"],
+    "segment": ["segment", "v5segmet", "detect", "v5detect", "rt-detr"],
+    "classify": ["classify"],
+    "obb": ["obb"],
+    "pose": ["pose"],
+}
+
+
+# ═══════════════════════════════════════════════════════
+# YOLOParamSchema
+# ═══════════════════════════════════════════════════════
+
+class YOLOParamSchema(ParamSchema):
+    """YOLO/Ultralytics 参数配置 schema。
+
+    所有 ~80 个参数定义为类变量（``ParamDef`` 实例），
+    通过 ``get(key)`` 按属性名查找。
+    """
+
+    # ── 等级 / 分组数据 ──────────────────────────
+
+    level_params: dict[str, list[str]] = {
+        "beginner": [
+            "slice", "slice_w", "slice_h", "slice_overlap_w_r", "slice_overlap_h_r",
+            "task", "model", "data", "epochs", "batch", "imgsz", "device",
+            "pretrained", "resume", "conf", "iou", "source", "format", "val", "split",
+            "hsv_h", "hsv_s", "hsv_v", "degrees", "translate", "scale", "shear",
+            "perspective", "flipud", "fliplr", "model_scale",
+        ],
+        "intermediate": [
+            "slice", "slice_w", "slice_h", "slice_overlap_w_r", "slice_overlap_h_r",
+            "bg_scale", "task", "model", "data", "epochs", "batch", "imgsz", "device",
+            "pretrained", "optimizer", "resume", "val", "split", "conf", "iou",
+            "source", "format", "lr0", "lrf", "hsv_h", "hsv_s", "hsv_v",
+            "degrees", "translate", "scale", "shear", "perspective", "flipud", "fliplr",
+            "mosaic", "mixup", "save", "cache", "workers", "project", "name",
+            "verbose", "seed", "deterministic", "cos_lr", "amp",
+            "save_json", "max_det", "half", "plots",
+            "vid_stride", "stream_buffer", "augment", "agnostic_nms", "classes",
+            "save_frames", "save_crop", "show_labels", "show_conf", "show_boxes",
+            "box", "cls", "dfl", "momentum", "weight_decay",
+            "warmup_epochs", "warmup_momentum", "warmup_bias_lr",
+            "model_scale",
+        ],
+        "advanced": [
+            "slice", "slice_w", "slice_h", "slice_overlap_w_r", "slice_overlap_h_r",
+            "bg_scale", "task", "model", "data", "epochs", "batch",
+            "time", "patience", "imgsz", "save", "save_period", "cache",
+            "device", "workers", "project", "name", "pretrained", "optimizer",
+            "verbose", "seed", "deterministic", "single_cls", "rect",
+            "cos_lr", "close_mosaic", "resume", "amp", "fraction", "profile",
+            "freeze", "multi_scale", "overlap_mask", "mask_ratio", "dropout",
+            "val", "split", "save_json", "save_hybrid", "conf", "iou",
+            "max_det", "half", "dnn", "plots", "source", "vid_stride",
+            "stream_buffer", "visualize", "augment", "agnostic_nms", "classes",
+            "retina_masks", "embed",
+            "format", "keras", "optimize", "int8", "dynamic", "simplify",
+            "opset", "workspace", "nms",
+            "save_frames", "save_crop", "show_labels", "show_conf", "show_boxes",
+            "line_width",
+            "lr0", "lrf", "momentum", "weight_decay",
+            "warmup_epochs", "warmup_momentum", "warmup_bias_lr",
+            "box", "cls", "dfl", "pose", "kobj", "nbs",
+            "hsv_h", "hsv_s", "hsv_v", "degrees", "translate", "scale",
+            "shear", "perspective", "flipud", "bgr", "fliplr",
+            "mosaic", "mixup", "copy_paste_mode", "copy_paste",
+            "auto_augment", "erasing", "crop_fraction", "noautoanchor",
+            "v5_box", "v5_cls", "cls_pw", "obj", "obj_pw",
+            "gr", "anchor_t", "fl_gamma", "label_smoothing",
+            "model_scale",
+        ],
+    }
+
+    section_params: dict[str, dict[str, list[str]]] = {
+        "训练参数": {
+            "任务参数": ["task"],
+            "切分参数": ["slice", "slice_w", "slice_h", "slice_overlap_w_r", "slice_overlap_h_r", "bg_scale"],
+            "基础参数": [
+                "model", "epochs", "time", "patience", "batch", "imgsz",
+                "save", "save_period", "cache", "device", "workers",
+                "pretrained", "optimizer", "verbose", "seed", "deterministic",
+                "single_cls", "rect", "cos_lr", "close_mosaic", "resume",
+                "amp", "fraction", "profile", "freeze", "multi_scale",
+                "overlap_mask", "mask_ratio", "dropout",
+            ],
+            "超参数": [
+                "lr0", "lrf", "momentum", "weight_decay",
+                "warmup_epochs", "warmup_momentum", "warmup_bias_lr",
+                "box", "cls", "dfl", "pose", "kobj", "nbs",
+                "hsv_h", "hsv_s", "hsv_v", "degrees", "translate",
+                "scale", "shear", "perspective", "flipud", "fliplr", "bgr",
+                "mosaic", "mixup", "copy_paste", "copy_paste_mode",
+                "auto_augment", "erasing", "crop_fraction", "noautoanchor",
+                "v5_box", "v5_cls", "cls_pw", "obj", "obj_pw",
+                "gr", "anchor_t", "fl_gamma", "label_smoothing",
+            ],
+            "验证参数": ["val"],
+            "模型参数": ["model_scale"],
+        },
+        "验证参数": {
+            "基础参数": ["model", "imgsz", "device"],
+            "验证参数": ["split", "save_json", "save_hybrid", "conf", "iou", "max_det", "half", "dnn", "plots"],
+        },
+        "预测参数": {
+            "基础参数": ["model", "imgsz", "device"],
+            "预测参数": [
+                "source", "vid_stride", "stream_buffer", "visualize",
+                "augment", "agnostic_nms", "classes", "retina_masks", "embed",
+            ],
+            "可视化参数": ["save_frames", "save_crop", "show_labels", "show_boxes", "line_width"],
+        },
+        "导出参数": {
+            "基础参数": ["model", "imgsz", "device"],
+            "导出参数": [
+                "format", "keras", "optimize", "int8", "dynamic",
+                "simplify", "opset", "workspace", "nms",
+            ],
+        },
+    }
+
+    # ── 任务 & 模型 ──────────────────────────────
+
+    task = ParamDef(
+        key="task", name="任务",
+        description="训练任务类型，包括目标检测、实例分割、图像分类、姿态估计等",
+        widget_type="QComboBox", param_type="string", default="detect",
+        edit=False, task="All",
+    )
+
+    model_scale = ParamDef(
+        key="model_scale", name="模型尺寸",
+        description="选择适合的模型尺寸以平衡精度和速度",
+        widget_type="QComboBox", param_type="string", default="n",
+        edit=False, task="All",
+        items=["n", "s", "m", "l", "x"],
+    )
+
+    model = ParamDef(
+        key="model", name="模型",
+        description="模型文件路径，支持预训练权重(.pt)或模型结构定义(.yaml)文件",
+        widget_type="QComboBox", param_type="string", default="",
+        edit=True, task="All", browsable=True,
+    )
+
+    # ── 数据集 ──────────────────────────────────
+
+    data = ParamDef(
+        key="data", name="数据集",
+        description="数据集配置文件(.yaml)，包含训练集、验证集路径及类别信息",
+        widget_type="QLineEdit", param_type="string", default="",
+        task="All", browsable=True,
+    )
+
+    # ── 切片参数 ────────────────────────────────
+
+    slice = ParamDef(
+        key="slice", name="切分",
+        description="是否对数据集图像进行切片处理，将大图像分割为多个小图像以提高检测小目标的性能",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="detect,segment", browsable=False,
+    )
+
+    slice_w = ParamDef(
+        key="slice_w", name="小图宽度",
+        description="切片后每个小图像的宽度（像素）",
+        widget_type="QSpinBox", param_type="int", default=256,
+        min=0, max=10000, task="detect,segment", browsable=False,
+    )
+
+    slice_h = ParamDef(
+        key="slice_h", name="小图高度",
+        description="切片后每个小图像的高度（像素）",
+        widget_type="QSpinBox", param_type="int", default=256,
+        min=0, max=10000, task="detect,segment", browsable=False,
+    )
+
+    slice_overlap_w_r = ParamDef(
+        key="slice_overlap_w_r", name="重叠宽度",
+        description="相邻切片图像在水平方向的重叠比例，范围0~1，有助于减少边界效应",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.25,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="detect,segment", browsable=False,
+    )
+
+    slice_overlap_h_r = ParamDef(
+        key="slice_overlap_h_r", name="重叠高度",
+        description="相邻切片图像在垂直方向的重叠比例，范围0~1，有助于减少边界效应",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.25,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="detect,segment", browsable=False,
+    )
+
+    bg_scale = ParamDef(
+        key="bg_scale", name="背景样本比例",
+        description="切分样本时，切分出来的小样本存在大量的无标签样本，只取指定比例数量的背景样本",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.5,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="detect, segment", browsable=False,
+    )
+
+    # ── 训练基础参数 ────────────────────────────
+
+    epochs = ParamDef(
+        key="epochs", name="学习周期",
+        description="训练总轮数，每个epoch表示模型遍历完整个训练数据集一次",
+        widget_type="QSpinBox", param_type="int", default=100,
+        min=0, max=10000, task="All", browsable=False,
+    )
+
+    time = ParamDef(
+        key="time", name="训练时间（h）",
+        description="最大训练时长（小时），达到设定时间后训练将自动停止，优先级高于epochs",
+        widget_type="QDoubleSpinBox", param_type="float", default=0,
+        min=0.0, max=10000.0, decimal=3, step=1.0, task="All", browsable=False,
+    )
+
+    patience = ParamDef(
+        key="patience", name="早停周期数",
+        description="早停机制的容忍周期数，若连续指定轮数验证指标无提升则提前终止训练",
+        widget_type="QSpinBox", param_type="int", default=100,
+        min=0, max=10000, task="All", browsable=False,
+    )
+
+    batch = ParamDef(
+        key="batch", name="批大小",
+        description="批处理大小，每次迭代处理的样本数量，影响训练速度和模型性能",
+        widget_type="QSpinBox", param_type="int", default=8,
+        min=-1, max=10000, task="All", browsable=False,
+    )
+
+    imgsz = ParamDef(
+        key="imgsz", name="图像大小",
+        description="模型输入图像尺寸，支持单个整数或宽高列表(w,h)，导出时将自动调整为指定尺寸",
+        widget_type="QLineEdit", param_type="int | list[int]", default=640,
+        task="All", browsable=False,
+    )
+
+    save = ParamDef(
+        key="save", name="保存",
+        description="是否保存训练检查点和推理结果",
+        widget_type="QCheckBox", param_type="bool", default=True,
+        task="All", browsable=False,
+    )
+
+    save_period = ParamDef(
+        key="save_period", name="保存周期",
+        description="模型保存间隔（epoch），每隔指定轮数保存一次模型，-1表示禁用定期保存",
+        widget_type="QSpinBox", param_type="int", default=-1,
+        min=-1, max=10000, task="All", browsable=False,
+    )
+
+    cache = ParamDef(
+        key="cache", name="缓存",
+        description="是否缓存数据集，加速训练（True=内存，ram/disk=指定方式）",
+        widget_type="QComboBox", param_type="bool | string", default=True,
+        edit=True, task="All", browsable=False,
+        items=[False, True, "ram", "disk"],
+    )
+
+    device = ParamDef(
+        key="device", name="驱动",
+        description="运行驱动，可选CUDA:0或CPU，使用多GPU训练时也可自定义0,1,2,3..",
+        widget_type="QComboBox", param_type="string", default="CUDA:0",
+        edit=True, task="All", browsable=False,
+        items=["CUDA:0", "CPU"],
+    )
+
+    workers = ParamDef(
+        key="workers", name="加载线程数",
+        description="数据加载线程数，线程越多加载越快但占用内存. win系统建议0",
+        widget_type="QSpinBox", param_type="int", default=0,
+        min=0, max=10000, task="All", browsable=False,
+    )
+
+    project = ParamDef(
+        key="project", name="项目名称",
+        description="项目名称，用于组织和管理训练结果的根目录",
+        widget_type="QLineEdit", param_type="string", default="",
+        edit=False, task="All", browsable=False,
+    )
+
+    name = ParamDef(
+        key="name", name="实验名称",
+        description="实验名称，训练结果将保存在'project/name'目录下",
+        widget_type="QLineEdit", param_type="string", default="",
+        edit=False, task="All", browsable=False,
+    )
+
+    pretrained = ParamDef(
+        key="pretrained", name="预训练",
+        description="预训练模型设置，可选择是否使用预训练权重或指定预训练模型路径",
+        widget_type="QComboBox", param_type="bool | string", default=False,
+        edit=True, task="All", browsable=True,
+        items=[False],
+    )
+
+    optimizer = ParamDef(
+        key="optimizer", name="优化器",
+        description="优化器类型选择，不同优化器适用于不同训练场景",
+        widget_type="QComboBox", param_type="string", default="auto",
+        edit=True, task="All", browsable=False,
+        items=["SGD", "Adam", "Adamax", "AdamW", "NAdam", "RAdam", "RMSProp", "auto"],
+    )
+
+    verbose = ParamDef(
+        key="verbose", name="详细输出",
+        description="是否输出详细训练日志信息",
+        widget_type="QCheckBox", param_type="bool", default=True,
+        task="All", browsable=False,
+    )
+
+    seed = ParamDef(
+        key="seed", name="随机种子",
+        description="使用相同的随机种子，确保可再现性，随机种子固定随机器的初始状态，可获取相同的随机序列",
+        widget_type="QSpinBox", param_type="int", default=0,
+        min=0, max=10000, task="All", browsable=False,
+    )
+
+    deterministic = ParamDef(
+        key="deterministic", name="确定性",
+        description="确保在相同数据集和算法参数的情况下，得到同样的模型结果",
+        widget_type="QCheckBox", param_type="bool", default=True,
+        task="All", browsable=False,
+    )
+
+    single_cls = ParamDef(
+        key="single_cls", name="单一种类",
+        description="单类别模式开关，将所有类别视为同一类别进行训练",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    rect = ParamDef(
+        key="rect", name="长边适应",
+        description="训练时是否对图像缩放使用长边适应缩放算法，保持图像长宽比例，长边适应img_size和stride，短边适应stride并少量填充",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    cos_lr = ParamDef(
+        key="cos_lr", name="学习率余弦化",
+        description="余弦退火学习率调度，训练初期学习率高，后期逐渐降低以精细调优",
+        widget_type="QCheckBox", param_type="bool", default=True,
+        task="All", browsable=False,
+    )
+
+    close_mosaic = ParamDef(
+        key="close_mosaic", name="数据增强关闭周期数",
+        description="最后多少轮关闭数据增强",
+        widget_type="QSpinBox", param_type="int", default=10,
+        min=0, max=10000, task="All", browsable=False,
+    )
+
+    resume = ParamDef(
+        key="resume", name="恢复训练",
+        description="从所选的pt模型训练节点中恢复训练（模型需指定pt模型），使用上一次训练参数，修改的参数将无效，除了imgsz、batch、device和close_mosaic",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    amp = ParamDef(
+        key="amp", name="自动混合精度",
+        description="自动混合精度训练开关，可加速训练并减少显存占用（需硬件支持）",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    fraction = ParamDef(
+        key="fraction", name="数据集使用比例",
+        description="训练数据集使用比例，可用于快速验证训练流程",
+        widget_type="QDoubleSpinBox", param_type="float", default=1,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    profile = ParamDef(
+        key="profile", name="推理分析",
+        description="推理性能分析开关，用于分析模型推理速度（ONNX/TensorRT）",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    freeze = ParamDef(
+        key="freeze", name="冻结",
+        description="网络层冻结设置，可冻结前n层或指定索引列表的层以进行微调",
+        widget_type="QLineEdit", param_type="int | list[int] | optional", default=None,
+        task="All", browsable=False,
+    )
+
+    multi_scale = ParamDef(
+        key="multi_scale", name="多尺度缩放",
+        description="训练时对输入图像进行随机多尺度缩放，缩放后尺寸为stride的倍数，可提高模型泛化能力",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    # ── 分割参数 ────────────────────────────────
+
+    overlap_mask = ParamDef(
+        key="overlap_mask", name="掩膜叠加(seg)",
+        description="分割任务掩膜叠加开关，将每个样本的所有掩膜叠加到单个图像中",
+        widget_type="QCheckBox", param_type="bool", default=True,
+        task="segment", browsable=False,
+    )
+
+    mask_ratio = ParamDef(
+        key="mask_ratio", name="掩膜下采样(seg)",
+        description="分割任务掩膜下采样比例，用于控制掩膜分辨率",
+        widget_type="QSpinBox", param_type="int", default=4,
+        min=0, max=10000, task="segment", browsable=False,
+    )
+
+    retina_masks = ParamDef(
+        key="retina_masks", name="高精度掩膜",
+        description="如果为True，将输出box和输出mask图像都填充缩放至输入图像大小，在裁剪mask在box内；如果为False，输出掩膜时，将输出box同比适应至输出mask图像大小，再裁剪mask在box内，然后缩放mask和box至输入图像大小",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="segment", browsable=False,
+    )
+
+    # ── 分类参数 ────────────────────────────────
+
+    dropout = ParamDef(
+        key="dropout", name="随机失活(cls)",
+        description="对分类网络层进行随机失活的概率，未失活的则会除以1-dropout，减少过拟合，只用于分类任务",
+        widget_type="QDoubleSpinBox", param_type="float", default=0,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="classify", browsable=False,
+    )
+
+    # ── 验证参数 ────────────────────────────────
+
+    val = ParamDef(
+        key="val", name="验证",
+        description="验证开关，是否在训练过程中使用验证集评估模型性能",
+        widget_type="QCheckBox", param_type="bool", default=True,
+        task="All", browsable=False,
+    )
+
+    split = ParamDef(
+        key="split", name="验证集名称",
+        description="从val、test、train的一部分中选择要验证的数据集，要确保数据集存在",
+        widget_type="QComboBox", param_type="string", default="val",
+        edit=True, task="All", browsable=False,
+        items=["val", "train", "test"],
+    )
+
+    save_json = ParamDef(
+        key="save_json", name="保存为JSON文件",
+        description="是否将验证结果保存为COCO格式的JSON文件",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    save_hybrid = ParamDef(
+        key="save_hybrid", name="混合标签",
+        description="验证时将真实目标标签和预测目标标签合并，并经过NMS计算，获得最终的结果；若为False，则只有预测目标标签结果",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    conf = ParamDef(
+        key="conf", name="置信度",
+        description="置信度阈值，在YOLOv8以上，也表示分类分数，大于conf的预测正确，小于conf的预测错误，用于验证模式(0.001)和预测模式(0.25)",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.001,
+        min=0.0, max=1.0, decimal=4, step=0.01, task="All", browsable=False,
+    )
+
+    iou = ParamDef(
+        key="iou", name="Iou",
+        description="IOU阈值，用于非极大值抑制(NMS)算法过滤重叠预测框",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.7,
+        min=0.0, max=1.0, decimal=4, step=0.1, task="All", browsable=False,
+    )
+
+    max_det = ParamDef(
+        key="max_det", name="最大检测数量",
+        description="每张图像最大检测目标数量限制",
+        widget_type="QSpinBox", param_type="int", default=300,
+        min=0, max=10000, task="All", browsable=False,
+    )
+
+    half = ParamDef(
+        key="half", name="半浮点精度",
+        description="半精度浮点数推理开关，可减少内存占用并加速推理（需硬件支持）",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    dnn = ParamDef(
+        key="dnn", name="dnn推理",
+        description="OpenCV DNN后端推理开关，用于ONNX模型推理",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    plots = ParamDef(
+        key="plots", name="保存结果曲线",
+        description="训练曲线保存开关，保存损失、精度等指标的变化曲线图",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    # ── 预测参数 ────────────────────────────────
+
+    source = ParamDef(
+        key="source", name="预测源",
+        description="预测数据源，支持图像、视频路径、USB摄像头索引或网络URL",
+        widget_type="QComboBox", param_type="string", default="选中图像",
+        edit=True, task="All", browsable=True,
+        items=["选中图像"],
+    )
+
+    vid_stride = ParamDef(
+        key="vid_stride", name="视频帧间隔",
+        description="视频源处理帧间隔，跳过指定数量的帧以提高处理速度",
+        widget_type="QSpinBox", param_type="int", default=1,
+        min=0, max=10000, task="All", browsable=False,
+    )
+
+    stream_buffer = ParamDef(
+        key="stream_buffer", name="流缓冲",
+        description="流缓冲开关，对网络流和摄像头流进行缓冲以避免卡顿",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    visualize = ParamDef(
+        key="visualize", name="可视化",
+        description="特征图可视化开关，保存模型各层输出的特征图",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    augment = ParamDef(
+        key="augment", name="增强",
+        description="数据增强预测开关，对输入图像进行增强后再预测以提高精度",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    agnostic_nms = ParamDef(
+        key="agnostic_nms", name="NMS无视种类",
+        description="类别无关的NMS开关，不区分类别进行非极大值抑制",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    classes = ParamDef(
+        key="classes", name="使用种类",
+        description="类别过滤设置，仅输出指定类别的预测结果",
+        widget_type="QLineEdit", param_type="int | list[int] | optional", default=None,
+        task="All", browsable=False,
+    )
+
+    embed = ParamDef(
+        key="embed", name="指定层输出",
+        description="预测时不直接输出结果，而是返回一个指定网络层输出的迭代器，每一次输出都是某层的平均池化图像（特征向量）",
+        widget_type="QLineEdit", param_type="List[int]", default=None,
+        task="All", browsable=False,
+    )
+
+    # ── 可视化参数 ──────────────────────────────
+
+    show = ParamDef(
+        key="show", name="显示",
+        description="实时显示开关，在支持的环境中实时显示预测结果",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    save_frames = ParamDef(
+        key="save_frames", name="保存每帧",
+        description="帧保存开关，保存预测过程中的每一帧图像",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    save_txt = ParamDef(
+        key="save_txt", name="保存结果文本",
+        description="文本结果保存开关，将预测结果保存为文本文件",
+        widget_type="QCheckBox", param_type="bool", default=True,
+        task="All", browsable=False,
+    )
+
+    save_crop = ParamDef(
+        key="save_crop", name="保存目标裁图",
+        description="目标裁剪保存开关，将检测到的目标从原图中裁剪并保存",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    show_labels = ParamDef(
+        key="show_labels", name="显示信息标签",
+        description="在预测图像的每个目标上显示id name的标签",
+        widget_type="QCheckBox", param_type="bool", default=True,
+        task="All", browsable=False,
+    )
+
+    show_conf = ParamDef(
+        key="show_conf", name="显示置信度",
+        description="在预测图像每个目标的信息标签上添加置信度-id name conf",
+        widget_type="QCheckBox", param_type="bool", default=True,
+        task="All", browsable=False,
+    )
+
+    show_boxes = ParamDef(
+        key="show_boxes", name="显示目标框",
+        description="检测框显示开关，控制是否显示目标边界框",
+        widget_type="QCheckBox", param_type="bool", default=True,
+        task="All", browsable=False,
+    )
+
+    line_width = ParamDef(
+        key="line_width", name="线宽",
+        description="检测框线宽设置，为0时自动调整线宽",
+        widget_type="QSpinBox", param_type="int", default=1,
+        min=0, max=100, task="All", browsable=False,
+    )
+
+    # ── 导出参数 ────────────────────────────────
+
+    format = ParamDef(
+        key="format", name="导出格式",
+        description="模型导出格式，支持多种推理框架",
+        widget_type="QComboBox", param_type="string", default="ONNX",
+        edit=True, task="All", browsable=False,
+        items=[
+            "Pytorch", "TorchScript", "ONNX", "OpenVINO", "TensorRT",
+            "CoreML", "TensorFlow SaveModel", "TensorFlow GraphDef",
+            "TensorFlow Lite", "TensorFlow Edge TPU", "TensorFlow.js", "PaddlePaddle",
+        ],
+    )
+
+    keras = ParamDef(
+        key="keras", name="keras",
+        widget_type="QComboBox", param_type="bool", default=False,
+        edit=True, task="All", browsable=False,
+    )
+
+    optimize = ParamDef(
+        key="optimize", name="optimize",
+        description="移动端优化开关，优化模型以适应移动设备部署",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    int8 = ParamDef(
+        key="int8", name="int8",
+        description="INT8量化开关，减小模型大小并加速推理（Core ML/TensorFlow）",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    dynamic = ParamDef(
+        key="dynamic", name="dynamic",
+        description="动态轴开关，支持动态输入尺寸（ONNX/TensorFlow/TensorRT）",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    simplify = ParamDef(
+        key="simplify", name="simplify",
+        description="模型简化开关，移除无用节点以减小ONNX模型大小",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    opset = ParamDef(
+        key="opset", name="opset",
+        description="ONNX操作集版本，影响模型兼容性",
+        widget_type="QSpinBox", param_type="int", default=10,
+        min=1, max=20, task="All", browsable=False,
+    )
+
+    workspace = ParamDef(
+        key="workspace", name="workspace",
+        description="TensorRT工作空间大小（GB），影响模型优化程度",
+        widget_type="QSpinBox", param_type="int", default=4,
+        min=0, max=10000, task="All", browsable=False,
+    )
+
+    nms = ParamDef(
+        key="nms", name="nms",
+        description="NMS添加开关，为CoreML模型添加非极大值抑制层",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    # ── 超参数 ──────────────────────────────────
+
+    lr0 = ParamDef(
+        key="lr0", name="初始学习率",
+        description="初始学习率，表示训练开始的初始速率，例如SGD优化器初始学习率0.01，Adam优化器初始学习率0.001",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.01,
+        min=0.0, max=1.0, decimal=10, step=0.01, task="All", browsable=False,
+    )
+
+    lrf = ParamDef(
+        key="lrf", name="最终学习率",
+        description="最终学习率比例，决定学习率衰减的最终值(lr0 * lrf)",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.01,
+        min=0.0, max=1.0, decimal=10, step=0.01, task="All", browsable=False,
+    )
+
+    momentum = ParamDef(
+        key="momentum", name="动量",
+        description="基于momentum的梯度下降算法。在梯度更新时，使用指数加权平均法对之前更新的梯度向量进行计算，获取新的平均梯度更新方向，可消除梯度摆动，加速收敛；为0时，将退化为没有momentum的梯度下降，收敛速度大幅度下降；为1时，表示完全没有摩擦，将是无效的训练；0.9是比较合适的值，因为0.9的60次方约等于0.001，相当于仅考虑最近60次迭代产生的梯度值",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.937,
+        min=0.0, max=1.0, decimal=3, step=0.001, task="All", browsable=False,
+    )
+
+    weight_decay = ParamDef(
+        key="weight_decay", name="权重衰减",
+        description="在损失函数上添加L2正则化项（loss+(wd*||w||^2)/2，其中wd为weight_decay）。当weight_decay接近于0时，前向传播将近似于0；反向传播时，将会对参数进行一个权重衰减（1-ŋ*wd）*w - ŋ*(dloss/dw)，这可以抑制较大的权重，防止过拟合，且慢慢减小权重，使其保持在一个较小的范围内",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.0005,
+        min=0.0, max=1.0, decimal=10, step=0.0001, task="All", browsable=False,
+    )
+
+    warmup_epochs = ParamDef(
+        key="warmup_epochs", name="预热周期",
+        description="学习率预热轮数，训练初期逐步增加学习率以稳定训练，可以为小数，表示预热训练总batch数的百分比",
+        widget_type="QDoubleSpinBox", param_type="float", default=3,
+        min=0.0, max=1000.0, decimal=3, step=1.0, task="All", browsable=False,
+    )
+
+    warmup_momentum = ParamDef(
+        key="warmup_momentum", name="预热动量",
+        description="预热初始动量，在预热阶段逐步调整动量值从warmup_momentum逐渐增加至momentum",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.8,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    warmup_bias_lr = ParamDef(
+        key="warmup_bias_lr", name="预热bias学习率",
+        description="预热初始偏置学习率，在预热阶段逐步变化至lr0",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.1,
+        min=0.0, max=1.0, decimal=10, step=0.01, task="All", browsable=False,
+    )
+
+    # ── 损失权重 ────────────────────────────────
+
+    box = ParamDef(
+        key="box", name="预测框Iou损失增益",
+        description="边界框IOU损失增益系数，控制边界框损失在总损失中的权重（也用于分割掩膜损失）",
+        widget_type="QDoubleSpinBox", param_type="float", default=7.5,
+        min=0.0, max=1000.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    cls = ParamDef(
+        key="cls", name="种类损失增益",
+        description="分类损失增益系数，控制分类损失在总损失中的权重",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.5,
+        min=0.0, max=1000.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    dfl = ParamDef(
+        key="dfl", name="预测框dfl损失增益",
+        description="分布焦点损失增益系数，控制分布焦点损失在总损失中的权重;通过计算检测头预选点到目标框4条边的距离的损失为dfl损失",
+        widget_type="QDoubleSpinBox", param_type="float", default=1.5,
+        min=0.0, max=1000.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    pose = ParamDef(
+        key="pose", name="关键点位置损失增益",
+        description="关键点位置损失增益系数，控制关键点位置损失在总损失中的权重；通过计算真实点和预测点的距离和真实点外接矩形的面积的公式获取关键点的位置损失",
+        widget_type="QDoubleSpinBox", param_type="float", default=12,
+        min=0.0, max=1000.0, decimal=3, step=0.1, task="pose", browsable=False,
+    )
+
+    kobj = ParamDef(
+        key="kobj", name="关键点可见性损失增益",
+        description="关键点可见性损失增益系数，控制关键点可见性损失在总损失中的权重",
+        widget_type="QDoubleSpinBox", param_type="float", default=1.0,
+        min=0.0, max=1000.0, decimal=3, step=0.1, task="pose", browsable=False,
+    )
+
+    nbs = ParamDef(
+        key="nbs", name="标准批数量",
+        description="决定训练多少Batch后更新优化器的标准batch_size",
+        widget_type="QSpinBox", param_type="int", default=64,
+        min=0, max=10000, task="All", browsable=False,
+    )
+
+    # ── 数据增强 ────────────────────────────────
+
+    hsv_h = ParamDef(
+        key="hsv_h", name="随机色相",
+        description="HSV色相增强强度，随机调整图像色相值",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.0,
+        min=0.0, max=1.0, decimal=3, step=0.01, task="All", browsable=False,
+    )
+
+    hsv_s = ParamDef(
+        key="hsv_s", name="随机饱和度",
+        description="HSV饱和度增强强度，随机调整图像饱和度值",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.0,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    hsv_v = ParamDef(
+        key="hsv_v", name="随机色调",
+        description="HSV明度增强强度，随机调整图像明度值",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.0,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    degrees = ParamDef(
+        key="degrees", name="随机旋转角度",
+        description="图像随机旋转角度范围，增强模型对旋转的鲁棒性，旋转范围[-180,180]",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.0,
+        min=0.0, max=180.0, decimal=3, step=1.0, task="All", browsable=False,
+    )
+
+    translate = ParamDef(
+        key="translate", name="随机平移比例",
+        description="图像随机平移比例，沿水平和垂直方向随机平移图像，平移范围[0.5-t, 0.5+t]",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.1,
+        min=0.0, max=0.5, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    scale = ParamDef(
+        key="scale", name="随机缩放比例",
+        description="图像随机缩放比例，随机缩放图像尺寸，缩放范围[1-s. 1+s]",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.2,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    shear = ParamDef(
+        key="shear", name="随机斜切角度",
+        description="图像随机斜切角度，对图像进行斜切变换增强，斜切范围[-180. 180]",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.0,
+        min=0.0, max=180.0, decimal=3, step=1.0, task="All", browsable=False,
+    )
+
+    perspective = ParamDef(
+        key="perspective", name="随机透视变换",
+        description="图像随机透视变换强度，增加透视变换数据增强，透射范围[0. 0.001]",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.0,
+        min=0.0, max=0.001, decimal=5, step=0.0001, task="All", browsable=False,
+    )
+
+    flipud = ParamDef(
+        key="flipud", name="上下翻转概率",
+        description="图像上下翻转概率，随机对图像进行上下翻转",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.1,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    fliplr = ParamDef(
+        key="fliplr", name="左右翻转概率",
+        description="图像左右翻转概率，随机对图像进行左右翻转",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.1,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    bgr = ParamDef(
+        key="bgr", name="BGR图像概率",
+        description="RGB转BGR概率，随机将RGB图像转换为BGR格式",
+        widget_type="QDoubleSpinBox", param_type="float", default=0,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    mosaic = ParamDef(
+        key="mosaic", name="图像拼接概率",
+        description="马赛克数据增强概率，将四张图像拼接成一张进行训练",
+        widget_type="QDoubleSpinBox", param_type="float", default=1,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    mixup = ParamDef(
+        key="mixup", name="图像叠加概率",
+        description="MixUp数据增强概率，将两张图像按权重叠加，权重随机",
+        widget_type="QDoubleSpinBox", param_type="float", default=0,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    copy_paste_mode = ParamDef(
+        key="copy_paste_mode", name="复制黏贴模式",
+        description="默认flip：只复制黏贴一张图的目标，若为mixup，则随机复制黏贴多张图像的目标",
+        widget_type="QComboBox", param_type="string", default="flip",
+        edit=True, task="All", browsable=False,
+        items=["flip", "mixup"],
+    )
+
+    copy_paste = ParamDef(
+        key="copy_paste", name="复制黏贴概率",
+        description="随机获取k个不对称的标签，左右翻转后将标签范围的分割掩膜复制至另一边（左边复制至右边，右边复制至左边），只适用于分割任务",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.0,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="segment", browsable=False,
+    )
+
+    auto_augment = ParamDef(
+        key="auto_augment", name="分类自动增强",
+        description="只适用于分类任务的自动增强策略，自动随机选取多项增强方式对图像进行增强，有randaugment、augmix、autoaugment可选，（选用此项将取消hsv色彩空间增强）",
+        widget_type="QComboBox", param_type="string", default="randaugment",
+        edit=True, task="classify", browsable=False,
+        items=["randaugment", "augmix", "autoaugment", "False"],
+    )
+
+    erasing = ParamDef(
+        key="erasing", name="随机擦除概率",
+        description="随机擦除增强概率，随机遮挡图像部分区域（仅分类任务）",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.0,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="classify", browsable=False,
+    )
+
+    crop_fraction = ParamDef(
+        key="crop_fraction", name="裁剪比例",
+        description="图像裁剪比例，用于分类任务的中心裁剪增强",
+        widget_type="QDoubleSpinBox", param_type="float", default=1,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="classify", browsable=False,
+    )
+
+    # ── 锚框 ────────────────────────────────────
+
+    noautoanchor = ParamDef(
+        key="noautoanchor", name="自定义预选框",
+        description="禁用自动锚框开关，使用自定义锚框而非自动计算",
+        widget_type="QCheckBox", param_type="bool", default=False,
+        task="All", browsable=False,
+    )
+
+    # ── YOLOv5 损失权重 ─────────────────────────
+
+    v5_box = ParamDef(
+        key="v5_box", name="box损失权值",
+        description="YOLOv5边界框损失权重，控制边界框损失在总损失中的比重（也用于分割掩膜损失）",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.05,
+        min=0.0, max=1000.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    v5_cls = ParamDef(
+        key="v5_cls", name="种类损失权值",
+        description="YOLOv5分类损失权重，控制分类损失在总损失中的比重",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.3,
+        min=0.0, max=1000.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    cls_pw = ParamDef(
+        key="cls_pw", name="种类正例权值",
+        description="分类正样本权重，调整分类损失中正样本的权重",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.8,
+        min=0.0, max=1000.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    obj = ParamDef(
+        key="obj", name="置信度损失权值",
+        description="置信度损失权重，控制置信度损失在总损失中的比重",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.7,
+        min=0.0, max=1000.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    obj_pw = ParamDef(
+        key="obj_pw", name="置信度正例权值",
+        description="置信度正样本权重，调整置信度损失中正样本的权重",
+        widget_type="QDoubleSpinBox", param_type="float", default=1,
+        min=0.0, max=1000.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    gr = ParamDef(
+        key="gr", name="置信度iou比值",
+        description="置信度IOU比率，控制置信度损失与IOU的平衡关系",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.4,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    anchor_t = ParamDef(
+        key="anchor_t", name="先验框阈值",
+        description="通过计算真实框和先验框的长度比和宽度比，若最大的比小于此阈值，则该先验框属于此真实框",
+        widget_type="QDoubleSpinBox", param_type="float", default=4,
+        min=0.0, max=1000.0, decimal=3, step=1.0, task="All", browsable=False,
+    )
+
+    fl_gamma = ParamDef(
+        key="fl_gamma", name="fl_gamma",
+        description="当fl_gamma大于0时，计算种类和置信度损失的算法由BCELoss换成FocalLoss,FocalLoss通过使用alpha和gamma参数修改BCEWithLogitsLoss算法来克服类不平衡和难分样本问题，gamma值越大，难分样本损失重要性越大，大于0时默认值为1.5",
+        widget_type="QDoubleSpinBox", param_type="float", default=0,
+        min=0.0, max=1000.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    label_smoothing = ParamDef(
+        key="label_smoothing", name="标签平滑",
+        description="往真实种类分数的one-hot加入噪点，正常真实种类分数为0/1，当加入label_smoothing后，正例为1-0.5*label_smoothing，反例为0.5*smoothing",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.0,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+    )
+
+    # ── 动态选项解析 ──────────────────────────
+
+    @classmethod
+    def get(cls, key: str, param_group: str = "train", task: str = "detect") -> ParamDef | None:  # noqa: ARG003
+        """获取参数定义，已根据上下文解析动态选项。"""
+        param = ParamSchema.get(key, param_group, task)
+        if param is None:
+            return None
+
+        # 动态选项
+        if key == "task":
+            items = list(_TASK_ITEMS.keys())
+        elif key == "model":
+            items = _MODEL_ITEMS.get(param_group, {}).get(task)
+        else:
+            return param
+
+        if items is not None:
+            import dataclasses
+            param = dataclasses.replace(param, items=items)
+        return param
+
+    # ── 参数变化事件处理 ──────────────────────────
+
+    def on_value_changed(self, key: str, new_value: Any, param_group: str, task: str) -> ParamUpdates:  # noqa: ARG002
+        """统一处理所有参数值变化，返回受影响的参数更新。"""
+        updates = ParamUpdates()
+        if key == "task":
+            updates.refresh_items.add("model")
+        elif key == "resume":
+            updates.set_editable["model"] = not new_value
+        return updates
+
+
+# ═══════════════════════════════════════════════════════
+# 自检
+# ═══════════════════════════════════════════════════════
+
+if __name__ == "__main__":
+    s = YOLOParamSchema()
+    print(f"Params: {len(s.all_params())}")
+    print(f"Levels: {list(s.level_params.keys())}")
+    print(f"Beginner: {len(s.level_params['beginner'])}")
+
+    # get 静态选项
+    d = s.get("epochs")
+    print(f"epochs: name={d.name}, default={d.default}")
+
+    # get 动态选项
+    d = s.get("task")
+    print(f"task.items: {d.items}")
+
+    d = s.get("model", param_group="train", task="detect")
+    print(f"model.items (train/detect): {d.items[:3]}... ({len(d.items)} total)")
+
+    d = s.get("nonexistent")
+    print(f"nonexistent: {d}")
+
+    # on_value_changed
+    u = s.on_value_changed("task", "segment", "train", "detect")
+    print(f"task->segment: refresh={u.refresh_items}")
+
+    u = s.on_value_changed("resume", True, "train", "detect")
+    print(f"resume->True: editable={u.set_editable}")
+
+    print("\nPASSED!")

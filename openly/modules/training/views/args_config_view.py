@@ -36,11 +36,6 @@ class ArgsConfigView(FramelessDialog):
         """根据 ViewModel 配置初始化 UI 控件。"""
         self.ui.Dialog_title_l.setText(f"{self.vm.task}: 参数配置 {self.vm.param_group}")
 
-        # 加载配置 schema 并动态创建控件
-        schema = self.vm.load_schema()
-        if not schema:
-            return
-
         # 获取当前等级应显示的参数
         level = self.vm.exp_settings.get("level", "初学者")
         visible_params = self.vm.get_params_for_level(level)
@@ -58,13 +53,13 @@ class ArgsConfigView(FramelessDialog):
             # 控件类型由 param_def["type"] 决定
             self._create_param_widget(layout, param_key, param_def)
 
-    def _create_param_widget(self, layout, key: str, param_def: dict) -> None:
+    def _create_param_widget(self, layout, key: str, param_def) -> None:
         """根据参数定义创建对应的输入控件。"""
         from PySide6.QtWidgets import QLabel, QLineEdit, QComboBox, QCheckBox, QHBoxLayout
 
-        param_type = param_def.get("type", "str")
+        param_type = param_def.param_type
         default = self.vm.get_value(key)
-        label_text = param_def.get("label", key)
+        label_text = param_def.name
 
         row = QHBoxLayout()
         label = QLabel(label_text)
@@ -83,7 +78,7 @@ class ArgsConfigView(FramelessDialog):
             )
         elif param_type == "list":
             widget = QComboBox()
-            options = param_def.get("options", [])
+            options = param_def.items or []
             widget.addItems([str(o) for o in options])
             if default is not None:
                 widget.setCurrentText(str(default))
@@ -117,8 +112,7 @@ class ArgsConfigView(FramelessDialog):
 
     def _on_reset(self) -> None:
         """重置参数到默认值。"""
-        self.vm._experiment_config = {}
-        self.vm._values = {}
+        self.vm.reset_values()
         # 重建 UI
         self._setup_ui()
 
