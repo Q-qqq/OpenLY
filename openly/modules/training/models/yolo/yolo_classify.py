@@ -1,6 +1,6 @@
 """YOLO 图像分类训练器。
 
-重写数据路径、验证集检查和标签保存等钩子以适配分类任务。
+重写数据路径、验证集检查、标签保存和预测结果提取等钩子以适配分类任务。
 """
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from __future__ import annotations
 import glob as glob_module
 from pathlib import Path
 
-import torch
+from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 
 from openly.modules.training.models.yolo.yolo_model import YoloModel
 
@@ -19,6 +19,21 @@ class YoloClassify(YoloModel):
     分类任务使用目录结构作为数据集输入（非 yaml），
     验证集检查图像文件而非标签文件，预测结果保存为简洁格式。
     """
+
+    def _hook_extract_prediction(self, result) -> AnnotationInstances:
+        """从预测结果中提取分类数据。"""
+        prob = result.probs.top1 if result.probs is not None else None
+        if prob is None:
+            raise SyntaxError("预测结果中无分类数据")
+
+        return AnnotationInstances(
+            classify=AnnotationInstances._to_classify(
+                cls=int(prob), conf=float(result.probs.top1conf),
+            ),
+            normalized=True,
+            ori_shape=result.orig_shape,
+            im_file=result.path,
+        )
 
     def _hook_resolve_data_path(self, data_parent: Path) -> str:
         """分类任务数据路径为数据集目录本身。"""
@@ -42,15 +57,12 @@ class YoloClassify(YoloModel):
 
     def _hook_save_pred_label(
         self,
-        label_file: str,
-        conf: torch.Tensor | None,
-        cls: torch.Tensor | None,
-        bboxes=None,
-        segments=None,
-        keypoints=None,
+        anno: AnnotationInstances,
     ) -> None:
         """分类任务保存简洁的 conf,cls 格式。"""
+        label_file = self._pred_path_for(anno.im_file)
         if not Path(label_file).parent.exists():
             Path(label_file).parent.mkdir(parents=True, exist_ok=True)
-        with open(label_file, "w") as f:
-            f.write(f"{conf},{cls}")
+        if anno.classify is not None:
+            with open(label_file, "w") as f:
+                f.write(f"{anno.classify.conf},{anno.classify.cls}")

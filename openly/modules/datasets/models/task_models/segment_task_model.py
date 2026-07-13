@@ -70,39 +70,21 @@ class SegmentTaskModel(YoloDetectTaskModel):
 
         每行格式：``cls x1 y1 x2 y2 ...``（多边形顶点，归一化）。
         """
+        from openly.share.file_io.txt_io import write_txt, write_empty_txt
+
         im_file = instances.im_file or str(self.get_image_fill_path(img_info.filename, img_info.train_val))
-        segments_obj = instances.segments
-        cls = instances.get_cls_list()
-
-        if segments_obj is None or len(segments_obj) == 0:
-            label_file = self.img2label_paths([im_file])[0]
-            self._write_empty_label(label_file)
-            return
-
-        # 过滤零面积框并收集有效 segments
-        bboxes_obj = instances.bboxes
-        good_segments = []
-        good_cls = []
-        if bboxes_obj is not None and len(bboxes_obj) > 0:
-            for i, box in enumerate(bboxes_obj.boxes):
-                if box.area() > 0:
-                    if i < len(segments_obj.segments):
-                        good_segments.append(segments_obj.segments[i])
-                    c = cls[i] if cls and i < len(cls) else 0
-                    good_cls.append(c)
-        else:
-            good_segments = list(segments_obj.segments)
-            good_cls = list(cls) if cls else [0] * len(good_segments)
-
-        if not good_segments:
-            label_file = self.img2label_paths([im_file])[0]
-            self._write_empty_label(label_file)
-            return
-
         label_file = self.img2label_paths([im_file])[0]
-        line_datas = []
-        for i, seg in enumerate(good_segments):
-            c = good_cls[i] if i < len(good_cls) else 0
-            line_datas.append([c] + seg.points.flatten().tolist())
 
-        self.write_label_file(label_file, line_datas)
+        if instances.segments is None or len(instances.segments) == 0:
+            write_empty_txt(label_file)
+            return
+
+        # 过滤零面积框（同时过滤关联的 segments）
+        instances.remove_zero_area_boxes()
+
+        if instances.segments is None or len(instances.segments) == 0:
+            write_empty_txt(label_file)
+            return
+
+        lines = instances.get_yolo_data()
+        write_txt(label_file, lines)

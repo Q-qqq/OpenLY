@@ -22,7 +22,9 @@ from ultralytics.nn.tasks import guess_model_scale, torch_safe_load
 from ultralytics.utils import LOGGER, PROGRESS_BAR, threaded
 from ultralytics.utils.checks import check_yaml
 
-from openly.share.file_io import read_yaml, write_yaml, read_json, write_json
+from openly.share.datamodel.AnnotationInstances import AnnotationInstances
+from openly.share.datamodel.LYBox import Bboxes
+from openly.share.file_io import read_yaml, write_yaml, read_json, write_json, write_txt, write_empty_txt
 
 from openly.modules.training.contracts.yolo_param_schema import YoloParams
 from openly.modules.training.models.train_model import TrainModel
@@ -130,42 +132,30 @@ class YoloModel(TrainModel):
         """
         return SliceResults.box_concate(slice_results)
 
-    def _hook_extract_prediction(self, result) -> dict[str, Any]:
-        """从 ultralytics 预测结果中提取结构化数据。
+    def _hook_extract_prediction(self, result) -> AnnotationInstances:
+        """从 ultralytics 预测结果中提取结构化数据（detect 默认：boxes）。
+
+        子类重写此方法以提取任务特定的数据类型。
 
         Args:
             result: ultralytics Results 对象。
 
         Returns:
-            包含 boxes/segments/keypoints/obbs/prob/conf/cls 的字典。
+            AnnotationInstances 对象。
         """
-        boxes = result.boxes.xywhn if result.boxes is not None else None
-        segments = result.masks.xyn if result.masks is not None else None
-        keypoints = result.keypoints.xyn if result.keypoints is not None else None
-        obbs = result.obb.xyxyxyxyn if result.obb is not None else None
-        prob = result.probs.top1 if result.probs is not None else None
+        boxes = result.boxes.xyxyn if result.boxes is not None else None
+        if boxes is None:
+            raise SyntaxError("预测结果中无检测框数据")
 
-        if boxes is not None:
-            conf = result.boxes.conf
-            cls = result.boxes.cls
-        elif obbs is not None:
-            conf = result.obb.conf
-            cls = result.obb.cls
-        elif prob is not None:
-            conf = result.probs.top1conf
-            cls = prob
-        else:
-            raise SyntaxError("置信度缺失")
-
-        return {
-            "boxes": boxes,
-            "segments": segments,
-            "keypoints": keypoints,
-            "obbs": obbs,
-            "prob": prob,
-            "conf": conf,
-            "cls": cls,
-        }
+        boxes_list = AnnotationInstances._array_to_boxes(
+            boxes, cls=result.boxes.cls, conf=result.boxes.conf,
+        )
+        return AnnotationInstances(
+            bboxes=Bboxes(boxes_list) if boxes_list else None,
+            normalized=True,
+            ori_shape=result.orig_shape,
+            im_file=result.path,
+        )
 
     def _hook_encode_keypoints(self, keypoints, result) -> tuple:
         """编码关键点数据（含可见性标记）。
@@ -190,42 +180,19 @@ class YoloModel(TrainModel):
 
     def _hook_save_pred_label(
         self,
-        label_file: str,
-        conf: torch.Tensor | None,
-        cls: torch.Tensor | None,
-        bboxes: torch.Tensor | np.ndarray | None = None,
-        segments: torch.Tensor | np.ndarray | None = None,
-        keypoints: torch.Tensor | np.ndarray | None = None,
+        anno: AnnotationInstances,
     ) -> None:
         """保存预测标签为 YOLO TXT 格式。
 
+        标签输出路径通过 ``_pred_path_for(anno.im_file)`` 推导。
+
         Args:
-            label_file: 标签输出路径。
-            conf: 置信度张量。
-            cls: 类别张量。
-            bboxes: bbox 张量（xywh 归一化）。
-            segments: 分割多边形（可选）。
-            keypoints: 关键点（可选）。
+            anno: AnnotationInstances 对象。
         """
-        if bboxes is None:
-            return
+        label_file = self._pred_path_for(anno.im_file)
         if not Path(label_file).parent.exists():
             Path(label_file).parent.mkdir(parents=True, exist_ok=True)
-
-        texts = []
-        for i in range(len(bboxes)):
-            line = (cls[i], *(bboxes[i].view(-1) if isinstance(bboxes[i], torch.Tensor)
-                              else bboxes[i].reshape(-1)))
-            if segments is not None:
-                line = (cls[i], *(segments[i].view(-1) if isinstance(segments[i], torch.Tensor)
-                                  else segments[i].reshape(-1)))
-            elif keypoints is not None:
-                line = (cls[i], *(keypoints[i].view(-1) if isinstance(keypoints[i], torch.Tensor)
-                                  else keypoints[i].reshape(-1)))
-            line += (conf[i],)
-            texts.append(("%g " * len(line)).rstrip() % line)
-        with open(label_file, "w") as f:
-            f.writelines(text + "\n" for text in texts)
+        write_txt(label_file, anno.get_yolo_data())
 
     def _hook_get_model_items(self, task: str) -> list[str] | None:
         """获取模型选项列表（用于 UI）。
@@ -723,13 +690,38 @@ class YoloModel(TrainModel):
 
             results = self._hook_sahi_concat(slice_results, ori_w, ori_h)
 
-            self._hook_save_pred_label(
-                self._pred_path_for(img_p),
-                results.conf,
-                results.cls,
-                results.nbboxes(ori_w, ori_h),
-                results.nsegments(ori_w, ori_h),
+            # ── SliceResults → AnnotationInstances ──
+            bboxes_n = results.nbboxes(ori_w, ori_h)  # 归一化 xywh
+            segments_n = results.nsegments(ori_w, ori_h)  # 归一化 segments
+
+            # xywh → xyxy
+            boxes_list = None
+            if bboxes_n is not None and len(bboxes_n):
+                if isinstance(bboxes_n, torch.Tensor):
+                    bboxes_np = bboxes_n.cpu().numpy()
+                else:
+                    bboxes_np = np.asarray(bboxes_n)
+                bboxes_xyxy = np.zeros_like(bboxes_np)
+                bboxes_xyxy[:, 0] = bboxes_np[:, 0] - bboxes_np[:, 2] / 2  # x1 = cx - w/2
+                bboxes_xyxy[:, 1] = bboxes_np[:, 1] - bboxes_np[:, 3] / 2  # y1 = cy - h/2
+                bboxes_xyxy[:, 2] = bboxes_np[:, 0] + bboxes_np[:, 2] / 2  # x2 = cx + w/2
+                bboxes_xyxy[:, 3] = bboxes_np[:, 1] + bboxes_np[:, 3] / 2  # y2 = cy + h/2
+                boxes_list = AnnotationInstances._array_to_boxes(
+                    bboxes_xyxy, cls=results.cls, conf=results.conf,
+                )
+
+            segments = AnnotationInstances._array_to_segments(
+                segments_n, cls=results.cls, conf=results.conf,
             )
+
+            anno = AnnotationInstances(
+                bboxes=Bboxes(boxes_list) if boxes_list else None,
+                segments=segments,
+                normalized=True,
+                ori_shape=(ori_h, ori_w),
+                im_file=img_p,
+            )
+            self._hook_save_pred_label(anno)
             predict_ims.append(str(Path(img_p)))
             self.predict_image_finished.emit(str(img_p), results)
             PROGRESS_BAR.setValue(i + 1, f"{img_p}: {speed:.1f}ms")
@@ -741,6 +733,8 @@ class YoloModel(TrainModel):
 
     # ═══════════════════════════════════════════════════════
     # 结果转换 & 标签保存
+    # ═══════════════════════════════════════════════════════
+
     # ═══════════════════════════════════════════════════════
 
     def _results2labels(
@@ -770,14 +764,8 @@ class YoloModel(TrainModel):
             self.predict_image_started.emit(str(result.path))
 
             pred = self._hook_extract_prediction(result)
-            keypoints = self._hook_encode_keypoints(pred["keypoints"], result)
-            nkpt, ndim, keypoints = keypoints
 
-            self._hook_save_pred_label(
-                self._pred_path_for(result.path),
-                pred["conf"], pred["cls"],
-                pred["boxes"], pred["segments"] or pred["obbs"], keypoints,
-            )
+            self._hook_save_pred_label(pred)
             predict_ims.append(str(Path(result.path)))
             self.predict_image_finished.emit(str(result.path), result)
             PROGRESS_BAR.setValue(

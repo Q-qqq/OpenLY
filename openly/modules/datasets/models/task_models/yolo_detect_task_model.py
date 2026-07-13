@@ -122,10 +122,9 @@ class YoloDetectTaskModel(YoloTaskModel):
 
     @staticmethod
     def _write_empty_label(label_file: str) -> None:
-        """写入空标签文件（无有效标注时）。"""
-        Path(label_file).parent.mkdir(parents=True, exist_ok=True)
-        with open(label_file, "w") as f:
-            f.write("")
+        """写入空标签文件（无有效标注时）。委托到 ``write_empty_txt``。"""
+        from openly.share.file_io.txt_io import write_empty_txt
+        write_empty_txt(label_file)
 
     @staticmethod
     def read_label_file(label_file: str | Path) -> list[np.ndarray]:
@@ -146,24 +145,20 @@ class YoloDetectTaskModel(YoloTaskModel):
     def write_label_file(label_file: str | Path, lb: list) -> None:
         """将标签数据写入 YOLO 格式的标签文件。
 
-        支持 ``list[list]`` 和 ``list[np.ndarray]`` 两种输入，
-        内部统一转为 numpy 数组后格式化写入。
+        委托到 ``write_txt``，支持 ``list[list]`` 和 ``list[np.ndarray]`` 两种输入。
 
         Args:
             label_file: 输出标签文件路径。
             lb: 标签数据列表（嵌套列表 或 numpy 数组列表）。
         """
-        if not Path(label_file).parent.exists():
-            Path(label_file).parent.mkdir(parents=True, exist_ok=True)
-        with open(label_file, "w") as f:
-            texts = []
-            for line in lb:
-                if not isinstance(line, np.ndarray):
-                    line = np.array(line, dtype=np.float32)
+        from openly.share.file_io.txt_io import write_txt
+        # 统一转为 list[list] 格式
+        normalized: list[list] = []
+        for line in lb:
+            if isinstance(line, np.ndarray):
                 line = line.reshape(-1).tolist()
-                line[0] = int(line[0])
-                texts.append(("%g " * len(line)).rstrip() % tuple(line))
-            f.write("".join(text + "\n" for text in texts))
+            normalized.append(list(line))
+        write_txt(label_file, normalized)
 
     @staticmethod
     def img2label_paths(img_paths: list[str]) -> list[str]:
@@ -249,24 +244,24 @@ class YoloDetectTaskModel(YoloTaskModel):
         import shutil
         label_file = self.img2label_paths([src_im_file])[0]
         new_label_file = self.img2label_paths([dst_im_file])[0]
-        Path(new_label_file).parent.mkdir(parents=True, exist_ok=True)
         if Path(label_file).exists():
+            Path(new_label_file).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(label_file, Path(new_label_file).parent)
         else:
-            with open(new_label_file, "w"):
-                pass
+            from openly.share.file_io.txt_io import write_empty_txt
+            write_empty_txt(new_label_file)
 
     def _move_label(self, src_im_file: str, dst_im_file: str) -> None:
         """将源图像对应的标签文件移动到目标位置。"""
         import shutil
         label_file = self.img2label_paths([src_im_file])[0]
         new_label_file = self.img2label_paths([dst_im_file])[0]
-        Path(new_label_file).parent.mkdir(parents=True, exist_ok=True)
         if Path(label_file).exists():
+            Path(new_label_file).parent.mkdir(parents=True, exist_ok=True)
             shutil.move(label_file, Path(new_label_file).parent)
         else:
-            with open(new_label_file, "w"):
-                pass
+            from openly.share.file_io.txt_io import write_empty_txt
+            write_empty_txt(new_label_file)
 
     def _delete_label(self, im_file: str) -> None:
         """删除图像对应的标签文件。"""

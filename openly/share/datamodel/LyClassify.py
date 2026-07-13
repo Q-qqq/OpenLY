@@ -4,7 +4,7 @@ from __future__ import annotations
 class LyClassify:
     """分类结果，存储类别索引和置信度。"""
 
-    def __init__(self, cls: int = -1, conf: float = 0.0) -> None:
+    def __init__(self, cls: int = -1, conf: float = -1) -> None:
         """初始化分类结果。
 
         Args:

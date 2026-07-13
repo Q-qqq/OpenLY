@@ -1,7 +1,8 @@
 """线程安全的 JSON 文件读写。
 
 提供与 ``yaml_io`` 一致的 API，方便 dataclass / 设置对象持久化。
-所有磁盘操作受全局可重入锁保护。
+每个文件使用独立的线程锁（字典锁），不同文件的读写可并发进行，
+同一文件的读写互斥。
 """
 
 from __future__ import annotations
@@ -12,8 +13,26 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
+# ── 字典锁：每个文件路径一个独立的 Lock ──────────────────
 
-_json_lock = threading.RLock()
+_file_locks: dict[str, threading.Lock] = {}
+_locks_lock = threading.Lock()  # 保护 _file_locks 字典本身
+
+
+def _get_lock(path: str | Path) -> threading.Lock:
+    """获取文件对应的线程锁（线程安全）。
+
+    Args:
+        path: 文件路径。
+
+    Returns:
+        该文件对应的 ``threading.Lock`` 实例。
+    """
+    key = str(Path(path).resolve())
+    with _locks_lock:
+        if key not in _file_locks:
+            _file_locks[key] = threading.Lock()
+        return _file_locks[key]
 
 
 class _EnumEncoder(json.JSONEncoder):
@@ -37,7 +56,8 @@ def read_json(path: str | Path) -> dict[str, Any]:
     path = Path(path)
     if not path.exists():
         return {}
-    with _json_lock:
+    lock = _get_lock(path)
+    with lock:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
             return data if isinstance(data, dict) else {}
@@ -53,6 +73,7 @@ def write_json(path: str | Path, data: dict[str, Any], indent: int = 2) -> None:
     """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with _json_lock:
+    lock = _get_lock(path)
+    with lock:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, cls=_EnumEncoder, ensure_ascii=False, indent=indent)

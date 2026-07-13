@@ -116,21 +116,14 @@ class ObbTaskModel(YoloDetectTaskModel):
 
         每行格式：``cls cx cy w h angle``（归一化 xywhr）。
         """
-        im_file = instances.im_file or str(self.get_image_fill_path(img_info.filename, img_info.train_val))
-        obbs_obj = instances.obbs
-        cls = instances.get_cls_list()
+        from openly.share.file_io.txt_io import write_txt, write_empty_txt
 
-        if obbs_obj is None or len(obbs_obj) == 0:
-            label_file = self.img2label_paths([im_file])[0]
-            self._write_empty_label(label_file)
+        im_file = instances.im_file or str(self.get_image_fill_path(img_info.filename, img_info.train_val))
+        label_file = self.img2label_paths([im_file])[0]
+
+        if instances.obbs is None or len(instances.obbs) == 0:
+            write_empty_txt(label_file)
             return
 
-        obbs = obbs_obj.obbs
-        label_file = self.img2label_paths([im_file])[0]
-        line_datas = []
-        for i, obb in enumerate(obbs):
-            c = cls[i] if cls and i < len(cls) else 0
-            cx, cy, w, h, angle = self._corners_to_xywhr(obb.points)
-            line_datas.append([c, cx, cy, w, h, angle])
-
-        self.write_label_file(label_file, line_datas)
+        lines = instances.get_yolo_data()
+        write_txt(label_file, lines)

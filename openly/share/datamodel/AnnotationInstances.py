@@ -1,3 +1,4 @@
+import math
 from typing import List, Optional, Union
 
 import numpy as np
@@ -29,7 +30,7 @@ class AnnotationInstances:
         Args:
             arr: OBB 数据列表或数组，每个元素形状为 [4, 2]。
             cls: 每个 OBB 的类别索引数组，长度与 arr 一致；为 None 时默认 -1。
-            conf: 每个 OBB 的置信度数组，长度与 arr 一致；为 None 时默认 0.0。
+            conf: 每个 OBB 的置信度数组，长度与 arr 一致；为 None 时默认 -1.0。
 
         Returns:
             OBBS 对象或 None。
@@ -45,7 +46,7 @@ class AnnotationInstances:
             for i, item in enumerate(arr):
                 if item is not None and len(item) > 0:
                     obbs.append(OBB(item, cls=clses[i] if i < len(clses) else -1,
-                                    conf=confs[i] if i < len(confs) else 0.0))
+                                    conf=confs[i] if i < len(confs) else -1.0))
         else:
             if isinstance(arr, torch.Tensor):
                 arr = arr.cpu().numpy()
@@ -55,7 +56,7 @@ class AnnotationInstances:
             for i in range(arr.shape[0]):
                 if len(arr[i]) > 0:
                     obbs.append(OBB(arr[i], cls=clses[i] if i < len(clses) else -1,
-                                    conf=confs[i] if i < len(confs) else 0.0))
+                                    conf=confs[i] if i < len(confs) else -1.0))
 
         return OBBS(obbs) if obbs else None
 
@@ -70,7 +71,7 @@ class AnnotationInstances:
         Args:
             arr: 边界框数组 [N, 4]（xyxy 格式）。
             cls: 每个 Box 的类别索引数组，长度与 arr 一致；为 None 时默认 -1。
-            conf: 每个 Box 的置信度数组，长度与 arr 一致；为 None 时默认 0.0。
+            conf: 每个 Box 的置信度数组，长度与 arr 一致；为 None 时默认 -1.0。
 
         Returns:
             Box 对象列表或 None。
@@ -89,7 +90,7 @@ class AnnotationInstances:
             if len(row) >= 4:
                 boxes.append(Box(row[0], row[1], row[2], row[3],
                                  cls=clses[i] if i < len(clses) else -1,
-                                 conf=confs[i] if i < len(confs) else 0.0))
+                                 conf=confs[i] if i < len(confs) else -1.0))
         return boxes if boxes else None
 
     @staticmethod
@@ -103,7 +104,7 @@ class AnnotationInstances:
         Args:
             arr: 分割数据列表或数组。
             cls: 每个 Segment 的类别索引数组，长度与 arr 一致；为 None 时默认 -1。
-            conf: 每个 Segment 的置信度数组，长度与 arr 一致；为 None 时默认 0.0。
+            conf: 每个 Segment 的置信度数组，长度与 arr 一致；为 None 时默认 -1.0。
 
         Returns:
             Segments 对象或 None。
@@ -119,13 +120,13 @@ class AnnotationInstances:
             for i, item in enumerate(arr):
                 if item is not None and len(item) > 0:
                     segments.append(Segment(item, cls=clses[i] if i < len(clses) else -1,
-                                            conf=confs[i] if i < len(confs) else 0.0))
+                                            conf=confs[i] if i < len(confs) else -1.0))
         else:
             arr = np.atleast_2d(arr) if isinstance(arr, np.ndarray) else arr
             for i in range(len(arr)):
                 if len(arr[i]) > 0:
                     segments.append(Segment(arr[i], cls=clses[i] if i < len(clses) else -1,
-                                            conf=confs[i] if i < len(confs) else 0.0))
+                                            conf=confs[i] if i < len(confs) else -1.0))
 
         return Segments(segments) if segments else None
 
@@ -140,7 +141,7 @@ class AnnotationInstances:
         Args:
             arr: 关键点数据张量或数组，形状为 [N, M, 3] 或 [N, 3]。
             cls: 每个 KeyPoint 的类别索引数组，长度与 arr 一致；为 None 时默认 -1。
-            conf: 每个 KeyPoint 的置信度数组，长度与 arr 一致；为 None 时默认 0.0。
+            conf: 每个 KeyPoint 的置信度数组，长度与 arr 一致；为 None 时默认 -1.0。
 
         Returns:
             KeyPoints 对象或 None。
@@ -162,7 +163,7 @@ class AnnotationInstances:
         keypoints = []
         for i in range(arr.shape[0]):
             keypoints.append(KeyPoint(arr[i], cls=clses[i] if i < len(clses) else -1,
-                                      conf=confs[i] if i < len(confs) else 0.0))
+                                      conf=confs[i] if i < len(confs) else -1.0))
 
         return KeyPoints(keypoints) if keypoints else None
 
@@ -203,12 +204,12 @@ class AnnotationInstances:
         return np.atleast_1d(np.array(conf, dtype=np.float32))
 
     @staticmethod
-    def _to_classify(cls: int, conf: float = 0.0) -> LyClassify:
+    def _to_classify(cls: int, conf: float = -1.0) -> LyClassify:
         """根据类别索引和置信度创建 LyClassify 对象。
 
         Args:
             cls: 类别索引。
-            conf: 置信度，默认 0.0。
+            conf: 置信度，默认 -1.0。
 
         Returns:
             LyClassify 对象。
@@ -234,7 +235,7 @@ class AnnotationInstances:
             segments: Segments 对象，可为 None。
             keypoints: KeyPoints 对象，可为 None。
             obbs: OBBS 对象，可为 None。
-            classify: LyClassify 分类结果对象，可为 None（默认 cls=-1, conf=0.0）。
+            classify: LyClassify 分类结果对象，可为 None（默认 cls=-1, conf=-1.0）。
             normalized: 是否为归一化坐标，默认 True。
             names: 类别名称映射 {id: name}。
             ori_shape: 原始图像尺寸 (height, width)。
@@ -732,79 +733,136 @@ class AnnotationInstances:
             im_file=self.im_file,
         )
 
-    def save(self, label_file: Union[str, Path], cls: list, w: int, h: int) -> None:
-        """保存标签到文件。
+    def _clip_normalize_points(
+        self, pts: np.ndarray, w: float, h: float
+    ) -> np.ndarray:
+        """裁剪并归一化点坐标（不修改源数据）。
 
         Args:
-            label_file: 标签文件路径
-            cls: 类别列表
-            w: 图像宽度
-            h: 图像高度
+            pts: [N, 2] 或 [N, 3] 点数组。
+            w: 图像宽度。
+            h: 图像高度。
+
+        Returns:
+            归一化后的点数组副本。
+        """
+        pts = pts.copy()
+        if not self.normalized:
+            pts[:, 0] = np.clip(pts[:, 0], 0, w) / w
+            pts[:, 1] = np.clip(pts[:, 1], 0, h) / h
+        else:
+            pts[:, 0] = np.clip(pts[:, 0], 0, 1)
+            pts[:, 1] = np.clip(pts[:, 1], 0, 1)
+        return pts
+
+    @staticmethod
+    def _corners_to_xywhr(corners: np.ndarray) -> tuple[float, float, float, float, float]:
+        """将 OBB 四角点转换为 xywhr 参数。
+
+        Args:
+            corners: [4, 2] 角点数组。
+
+        Returns:
+            (cx, cy, w, h, angle) 元组，angle 为弧度。
+        """
+        cx = float(np.mean(corners[:, 0]))
+        cy = float(np.mean(corners[:, 1]))
+        v1 = corners[1] - corners[0]  # 底边向量
+        v2 = corners[3] - corners[0]  # 左边向量
+        w = float(np.linalg.norm(v1))
+        h = float(np.linalg.norm(v2))
+        angle = float(math.atan2(v1[1], v1[0]))
+        return cx, cy, w, h, angle
+
+    def get_yolo_data(self) -> list[tuple]:
+        """获取 YOLO 格式的标签数据。
+
+        根据数据类型自动选择输出格式：
+        - bbox: ``(cls, cx, cy, w, h)``
+        - segment: ``(cls, x1, y1, x2, y2, ...)``
+        - keypoint: ``(cls, x1, y1, v1, x2, y2, v2, ...)``
+        - obb: ``(cls, cx, cy, w, h, angle)``
+
+        当存在非默认置信度（≠ -1.0）时，统一在所有行尾追加 conf，
+        保证文件内每行列数一致。
+
+        Returns:
+            YOLO 格式的标签行列表，每行为一个 tuple。
+            无标签时返回空列表。
+
+        Raises:
+            ValueError: 非归一化坐标且 ``ori_shape`` 为 None 时抛出。
         """
         self.getBoundingRect()  # 获取最新矩形框
 
         if self._bboxes is None or len(self._bboxes) == 0:
-            Path(label_file).parent.mkdir(parents=True, exist_ok=True)
-            with open(label_file, "w") as f:
-                f.write("")  # 空白标签
-            return
+            return []
 
-        texts = []
+        # 解析图像尺寸（仅在非归一化时需要）
+        if not self.normalized:
+            if self.ori_shape is None:
+                raise ValueError(
+                    "get_yolo_data: 非归一化坐标需要 ori_shape，但当前为 None。"
+                    "请先设置 instances.ori_shape = (height, width)。"
+                )
+            w, h = self.ori_shape[1], self.ori_shape[0]
+        else:
+            w, h = 0, 0  # 归一化时不需要实际尺寸
+
+        cls_list = self.get_cls_list()
+        lines = []
+        confs: list[float] = []
         for i in range(len(self._bboxes)):
             box = self._bboxes.boxes[i]
+            c = cls_list[i] if i < len(cls_list) else 0
+            conf = -1.0  # 默认值
 
-            # 裁剪并归一化坐标（不修改源数据）
+            # 裁剪并归一化 bbox 坐标
             if self.normalized:
-                x1 = max(0, min(box.x1, 1))
-                y1 = max(0, min(box.y1, 1))
-                x2 = max(0, min(box.x2, 1))
-                y2 = max(0, min(box.y2, 1))
+                x1 = max(0.0, min(box.x1, 1.0))
+                y1 = max(0.0, min(box.y1, 1.0))
+                x2 = max(0.0, min(box.x2, 1.0))
+                y2 = max(0.0, min(box.y2, 1.0))
             else:
-                x1 = max(0, min(box.x1, w)) / w
-                y1 = max(0, min(box.y1, h)) / h
-                x2 = max(0, min(box.x2, w)) / w
-                y2 = max(0, min(box.y2, h)) / h
+                x1 = max(0.0, min(box.x1, w)) / w
+                y1 = max(0.0, min(box.y1, h)) / h
+                x2 = max(0.0, min(box.x2, w)) / w
+                y2 = max(0.0, min(box.y2, h)) / h
 
             cx = (x1 + x2) / 2
             cy = (y1 + y2) / 2
             w_box = x2 - x1
             h_box = y2 - y1
 
-            line = (cls[i], cx, cy, w_box, h_box)
+            if self.segments and len(self.segments) > 0 and i < len(self.segments):
+                seg = self.segments.segments[i]
+                pts = self._clip_normalize_points(seg.points, w, h)
+                conf = seg.conf
+                line = (c, *pts.flatten().tolist())
+            elif self.keypoints and len(self.keypoints) > 0 and i < len(self.keypoints):
+                kp_obj = self.keypoints.keypoints[i]
+                kp = self._clip_normalize_points(kp_obj.points, w, h)
+                conf = kp_obj.conf
+                line = (c, *kp.flatten().tolist())
+            elif self.obbs and len(self.obbs) > 0 and i < len(self.obbs):
+                obb_obj = self.obbs.obbs[i]
+                obb_pts = self._clip_normalize_points(obb_obj.points, w, h)
+                conf = obb_obj.conf
+                # 四角点 → xywhr（YOLO OBB 标准格式）
+                cx_o, cy_o, w_o, h_o, angle = self._corners_to_xywhr(obb_pts)
+                line = (c, cx_o, cy_o, w_o, h_o, angle)
+            else:
+                conf = box.conf
+                line = (c, cx, cy, w_box, h_box)
 
-            if self.segments and len(self.segments) > 0:
-                pts = self.segments.segments[i].points.copy()
-                if not self.normalized:
-                    pts[:, 0] = np.clip(pts[:, 0], 0, w) / w
-                    pts[:, 1] = np.clip(pts[:, 1], 0, h) / h
-                else:
-                    pts[:, 0] = np.clip(pts[:, 0], 0, 1)
-                    pts[:, 1] = np.clip(pts[:, 1], 0, 1)
-                line = (cls[i], *pts.flatten().tolist())
-            elif self.keypoints and len(self.keypoints) > 0:
-                kp = self.keypoints.keypoints[i].points.copy()
-                if not self.normalized:
-                    kp[:, 0] = np.clip(kp[:, 0], 0, w) / w
-                    kp[:, 1] = np.clip(kp[:, 1], 0, h) / h
-                else:
-                    kp[:, 0] = np.clip(kp[:, 0], 0, 1)
-                    kp[:, 1] = np.clip(kp[:, 1], 0, 1)
-                line = (cls[i], *kp.flatten().tolist())
-            elif self.obbs and len(self.obbs) > 0:
-                obb = self.obbs.obbs[i].points.copy()
-                if not self.normalized:
-                    obb[:, 0] = np.clip(obb[:, 0], 0, w) / w
-                    obb[:, 1] = np.clip(obb[:, 1], 0, h) / h
-                else:
-                    obb[:, 0] = np.clip(obb[:, 0], 0, 1)
-                    obb[:, 1] = np.clip(obb[:, 1], 0, 1)
-                line = (cls[i], *obb.flatten().tolist())
+            lines.append(line)
+            confs.append(conf)
 
-            texts.append(("%g " * len(line)).rstrip() % line)
+        # 置信度全部存在时，统一追加到所有行
+        if all(c != -1.0 for c in confs):
+            lines = [(*ln, cf) for ln, cf in zip(lines, confs)]
 
-        Path(label_file).parent.mkdir(parents=True, exist_ok=True)
-        with open(label_file, "w") as f:
-            f.writelines(text + "\n" for text in texts)
+        return lines
 
     @classmethod
     def concatenate(cls, instances_list: List["AnnotationInstances"]) -> "AnnotationInstances":

@@ -65,43 +65,22 @@ class DetectTaskModel(YoloDetectTaskModel):
         """保存目标检测标签文件。
 
         每行格式：``cls cx cy w h``（归一化 xywh）。
-        从 AnnotationInstances 的 Bboxes（内部 xyxy）转换。
         """
+        from openly.share.file_io.txt_io import write_txt, write_empty_txt
+
         im_file = instances.im_file or str(self.get_image_fill_path(img_info.filename, img_info.train_val))
-        bboxes_obj = instances.bboxes
-        cls = instances.get_cls_list()
-
-        if bboxes_obj is None or len(bboxes_obj) == 0:
-            label_file = self.img2label_paths([im_file])[0]
-            self._write_empty_label(label_file)
-            return
-
-        # 过滤零面积框
-        boxes = bboxes_obj.bboxes
-        good_idx = []
-        good_boxes = []
-        good_cls = []
-        for i, box in enumerate(boxes):
-            if box.area() > 0:
-                good_idx.append(i)
-                good_boxes.append(box)
-                c = cls[i] if cls and i < len(cls) else 0
-                good_cls.append(c)
-
-        if not good_boxes:
-            label_file = self.img2label_paths([im_file])[0]
-            self._write_empty_label(label_file)
-            return
-
         label_file = self.img2label_paths([im_file])[0]
-        line_datas = []
-        for i, box in enumerate(good_boxes):
-            c = good_cls[i]
-            # xyxy → xywh（归一化）
-            cx = (box.x1 + box.x2) / 2
-            cy = (box.y1 + box.y2) / 2
-            w = box.x2 - box.x1
-            h = box.y2 - box.y1
-            line_datas.append([c, cx, cy, w, h])
 
-        self.write_label_file(label_file, line_datas)
+        if instances.bboxes is None or len(instances.bboxes) == 0:
+            write_empty_txt(label_file)
+            return
+
+        # 过滤零面积框（同时过滤关联的 segments / keypoints / obbs）
+        instances.remove_zero_area_boxes()
+
+        if instances.bboxes is None or len(instances.bboxes) == 0:
+            write_empty_txt(label_file)
+            return
+
+        lines = instances.get_yolo_data()
+        write_txt(label_file, lines)

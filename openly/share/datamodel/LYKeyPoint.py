@@ -16,7 +16,7 @@ class KeyPoint:
         self,
         keypoints: Optional[Union[np.ndarray, torch.Tensor, List]] = None,
         cls: int = -1,
-        conf: float = 0.0,
+        conf: float = -1,
     ):
         """初始化关键点对象。
 

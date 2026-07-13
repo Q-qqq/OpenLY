@@ -82,43 +82,23 @@ class KeypointTaskModel(YoloDetectTaskModel):
     ) -> None:
         """保存关键点检测标签文件。
 
-        每行格式：``cls cx cy w h px1 py1 pv1 px2 py2 pv2 ...``。
+        每行格式：``cls kx1 ky1 kv1 kx2 ky2 kv2 ...``。
         """
+        from openly.share.file_io.txt_io import write_txt, write_empty_txt
+
         im_file = instances.im_file or str(self.get_image_fill_path(img_info.filename, img_info.train_val))
-        bboxes_obj = instances.bboxes
-        keypoints_obj = instances.keypoints
-        cls = instances.get_cls_list()
-
-        if keypoints_obj is None or len(keypoints_obj) == 0:
-            label_file = self.img2label_paths([im_file])[0]
-            self._write_empty_label(label_file)
-            return
-
-        # 过滤零面积框
-        kps = keypoints_obj.keypoints
-        good_kps: list[KeyPoint] = []
-        good_cls: list[int] = []
-        if bboxes_obj is not None and len(bboxes_obj) > 0:
-            for i, box in enumerate(bboxes_obj.boxes):
-                if box.area() > 0:
-                    if i < len(kps):
-                        good_kps.append(kps[i])
-                    c = cls[i] if cls and i < len(cls) else 0
-                    good_cls.append(c)
-        else:
-            good_kps = list(kps)
-            good_cls = list(cls) if cls else [0] * len(good_kps)
-
-        if not good_kps:
-            label_file = self.img2label_paths([im_file])[0]
-            self._write_empty_label(label_file)
-            return
-
         label_file = self.img2label_paths([im_file])[0]
-        line_datas = []
-        for i, kp in enumerate(good_kps):
-            c = good_cls[i] if i < len(good_cls) else 0
-            # 关键点的 points 是 [M, 3]，flatten 即 [x1,y1,v1,x2,y2,v2,...]
-            line_datas.append([c] + kp.points.flatten().tolist())
 
-        self.write_label_file(label_file, line_datas)
+        if instances.keypoints is None or len(instances.keypoints) == 0:
+            write_empty_txt(label_file)
+            return
+
+        # 过滤零面积框（同时过滤关联的 keypoints）
+        instances.remove_zero_area_boxes()
+
+        if instances.keypoints is None or len(instances.keypoints) == 0:
+            write_empty_txt(label_file)
+            return
+
+        lines = instances.get_yolo_data()
+        write_txt(label_file, lines)
