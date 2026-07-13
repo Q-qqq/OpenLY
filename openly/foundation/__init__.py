@@ -16,7 +16,7 @@ from openly.foundation.paths import (
     remove_project_from_path,
 )
 from openly.foundation.decorators import debounce
-from openly.foundation.file_io import read_yaml, write_yaml, read_json, write_json
+from openly.share.file_io import read_yaml, write_yaml, read_json, write_json
 
 __all__ = [
     "AppLogger",

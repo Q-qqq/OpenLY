@@ -20,11 +20,13 @@ import cv2
 import numpy as np
 import torch
 
-from ultralytics.data.utils import cv2_readimg
+from openly.share.datamodel import AnnotationInstances
+from ultralytics.data.utils import IMG_FORMATS, cv2_readimg
 from ultralytics.engine.results import Results
 from ultralytics.utils import NUM_THREADS, PROGRESS_BAR
 
-from openly.foundation.file_io import write_yaml
+from openly.data.formats.labels import read_label_file, write_label_file as write_label_file_fmt
+from openly.share.file_io import read_yaml, write_yaml
 
 if TYPE_CHECKING:
     from ultralytics.utils.instance import Instances
@@ -317,6 +319,149 @@ def overlapSegments(
 
 
 # ═══════════════════════════════════════════════════════════
+# 标签解析工具
+# ═══════════════════════════════════════════════════════════
+
+
+def img2label_path(img_path: str) -> str:
+    """将图像路径转换为对应的 YOLO 标签文件路径。
+
+    将路径中的 ``/images/`` 替换为 ``/labels/``，
+    扩展名替换为 ``.txt``。
+
+    Args:
+        img_path: 图像文件路径。
+
+    Returns:
+        标签文件路径。
+    """
+    import os
+
+    sa, sb = f"{os.sep}images{os.sep}", f"{os.sep}labels{os.sep}"
+    return sb.join(img_path.rsplit(sa, 1)).rsplit(".", 1)[0] + ".txt"
+
+
+def parse_yolo_label(label_path: str, img_path: str) -> "AnnotationInstances":
+    """从 YOLO 格式标签文件解析 AnnotationInstances。
+
+    自动检测标签格式（detect / segment / keypoints / obb）。
+    坐标均为归一化值。
+
+    Args:
+        label_path: YOLO .txt 标签文件路径。
+        img_path: 对应的图像文件路径（用于设置 im_file）。
+
+    Returns:
+        解析后的 AnnotationInstances 对象。
+    """
+    from openly.share.datamodel.AnnotationInstances import AnnotationInstances
+    from openly.share.datamodel.LYBox import Box, Bboxes
+    from openly.share.datamodel.LYSegment import Segment, Segments
+    from openly.share.datamodel.LYKeyPoint import KeyPoint, KeyPoints
+    from openly.share.datamodel.LYOBB import OBB, OBBS
+
+    if not Path(label_path).exists():
+        return AnnotationInstances(normalized=True, im_file=img_path)
+
+    lb = read_label_file(label_path)
+    if not lb:
+        return AnnotationInstances(normalized=True, im_file=img_path)
+
+    n_cols = len(lb[0])  # 从第一行推断标签格式
+
+    # ── OBB：cls cx cy w h angle（6 列）──────────────
+    if n_cols == 6:
+        obbs = []
+        import math
+
+        for row in lb:
+            cls_id = int(row[0])
+            cx, cy, w, h, angle = row[1:6]
+            cos_a = math.cos(angle)
+            sin_a = math.sin(angle)
+            offsets = np.array(
+                [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]],
+                dtype=np.float32,
+            )
+            rotation = np.array([[cos_a, -sin_a], [sin_a, cos_a]], dtype=np.float32)
+            corners = offsets @ rotation.T + np.array([cx, cy], dtype=np.float32)
+            obbs.append(OBB(corners, cls=cls_id, conf=0.0))
+        return AnnotationInstances(
+            obbs=OBBS(obbs) if obbs else None,
+            normalized=True,
+            im_file=img_path,
+        )
+
+    # ── Detect：cls cx cy w h（5 列）─────────────────
+    elif n_cols == 5:
+        boxes = []
+        for row in lb:
+            cls_id = int(row[0])
+            cx, cy, w, h = row[1:5]
+            x1, y1 = cx - w / 2, cy - h / 2
+            x2, y2 = cx + w / 2, cy + h / 2
+            boxes.append(Box(x1, y1, x2, y2, cls=cls_id, conf=0.0))
+        return AnnotationInstances(
+            bboxes=Bboxes(boxes) if boxes else None,
+            normalized=True,
+            im_file=img_path,
+        )
+
+    # ── Keypoints：cls cx cy w h kx1 ky1 kv1 ...（5+3K 列）──
+    elif n_cols > 5 and (n_cols - 5) % 3 == 0:
+        boxes = []
+        keypoints_list = []
+        for row in lb:
+            cls_id = int(row[0])
+            cx, cy, w, h = row[1:5]
+            x1, y1 = cx - w / 2, cy - h / 2
+            x2, y2 = cx + w / 2, cy + h / 2
+            boxes.append(Box(x1, y1, x2, y2, cls=cls_id, conf=0.0))
+            kp_data = row[5:].reshape(-1, 3)
+            keypoints_list.append(KeyPoint(kp_data, cls=cls_id, conf=0.0))
+        return AnnotationInstances(
+            bboxes=Bboxes(boxes) if boxes else None,
+            keypoints=KeyPoints(keypoints_list) if keypoints_list else None,
+            normalized=True,
+            im_file=img_path,
+        )
+
+    # ── Segment：cls x1 y1 x2 y2 ...（变长偶数坐标）──
+    elif n_cols > 5 and n_cols % 2 == 1:
+        boxes_list = []
+        segments_list = []
+        for row in lb:
+            c = int(row[0])
+            coords = row[1:]
+            points = coords.reshape(-1, 2)
+            x_min, y_min = points.min(axis=0)
+            x_max, y_max = points.max(axis=0)
+            boxes_list.append(Box(x_min, y_min, x_max, y_max, cls=c, conf=0.0))
+            segments_list.append(Segment(points, cls=c, conf=0.0))
+        return AnnotationInstances(
+            bboxes=Bboxes(boxes_list) if boxes_list else None,
+            segments=Segments(segments_list) if segments_list else None,
+            normalized=True,
+            im_file=img_path,
+        )
+
+    # ── Fallback：尝试按 detect 解析 ─────────────────
+    else:
+        boxes = []
+        for row in lb:
+            cls_id = int(row[0])
+            cx, cy, w, h = row[1:5]
+            x1, y1 = cx - w / 2, cy - h / 2
+            x2, y2 = cx + w / 2, cy + h / 2
+            boxes.append(Box(x1, y1, x2, y2, cls=cls_id, conf=0.0))
+        return AnnotationInstances(
+            bboxes=Bboxes(boxes) if boxes else None,
+            normalized=True,
+            im_file=img_path,
+        )
+
+
+# ═══════════════════════════════════════════════════════════
 # 实例比较 & 标签切片
 # ═══════════════════════════════════════════════════════════
 
@@ -444,17 +589,18 @@ def slice_apply_label(
 def oneImageSlice(args: tuple) -> tuple:
     """多进程 worker：对单张图像执行标签切片。
 
+    直接从文件系统读取图像和标签，不依赖 DatasetModel。
+
     Args:
-        args: ``(img_info, dataset, slice_imgs_dir, slice_labels_dir,
+        args: ``(img_path, slice_imgs_dir, slice_labels_dir,
                slice_w, slice_h, overlap_w_r, overlap_h_r)`` 元组。
 
     Returns:
-        ``(img_info, slices, slice_img_ps, slice_label_ps,
+        ``(img_path, slices, slice_img_ps, slice_label_ps,
           bg_img_ps, bg_label_ps, bg_imgs)`` 元组。
     """
     (
-        img_info,
-        dataset,
+        img_path,
         slice_imgs_dir,
         slice_labels_dir,
         slice_w,
@@ -463,15 +609,15 @@ def oneImageSlice(args: tuple) -> tuple:
         overlap_h_r,
     ) = args
 
-    from openly.foundation.paths import get_path_to_project
+    # ── 读取图像获取尺寸 ──
+    im = cv2_readimg(img_path)
+    im_h, im_w = im.shape[:2]
 
-    label = dataset.getLabel(
-        get_path_to_project(img_info["image_path"]),
-        img_info["width"],
-        img_info["height"],
-        img_info["categories"],
-    )[0]
-    im_h, im_w = label.ori_shape if label.ori_shape else (img_info["height"], img_info["width"])
+    # ── 解析标签文件 ──
+    label_path = img2label_path(img_path)
+    label = parse_yolo_label(label_path, img_path)
+    label.ori_shape = (im_h, im_w)
+
     slices = get_sahi_slices(im_w, im_h, slice_w, slice_h, overlap_w_r, overlap_h_r)
 
     result = slice_apply_label(
@@ -486,11 +632,11 @@ def oneImageSlice(args: tuple) -> tuple:
         overlap_w_r,
         overlap_h_r,
     )
-    return (img_info, slices) + result
+    return (img_path, slices) + result
 
 
 def ParseToDataset(
-    dataset,
+    dataset_dir: str,
     slice_w: int,
     slice_h: int,
     overlap_w_r: float,
@@ -501,10 +647,10 @@ def ParseToDataset(
 ) -> None:
     """对数据集的 train/val 子集执行切片操作。
 
-    使用 ThreadPool 并行处理，生成切片图像、标签和背景图像。
+    直接从文件系统解析图像和标签，使用 ThreadPool 并行处理。
 
     Args:
-        dataset: DatasetModel 实例（提供 queryImages / getLabel 接口）。
+        dataset_dir: 数据集根目录路径。
         slice_w: 切片宽度。
         slice_h: 切片高度。
         overlap_w_r: 水平重叠比例。
@@ -523,9 +669,14 @@ def ParseToDataset(
     slice_imgs_dir.mkdir(parents=True, exist_ok=True)
     slice_labels_dir.mkdir(parents=True, exist_ok=True)
 
-    img_infos = dataset.db.queryImages(f"WHERE train_val = '{train_val}'")
+    # ── 从文件系统收集图像路径 ──
+    imgs_dir = Path(dataset_dir) / train_val / "images"
+    img_paths: list[str] = []
+    for ext in IMG_FORMATS:
+        img_paths.extend(glob.glob(str(imgs_dir / f"*.{ext}")))
+    img_paths = sorted(img_paths)
 
-    PROGRESS_BAR.start(f"切图:{train_val}", "Start...", range=[0, len(img_infos)], permit_stop=True)
+    PROGRESS_BAR.start(f"切图:{train_val}", "Start...", range=[0, len(img_paths)], permit_stop=True)
 
     slice_img_ps = []
     slice_label_ps = []
@@ -537,8 +688,7 @@ def ParseToDataset(
         results = pool.imap(
             func=oneImageSlice,
             iterable=zip(
-                img_infos,
-                repeat(dataset),
+                img_paths,
                 repeat(slice_imgs_dir),
                 repeat(slice_labels_dir),
                 repeat(slice_w),
@@ -548,7 +698,7 @@ def ParseToDataset(
             ),
         )
         for i, result in enumerate(results):
-            img_info, slices = result[0], result[1]
+            img_path, slices = result[0], result[1]
             slice_img_p, slice_label_p = result[2], result[3]
             bg_img_p, bg_label_p = result[4], result[5]
             bg_img = result[6]
@@ -558,7 +708,7 @@ def ParseToDataset(
             bg_label_ps += bg_label_p
             bg_imgs.update(bg_img)
 
-            PROGRESS_BAR.setValue(i + 1, f"{img_info['image_path']}:切图数量{len(slices)}")
+            PROGRESS_BAR.setValue(i + 1, f"{img_path}:切图数量{len(slices)}")
             if PROGRESS_BAR.isStop():
                 PROGRESS_BAR.stop()
                 PROGRESS_BAR.close()
@@ -599,7 +749,7 @@ def ParseToDataset(
 
 
 def createSliceDataset(
-    dataset,
+    dataset_dir: str,
     slice_w: int,
     slice_h: int,
     overlap_w_r: float,
@@ -609,8 +759,10 @@ def createSliceDataset(
 ) -> None:
     """创建切片数据集（train + val），生成 dataset.yaml。
 
+    直接从文件系统解析数据集目录，不依赖 DatasetModel。
+
     Args:
-        dataset: DatasetModel 实例。
+        dataset_dir: 数据集根目录路径（包含 dataset.yaml）。
         slice_w: 切片宽度。
         slice_h: 切片高度。
         overlap_w_r: 水平重叠比例。
@@ -618,11 +770,20 @@ def createSliceDataset(
         slice_dir: 切片数据输出目录。
         bg_scale: 背景图像比例。
     """
-    ParseToDataset(dataset, slice_w, slice_h, overlap_w_r, overlap_h_r, slice_dir, bg_scale, "train")
-    ParseToDataset(dataset, slice_w, slice_h, overlap_w_r, overlap_h_r, slice_dir, 1, "val")
-    # 生成数据集参数
+    # ── 从 dataset.yaml 读取类别名称 ──
+    yaml_path = Path(dataset_dir) / "dataset.yaml"
+    if yaml_path.exists():
+        data = read_yaml(yaml_path)
+        names = data.get("names", {})
+    else:
+        names = {}
+
+    ParseToDataset(dataset_dir, slice_w, slice_h, overlap_w_r, overlap_h_r, slice_dir, bg_scale, "train")
+    ParseToDataset(dataset_dir, slice_w, slice_h, overlap_w_r, overlap_h_r, slice_dir, 1, "val")
+
+    # 生成切片数据集参数
     dataset_cfg = {
-        "names": dataset.data["names"],
+        "names": names,
         "path": "./",
         "train": "train.txt",
         "val": "val.txt",

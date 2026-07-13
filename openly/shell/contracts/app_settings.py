@@ -98,7 +98,7 @@ class AppSettings:
             file_path: JSON 文件路径。默认 ``ROOT / "SETTINGS.json"``。
         """
         from openly.core.constants import ROOT
-        from openly.foundation.file_io import write_json
+        from openly.share.file_io import write_json
 
         file_path = Path(file_path) if file_path else ROOT / "SETTINGS.json"
         self._dedupe_projects()

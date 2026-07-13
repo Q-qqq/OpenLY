@@ -11,7 +11,8 @@ from PySide6.QtWidgets import QWidget
 
 from openly.shell.contracts.project_settings import ProjectSettings
 from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
-from openly.modules.training.models.yolo_model import YoloModel
+from openly.modules.training.contracts.yolo_param_schema import YoloParams
+from openly.modules.training.models import YoloModel, create_yolo_trainer
 from openly.modules.training.viewmodels.training_vm import TrainingViewModel
 from openly.modules.training.viewmodels.run_vm import RunViewModel
 from openly.modules.training.views.run_view import RunView
@@ -54,23 +55,26 @@ class TrainingService(QObject):
 
     # ── 初始化 ──
 
-    def initialize(self, dataset_model=None) -> None:
+    def initialize(self, dataset_model=None, task: str = "detect") -> None:
         """初始化训练引擎。
 
         Args:
             dataset_model: DatasetModel 实例（可选）。
+            task: 任务类型（detect / classify / segment / pose / obb / rt_detr）。
         """
-        self._yolo_model = YoloModel(self._proj_settings, self._exp_settings)
+        self._yolo_model = create_yolo_trainer(task)
+        self._yolo_model.set_proj(self._proj_settings.name, task)
+        self._yolo_model.set_exp(self._exp_settings.name)
         self._training_vm = TrainingViewModel(self._yolo_model)
         self._dataset_model = dataset_model
 
     # ── 训练操作 ──
 
-    def train(self, **configs) -> None:
+    def train(self) -> None:
         if self._yolo_model is None:
             return
         self.training_started.emit()
-        self._yolo_model.train(**configs)
+        self._yolo_model.train()
 
     def val(self) -> None:
         if self._yolo_model:
@@ -84,11 +88,13 @@ class TrainingService(QObject):
         if self._yolo_model:
             self._yolo_model.export()
 
-    def collect_args(self) -> dict:
-        """收集训练参数（从 TrainingViewModel 或直接返回空）。"""
-        if self._training_vm:
-            return {}
-        return {}
+    def collect_params(self) -> YoloParams:
+        """收集训练参数值。
+
+        Returns:
+            携带当前参数值的 YoloParams 实例。
+        """
+        return YoloParams()
 
     # ── View 创建 ──
 

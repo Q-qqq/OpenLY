@@ -1,4 +1,4 @@
-from openly.foundation.file_io import read_yaml, write_yaml
+from openly.share.file_io import read_yaml, write_yaml
 from pathlib import Path
 from openly.modules.datasets.models.task_models.base_task_model import BaseTaskModel
 

@@ -36,7 +36,7 @@ from ultralytics.utils import LOGGER, PROGRESS_BAR, NUM_THREADS
 # ── 本地模块 ────────────────────────────────────────────
 from openly.data.validation import format_im_files
 from openly.data.image_db import ImageDatabase
-from openly.foundation.file_io import write_yaml
+from openly.share.file_io import write_yaml
 from openly.modules.datasets.contracts.ConfusionMatrix import ConfusionMatrix
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.models.task_models import (

@@ -16,7 +16,7 @@ from ultralytics.utils import LOGGER, ROOT
 from ultralytics.utils.checks import check_file
 from ultralytics.nn.tasks import guess_model_task, yaml_model_load, parse_model, attempt_load_one_weight
 
-from openly.foundation.file_io import read_yaml, write_yaml
+from openly.share.file_io import read_yaml, write_yaml
 
 
 def get_default_dataset(root: str | Path, task: str) -> dict:

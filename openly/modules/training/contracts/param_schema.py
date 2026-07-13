@@ -4,7 +4,7 @@
 ``ParamSchema``（可扩展的 schema 基类）。
 
 子类将每个参数定义为类变量（``ParamDef`` 实例），通过 ``get(key, param_group, task)``
-获取已解析动态选项的参数定义。事件通过 ``value_change(key, new_value, ...)`` 统一分发。
+获取已解析动态选项的参数定义。事件通过 ``on_value_changed(key, new_value, ...)`` 统一分发。
 
 用法::
 
@@ -18,13 +18,12 @@
                 return _MODEL_DATA.get(param_group, {}).get(task, [])
             return None
 
-        @staticmethod
-        def _on_task_changed(new_value, param_group, task):
+        def on_value_changed(self, key, new_value, param_group, task):
             return ParamUpdates(refresh_items={"model"})
 
     schema = MySchema()
     schema.get("model", param_group="train", task="detect")  # → ParamDef(items=[...])
-    schema.value_change("task", "segment", "train", "detect")  # → ParamUpdates
+    schema.on_value_changed("task", "segment", "train", "detect")  # → ParamUpdates
 """
 
 from __future__ import annotations

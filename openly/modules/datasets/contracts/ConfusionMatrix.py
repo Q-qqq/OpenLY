@@ -70,7 +70,7 @@ class ConfusionMatrix:
         Raises:
             FileNotFoundError: YAML 文件不存在。
         """
-        from openly.foundation.file_io import read_yaml
+        from openly.share.file_io import read_yaml
 
         yaml_path = Path(yaml_path)
         if not yaml_path.exists():
@@ -138,7 +138,7 @@ class ConfusionMatrix:
         Args:
             yaml_path: 输出路径。
         """
-        from openly.foundation.file_io import write_yaml
+        from openly.share.file_io import write_yaml
 
         data: dict[str, dict[str, list[str]]] = {}
         for pred_name in self.classes:

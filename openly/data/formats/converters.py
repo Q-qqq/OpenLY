@@ -25,7 +25,7 @@ import torch
 from ultralytics.data.utils import IMG_FORMATS, cv2_readimg
 from ultralytics.utils import LOGGER, NUM_THREADS, PROGRESS_BAR
 
-from openly.foundation.file_io import write_yaml
+from openly.share.file_io import write_yaml
 from ultralytics.utils.ops import xyxy2xywh
 
 from openly.data.validation import verify_image

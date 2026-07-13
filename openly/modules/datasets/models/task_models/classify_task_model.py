@@ -17,7 +17,7 @@ from ultralytics.data.utils import check_cls_dataset
 from ultralytics.nn.autobackend import check_class_names
 from ultralytics.utils import LOGGER
 
-from openly.foundation.file_io import read_yaml
+from openly.share.file_io import read_yaml
 from openly.modules.datasets.contracts import ImageInfo
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.modules.datasets.models.task_models.yolo_task_model import YoloTaskModel

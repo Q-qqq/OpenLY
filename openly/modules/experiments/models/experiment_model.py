@@ -13,7 +13,7 @@ import shutil
 import time
 from pathlib import Path
 
-from openly.foundation.file_io import read_yaml, write_yaml
+from openly.share.file_io import read_yaml, write_yaml
 from ultralytics.utils.files import increment_path
 
 from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings

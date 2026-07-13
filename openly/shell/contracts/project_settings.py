@@ -67,7 +67,7 @@ class ProjectSettings:
         """将项目设置保存到 ``{name}/SETTINGS.json``。"""
         import time
 
-        from openly.foundation.file_io import write_json
+        from openly.share.file_io import write_json
 
         self.save_time = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
         file_path = Path(self.name) / "SETTINGS.json"
@@ -85,7 +85,7 @@ class ProjectSettings:
         Returns:
             加载或新建的 ProjectSettings 实例。
         """
-        from openly.foundation.file_io import read_json, write_json
+        from openly.share.file_io import read_json, write_json
 
         project_path = Path(project_path)
         file_path = project_path / "SETTINGS.json"

@@ -173,8 +173,7 @@ class MainWindowViewModel(Observable):
     def _on_train(self) -> None:
         ts = self.container.training_service
         if ts:
-            args = ts.collect_args()
-            ts.train(**args)
+            ts.train()
 
     def _on_val(self) -> None:
         if self.container.training_service:

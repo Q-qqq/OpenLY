@@ -12,7 +12,7 @@ from dataclasses import asdict, fields
 from pathlib import Path
 from typing import TypeVar
 
-from openly.foundation.file_io import read_json, write_json
+from openly.share.file_io import read_json, write_json
 
 from openly.shell.contracts.app_settings import AppSettings
 from openly.shell.contracts.project_settings import ProjectSettings

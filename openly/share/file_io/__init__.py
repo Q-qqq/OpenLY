@@ -4,7 +4,7 @@
 可在多线程训练环境中安全使用。
 """
 
-from openly.foundation.file_io.yaml_io import read_yaml, write_yaml
-from openly.foundation.file_io.json_io import read_json, write_json
+from openly.share.file_io.yaml_io import read_yaml, write_yaml
+from openly.share.file_io.json_io import read_json, write_json
 
 __all__ = ["read_yaml", "write_yaml", "read_json", "write_json"]

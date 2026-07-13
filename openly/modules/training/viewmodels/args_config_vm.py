@@ -11,11 +11,11 @@ from typing import Any
 from PySide6.QtCore import QObject, Signal
 from ultralytics.utils import ROOT
 
-from openly.foundation.file_io import write_yaml
+from openly.share.file_io import write_yaml
 
 from openly.core.observable import Observable
-from openly.modules.training.config.param_schema import ParamDef
-from openly.modules.training.config.yolo_param_schema import YOLOParamSchema
+from openly.modules.training.contracts.param_schema import ParamDef
+from openly.modules.training.contracts.yolo_param_schema import YOLOParamSchema
 from openly.shell.contracts.project_settings import ProjectSettings
 from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
 
@@ -67,7 +67,7 @@ class ArgsConfigViewModel(Observable):
         """
         path = Path(cfg_path)
         if path.exists():
-            from openly.foundation.file_io import read_yaml
+            from openly.share.file_io import read_yaml
             self._experiment_config = read_yaml(str(path)) or {}
         else:
             self._experiment_config = {}

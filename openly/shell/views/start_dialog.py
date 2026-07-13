@@ -113,7 +113,7 @@ class StartDialog(FramelessDialog):
 
     def _validate_project(self, project_path: str) -> bool:
         """检查项目路径是否为有效的 OpenLY 项目。"""
-        from openly.foundation.file_io import read_yaml
+        from openly.share.file_io import read_yaml
 
         project_path = Path(project_path)
         settings_file = project_path / "SETTINGS.json"
