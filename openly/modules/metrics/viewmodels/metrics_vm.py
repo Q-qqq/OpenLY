@@ -13,7 +13,7 @@ from PySide6.QtCore import QObject
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QGridLayout
 
-from ultralytics.utils import threaded
+from ultralytics_old.utils import threaded
 
 from openly.core.observable import Observable
 from openly.core.settings import ExperimentSettings

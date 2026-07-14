@@ -13,9 +13,9 @@ import os
 import shutil
 from pathlib import Path
 
-from ultralytics.data.utils import check_cls_dataset
-from ultralytics.nn.autobackend import check_class_names
-from ultralytics.utils import LOGGER
+from ultralytics_old.data.utils import check_cls_dataset
+from ultralytics_old.nn.autobackend import check_class_names
+from ultralytics_old.utils import LOGGER
 
 from openly.share.file_io import read_yaml
 from openly.modules.datasets.contracts import ImageInfo

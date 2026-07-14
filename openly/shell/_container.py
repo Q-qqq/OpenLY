@@ -32,6 +32,9 @@ class AppContainer:
     metrics_service: object | None = None
     converter_service: object | None = None
 
+    # ── 日志信号桥接（SignalLogHandler，由 application.initialize 设置） ──
+    signal_log_handler: object | None = None
+
     def bind_project(self, project_path: str) -> None:
         """绑定项目设置和实验设置。"""
         self.proj_settings = ProjectSettings.load(project_path)

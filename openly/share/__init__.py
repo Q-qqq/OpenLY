@@ -1,0 +1,114 @@
+"""OpenLY 共享数据与工具模块。
+
+包含数据模型、枚举、文件 I/O 及日志记录器等跨模块共享的基础设施。
+
+``import openly.share`` 时自动配置 FileHandler + SignalLogHandler，
+日志按日期写入 ``ROOT/logs/app_YYYY-MM-DD.log`` 并通过
+``signal_log_handler.log_emitted`` 信号桥接到 UI。
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+import logging
+from pathlib import Path
+
+from PySide6.QtCore import QObject, Signal
+
+from openly.core.constants import ROOT
+
+logger = logging.getLogger(__name__)
+_file_handler: logging.FileHandler | None = None
+
+
+# ═══════════════════════════════════════════════════════
+# SignalLogHandler
+# ═══════════════════════════════════════════════════════
+
+class SignalLogHandler(QObject, logging.Handler):
+    """将日志记录转换为 Qt 信号的 Handler。
+
+    实例化后添加到 logger，每次日志调用都会发射 ``log_emitted`` 信号。
+    模块级已预创建 ``signal_log_handler``，可直接连接其信号到 UI 槽函数。
+    """
+
+    log_emitted = Signal(str, str, str)
+    """日志信号 (level: str, message: str, timestamp: str)。"""
+
+    def handle(self, record: logging.LogRecord) -> None:
+        """将 LogRecord 转换为信号发射。
+
+        覆写 ``logging.Handler.handle`` 而非 ``emit``，以避免与
+        ``QObject.emit()`` 发生方法名冲突。
+        """
+        msg = self.format(record)
+        ts = self.formatter.formatTime(record, self.formatter.datefmt) if self.formatter else ""
+        self.log_emitted.emit(record.levelname, msg, ts)
+
+
+# ═══════════════════════════════════════════════════════
+# 模块级默认配置
+# ═══════════════════════════════════════════════════════
+
+_DEFAULT_FMT = logging.Formatter(
+    "%(asctime)s [%(name)s] %(levelname)s: %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+
+signal_log_handler = SignalLogHandler()
+signal_log_handler.setLevel(logging.NOTSET)  # 不设级别限制，由 logger 级别控制
+signal_log_handler.setFormatter(_DEFAULT_FMT)
+logger.addHandler(signal_log_handler)
+logger.setLevel(logging.INFO)
+
+
+# ═══════════════════════════════════════════════════════
+# 配置函数
+# ═══════════════════════════════════════════════════════
+
+def setup_logging(
+    log_path: str | Path | None = None,
+    *,
+    level: int = logging.INFO,
+) -> None:
+    """重新配置文件日志路径或级别。
+
+    import 时已用默认路径 ``ROOT/logs/app_YYYY-MM-DD.log`` 自动配置，
+    仅需在要切换路径时调用。
+
+    Args:
+        log_path: 日志文件路径，默认 ``ROOT/logs/app_YYYY-MM-DD.log``。
+        level: 日志级别，默认为 ``logging.INFO``。
+    """
+    global _file_handler
+
+    log_path = Path(log_path) if log_path else ROOT / "logs" / f"app_{datetime.now():%Y-%m-%d}.log"
+
+    # 移除旧文件 handler
+    if _file_handler is not None:
+        logger.removeHandler(_file_handler)
+        _file_handler.close()
+
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    _file_handler = logging.FileHandler(str(log_path), encoding="utf-8")
+    _file_handler.setLevel(level)
+    _file_handler.setFormatter(_DEFAULT_FMT)
+    logger.addHandler(_file_handler)
+
+    if level < logger.level:
+        logger.setLevel(level)
+
+
+# ═══════════════════════════════════════════════════════
+# import 时自动启用默认配置
+# ═══════════════════════════════════════════════════════
+
+setup_logging()
+
+# 桥接 ultralytics LOGGER → 同一个 SignalLogHandler
+try:
+    _ul_logger = logging.getLogger("ultralytics")
+    _ul_logger.addHandler(signal_log_handler)
+except Exception:
+    pass

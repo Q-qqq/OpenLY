@@ -30,8 +30,8 @@ import cv2
 import numpy as np
 
 # ── Ultralytics 工具 ────────────────────────────────────
-from ultralytics.data.utils import IMG_FORMATS, cv2_readimg
-from ultralytics.utils import LOGGER, PROGRESS_BAR, NUM_THREADS
+from ultralytics_old.data.utils import IMG_FORMATS, cv2_readimg
+from ultralytics_old.utils import LOGGER, PROGRESS_BAR, NUM_THREADS
 
 # ── 本地模块 ────────────────────────────────────────────
 from openly.data.validation import format_im_files

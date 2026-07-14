@@ -4,7 +4,7 @@ from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 from APP.Data.sahi import createSliceDataset
-from ultralytics.utils import ROOT, yaml_load, yaml_save
+from ultralytics_old.utils import ROOT, yaml_load, yaml_save
 from APP import APP_ROOT, APP_SETTINGS, PROJ_SETTINGS, EXPERIMENT_SETTINGS
 from APP.Design.ArgsQT_ui import Ui_Dialog
 from APP.Utils import get_models, getExperimentPath

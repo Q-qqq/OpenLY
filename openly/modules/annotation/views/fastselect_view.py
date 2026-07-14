@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 from PySide6.QtCore import Signal
 from openly.ui.commons.debounce_qt import debounce
-from ultralytics.utils import threaded
+from ultralytics_old.utils import threaded
 
 from openly.share.datamodel.LYSegment import Segment
 from openly.modules.annotation.views import fast_selectQT_ui

@@ -10,8 +10,9 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QWidget
 
 from openly.shell.contracts.project_settings import ProjectSettings
+from openly.share import logger
 from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
-from openly.modules.training.contracts.yolo_param_schema import YoloParams
+from openly.modules.training.contracts.yolo_param_schema import YOLOParamSchema
 from openly.modules.training.models import YoloModel, create_yolo_trainer
 from openly.modules.training.viewmodels.training_vm import TrainingViewModel
 from openly.modules.training.viewmodels.run_vm import RunViewModel
@@ -72,7 +73,9 @@ class TrainingService(QObject):
 
     def train(self) -> None:
         if self._yolo_model is None:
+            logger.warning("训练模型未初始化，跳过 train()")
             return
+        logger.info("开始训练，任务=%s，项目=%s", self._proj_settings.task, self._proj_settings.name)
         self.training_started.emit()
         self._yolo_model.train()
 
@@ -88,13 +91,13 @@ class TrainingService(QObject):
         if self._yolo_model:
             self._yolo_model.export()
 
-    def collect_params(self) -> YoloParams:
+    def collect_params(self) -> YOLOParamSchema:
         """收集训练参数值。
 
         Returns:
-            携带当前参数值的 YoloParams 实例。
+            携带当前参数值的 YOLOParamSchema 实例。
         """
-        return YoloParams()
+        return YOLOParamSchema()
 
     # ── View 创建 ──
 

@@ -12,7 +12,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any
 
 from openly.modules.training.contracts.param_schema import (
@@ -85,178 +84,6 @@ _TASK_ITEMS: dict[str, list[str]] = {
 
 
 # ═══════════════════════════════════════════════════════
-# YoloParams —— YOLO 参数运行时值
-# ═══════════════════════════════════════════════════════
-
-@dataclass
-class YoloParams:
-    """YOLO 训练/验证/预测/导出参数的运行时值存储。
-
-    每个参数作为实例变量，默认值来自 ``ultralytics/cfg/default.yaml``。
-    通过 ``to_dict()`` 获取非 None 的参数字典，供训练引擎使用。
-    """
-
-    # ── 任务 & 模型 ──────────────────────────────
-    task: str = "detect"
-    model_scale: str = "n"
-    model: str | None = None  # (str, optional)
-
-    # ── 数据集 ──────────────────────────────────
-    data: str | None = None  # (str, optional)
-
-    # ── 切片参数（App 扩展）────────────────────
-    slice: bool = False
-    slice_w: int = 256
-    slice_h: int = 256
-    slice_overlap_w_r: float = 0.25
-    slice_overlap_h_r: float = 0.25
-    bg_scale: float = 0.5
-
-    # ── 训练基础参数 ────────────────────────────
-    epochs: int = 100
-    time: float | None = None  # (float, optional)
-    patience: int = 100
-    batch: int = 16
-    imgsz: int | list[int] = 640
-    save: bool = True
-    save_period: int = -1
-    cache: bool | str = False
-    device: str | None = None  # (int | str | list, optional)
-    workers: int = 0
-    project: str | None = None  # (str, optional)
-    name: str | None = None  # (str, optional)
-    pretrained: bool | str = True
-    optimizer: str = "auto"
-    verbose: bool = True
-    seed: int = 0
-    deterministic: bool = True
-    single_cls: bool = False
-    rect: bool = False
-    cos_lr: bool = False
-    close_mosaic: int = 10
-    resume: bool = False
-    amp: bool = True
-    fraction: float = 1.0
-    profile: bool = False
-    freeze: int | list[int] | None = None  # (int | list, optional)
-    multi_scale: bool = False
-
-    # ── 分割参数 ────────────────────────────────
-    overlap_mask: bool = True
-    mask_ratio: int = 4
-    retina_masks: bool = False
-
-    # ── 分类参数 ────────────────────────────────
-    dropout: float = 0.0
-
-    # ── 验证参数 ────────────────────────────────
-    val: bool = True
-    split: str = "val"
-    save_json: bool = False
-    save_hybrid: bool = False
-    conf: float | None = None  # (float, optional)
-    iou: float = 0.7
-    max_det: int = 300
-    half: bool = False
-    dnn: bool = False
-    plots: bool = True
-
-    # ── 预测参数 ────────────────────────────────
-    source: str | None = None  # (str, optional)
-    vid_stride: int = 1
-    stream_buffer: bool = False
-    visualize: bool = False
-    augment: bool = False
-    agnostic_nms: bool = False
-    classes: int | list[int] | None = None  # (int | list[int], optional)
-    embed: list[int] | None = None  # (list[int], optional)
-
-    # ── 可视化参数 ──────────────────────────────
-    show: bool = False
-    save_frames: bool = False
-    save_txt: bool = False
-    save_crop: bool = False
-    show_labels: bool = True
-    show_conf: bool = True
-    show_boxes: bool = True
-    line_width: int | None = None  # (int, optional)
-
-    # ── 导出参数 ────────────────────────────────
-    format: str = "torchscript"
-    keras: bool = False
-    optimize: bool = False
-    int8: bool = False
-    dynamic: bool = False
-    simplify: bool = True
-    opset: int | None = None  # (int, optional)
-    workspace: float | None = None  # (float, optional)
-    nms: bool = False
-
-    # ── 超参数 ──────────────────────────────────
-    lr0: float = 0.01
-    lrf: float = 0.01
-    momentum: float = 0.937
-    weight_decay: float = 0.0005
-    warmup_epochs: float = 3.0
-    warmup_momentum: float = 0.8
-    warmup_bias_lr: float = 0.0
-
-    # ── 损失权重 ────────────────────────────────
-    box: float = 7.5
-    cls: float = 0.5
-    dfl: float = 1.5
-    pose: float = 12.0
-    kobj: float = 1.0
-    nbs: int = 64
-
-    # ── 数据增强 ────────────────────────────────
-    hsv_h: float = 0.0
-    hsv_s: float = 0.0
-    hsv_v: float = 0.0
-    degrees: float = 0.1
-    translate: float = 0.1
-    scale: float = 0.1
-    shear: float = 0.0
-    perspective: float = 0.0
-    flipud: float = 0.1
-    fliplr: float = 0.1
-    bgr: float = 0.0
-    mosaic: float = 0.0
-    mixup: float = 0.0
-    copy_paste_mode: str = "flip"
-    copy_paste: float = 0.0
-    auto_augment: str = "randaugment"
-    erasing: float = 0.0
-    crop_fraction: float = 1.0
-
-    # ── 锚框 ────────────────────────────────────
-    noautoanchor: bool = False
-
-    # ── YOLOv5 损失权重 ─────────────────────────
-    v5_box: float = 0.05
-    v5_cls: float = 0.3
-    cls_pw: float = 1.0
-    obj: float = 1.0
-    obj_pw: float = 1.0
-    gr: float = 0.4
-    anchor_t: float = 4.0
-    fl_gamma: float = 0.0
-    label_smoothing: float = 0.0
-
-    # ═══════════════════════════════════════════════
-
-    def to_dict(self) -> dict[str, Any]:
-        """获取所有非 None 的参数值字典。
-
-        仅返回非 None 的参数，None 表示该参数由 ultralytics 引擎自行处理。
-
-        Returns:
-            参数键 → 值的映射（排除值为 None 的项）。
-        """
-        return {k: v for k, v in self.__dict__.items() if v is not None}
-
-
-# ═══════════════════════════════════════════════════════
 # YOLOParamSchema
 # ═══════════════════════════════════════════════════════
 
@@ -270,14 +97,14 @@ class YOLOParamSchema(ParamSchema):
     # ── 等级 / 分组数据 ──────────────────────────
 
     level_params: dict[str, list[str]] = {
-        "beginner": [
+        "初学者": [
             "slice", "slice_w", "slice_h", "slice_overlap_w_r", "slice_overlap_h_r",
             "task", "model", "data", "epochs", "batch", "imgsz", "device",
             "pretrained", "resume", "conf", "iou", "source", "format", "val", "split",
             "hsv_h", "hsv_s", "hsv_v", "degrees", "translate", "scale", "shear",
             "perspective", "flipud", "fliplr", "model_scale",
         ],
-        "intermediate": [
+        "熟练者": [
             "slice", "slice_w", "slice_h", "slice_overlap_w_r", "slice_overlap_h_r",
             "bg_scale", "task", "model", "data", "epochs", "batch", "imgsz", "device",
             "pretrained", "optimizer", "resume", "val", "split", "conf", "iou",
@@ -292,7 +119,7 @@ class YOLOParamSchema(ParamSchema):
             "warmup_epochs", "warmup_momentum", "warmup_bias_lr",
             "model_scale",
         ],
-        "advanced": [
+        "专业者": [
             "slice", "slice_w", "slice_h", "slice_overlap_w_r", "slice_overlap_h_r",
             "bg_scale", "task", "model", "data", "epochs", "batch",
             "time", "patience", "imgsz", "save", "save_period", "cache",
@@ -1256,7 +1083,7 @@ class YOLOParamSchema(ParamSchema):
 
     def on_value_changed(self, key: str, new_value: Any, param_group: str, task: str) -> ParamUpdates:  # noqa: ARG002
         """统一处理所有参数值变化，返回受影响的参数更新。"""
-        updates = ParamUpdates()
+        updates = super().on_value_changed(key, new_value, param_group, task)
         if key == "task":
             updates.refresh_items.add("model")
         elif key == "resume":
@@ -1272,7 +1099,7 @@ if __name__ == "__main__":
     s = YOLOParamSchema()
     print(f"Params: {len(s.all_params())}")
     print(f"Levels: {list(s.level_params.keys())}")
-    print(f"Beginner: {len(s.level_params['beginner'])}")
+    print(f"初学者: {len(s.level_params['初学者'])}")
 
     # get 静态选项
     d = s.get("epochs")

@@ -12,6 +12,7 @@ from PySide6.QtCore import QObject, Signal
 
 from openly.core.base_service import BaseService
 from openly.modules.annotation.views.annotation_panel import AnnotationPanel
+from openly.share import logger
 
 if TYPE_CHECKING:
     from openly.shell.contracts.project_settings import ProjectSettings
@@ -56,8 +57,10 @@ class AnnotationService(BaseService):
         Args:
             project_settings: 项目设置数据对象。
         """
+        task = str(project_settings.task)
+        logger.info("标注模块初始化，任务类型=%s", task)
         self.clear()
-        self._panel.create_tool(str(project_settings.task))
+        self._panel.create_tool(task)
 
     def bind_dataset_service(self, dataset_service) -> None:
         """绑定 DatasetService，连接 Panel.label_changed → DatasetService.save_label。"""

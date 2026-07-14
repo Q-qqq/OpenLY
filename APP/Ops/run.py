@@ -8,7 +8,7 @@ from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 
 from APP.Utils.plotting import PgPlotWidget
-from ultralytics.utils import LOGGER
+from ultralytics_old.utils import LOGGER
 
 from APP.Utils import debounce, getExperimentPath
 from APP  import PROJ_SETTINGS, EXPERIMENT_SETTINGS

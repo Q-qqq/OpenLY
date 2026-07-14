@@ -9,7 +9,7 @@ import numpy as np
 from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
-from ultralytics.data.utils import IMG_FORMATS
+from ultralytics_old.data.utils import IMG_FORMATS
 
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool

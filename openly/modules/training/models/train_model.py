@@ -124,6 +124,16 @@ class TrainModel(QObject):
         self._exp_name = exp_name
         self.load_params()
 
+    @property
+    def task(self) -> str:
+        """当前任务类型。"""
+        return self._task
+
+    @property
+    def params(self) -> dict[str, Any]:
+        """当前参数配置字典（子类重写）。"""
+        return {}
+
     def load_params(self) -> None:
         """加载已保存的参数配置（子类重写）。"""
 

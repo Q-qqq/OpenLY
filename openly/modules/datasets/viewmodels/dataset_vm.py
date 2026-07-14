@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QFileDialog
 
-from ultralytics.utils import PROGRESS_BAR
+from ultralytics_old.utils import PROGRESS_BAR
 
 from openly.core.observable import Observable
 from openly.modules.datasets.contracts.ConfusionMatrix import ConfusionMatrix

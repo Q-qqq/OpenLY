@@ -9,7 +9,7 @@ import numpy as np
 import cv2
 from PIL import Image
 
-from ultralytics.utils.ops import segments2boxes, xywh2xyxy, xywhr2xyxyxyxy
+from ultralytics_old.utils.ops import segments2boxes, xywh2xyxy, xywhr2xyxyxyxy
 
 def distPointToLine(point1, point2, point):
     """点到直线的距离"""

@@ -112,6 +112,9 @@ class ParamDef:
     step: float | None = None
     """数值控件的步长。"""
 
+    current_value: Any = None
+    """当前值，由 ``ParamSchema.on_value_changed()`` 自动维护。"""
+
 
 # ═══════════════════════════════════════════════════════
 # ParamSchema 基类
@@ -130,7 +133,7 @@ class ParamSchema:
     """
 
     level_params: dict[str, list[str]] = {}
-    """经验等级 → 参数键列表（键使用英文: beginner / intermediate / advanced）。"""
+    """经验等级 → 参数键列表（键使用中文: 初学者 / 熟练者 / 专业者）。"""
 
     section_params: dict[str, dict[str, list[str]]] = {}
     """参数分组 → 子组 → 参数键列表。"""
@@ -159,10 +162,22 @@ class ParamSchema:
         """获取所有参数定义（遍历类属性，筛选 ParamDef 实例）。"""
         return {k: v for k, v in vars(cls).items() if isinstance(v, ParamDef)}
 
+    @classmethod
+    def get_values(cls) -> dict[str, Any]:
+        """获取所有参数的当前值（current_value 优先，其次 default）。"""
+        result: dict[str, Any] = {}
+        for key, param_def in cls.all_params().items():
+            val = param_def.current_value if param_def.current_value is not None else param_def.default
+            if val is not None:
+                result[key] = val
+        return result
+
     def on_value_changed(self, key: str, new_value: Any, param_group: str, task: str) -> ParamUpdates:  # noqa: ARG002
         """参数值变化回调。
 
-        基类默认返回空更新。子类重写以定义级联逻辑（如 task 变化 → 刷新 model 选项）。
+        基类默认返回空更新，并自动将 ``new_value`` 写入对应 ``ParamDef.current_value``。
+        子类重写以定义级联逻辑（如 task 变化 → 刷新 model 选项），并应调用
+        ``super().on_value_changed(...)`` 或自行维护 ``current_value``。
 
         Args:
             key: 发生变化的参数键。
@@ -173,6 +188,9 @@ class ParamSchema:
         Returns:
             受影响的参数更新操作集合。
         """
+        param_def = self.get(key, param_group, task)
+        if param_def is not None:
+            param_def.current_value = new_value
         return ParamUpdates()
 
 
@@ -188,6 +206,8 @@ if __name__ == "__main__":
                           default="CUDA:0", items=["CUDA:0", "CPU"])
         model = ParamDef(key="model", name="模型", param_type="string", default="")
         epochs = ParamDef(key="epochs", name="学习周期", param_type="int", default=100)
+        task = ParamDef(key="task", name="任务", param_type="string",
+                        default="detect", items=["detect", "segment", "classify", "pose"])
 
         @classmethod
         def get(cls, key, param_group="train", task="detect"):
@@ -202,9 +222,10 @@ if __name__ == "__main__":
             return param
 
         def on_value_changed(self, key, new_value, param_group, task):
+            result = super().on_value_changed(key, new_value, param_group, task)
             if key == "task":
-                return ParamUpdates(refresh_items={"model"})
-            return ParamUpdates()
+                result.refresh_items.add("model")
+            return result
 
     s = _TestSchema()
 
@@ -229,14 +250,20 @@ if __name__ == "__main__":
     # on_value_changed 事件
     u = s.on_value_changed("task", "segment", "train", "detect")
     assert u.refresh_items == {"model"}
-    print(f"on_value_changed(task): refresh={u.refresh_items}")
+    assert s.get("task").current_value == "segment"
+    print(f"on_value_changed(task): refresh={u.refresh_items}, current_value={s.get('task').current_value}")
 
     u = s.on_value_changed("epochs", 200, "train", "detect")
     assert u.is_empty()
-    print(f"on_value_changed(epochs): empty={u.is_empty()}")
+    assert s.get("epochs").current_value == 200
+    print(f"on_value_changed(epochs): empty={u.is_empty()}, current_value={s.get('epochs').current_value}")
 
     # all_params
-    assert len(s.all_params()) == 3
+    assert len(s.all_params()) == 4
     print(f"all_params: {len(s.all_params())}")
+
+    # current_value 初始为 None
+    assert s.get("device").current_value is None
+    print(f"device.current_value (initial): {s.get('device').current_value}")
 
     print("\nParamSchema tests PASSED!")

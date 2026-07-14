@@ -9,7 +9,7 @@ from PySide6.QtWidgets import *
 import numpy as np
 
 from APP.Label.utils import segment2Box
-from ultralytics.utils import threaded
+from ultralytics_old.utils import threaded
 
 from APP.Design import fast_selectQT_ui
 from APP.Utils import debounce

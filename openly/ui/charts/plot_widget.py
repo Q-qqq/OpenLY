@@ -138,7 +138,7 @@ class HistFigure(QFigure):
     def _plot_threaded(hist, img, c) -> None:
         """在线程中绘制直方图（由 ultralytics @threaded 装饰器调度）。"""
         import cv2
-        from ultralytics.utils import plt_settings, threaded
+        from ultralytics_old.utils import plt_settings, threaded
 
         @threaded
         @plt_settings(backend="QtAgg")

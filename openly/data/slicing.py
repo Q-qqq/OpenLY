@@ -21,15 +21,15 @@ import numpy as np
 import torch
 
 from openly.share.datamodel import AnnotationInstances
-from ultralytics.data.utils import IMG_FORMATS, cv2_readimg
-from ultralytics.engine.results import Results
-from ultralytics.utils import NUM_THREADS, PROGRESS_BAR
+from ultralytics_old.data.utils import IMG_FORMATS, cv2_readimg
+from ultralytics_old.engine.results import Results
+from ultralytics_old.utils import NUM_THREADS, PROGRESS_BAR
 
 from openly.data.formats.labels import read_label_file, write_label_file as write_label_file_fmt
 from openly.share.file_io import read_yaml, write_yaml
 
 if TYPE_CHECKING:
-    from ultralytics.utils.instance import Instances
+    from ultralytics_old.utils.instance import Instances
 
 
 # ═══════════════════════════════════════════════════════════

@@ -22,11 +22,11 @@ import cv2
 import numpy as np
 import torch
 
-from ultralytics.data.utils import IMG_FORMATS, cv2_readimg
-from ultralytics.utils import LOGGER, NUM_THREADS, PROGRESS_BAR
+from ultralytics_old.data.utils import IMG_FORMATS, cv2_readimg
+from ultralytics_old.utils import LOGGER, NUM_THREADS, PROGRESS_BAR
 
 from openly.share.file_io import write_yaml
-from ultralytics.utils.ops import xyxy2xywh
+from ultralytics_old.utils.ops import xyxy2xywh
 
 from openly.data.validation import verify_image
 

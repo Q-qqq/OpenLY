@@ -2,7 +2,7 @@ from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 
-from ultralytics.utils import PROGRESS_BAR
+from ultralytics_old.utils import PROGRESS_BAR
 from APP.Design import progressbarQT_ui
 from APP.Frameless import FramelessDialog
 

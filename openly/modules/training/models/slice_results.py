@@ -124,8 +124,8 @@ class SliceResults:
         Returns:
             合并后的 SliceResults。
         """
-        from ultralytics.utils.metrics import bbox_iou
-        from ultralytics.utils.ops import segments2boxes
+        from ultralytics_old.utils.metrics import bbox_iou
+        from ultralytics_old.utils.ops import segments2boxes
 
         bboxes_list = []
         segs_list = []
@@ -193,7 +193,7 @@ class SliceResults:
 
         elif bboxes_all is not None and len(bboxes_all):
             # 纯 bbox：逐类合并 IoU>0.01 的重叠框
-            from ultralytics.utils.metrics import bbox_iou
+            from ultralytics_old.utils.metrics import bbox_iou
 
             unique_classes = torch.unique(cls_all)
             filtered_bboxes = []
@@ -273,7 +273,7 @@ class SliceResults:
         Returns:
             合并后的 SliceResults（无 segments）。
         """
-        from ultralytics.utils.ops import xywh2xyxy
+        from ultralytics_old.utils.ops import xywh2xyxy
 
         bboxes_list = []
         conf_list = []

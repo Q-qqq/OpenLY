@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -17,12 +16,11 @@ from openly.core.base_service import BaseService
 from openly.modules.datasets.models.dataset_model import DatasetModel
 from openly.modules.datasets.viewmodels.dataset_vm import DatasetViewModel
 from openly.modules.datasets.views.dataset_view import DatasetView
+from openly.share import logger
 
 if TYPE_CHECKING:
     from openly.share.datamodel.AnnotationInstances import AnnotationInstances
     from openly.shell.contracts.project_settings import ProjectSettings
-
-logger = logging.getLogger(__name__)
 
 
 class DatasetService(BaseService):

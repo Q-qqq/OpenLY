@@ -6,7 +6,7 @@ from PySide6.QtWidgets import *
 
 
 from pathlib import Path
-from ultralytics.utils import yaml_load, yaml_save, LOGGER
+from ultralytics_old.utils import yaml_load, yaml_save, LOGGER
 
 
 import time

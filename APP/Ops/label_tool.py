@@ -12,8 +12,8 @@ import os
 from pathlib import Path
 import numpy as np
 
-from ultralytics.data.utils import img2label_paths
-from ultralytics.utils import threaded
+from ultralytics_old.data.utils import img2label_paths
+from ultralytics_old.utils import threaded
 
 
 

@@ -9,9 +9,9 @@ import copy
 import asyncio
 from random import sample
 
-from ultralytics.utils import NUM_THREADS, yaml_save, PROGRESS_BAR
-from ultralytics.data.utils import cv2_readimg
-from ultralytics.engine.results import Results
+from ultralytics_old.utils import NUM_THREADS, yaml_save, PROGRESS_BAR
+from ultralytics_old.data.utils import cv2_readimg
+from ultralytics_old.engine.results import Results
 
 from APP.Data.datasets import Dataset
 from APP.Data.utils import writeLabelFile

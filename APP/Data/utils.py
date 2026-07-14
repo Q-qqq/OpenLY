@@ -6,8 +6,8 @@ import torch
 
 from APP import PROJ_SETTINGS
 from APP.Data import getDefaultDataset
-from ultralytics.utils import LOGGER, yaml_load, yaml_save
-from ultralytics.utils.ops import segments2boxes
+from ultralytics_old.utils import LOGGER, yaml_load, yaml_save
+from ultralytics_old.utils.ops import segments2boxes
 
 
 def check_dataset(root, task):

@@ -11,8 +11,8 @@ import torch
 from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
-from ultralytics.data.utils import IMG_FORMATS
-from ultralytics.utils.instance import Bboxes, Instances
+from ultralytics_old.data.utils import IMG_FORMATS
+from ultralytics_old.utils.instance import Bboxes, Instances
 
 from openly.share.datamodel.AnnotationInstances import QBboxes, QInstances
 from openly.ui.widgets.geometry import (

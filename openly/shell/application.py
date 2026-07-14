@@ -10,6 +10,7 @@ import sys
 from PySide6.QtWidgets import QApplication
 
 from openly.core.constants import ROOT, __version__
+from openly.share import logger, signal_log_handler
 from openly.shell._container import AppContainer
 from openly.shell.views.main_window_view import MainWindowView
 from openly.shell.viewmodels.main_window_vm import MainWindowViewModel
@@ -34,7 +35,12 @@ class OpenLYApplication:
         self._main_vm: MainWindowViewModel | None = None
 
     def initialize(self) -> None:
-        """初始化应用：加载设置。"""
+        """初始化应用：加载设置、配置日志。"""
+        # ── 日志：FileHandler + SignalLogHandler 已由 import 时自动配置 ──
+        self.container.signal_log_handler = signal_log_handler
+        logger.info("OpenLY %s 启动", __version__)
+
+        # ── 设置 ──
         settings_path = ROOT / "SETTINGS.json"
         self.container.app_settings = self.container.settings_repo.load_app_settings(settings_path)
 

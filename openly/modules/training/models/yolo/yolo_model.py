@@ -12,21 +12,21 @@ from typing import Any
 
 import numpy as np
 import torch
-from ultralytics import YOLO, RTDETR
-from ultralytics.data.utils import cv2_readimg
-from ultralytics.engine.trainer import BaseTrainer
-from ultralytics.engine.validator import BaseValidator
-from ultralytics.engine.predictor import BasePredictor
-from ultralytics.engine.exporter import Exporter
-from ultralytics.nn.tasks import guess_model_scale, torch_safe_load
-from ultralytics.utils import LOGGER, PROGRESS_BAR, threaded
-from ultralytics.utils.checks import check_yaml
+from ultralytics_old import YOLO, RTDETR
+from ultralytics_old.data.utils import cv2_readimg
+from ultralytics_old.engine.trainer import BaseTrainer
+from ultralytics_old.engine.validator import BaseValidator
+from ultralytics_old.engine.predictor import BasePredictor
+from ultralytics_old.engine.exporter import Exporter
+from ultralytics_old.nn.tasks import guess_model_scale, torch_safe_load
+from ultralytics_old.utils import LOGGER, PROGRESS_BAR, threaded
+from ultralytics_old.utils.checks import check_yaml
 
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.share.datamodel.LYBox import Bboxes
 from openly.share.file_io import read_yaml, write_yaml, read_json, write_json, write_txt, write_empty_txt
 
-from openly.modules.training.contracts.yolo_param_schema import YoloParams
+from openly.modules.training.contracts.yolo_param_schema import YOLOParamSchema
 from openly.modules.training.models.train_model import TrainModel
 from openly.modules.training.models.slice_results import SliceResults
 
@@ -40,8 +40,13 @@ class YoloModel(TrainModel):
 
     def __init__(self) -> None:
         super().__init__()
-        self._params: YoloParams = YoloParams()
+        self._params: YOLOParamSchema = YOLOParamSchema()
         self.pred_labels: dict[str, dict] = {}
+
+    @property
+    def params(self) -> dict[str, Any]:
+        """当前参数配置字典。"""
+        return self._params.get_values()
 
     # ═══════════════════════════════════════════════════════
     # 钩子属性 —— 子类重写
@@ -342,7 +347,7 @@ class YoloModel(TrainModel):
         return model
 
     # ═══════════════════════════════════════════════════════
-    # YoloParams 持久化
+    # 参数持久化
     # ═══════════════════════════════════════════════════════
 
     @property
@@ -359,23 +364,25 @@ class YoloModel(TrainModel):
         if not data:
             data["project"] = str(Path(self._proj_path) / "experiments")
             data["name"] = self._exp_name
-        self._params = YoloParams(**data)
+        for k, v in data.items():
+            param_def = self._params.get(k)
+            if param_def is not None:
+                param_def.current_value = v
 
     def save_params(self) -> None:
         """将当前参数保存到实验目录（重写 TrainModel）。"""
-        write_json(self._params_path, self._params.to_dict())
+        write_json(self._params_path, self._params.get_values())
 
     def update_params(self, **kwargs) -> None:
         """更新训练参数（重写 TrainModel）。
 
-        将 kwargs 中与 YoloParams 字段匹配的键值对写入 self._params。
+        将 kwargs 中与 YOLOParamSchema 参数匹配的键值对写入 self._params。
 
         Args:
             **kwargs: 要更新的参数键值对，未知键会被忽略。
         """
         for k, v in kwargs.items():
-            if hasattr(self._params, k):
-                setattr(self._params, k, v)
+            self._params.on_value_changed(k, v, "train", self._task)
 
     # ═══════════════════════════════════════════════════════
     # 训练
@@ -390,7 +397,7 @@ class YoloModel(TrainModel):
         """
         try:
             LOGGER.training = True
-            configs = self._params.to_dict()
+            configs = self._params.get_values()
             configs["exist_ok"] = True
             task = configs.get("task", self._task)
 
@@ -485,7 +492,7 @@ class YoloModel(TrainModel):
                 return
 
             train_configs = read_yaml(train_cfg_path)
-            configs = self._params.to_dict()
+            configs = self._params.get_values()
             configs["exist_ok"] = True
 
             # ── 模型路径 ──
@@ -539,7 +546,7 @@ class YoloModel(TrainModel):
                 return
 
             train_configs = read_yaml(train_cfg_path)
-            configs = self._params.to_dict()
+            configs = self._params.get_values()
             configs["exist_ok"] = True
 
             # ── 模型路径 ──
@@ -601,7 +608,7 @@ class YoloModel(TrainModel):
                 return
 
             train_configs = read_yaml(train_cfg_path)
-            configs = self._params.to_dict()
+            configs = self._params.get_values()
             configs["exist_ok"] = True
 
             # ── 模型路径 ──

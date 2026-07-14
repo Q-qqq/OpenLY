@@ -17,17 +17,17 @@ from torchvision.ops import nms
 from APP.Data.sahi import get_sahi_slices
 from APP.Label.base import QInstances
 from APP.Utils import getExperimentPath
-from ultralytics import YOLO,RTDETR
-from ultralytics.data.utils import cv2_readimg
-from ultralytics.nn.tasks import guess_model_scale, torch_safe_load
-from ultralytics.utils import LOGGER, PROGRESS_BAR, threaded, yaml_load, yaml_save
+from ultralytics_old import YOLO,RTDETR
+from ultralytics_old.data.utils import cv2_readimg
+from ultralytics_old.nn.tasks import guess_model_scale, torch_safe_load
+from ultralytics_old.utils import LOGGER, PROGRESS_BAR, threaded, yaml_load, yaml_save
 from APP.DeepLearning.base import Model
 from APP.Make.message_dialogM import MessageDialog
 
 from APP import PROJ_SETTINGS, EXPERIMENT_SETTINGS
-from ultralytics.utils.checks import check_yaml
-from ultralytics.utils.metrics import bbox_iou, box_iou
-from ultralytics.utils.ops import segments2boxes, xywh2xyxy
+from ultralytics_old.utils.checks import check_yaml
+from ultralytics_old.utils.metrics import bbox_iou, box_iou
+from ultralytics_old.utils.ops import segments2boxes, xywh2xyxy
 
 class SliceResults:
     def __init__(self, bboxes=None, segments=None, conf=None, cls=None, slice_box=None):

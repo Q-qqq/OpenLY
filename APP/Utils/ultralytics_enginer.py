@@ -4,11 +4,11 @@ import numpy as np
 import torch
 from torchvision.ops import nms
 from pathlib import Path
-from ultralytics import YOLO, RTDETR
-from ultralytics.utils import ThreadingLocked, threaded, LOGGER, TryExcept, PROGRESS_BAR, yaml_load
-from ultralytics.data.dataset import YOLODataset
-from ultralytics.utils.ops import xywh2xyxy
-from ultralytics.data.utils import cv2_readimg
+from ultralytics_old import YOLO, RTDETR
+from ultralytics_old.utils import ThreadingLocked, threaded, LOGGER, TryExcept, PROGRESS_BAR, yaml_load
+from ultralytics_old.data.dataset import YOLODataset
+from ultralytics_old.utils.ops import xywh2xyxy
+from ultralytics_old.data.utils import cv2_readimg
 
 from APP import EXPERIMENT_SETTINGS, PROJ_SETTINGS, APP_SETTINGS
 from APP.Label.base import QInstances

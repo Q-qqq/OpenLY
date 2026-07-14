@@ -35,7 +35,7 @@ class ProgressView(FramelessDialog):
         self.vm.progress_reset.connect(self._on_reset)
 
         # 桥接 ultralytics PROGRESS_BAR 信号
-        from ultralytics.utils import PROGRESS_BAR
+        from ultralytics_old.utils import PROGRESS_BAR
         PROGRESS_BAR.Start_Signal.connect(self._on_ultra_start)
         PROGRESS_BAR.Set_Value_Signal.connect(self._on_ultra_update)
         PROGRESS_BAR.Reset_Signal.connect(self._on_reset)
@@ -73,12 +73,12 @@ class ProgressView(FramelessDialog):
     def _on_close(self) -> None:
         """关闭进度条（检查是否允许中断）。"""
         if self.ui.ProgressBar.value() != self.ui.ProgressBar.maximum():
-            from ultralytics.utils import PROGRESS_BAR
+            from ultralytics_old.utils import PROGRESS_BAR
             if PROGRESS_BAR.permit_stop and not PROGRESS_BAR.isStop():
                 PROGRESS_BAR.stop()
             else:
                 return
         else:
-            from ultralytics.utils import PROGRESS_BAR
+            from ultralytics_old.utils import PROGRESS_BAR
             PROGRESS_BAR.stop()
         super().close()

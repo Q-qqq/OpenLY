@@ -8,7 +8,7 @@ from APP.Design import startQT_ui
 from pathlib import Path
 import glob
 
-from ultralytics.utils.files import increment_path
+from ultralytics_old.utils.files import increment_path
 
 from APP  import  APP_SETTINGS, PROJ_SETTINGS, EXPERIMENT_SETTINGS, APP_ROOT
 from APP.Utils import getExistDirectory, checkProject

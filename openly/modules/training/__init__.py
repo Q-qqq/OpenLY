@@ -13,12 +13,16 @@ from openly.modules.training.models import (
     YOLO_TRAINER_MAP, create_yolo_trainer,
 )
 from openly.modules.training.viewmodels import (
-    TrainingViewModel, RunViewModel, ArgsConfigViewModel,
+    TrainingViewModel, RunViewModel,
     ExtraArgsViewModel, ProgressViewModel,
 )
 from openly.modules.training.views import (
-    ArgsConfigView, ProgressView, ExtraArgsView, RunView,
+    ArgsConfigDialog, ProgressView, ExtraArgsView, RunView,
 )
+
+# 向后兼容别名
+ArgsConfigViewModel = ArgsConfigDialog
+ArgsConfigView = ArgsConfigDialog
 from openly.modules.training.training_service import TrainingService
 
 __all__ = [
@@ -28,7 +32,8 @@ __all__ = [
     "YoloKeypoints", "YoloOBB", "YoloRTDETR",
     "YOLO_TRAINER_MAP", "create_yolo_trainer",
     "TrainingViewModel", "RunViewModel",
-    "ArgsConfigViewModel", "ExtraArgsViewModel", "ProgressViewModel",
-    "ArgsConfigView", "ProgressView", "ExtraArgsView", "RunView",
+    "ExtraArgsViewModel", "ProgressViewModel",
+    "ArgsConfigDialog", "ArgsConfigViewModel", "ArgsConfigView",
+    "ProgressView", "ExtraArgsView", "RunView",
     "TrainingService",
 ]

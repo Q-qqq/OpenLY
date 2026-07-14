@@ -119,7 +119,7 @@ class RunView(QObject):
 
     def _connect_logger(self) -> None:
         """桥接 ultralytics LOGGER 信号到本 View。"""
-        from ultralytics.utils import LOGGER
+        from ultralytics_old.utils import LOGGER
 
         if hasattr(LOGGER, 'Start_Train_Signal'):
             LOGGER.Start_Train_Signal.connect(self._on_train_start)

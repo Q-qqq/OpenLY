@@ -8,9 +8,9 @@ from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 from pathlib import Path
 from APP.Utils import debounce, getcat
-from ultralytics.utils.instance import Bboxes,Instances
-from ultralytics.utils.ops import  segments2boxes, xyxy2xywh,xywh2xyxy
-from ultralytics.data.utils import IMG_FORMATS
+from ultralytics_old.utils.instance import Bboxes,Instances
+from ultralytics_old.utils.ops import  segments2boxes, xyxy2xywh,xywh2xyxy
+from ultralytics_old.data.utils import IMG_FORMATS
 import numpy as np
 import copy
 import torch

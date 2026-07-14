@@ -147,10 +147,19 @@ class MainWindowViewModel(Observable):
     # ═══════════════════════════════════════════════════════
 
     def _wire_logger(self) -> None:
-        """桥接 ultralytics LOGGER 信号到 RunView。"""
+        """桥接 SignalLogHandler 和 ultralytics LOGGER 信号到 RunView。"""
+        rv = self.run_view
+
+        # ── openly.share SignalLogHandler → RunView ──
+        sh = self.container.signal_log_handler
+        if rv and sh is not None and hasattr(sh, 'log_emitted'):
+            sh.log_emitted.connect(
+                lambda level, msg, ts: rv._on_show_message(level, msg)
+            )
+
+        # ── ultralytics LOGGER → RunView ──
         try:
-            from ultralytics.utils import LOGGER
-            rv = self.run_view
+            from ultralytics_old.utils import LOGGER
             if rv and hasattr(LOGGER, 'Show_Mes_Signal'):
                 LOGGER.Show_Mes_Signal.connect(rv._on_show_message)
             if rv and hasattr(LOGGER, 'Error_Signal'):

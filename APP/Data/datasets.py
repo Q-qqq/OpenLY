@@ -18,9 +18,9 @@ from PySide6.QtWidgets import *
 
 
 from APP.Utils.logger import APPLogger
-from ultralytics.data.utils import FORMATS_HELP_MSG, cv2_readimg, exif_size,  img2label_paths,IMG_FORMATS,verify_image_label, check_det_dataset, check_cls_dataset
-from ultralytics.nn.autobackend import check_class_names
-from ultralytics.utils import PROGRESS_BAR,  yaml_save, yaml_load,NUM_THREADS
+from ultralytics_old.data.utils import FORMATS_HELP_MSG, cv2_readimg, exif_size,  img2label_paths,IMG_FORMATS,verify_image_label, check_det_dataset, check_cls_dataset
+from ultralytics_old.nn.autobackend import check_class_names
+from ultralytics_old.utils import PROGRESS_BAR,  yaml_save, yaml_load,NUM_THREADS
 
 
 from APP import APP_ROOT, PROJ_SETTINGS, EXPERIMENT_SETTINGS

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, Signal
 
-from ultralytics.utils import LOGGER
+from ultralytics_old.utils import LOGGER
 
 from openly.core.observable import Observable
 from openly.modules.experiments.models.experiment_model import ExperimentModel

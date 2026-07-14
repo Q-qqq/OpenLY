@@ -13,7 +13,7 @@ from pathlib import Path
 from APP  import APP_ROOT, PROJ_SETTINGS, APP_SETTINGS, EXPERIMENT_SETTINGS
 from APP.Utils import getExistDirectory, getOpenFileName, getOpenFileNames, loadQssStyleSheet, getExperimentPath,checkProject
 from APP.Make import VocToYolo, CocoToYolo, PngToYolo
-from ultralytics.data.utils import IMG_FORMATS
+from ultralytics_old.data.utils import IMG_FORMATS
 
 
 class MenuTool(QObject):

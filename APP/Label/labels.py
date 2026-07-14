@@ -15,7 +15,7 @@ from pathlib import Path
 import threading
 from multiprocessing.pool import ThreadPool
 
-from ultralytics.utils import yaml_load
+from ultralytics_old.utils import yaml_load
 
 from APP  import  FILL_RULE, EXPERIMENT_SETTINGS
 from APP.Utils import debounce, getcat

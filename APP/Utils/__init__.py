@@ -12,10 +12,10 @@ from pathlib import Path
 
 from APP import APP_ROOT, APP_SETTINGS, EXPERIMENT_SETTINGS, PROJ_SETTINGS, __version__
 from APP.Data.utils import readLabelFile
-from ultralytics.data.utils import check_det_dataset, img2label_paths
-from ultralytics.utils import ROOT, yaml_load
-from ultralytics.utils.checks import  check_file
-from ultralytics.nn.tasks import guess_model_task, yaml_model_load, parse_model,attempt_load_one_weight
+from ultralytics_old.data.utils import check_det_dataset, img2label_paths
+from ultralytics_old.utils import ROOT, yaml_load
+from ultralytics_old.utils.checks import  check_file
+from ultralytics_old.nn.tasks import guess_model_task, yaml_model_load, parse_model,attempt_load_one_weight
 
 
 

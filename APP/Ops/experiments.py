@@ -10,8 +10,8 @@ from PySide6.QtWidgets import *
 from APP import EXPERIMENT_SETTINGS, PROJ_SETTINGS, ExperimentSetting
 from APP.Data.datasets import Dataset
 from APP.Utils import getExperimentPath, guess_dataset_task
-from ultralytics.utils import yaml_load, yaml_save, LOGGER
-from ultralytics.utils.files import increment_path
+from ultralytics_old.utils import yaml_load, yaml_save, LOGGER
+from ultralytics_old.utils.files import increment_path
 
 class ExperimentsModel(QAbstractListModel):
     def __init__(self,experiments_tool, experiments=None ):

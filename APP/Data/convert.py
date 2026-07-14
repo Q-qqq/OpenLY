@@ -12,9 +12,9 @@ import cv2
 import numpy as np
 import torch
 
-from ultralytics.utils import LOGGER,NUM_THREADS, yaml_save, PROGRESS_BAR
-from ultralytics.data.utils import IMG_FORMATS,  cv2_readimg
-from ultralytics.utils.ops import xyxy2xywh
+from ultralytics_old.utils import LOGGER,NUM_THREADS, yaml_save, PROGRESS_BAR
+from ultralytics_old.data.utils import IMG_FORMATS,  cv2_readimg
+from ultralytics_old.utils.ops import xyxy2xywh
 
 from APP.Data import verify_image
 

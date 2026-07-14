@@ -8,7 +8,7 @@ import numpy as np
 from APP import EXPERIMENT_SETTINGS
 from APP.Label.labels import ConfusionMatrixLabel
 from APP.Utils.plotting import PgPlotWidget
-from ultralytics.utils import threaded, yaml_save
+from ultralytics_old.utils import threaded, yaml_save
 
 
 class PlotMetrics(QObject):

@@ -15,7 +15,7 @@ import torch
 import numpy as np
 import pandas as pd
 
-from ultralytics.utils import LOGGER, PROGRESS_BAR
+from ultralytics_old.utils import LOGGER, PROGRESS_BAR
 
 
 from APP import PROJ_SETTINGS, EXPERIMENT_SETTINGS
@@ -33,7 +33,7 @@ from APP.Utils.plotting import PgPlotWidget
 from APP.Ops import MenuTool, RunMes, PlotMetrics
 from APP.Utils import checkProject, getExperimentPath, get_path_to_project
 from APP.Ops.sift import SiftTool
-from ultralytics.utils.files import increment_path
+from ultralytics_old.utils.files import increment_path
 from APP.Data.datasets import Dataset
 from APP.Ops.label_tool import PainterTool
 from APP.Utils.smooth_list_view import SmoothListView

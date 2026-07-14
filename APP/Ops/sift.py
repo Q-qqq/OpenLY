@@ -15,7 +15,7 @@ from multiprocessing.pool import ThreadPool
 from itertools import repeat
 
 from APP.Label.labels import SegmentTransformerLabel
-from ultralytics.utils import PROGRESS_BAR, threaded, LOGGER
+from ultralytics_old.utils import PROGRESS_BAR, threaded, LOGGER
 
 
 

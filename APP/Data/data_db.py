@@ -2,7 +2,7 @@ from PySide6.QtCore import QObject
 
 import sqlite3
 from pathlib import Path
-from ultralytics.utils import LOGGER
+from ultralytics_old.utils import LOGGER
 
 
 

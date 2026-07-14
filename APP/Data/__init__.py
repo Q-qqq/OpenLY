@@ -3,7 +3,7 @@ import numpy as np
 import torch
 from PIL import Image, ImageOps
 
-from ultralytics.data.utils import IMG_FORMATS, exif_size
+from ultralytics_old.data.utils import IMG_FORMATS, exif_size
 
 from APP  import PROJ_SETTINGS
 
