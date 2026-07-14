@@ -17,7 +17,7 @@ from openly.modules.training.viewmodels import (
     ExtraArgsViewModel, ProgressViewModel,
 )
 from openly.modules.training.views import (
-    ArgsConfigDialog, ProgressView, ExtraArgsView, RunView,
+    ArgsConfigDialog, ProgressView, ExtraArgsView, RunView, TrainView,
 )
 
 # 向后兼容别名
@@ -34,6 +34,6 @@ __all__ = [
     "TrainingViewModel", "RunViewModel",
     "ExtraArgsViewModel", "ProgressViewModel",
     "ArgsConfigDialog", "ArgsConfigViewModel", "ArgsConfigView",
-    "ProgressView", "ExtraArgsView", "RunView",
+    "ProgressView", "ExtraArgsView", "RunView", "TrainView",
     "TrainingService",
 ]

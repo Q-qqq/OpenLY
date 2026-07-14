@@ -63,14 +63,12 @@ class MainWindowViewModel(Observable):
         from openly.modules.datasets.dataset_service import DatasetService
         from openly.modules.annotation.annotation_service import AnnotationService
         from openly.modules.training.training_service import TrainingService
-        from openly.modules.metrics.metrics_service import MetricsService
         from openly.modules.converter.converter_service import ConverterService
 
         c.experiment_service = ExperimentService(self.parent())
         c.dataset_service = DatasetService(self.parent())
         c.annotation_service = AnnotationService(self.parent())
         c.training_service = TrainingService(c.proj_settings, c.exp_settings, self.parent())
-        c.metrics_service = MetricsService(c.exp_settings, self.parent())
         c.converter_service = ConverterService(self.parent())
 
         # ── 菜单（暂不封装为 Service，保持原有方式） ──

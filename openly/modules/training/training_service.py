@@ -17,6 +17,7 @@ from openly.modules.training.models import YoloModel, create_yolo_trainer
 from openly.modules.training.viewmodels.training_vm import TrainingViewModel
 from openly.modules.training.viewmodels.run_vm import RunViewModel
 from openly.modules.training.views.run_view import RunView
+from openly.modules.training.views.train_view import TrainView
 
 
 class TrainingService(QObject):
@@ -50,6 +51,7 @@ class TrainingService(QObject):
         self._yolo_model: YoloModel | None = None
         self._training_vm: TrainingViewModel | None = None
         self._run_vm: RunViewModel | None = None
+        self._train_view: TrainView | None = None
 
         # 数据集引用（由外部注入）
         self._dataset_model = None
@@ -66,7 +68,10 @@ class TrainingService(QObject):
         self._yolo_model = create_yolo_trainer(task)
         self._yolo_model.set_proj(self._proj_settings.name, task)
         self._yolo_model.set_exp(self._exp_settings.name)
-        self._training_vm = TrainingViewModel(self._yolo_model)
+        self._training_vm = TrainingViewModel(self._yolo_model, parent=self)
+        self._training_vm.set_project(self._proj_settings.name, task)
+        self._training_vm.set_experiment(self._exp_settings.name)
+        self._training_vm.connect_model()
         self._dataset_model = dataset_model
 
     # ── 训练操作 ──
@@ -110,6 +115,27 @@ class TrainingService(QObject):
         view = RunView(parent)
         return view
 
+    def create_train_view(self, parent=None) -> TrainView:
+        """创建指标面板并连接训练信号。
+
+        Returns:
+            TrainView 实例（QWidget，可直接嵌入 shell 布局）。
+        """
+        if self._training_vm is None:
+            self._training_vm = TrainingViewModel(None, parent=parent)
+            self._training_vm.set_project(self._proj_settings.name)
+            self._training_vm.set_experiment(self._exp_settings.name)
+        self._train_view = TrainView(self._training_vm, parent)
+        self._wire_metrics()
+        return self._train_view
+
+    # ── Metrics 信号接线 ──
+
+    def _wire_metrics(self) -> None:
+        """委托 ViewModel 自行连接 TrainModel 信号。"""
+        if self._training_vm is not None:
+            self._training_vm.connect_model()
+
     # ── 访问器 ──
 
     @property
@@ -119,3 +145,11 @@ class TrainingService(QObject):
     @property
     def run_vm(self) -> RunViewModel | None:
         return self._run_vm
+
+    @property
+    def train_view(self) -> TrainView | None:
+        return self._train_view
+
+    @property
+    def training_vm(self) -> TrainingViewModel | None:
+        return self._training_vm

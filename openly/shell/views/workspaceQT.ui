@@ -908,7 +908,7 @@
                </layout>
               </widget>
              </widget>
-             <widget class="QFrame" name="Panel_results_f">
+             <widget class="QFrame" name="Metrics_container_f">
               <property name="minimumSize">
                <size>
                 <width>200</width>
@@ -921,7 +921,10 @@
               <property name="frameShadow">
                <enum>QFrame::Shadow::Raised</enum>
               </property>
-              <layout class="QGridLayout" name="gridLayout_7">
+              <layout class="QVBoxLayout" name="Metrics_container_layout">
+               <property name="spacing">
+                <number>0</number>
+               </property>
                <property name="leftMargin">
                 <number>0</number>
                </property>
@@ -934,110 +937,6 @@
                <property name="bottomMargin">
                 <number>0</number>
                </property>
-               <item row="0" column="0">
-                <widget class="QFrame" name="frame_4">
-                 <property name="maximumSize">
-                  <size>
-                   <width>16777215</width>
-                   <height>25</height>
-                  </size>
-                 </property>
-                 <property name="frameShape">
-                  <enum>QFrame::Shape::StyledPanel</enum>
-                 </property>
-                 <property name="frameShadow">
-                  <enum>QFrame::Shadow::Raised</enum>
-                 </property>
-                 <layout class="QHBoxLayout" name="horizontalLayout_6">
-                  <property name="leftMargin">
-                   <number>5</number>
-                  </property>
-                  <property name="topMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="rightMargin">
-                   <number>0</number>
-                  </property>
-                  <property name="bottomMargin">
-                   <number>0</number>
-                  </property>
-                  <item>
-                   <widget class="QLabel" name="Panel_title_results_l">
-                    <property name="text">
-                     <string>指标面板</string>
-                    </property>
-                   </widget>
-                  </item>
-                  <item>
-                   <spacer name="horizontalSpacer_7">
-                    <property name="orientation">
-                     <enum>Qt::Orientation::Horizontal</enum>
-                    </property>
-                    <property name="sizeHint" stdset="0">
-                     <size>
-                      <width>22</width>
-                      <height>20</height>
-                     </size>
-                    </property>
-                   </spacer>
-                  </item>
-                  <item>
-                   <widget class="QPushButton" name="Panel_results_close_pb">
-                    <property name="minimumSize">
-                     <size>
-                      <width>25</width>
-                      <height>25</height>
-                     </size>
-                    </property>
-                    <property name="maximumSize">
-                     <size>
-                      <width>25</width>
-                      <height>25</height>
-                     </size>
-                    </property>
-                    <property name="text">
-                     <string>x</string>
-                    </property>
-                   </widget>
-                  </item>
-                 </layout>
-                </widget>
-               </item>
-               <item row="1" column="0">
-                <widget class="QSplitter" name="Results_splitter">
-                 <property name="orientation">
-                  <enum>Qt::Orientation::Vertical</enum>
-                 </property>
-                 <widget class="QTabWidget" name="Metrics_tw">
-                  <property name="currentIndex">
-                   <number>0</number>
-                  </property>
-                  <widget class="QWidget" name="Loss_tab">
-                   <attribute name="title">
-                    <string>loss</string>
-                   </attribute>
-                  </widget>
-                  <widget class="QWidget" name="PR_tab">
-                   <attribute name="title">
-                    <string>PR</string>
-                   </attribute>
-                  </widget>
-                  <widget class="QWidget" name="Map_tab">
-                   <attribute name="title">
-                    <string>map</string>
-                   </attribute>
-                  </widget>
-                 </widget>
-                 <widget class="QFrame" name="Show_confusion_f">
-                  <property name="frameShape">
-                   <enum>QFrame::Shape::Box</enum>
-                  </property>
-                  <property name="frameShadow">
-                   <enum>QFrame::Shadow::Raised</enum>
-                  </property>
-                 </widget>
-                </widget>
-               </item>
               </layout>
              </widget>
             </widget>

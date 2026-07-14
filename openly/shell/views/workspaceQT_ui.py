@@ -434,65 +434,16 @@ class Ui_MainWindow(object):
         self.gridLayout_2.setColumnStretch(0, 3)
         self.Label_expriment_splitter.addWidget(self.Label_tool_f)
         self.Label_results_splitter.addWidget(self.Label_expriment_splitter)
-        self.Panel_results_f = QFrame(self.Label_results_splitter)
-        self.Panel_results_f.setObjectName(u"Panel_results_f")
-        self.Panel_results_f.setMinimumSize(QSize(200, 0))
-        self.Panel_results_f.setFrameShape(QFrame.Shape.Box)
-        self.Panel_results_f.setFrameShadow(QFrame.Shadow.Raised)
-        self.gridLayout_7 = QGridLayout(self.Panel_results_f)
-        self.gridLayout_7.setObjectName(u"gridLayout_7")
-        self.gridLayout_7.setContentsMargins(0, 0, 0, 0)
-        self.frame_4 = QFrame(self.Panel_results_f)
-        self.frame_4.setObjectName(u"frame_4")
-        self.frame_4.setMaximumSize(QSize(16777215, 25))
-        self.frame_4.setFrameShape(QFrame.Shape.StyledPanel)
-        self.frame_4.setFrameShadow(QFrame.Shadow.Raised)
-        self.horizontalLayout_6 = QHBoxLayout(self.frame_4)
-        self.horizontalLayout_6.setObjectName(u"horizontalLayout_6")
-        self.horizontalLayout_6.setContentsMargins(5, 0, 0, 0)
-        self.Panel_title_results_l = QLabel(self.frame_4)
-        self.Panel_title_results_l.setObjectName(u"Panel_title_results_l")
-
-        self.horizontalLayout_6.addWidget(self.Panel_title_results_l)
-
-        self.horizontalSpacer_7 = QSpacerItem(22, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.horizontalLayout_6.addItem(self.horizontalSpacer_7)
-
-        self.Panel_results_close_pb = QPushButton(self.frame_4)
-        self.Panel_results_close_pb.setObjectName(u"Panel_results_close_pb")
-        self.Panel_results_close_pb.setMinimumSize(QSize(25, 25))
-        self.Panel_results_close_pb.setMaximumSize(QSize(25, 25))
-
-        self.horizontalLayout_6.addWidget(self.Panel_results_close_pb)
-
-
-        self.gridLayout_7.addWidget(self.frame_4, 0, 0, 1, 1)
-
-        self.Results_splitter = QSplitter(self.Panel_results_f)
-        self.Results_splitter.setObjectName(u"Results_splitter")
-        self.Results_splitter.setOrientation(Qt.Orientation.Vertical)
-        self.Metrics_tw = QTabWidget(self.Results_splitter)
-        self.Metrics_tw.setObjectName(u"Metrics_tw")
-        self.Loss_tab = QWidget()
-        self.Loss_tab.setObjectName(u"Loss_tab")
-        self.Metrics_tw.addTab(self.Loss_tab, "")
-        self.PR_tab = QWidget()
-        self.PR_tab.setObjectName(u"PR_tab")
-        self.Metrics_tw.addTab(self.PR_tab, "")
-        self.Map_tab = QWidget()
-        self.Map_tab.setObjectName(u"Map_tab")
-        self.Metrics_tw.addTab(self.Map_tab, "")
-        self.Results_splitter.addWidget(self.Metrics_tw)
-        self.Show_confusion_f = QFrame(self.Results_splitter)
-        self.Show_confusion_f.setObjectName(u"Show_confusion_f")
-        self.Show_confusion_f.setFrameShape(QFrame.Shape.Box)
-        self.Show_confusion_f.setFrameShadow(QFrame.Shadow.Raised)
-        self.Results_splitter.addWidget(self.Show_confusion_f)
-
-        self.gridLayout_7.addWidget(self.Results_splitter, 1, 0, 1, 1)
-
-        self.Label_results_splitter.addWidget(self.Panel_results_f)
+        self.Metrics_container_f = QFrame(self.Label_results_splitter)
+        self.Metrics_container_f.setObjectName(u"Metrics_container_f")
+        self.Metrics_container_f.setMinimumSize(QSize(200, 0))
+        self.Metrics_container_f.setFrameShape(QFrame.Shape.Box)
+        self.Metrics_container_f.setFrameShadow(QFrame.Shadow.Raised)
+        self.Metrics_container_layout = QVBoxLayout(self.Metrics_container_f)
+        self.Metrics_container_layout.setSpacing(0)
+        self.Metrics_container_layout.setObjectName(u"Metrics_container_layout")
+        self.Metrics_container_layout.setContentsMargins(0, 0, 0, 0)
+        self.Label_results_splitter.addWidget(self.Metrics_container_f)
 
         self.gridLayout.addWidget(self.Label_results_splitter, 0, 0, 1, 1)
 
@@ -854,7 +805,6 @@ class Ui_MainWindow(object):
 
         self.retranslateUi(MainWindow)
 
-        self.Metrics_tw.setCurrentIndex(0)
         self.Output_tw.setCurrentIndex(0)
 
 
@@ -996,11 +946,6 @@ class Ui_MainWindow(object):
         self.Tool_train_rb.setText(QCoreApplication.translate("MainWindow", u"train", None))
         self.Tool_val_rb.setText(QCoreApplication.translate("MainWindow", u"val", None))
         self.Tool_no_label_rb.setText(QCoreApplication.translate("MainWindow", u"no_label", None))
-        self.Panel_title_results_l.setText(QCoreApplication.translate("MainWindow", u"\u6307\u6807\u9762\u677f", None))
-        self.Panel_results_close_pb.setText(QCoreApplication.translate("MainWindow", u"x", None))
-        self.Metrics_tw.setTabText(self.Metrics_tw.indexOf(self.Loss_tab), QCoreApplication.translate("MainWindow", u"loss", None))
-        self.Metrics_tw.setTabText(self.Metrics_tw.indexOf(self.PR_tab), QCoreApplication.translate("MainWindow", u"PR", None))
-        self.Metrics_tw.setTabText(self.Metrics_tw.indexOf(self.Map_tab), QCoreApplication.translate("MainWindow", u"map", None))
         self.Sift_gb.setTitle(QCoreApplication.translate("MainWindow", u"\u7b5b\u9009", None))
         self.label_3.setText(QCoreApplication.translate("MainWindow", u"\u5e8f\u53f7\uff1a", None))
 #if QT_CONFIG(tooltip)

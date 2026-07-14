@@ -29,7 +29,6 @@ class AppContainer:
     dataset_service: object | None = None
     annotation_service: object | None = None
     training_service: object | None = None
-    metrics_service: object | None = None
     converter_service: object | None = None
 
     # ── 日志信号桥接（SignalLogHandler，由 application.initialize 设置） ──

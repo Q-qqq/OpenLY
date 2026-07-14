@@ -73,6 +73,13 @@ class MainWindowView(MainWindow):
                 self.ui.Show_mes_te.hide()
                 out_parent.layout().insertWidget(idx, widget)
 
+    def embed_metrics_widget(self, widget: QWidget) -> None:
+        """将指标面板插入 Metrics_container_f 容器。"""
+        container = self.ui.Metrics_container_f
+        layout = container.layout()
+        if layout:
+            layout.addWidget(widget)
+
     # ═══════════════════════════════════════════════════════
     # 按钮属性访问器
     # ═══════════════════════════════════════════════════════
@@ -138,6 +145,10 @@ class MainWindowView(MainWindow):
         run_view = c.training_service.create_run_view(self)
         vm.run_view = run_view  # 过渡：保留 View 引用（LOGGER 桥接用）
         self.embed_run_view(run_view.widget)
+
+        # ── 指标面板 ──
+        train_view = c.training_service.create_train_view(self)
+        self.embed_metrics_widget(train_view)
 
     # ═══════════════════════════════════════════════════════
     # 训练按钮连接

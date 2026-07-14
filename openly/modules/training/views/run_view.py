@@ -11,67 +11,8 @@ import math
 import time
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QFont, QColor, QTextCharFormat, QTextTableFormat, QTextFrameFormat, QTextCursor
+from PySide6.QtGui import QFont, QColor, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QTextEdit
-
-
-class _TextEditTable:
-    """QTextEdit 内嵌表格的辅助类。
-
-    管理 QTextTable 的创建、行追加和行更新。
-    """
-
-    def __init__(self, text_edit: QTextEdit) -> None:
-        self.text_edit = text_edit
-        self.table = None
-
-    def create_table(self, headers: list[str]) -> None:
-        """创建带表头的表格。"""
-        table_format = QTextTableFormat()
-        table_format.setBorder(1)
-        table_format.setBorderStyle(QTextFrameFormat.BorderStyle_Solid)
-        table_format.setCellPadding(4)
-        table_format.setCellSpacing(0)
-        table_format.setAlignment(Qt.AlignLeft)
-
-        cursor = self.text_edit.textCursor()
-        cursor.movePosition(QTextCursor.End)
-        self.table = cursor.insertTable(1, len(headers), table_format)
-
-        header_fmt = QTextCharFormat()
-        header_fmt.setFontWeight(QFont.Weight.Bold)
-        header_fmt.setFontPointSize(10)
-
-        for i, header in enumerate(headers):
-            cell = self.table.cellAt(0, i)
-            cell_cursor = cell.firstCursorPosition()
-            cell_cursor.insertText(header, header_fmt)
-
-    def add_row(self, row_data: list[str] | None = None) -> None:
-        """追加一行。"""
-        if self.table is None:
-            return
-        self.table.appendRows(1)
-        if row_data:
-            self._fill_row(self.table.rows() - 1, row_data)
-
-    def change_row(self, row: int, row_data: list[str]) -> None:
-        """修改指定行内容。row < 0 表示倒数第几行。"""
-        if self.table is None:
-            return
-        row = self.table.rows() + row if row < 0 else row
-        if row >= 0:
-            self._fill_row(row, row_data)
-
-    def _fill_row(self, row: int, row_data: list[str]) -> None:
-        cols = min(len(row_data), self.table.columns())
-        for i in range(cols):
-            cell = self.table.cellAt(row, i)
-            cursor = cell.firstCursorPosition()
-            cursor.movePosition(QTextCursor.StartOfBlock)
-            cursor.movePosition(QTextCursor.EndOfBlock, QTextCursor.KeepAnchor)
-            cursor.removeSelectedText()
-            cursor.insertText(row_data[i])
 
 
 class RunView(QObject):
@@ -94,8 +35,6 @@ class RunView(QObject):
         self._text_edit = QTextEdit()
         self._text_edit.setReadOnly(True)
         layout.addWidget(self._text_edit)
-
-        self._table = _TextEditTable(self._text_edit)
 
         # ── 状态 ──
         self._is_training = False
@@ -249,15 +188,3 @@ class RunView(QObject):
     def clear(self) -> None:
         """清空日志。"""
         self._text_edit.setPlainText("")
-
-    def create_metrics_table(self, headers: list[str]) -> None:
-        """创建指标表格。"""
-        self._table.create_table(headers)
-
-    def add_metrics_row(self, row_data: list[str]) -> None:
-        """追加指标行。"""
-        self._table.add_row(row_data)
-
-    def update_metrics_row(self, row: int, row_data: list[str]) -> None:
-        """更新指标行。"""
-        self._table.change_row(row, row_data)
