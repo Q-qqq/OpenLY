@@ -282,7 +282,7 @@ class ParamSchemaDialog(FramelessDialog):
 
     def reset_values(self) -> None:
         """将所有参数的 current_value 置为 None（回退到 default）。"""
-        for param_def in self._param_schema.all_params().values():
+        for param_def in self._param_schema.all_paramDefs().values():
             param_def.current_value = None
 
     # ═══════════════════════════════════════════════════════
@@ -447,8 +447,9 @@ class ParamSchemaDialog(FramelessDialog):
         self._setup_ui()
 
     def _on_level_changed(self, level: str) -> None:
-        """经验等级下拉框切换时重建参数列表。"""
+        """经验等级下拉框切换时同步 schema 并重建参数列表。"""
         if level:
+            self._param_schema.level = level
             self._setup_ui()
 
     # ═══════════════════════════════════════════════════════
@@ -463,14 +464,11 @@ class ParamSchemaDialog(FramelessDialog):
         """标记对话框为已取消状态。"""
         self._ok = False
 
-    def exec(self) -> tuple[bool, dict]:
-        """显示模态对话框并返回 ``(确认状态, 参数值字典)``。
-
-        与 ``super().exec()`` 不同的是返回类型为 ``tuple[bool, dict]``
-        而非 ``int``，方便调用方直接获取参数值。
+    def exec(self) -> bool:
+        """显示模态对话框并返回确认状态。
 
         Returns:
-            (是否确认, 参数字典)
+            True 表示用户点击了确定，False 表示取消。
         """
         super().exec()
         return self._ok

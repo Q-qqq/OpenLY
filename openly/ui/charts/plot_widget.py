@@ -94,6 +94,49 @@ class PgPlotWidget(pg.PlotWidget):
             else:
                 self.lines[col_name].setData(self.x_data, self.y_data[col_name])
 
+    def load_data(self, data: dict[int, dict[str, float]]) -> None:
+        """从内存数据字典加载历史数据并绘图。
+
+        Args:
+            data: epoch → 指标字典的映射，如 ``{1: {"loss": 0.5}, 2: {"loss": 0.3}}``。
+        """
+        self._reset_plot()
+
+        if not data:
+            plot_item = self.getPlotItem()
+            plot_item.setLabel("bottom", "")
+            plot_item.setLabel("left", "")
+            plot_item.setTitle("")
+            return
+
+        font = QFont("Times", 10)
+        self.getAxis("left").setTickFont(font)
+        self.getAxis("bottom").setTickFont(font)
+
+        self.x_data = sorted(data.keys())
+        # 收集所有列名，保持出现顺序
+        col_names: list[str] = []
+        for epoch_data in data.values():
+            for name in epoch_data:
+                if name not in col_names:
+                    col_names.append(name)
+
+        for i, col_name in enumerate(col_names):
+            self.y_data[col_name] = [
+                data.get(epoch, {}).get(col_name, float("nan"))
+                for epoch in self.x_data
+            ]
+            pen_color = self.PEN_COLORS[i % len(self.PEN_COLORS)]
+            if col_name not in self.lines:
+                self.lines[col_name] = self.plot(
+                    self.x_data,
+                    self.y_data[col_name],
+                    pen=pg.mkPen(pen_color, width=2),
+                    name=col_name,
+                )
+            else:
+                self.lines[col_name].setData(self.x_data, self.y_data[col_name])
+
     def _reset_plot(self) -> None:
         """重置图表状态。"""
         self.clear()

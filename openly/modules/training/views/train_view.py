@@ -34,7 +34,8 @@ class TrainView(QWidget):
 
         # 2. 动态创建图表控件（View 持有）
         self._loss_plot: PgPlotWidget | None = None
-        self._pr_plot: PgPlotWidget | None = None
+        self._precision_plot: PgPlotWidget | None = None
+        self._recall_plot: PgPlotWidget | None = None
         self._map_plot: PgPlotWidget | None = None
         self._confusion_label: ConfusionMatrixLabel | None = None
         self._create_charts()
@@ -56,13 +57,21 @@ class TrainView(QWidget):
         self._loss_plot.setObjectName("loss_plot")
         loss_layout.addWidget(self._loss_plot, 0, 0, 1, 1)
 
-        # ── PR 图表 ──
-        pr_layout = QGridLayout(ui.PR_tab)
-        pr_layout.setContentsMargins(0, 0, 0, 0)
-        pr_layout.setSpacing(0)
-        self._pr_plot = PgPlotWidget(ui.PR_tab, background=QColor(255, 255, 243, 0))
-        self._pr_plot.setObjectName("pr_plot")
-        pr_layout.addWidget(self._pr_plot, 0, 0, 1, 1)
+        # ── Precision 图表 ──
+        precision_layout = QGridLayout(ui.Precision_tab)
+        precision_layout.setContentsMargins(0, 0, 0, 0)
+        precision_layout.setSpacing(0)
+        self._precision_plot = PgPlotWidget(ui.Precision_tab, background=QColor(255, 255, 243, 0))
+        self._precision_plot.setObjectName("precision_plot")
+        precision_layout.addWidget(self._precision_plot, 0, 0, 1, 1)
+
+        # ── Recall 图表 ──
+        recall_layout = QGridLayout(ui.Recall_tab)
+        recall_layout.setContentsMargins(0, 0, 0, 0)
+        recall_layout.setSpacing(0)
+        self._recall_plot = PgPlotWidget(ui.Recall_tab, background=QColor(255, 255, 243, 0))
+        self._recall_plot.setObjectName("recall_plot")
+        recall_layout.addWidget(self._recall_plot, 0, 0, 1, 1)
 
         # ── mAP 图表 ──
         map_layout = QGridLayout(ui.Map_tab)
@@ -86,57 +95,73 @@ class TrainView(QWidget):
         """UI 控件 → View 逻辑；ViewModel Signal → View 更新。"""
         # ── UI 控件 ──
         self.ui.Train_close_pb.clicked.connect(self.hide)
+        self.ui.Train_pb.clicked.connect(self.vm.train)
+        self.ui.Val_pb.clicked.connect(self.vm.val)
+        self.ui.Predict_pb.clicked.connect(self.vm.predict)
+        self.ui.Export_pb.clicked.connect(self.vm.export)
 
         # ── ViewModel Signal → 图表更新 ──
         vm = self.vm
         vm.metrics_init_requested.connect(self._on_metrics_init)
         vm.loss_updated.connect(self._on_loss_updated)
-        vm.pr_updated.connect(self._on_pr_updated)
+        vm.precision_updated.connect(self._on_precision_updated)
+        vm.recall_updated.connect(self._on_recall_updated)
         vm.map_updated.connect(self._on_map_updated)
         vm.confusion_updated.connect(self._on_confusion_updated)
 
     # ── VM Signal 槽：图表更新 ───────────────────────────
 
-    def _on_metrics_init(self) -> None:
-        """从实验 CSV 文件加载历史指标并初始化图表。"""
-        exp = self.vm.exp_settings
-        if exp is None:
-            return
+    def _on_metrics_init(self, loss_data: dict, map_data: dict, precision_data: dict, recall_data: dict, confusion) -> None:
+        """从 VM 获取历史指标并初始化图表。
+
+        Args:
+            loss_data: {epoch: {loss_name: value, ...}}
+            map_data: {epoch: {map_name: value, ...}}
+            precision_data: {epoch: {precision_name: value, ...}}
+            recall_data: {epoch: {recall_name: value, ...}}
+            confusion: 混淆矩阵数据或 None。
+        """
         if self._loss_plot:
-            self._loss_plot.load_initial_data(exp.loss_path)
-        if self._pr_plot:
-            self._pr_plot.load_initial_data(exp.pr_path)
+            self._loss_plot.load_data(loss_data)
+        if self._precision_plot:
+            self._precision_plot.load_data(precision_data)
+        if self._recall_plot:
+            self._recall_plot.load_data(recall_data)
         if self._map_plot:
-            self._map_plot.load_initial_data(exp.map_path)
+            self._map_plot.load_data(map_data)
+        if confusion is not None and self._confusion_label:
+            matrix = confusion.get("matrix", [])
+            names = confusion.get("names", [])
+            self._confusion_label.load_confusion_matrix(matrix, names)
 
     def _on_loss_updated(self, epoch: int, loss: dict) -> None:
         """更新损失图表。"""
-        if self._loss_plot is None:
-            return
-        if epoch == 1:
-            self._loss_plot.load_initial_data(self.vm.exp_settings.loss_path)
-        else:
+        if self._loss_plot is not None:
             self._loss_plot.addData(epoch, loss)
 
-    def _on_pr_updated(self, epoch: int, pr: dict) -> None:
-        """更新 PR 图表。"""
-        if self._pr_plot is None:
-            return
-        if epoch == 1:
-            self._pr_plot.load_initial_data(self.vm.exp_settings.pr_path)
-        else:
-            self._pr_plot.addData(epoch, pr)
+    def _on_precision_updated(self, epoch: int, precision: dict) -> None:
+        """更新 precision 图表。"""
+        if self._precision_plot is not None:
+            self._precision_plot.addData(epoch, precision)
+
+    def _on_recall_updated(self, epoch: int, recall: dict) -> None:
+        """更新 recall 图表。"""
+        if self._recall_plot is not None:
+            self._recall_plot.addData(epoch, recall)
 
     def _on_map_updated(self, epoch: int, mAP: dict) -> None:
         """更新 mAP 图表。"""
-        if self._map_plot is None:
-            return
-        if epoch == 1:
-            self._map_plot.load_initial_data(self.vm.exp_settings.map_path)
-        else:
+        if self._map_plot is not None:
             self._map_plot.addData(epoch, mAP)
 
-    def _on_confusion_updated(self, matrix_data, classes: list[str]) -> None:
-        """更新混淆矩阵显示。"""
+    def _on_confusion_updated(self, confusion: dict) -> None:
+        """更新混淆矩阵显示。
+
+        Args:
+            confusion: {"names": [类别名称列表], "matrix": [[...], ...]}
+        """
         if self._confusion_label:
-            self._confusion_label.load_confusion_matrix(matrix_data, classes)
+            self._confusion_label.load_confusion_matrix(
+                confusion.get("matrix", []),
+                confusion.get("names", []),
+            )

@@ -13,7 +13,7 @@ from openly.shell.contracts.project_settings import ProjectSettings
 from openly.share import logger
 from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
 from openly.modules.training.contracts.yolo_param_schema import YOLOParamSchema
-from openly.modules.training.models import YoloModel, create_yolo_trainer
+from openly.modules.training.models import YoloModel
 from openly.modules.training.viewmodels.training_vm import TrainingViewModel
 from openly.modules.training.viewmodels.run_vm import RunViewModel
 from openly.modules.training.views.run_view import RunView
@@ -48,7 +48,6 @@ class TrainingService(QObject):
         self._exp_settings = exp_settings
 
         # 内部组件
-        self._yolo_model: YoloModel | None = None
         self._training_vm: TrainingViewModel | None = None
         self._run_vm: RunViewModel | None = None
         self._train_view: TrainView | None = None
@@ -61,14 +60,13 @@ class TrainingService(QObject):
     def initialize(self, dataset_model=None, task: str = "detect") -> None:
         """初始化训练引擎。
 
+        TrainingViewModel 在 ``set_project`` 中根据 task 自动创建 YoloModel。
+
         Args:
             dataset_model: DatasetModel 实例（可选）。
             task: 任务类型（detect / classify / segment / pose / obb / rt_detr）。
         """
-        self._yolo_model = create_yolo_trainer(task)
-        self._yolo_model.set_proj(self._proj_settings.name, task)
-        self._yolo_model.set_exp(self._exp_settings.name)
-        self._training_vm = TrainingViewModel(self._yolo_model, parent=self)
+        self._training_vm = TrainingViewModel(parent=self)
         self._training_vm.set_project(self._proj_settings.name, task)
         self._training_vm.set_experiment(self._exp_settings.name)
         self._training_vm.connect_model()
@@ -77,24 +75,28 @@ class TrainingService(QObject):
     # ── 训练操作 ──
 
     def train(self) -> None:
-        if self._yolo_model is None:
+        model = self._training_vm.model if self._training_vm else None
+        if model is None:
             logger.warning("训练模型未初始化，跳过 train()")
             return
         logger.info("开始训练，任务=%s，项目=%s", self._proj_settings.task, self._proj_settings.name)
         self.training_started.emit()
-        self._yolo_model.train()
+        model.train()
 
     def val(self) -> None:
-        if self._yolo_model:
-            self._yolo_model.val()
+        model = self._training_vm.model if self._training_vm else None
+        if model:
+            model.val()
 
     def predict(self, source=None) -> None:
-        if self._yolo_model:
-            self._yolo_model.predict(source)
+        model = self._training_vm.model if self._training_vm else None
+        if model:
+            model.predict(source)
 
     def export(self) -> None:
-        if self._yolo_model:
-            self._yolo_model.export()
+        model = self._training_vm.model if self._training_vm else None
+        if model:
+            model.export()
 
     def collect_params(self) -> YOLOParamSchema:
         """收集训练参数值。
@@ -122,7 +124,7 @@ class TrainingService(QObject):
             TrainView 实例（QWidget，可直接嵌入 shell 布局）。
         """
         if self._training_vm is None:
-            self._training_vm = TrainingViewModel(None, parent=parent)
+            self._training_vm = TrainingViewModel(parent=parent)
             self._training_vm.set_project(self._proj_settings.name)
             self._training_vm.set_experiment(self._exp_settings.name)
         self._train_view = TrainView(self._training_vm, parent)
@@ -140,7 +142,7 @@ class TrainingService(QObject):
 
     @property
     def yolo_model(self) -> YoloModel | None:
-        return self._yolo_model
+        return self._training_vm.model if self._training_vm else None
 
     @property
     def run_vm(self) -> RunViewModel | None:

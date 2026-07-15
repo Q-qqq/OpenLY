@@ -6,15 +6,16 @@
 
 from __future__ import annotations
 
-import threading
-from pathlib import Path
+import math
+import time
 
 import numpy as np
 from PySide6.QtCore import QObject, Signal
 from ultralytics_old.utils import threaded
 
 from openly.core.observable import Observable
-from openly.modules.training.models.train_model import TrainModel
+from openly.modules.training.models import YoloModel, create_yolo_trainer
+from openly.share.enums.models import ModelType
 
 
 class TrainingViewModel(Observable):
@@ -23,86 +24,136 @@ class TrainingViewModel(Observable):
     桥接 ``TrainModel`` 信号到 Qt 信号，
     管理指标数据的 CSV 持久化，通过 Signal 通知 View 更新图表。
 
-    项目路径和实验名称通过 ``set_project`` / ``set_experiment`` 注入，
+    在 ``set_project`` 中根据任务类型创建对应的 ``YoloModel`` 子类实例，
     与 ``TrainModel`` 保持一致的接口风格。
     """
 
     # ── 训练进度信号 ──
-    progress_updated = Signal(int, str)
+    progress_updated = Signal(int, int, str)  # current, total, remaining_time (H:M:S)
     training_finished = Signal()
     error_occurred = Signal(str)
 
     # ── 指标数据信号（View 监听以更新图表控件） ──
-    loss_updated = Signal(int, object)       # epoch, loss_dict
-    pr_updated = Signal(int, object)         # epoch, pr_dict
-    map_updated = Signal(int, object)        # epoch, map_dict
-    confusion_updated = Signal(object, list)  # matrix, classes
-    metrics_init_requested = Signal()         # 请求 View 从 CSV 加载历史数据
+    loss_updated = Signal(int, dict)                # epoch, loss_dict
+    precision_updated = Signal(int, dict)           # epoch, precision_dict
+    recall_updated = Signal(int, dict)              # epoch, recall_dict
+    map_updated = Signal(int, dict)                 # epoch, map_dict
+    confusion_updated = Signal(dict)                # {"names": [...], "matrix": [[...]]}
+    metrics_init_requested = Signal(dict, dict, dict, dict, dict)  # loss, map, precision, recall, confusion
 
-    def __init__(
-        self,
-        train_model: TrainModel | None = None,
-        parent: QObject | None = None,
-    ) -> None:
+    def __init__(self, parent: QObject | None = None) -> None:
         """初始化训练 ViewModel。
 
+        ``YoloModel`` 实例在 ``set_project`` 中根据任务类型延迟创建。
+
         Args:
-            train_model: TrainModel 子类实例（如 YoloModel）。
             parent: Qt 父对象。
         """
         super().__init__(parent)
-        self._model = train_model
-        self._lock = threading.Lock()
+        self._model: YoloModel | None = None
 
-        # 内部状态（由 set_project / set_experiment 注入）
-        self._proj_path: str = ""
-        self._exp_name: str = ""
+        # 进度跟踪状态
+        self._epoch_num: int = 0
+        self._batches_per_epoch: int = 0
+        self._val_batch_num: int = 0
+        self._predict_total: int = 0
+
+        # 剩余时间跟踪状态
+        self._current_epoch: int = 0
+        self._cycle_start_time: float = 0.0  # 当前周期起始时间
+        self._train_time: float = 0.0        # 当前周期训练阶段耗时（秒）
+        self._last_cycle_time: float = 0.0   # 上一完整周期耗时（训练+验证，若无验证则为纯训练）
+        self._left_time: str = "-:-:-"
+        self._is_training: bool = False
+
+    # ═══════════════════════════════════════════════════════
+    # Model 属性
+    # ═══════════════════════════════════════════════════════
+
+    @property
+    def model(self) -> YoloModel | None:
+        """内部持有的 ``YoloModel`` 实例。
+
+        由 ``set_project`` 创建，供外部调用 train / val / predict / export。
+        """
+        return self._model
 
     # ═══════════════════════════════════════════════════════
     # 依赖注入
     # ═══════════════════════════════════════════════════════
 
-    def set_project(self, proj_path: str, task: str = "detect") -> None:
-        """注入项目路径和任务类型，计算项目相关派生路径。
+    def set_project(
+        self,
+        proj_path: str,
+        task: str = "detect",
+        model: ModelType = ModelType.YOLO,
+    ) -> None:
+        """注入项目路径和任务类型，创建对应的 ``YoloModel`` 子类实例。
+
+        根据 ``model`` 参数选择模型系列，根据 ``task`` 参数选择任务训练器，
+        然后注入项目路径。
 
         Args:
             proj_path: 项目根目录路径。
             task: 任务类型（detect / classify / segment / pose / obb / rt_detr）。
+            model: 模型系列类型（默认 YOLO）。
         """
-        self._proj_path = proj_path
-        self._task = task
+        if model == ModelType.YOLO:
+            self._model = create_yolo_trainer(task)
+        self._model.set_proj(proj_path, task)
 
     def set_experiment(self, exp_name: str) -> None:
-        """注入实验名称，计算实验相关派生路径。
+        """注入实验名称 → 透传至 TrainModel 并加载历史指标。
 
         Args:
             exp_name: 实验名称。
         """
-        self._exp_name = exp_name
+        if self._model is not None:
+            self._model.set_exp(exp_name)
 
     # ═══════════════════════════════════════════════════════
-    # 路径属性
+    # 训练/验证/预测/导出操作
     # ═══════════════════════════════════════════════════════
 
-    @property
-    def _exp_dir(self) -> Path:
-        """实验目录路径。"""
-        return Path(self._proj_path) / "experiments" / self._exp_name
+    def train(self) -> None:
+        """弹出参数配置对话框，确认后保存参数并执行训练。"""
+        if self._model is None:
+            return
+        from openly.modules.training.views.ParameSchemaDialog import ParamSchemaDialog
+        dialog = ParamSchemaDialog(self._model.param_schema, "train", self._model.task)
+        if dialog.exec():
+            self._model.save_params()
+            self._model.train()
 
-    @property
-    def _loss_path(self) -> Path:
-        """损失 CSV 路径。"""
-        return self._exp_dir / "metrics" / "loss.csv"
+    def val(self) -> None:
+        """弹出参数配置对话框，确认后保存参数并执行验证。"""
+        if self._model is None:
+            return
+        from openly.modules.training.views.ParameSchemaDialog import ParamSchemaDialog
+        dialog = ParamSchemaDialog(self._model.param_schema, "val", self._model.task)
+        if dialog.exec():
+            self._model.save_params()
+            self._model.val()
 
-    @property
-    def _pr_path(self) -> Path:
-        """PR 曲线 CSV 路径。"""
-        return self._exp_dir / "metrics" / "PR.csv"
+    def predict(self) -> None:
+        """弹出参数配置对话框，确认后保存参数并执行预测。"""
+        if self._model is None:
+            return
+        from openly.modules.training.views.ParameSchemaDialog import ParamSchemaDialog
+        dialog = ParamSchemaDialog(self._model.param_schema, "predict", self._model.task)
+        if dialog.exec():
+            self._model.save_params()
+            self._model.predict()
 
-    @property
-    def _map_path(self) -> Path:
-        """mAP CSV 路径。"""
-        return self._exp_dir / "metrics" / "map.csv"
+    def export(self) -> None:
+        """弹出参数配置对话框，确认后保存参数并执行导出。"""
+        if self._model is None:
+            return
+        from openly.modules.training.views.ParameSchemaDialog import ParamSchemaDialog
+        dialog = ParamSchemaDialog(self._model.param_schema, "export", self._model.task)
+        if dialog.exec():
+            self._model.save_params()
+            self._model.export()
 
     # ═══════════════════════════════════════════════════════
     # Model 信号接线
@@ -119,185 +170,173 @@ class TrainingViewModel(Observable):
 
         model = self._model
 
-        # epoch 完成 → 持久化 loss / mAP 并发射信号
-        model.training_epoch_finished.connect(self._on_epoch_finished)
-
-        # 训练结束 → 提取混淆矩阵
+        # 训练生命周期
+        model.training_started.connect(self._on_training_started)
+        model.training_batch_finished.connect(self._on_training_batch_finished)
+        model.training_epoch_finished.connect(self._on_train_epoch_finished)
         model.training_finished.connect(self._on_training_finished)
 
-        # 验证结束 → 提取 PR 分量
+        # 验证生命周期
+        model.val_started.connect(self._on_val_started)
+        model.val_batch_finished.connect(self._on_val_batch_finished)
         model.val_finished.connect(self._on_val_finished)
 
-        # 转发进度信号
-        model.progress_updated.connect(self.progress_updated)
+        # 预测生命周期
+        model.predict_started.connect(self._on_predict_started)
+        model.predict_image_finished.connect(self._on_predict_image_finished)
 
         # 从历史 CSV 加载初始化图表
         self.init_metrics()
 
     # ═══════════════════════════════════════════════════════
-    # Model 信号槽（指标分发）
-    # ═══════════════════════════════════════════════════════
-
-    def _on_epoch_finished(self, epoch: int, metrics: dict) -> None:
-        """epoch 完成 → 提取 loss / mAP / PR 并分发到对应更新方法。
-
-        Args:
-            epoch: 当前 epoch 编号。
-            metrics: Model 返回的指标字典。
-        """
-        # 提取 loss 分量（key 含 'loss' 的项）
-        loss_data = {k: v for k, v in metrics.items()
-                     if "loss" in k.lower()}
-        if loss_data:
-            self.update_loss(epoch, loss_data)
-
-        # 提取 mAP 分量（key 含 'map' 的项）
-        map_data = {k: v for k, v in metrics.items()
-                    if "map" in k.lower()}
-        if map_data:
-            self.update_map(epoch, map_data)
-
-        # 提取 PR 分量（precision / recall / mAP）
-        pr_data = {k: v for k, v in metrics.items()
-                   if any(kw in k.lower() for kw in
-                          ("precision", "recall", "map"))}
-        if pr_data:
-            self.update_pr(epoch, pr_data)
-
-    def _on_val_finished(self, metrics: dict) -> None:
-        """验证完成 → 提取 PR 相关指标并更新图表。
-
-        Args:
-            metrics: Model 返回的验证指标字典。
-        """
-        pr_data = {k: v for k, v in metrics.items()
-                   if any(kw in k.lower() for kw in
-                          ("precision", "recall", "map"))}
-        if pr_data:
-            self.update_pr(0, pr_data)
-
-    def _on_training_finished(self, metrics: dict) -> None:
-        """训练完成 → 提取混淆矩阵并发射训练结束信号。
-
-        Args:
-            metrics: Model 返回的最终指标字典。
-        """
-        confusion = metrics.get("confusion_matrix")
-        if confusion is not None:
-            self.update_confusion(confusion, [])
-        self.training_finished.emit()
-
-    # ═══════════════════════════════════════════════════════
     # 指标初始化
     # ═══════════════════════════════════════════════════════
 
-    def init_metrics(self, confusion_data: list | None = None) -> None:
-        """通知 View 从 CSV 加载历史指标并初始化图表。
+    def init_metrics(self) -> None:
+        """从 Model 读取历史指标并通知 View 初始化图表。
 
         Args:
             confusion_data: 混淆矩阵数据（可选）。
         """
-        if not self._exp_name:
-            return
-        self.metrics_init_requested.emit()
-        if confusion_data is not None:
-            self.update_confusion(confusion_data, [])
+        self.metrics_init_requested.emit(
+            self._model.loss,
+            self._model.metrics.get("map", {}),
+            self._model.metrics.get("precision", {}),
+            self._model.metrics.get("recall", {}),
+            self._model.confusion,
+        )
 
     # ═══════════════════════════════════════════════════════
-    # 指标更新（持久化 → 发射 Signal 通知 View）
+    # Model 信号槽
     # ═══════════════════════════════════════════════════════
 
-    def update_loss(self, epoch: int, loss: dict) -> None:
-        """持久化损失数据并通知 View 更新图表。
+    # ── 训练信号槽 ──
+    def _on_training_started(self, epoch_num: int) -> None:
+        """训练开始 → 记录总 epoch 数并初始化时间跟踪。"""
+        self._epoch_num = epoch_num
+        self._batches_per_epoch = 0
+        self._current_epoch = 0
+        self._cycle_start_time = time.time()
+        self._left_time = "-:-:-"
+        self._is_training = True
+
+    def _on_training_batch_finished(self, epoch_index: int, batch_index: int, losses: dict) -> None:
+        """每个 batch 完成 → 发射进度。
+
+        进度计算：当前 batch（跨 epoch 累积） / 总 batch 数。
+        剩余时间基于每个 epoch 的实际耗时估算。
+        """
+        # 动态跟踪每个 epoch 的 batch 数
+        batches = batch_index + 1
+        if batches > self._batches_per_epoch:
+            self._batches_per_epoch = batches
+
+        if self._batches_per_epoch > 0 and self._epoch_num > 0:
+            current = epoch_index * self._batches_per_epoch + batches
+            total = self._epoch_num * self._batches_per_epoch
+            self.progress_updated.emit(current, total, self._left_time)
+    def _on_train_epoch_finished(self, epoch: int) -> None:
+        """训练 epoch 完成 → 记录训练耗时、更新剩余时间、读取 loss。
+
+        记录训练阶段的耗时并重置时钟，以开始测量验证阶段。
+        剩余时间使用上一周期的完整耗时（含验证）估算；
+        若为首个 epoch 则使用当前训练耗时。
+
+        若本轮未执行验证，下一轮 ``_on_train_epoch_finished``
+        将使用纯训练耗时作为周期时间。
 
         Args:
-            epoch: 当前 epoch。
-            loss: 损失名 → 值的字典。
+            epoch: 当前 epoch 编号。
         """
-        if not self._exp_name:
+        if self._model is None:
             return
-        self._save_metrics(epoch, loss, self._loss_path)
-        self.loss_updated.emit(epoch, loss)
 
-    def update_pr(self, epoch: int, pr: dict) -> None:
-        """持久化 PR 数据并通知 View 更新图表。
+        # ── 记录训练阶段耗时，重置时钟开始测量验证 ──
+        t = time.time()
+        self._train_time = t - self._cycle_start_time
+        self._cycle_start_time = t
+        self._current_epoch = epoch
 
-        Args:
-            epoch: 当前 epoch。
-            pr: PR 指标名 → 值的字典。
-        """
-        if not self._exp_name:
+        # 首个 epoch 用训练耗时初始化；后续用上一完整周期耗时
+        if self._last_cycle_time == 0.0:
+            self._last_cycle_time = self._train_time
+
+        self._update_left_time()
+
+        loss_data = self._model.loss.get(epoch, {})
+        if loss_data:
+            self.loss_updated.emit(epoch, loss_data)
+
+    def _on_training_finished(self) -> None:
+        """训练完成。"""
+        if self._model is None:
             return
-        self._save_metrics(epoch, pr, self._pr_path)
-        self.pr_updated.emit(epoch, pr)
+        self._is_training = False
+        self.training_finished.emit()
 
-    def update_map(self, epoch: int, mAP: dict) -> None:
-        """持久化 mAP 数据并通知 View 更新图表。
+    # ── 验证信号槽 ──
+    def _on_val_started(self, batch_num: int) -> None:
+        """验证开始 → 记录总 batch 数。"""
+        self._val_batch_num = batch_num
 
-        Args:
-            epoch: 当前 epoch。
-            mAP: mAP 指标名 → 值的字典。
+    def _on_val_batch_finished(self, batch_index: int, metrics: dict) -> None:
+        """验证 batch 完成 → 发射进度。"""
+        if self._val_batch_num > 0:
+            suffix = self._left_time if self._is_training else ""
+            self.progress_updated.emit(batch_index + 1, self._val_batch_num, suffix)
+
+    def _on_val_finished(self) -> None:
+        """验证完成 → 合并训练+验证为完整周期、读取 mAP / PR 并通知 View。
+
+        将验证阶段耗时合并到训练耗时中，形成完整周期时间。
+        若本轮未执行验证，此方法不会被调用，
+        ``_last_cycle_time`` 保持为 ``_on_train_epoch_finished`` 中设置的纯训练时间。
         """
-        if not self._exp_name:
+        if self._model is None:
             return
-        self._save_metrics(epoch, mAP, self._map_path)
-        self.map_updated.emit(epoch, mAP)
 
-    @threaded
-    def update_confusion(self, confusion_matrix, classes: list[str]) -> None:
-        """规范化混淆矩阵数据并通知 View 更新显示（线程安全）。
+        # ── 合并验证耗时，形成完整周期（训练 + 验证） ──
+        t = time.time()
+        self._last_cycle_time = self._train_time + (t - self._cycle_start_time)
+        self._cycle_start_time = t
+        self._update_left_time()
 
-        Args:
-            confusion_matrix: 混淆矩阵数据（list/np.ndarray）。
-            classes: 类别名称列表。
+        epoch = self._current_epoch
+        m = self._model.metrics
+        map_data = m.get("map", {}).get(epoch, {})
+        if map_data:
+            self.map_updated.emit(epoch, map_data)
+        precision_data = m.get("precision", {}).get(epoch, {})
+        if precision_data:
+            self.precision_updated.emit(epoch, precision_data)
+        recall_data = m.get("recall", {}).get(epoch, {})
+        if recall_data:
+            self.recall_updated.emit(epoch, recall_data)
+
+    # ── 剩余时间计算 ──
+
+    def _update_left_time(self) -> None:
+        """根据上一完整周期耗时更新剩余时间字符串。
+
+        剩余时间 = 剩余 epoch 数 × 上一完整周期耗时。
+        首个 epoch 完成前 ``_last_cycle_time`` 为 0，显示 "-:-:-"。
         """
-        with self._lock:
-            if not classes:
-                classes_list = list(classes)
-            else:
-                classes_list = list(classes)
+        if self._last_cycle_time <= 0:
+            return
+        left_epochs = self._epoch_num - self._current_epoch
+        total_seconds = left_epochs * self._last_cycle_time
+        h = math.floor(total_seconds / 3600)
+        m = math.floor((total_seconds - h * 3600) / 60)
+        s = math.floor(total_seconds - h * 3600 - m * 60)
+        self._left_time = f"{h}:{m}:{s}"
 
-            if not confusion_matrix:
-                matrix_data = np.zeros((len(classes_list), len(classes_list))).tolist()
-            elif isinstance(confusion_matrix, (list, np.ndarray)):
-                matrix_data = self._normalize_confusion(confusion_matrix)
+    # ── 预测信号槽 ──
+    def _on_predict_started(self, total_num: int) -> None:
+        """预测开始 → 记录总图像数。"""
+        self._predict_total = total_num
 
-            self.confusion_updated.emit(matrix_data, classes_list)
+    def _on_predict_image_finished(self, image_index: int, image_path: str, result: object) -> None:
+        """每张图像预测完成 → 发射进度。"""
+        if self._predict_total > 0:
+            self.progress_updated.emit(image_index + 1, self._predict_total, "")
 
-    # ═══════════════════════════════════════════════════════
-    # 工具方法
-    # ═══════════════════════════════════════════════════════
-
-    def _normalize_confusion(self, confusion_matrix) -> list:
-        """规范化混淆矩阵数据。"""
-        if isinstance(confusion_matrix, np.ndarray):
-            confusion_matrix = confusion_matrix.tolist()
-        if isinstance(confusion_matrix[0][0], list):
-            # 嵌套列表 = 需要保存到每个图像
-            # 此逻辑需要 dataset.saveConfusion，由调用者预处理
-            pass
-        else:
-            self._confusion = confusion_matrix
-        return confusion_matrix
-
-    @staticmethod
-    def _save_metrics(epoch: int, metrics: dict, metrics_path: Path) -> None:
-        """将指标数据追加到 CSV 文件。
-
-        Args:
-            epoch: 当前 epoch。
-            metrics: 指标名 → 值的字典。
-            metrics_path: CSV 文件路径。
-        """
-        keys = list(metrics.keys())
-        vals = list(metrics.values())
-        n = len(metrics) + 1
-
-        if epoch == 1:
-            header = ("%s," * n % tuple(["epoch"] + keys)).rstrip(",") + "\n"
-            metrics_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(metrics_path, "w") as f:
-                f.write(header)
-
-        with open(metrics_path, "a") as f:
-            f.write(("%.6g," * n % tuple([epoch] + vals)).rstrip(",") + "\n")

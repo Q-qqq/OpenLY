@@ -138,6 +138,23 @@ class ParamSchema:
     section_params: dict[str, dict[str, list[str]]] = {}
     """参数分组 → 子组 → 参数键列表。"""
 
+    def __init__(self) -> None:
+        self._level: str = next(iter(self.level_params), "初学者")
+        """当前经验等级，默认为 level_params 的第一个键。"""
+
+    # ── level ──
+
+    @property
+    def level(self) -> str:
+        """当前经验等级。"""
+        return self._level
+
+    @level.setter
+    def level(self, value: str) -> None:
+        """设置经验等级。"""
+        if value in self.level_params:
+            self._level = value
+
     # ── 统一入口 ──
 
     @classmethod
@@ -157,20 +174,26 @@ class ParamSchema:
         result = getattr(cls, key, None)
         return result if isinstance(result, ParamDef) else None
 
-    @classmethod
-    def all_params(cls) -> dict[str, ParamDef]:
+    def all_paramDefs(self) -> dict[str, ParamDef]:
         """获取所有参数定义（遍历类属性，筛选 ParamDef 实例）。"""
-        return {k: v for k, v in vars(cls).items() if isinstance(v, ParamDef)}
+        return {k: v for k, v in vars(type(self)).items() if isinstance(v, ParamDef)}
 
-    @classmethod
-    def get_values(cls) -> dict[str, Any]:
+    def get_values(self) -> dict[str, Any]:
         """获取所有参数的当前值（current_value 优先，其次 default）。"""
         result: dict[str, Any] = {}
-        for key, param_def in cls.all_params().items():
+        for key, param_def in self.all_paramDefs().items():
             val = param_def.current_value if param_def.current_value is not None else param_def.default
             if val is not None:
                 result[key] = val
         return result
+
+    def get_save_dict(self) -> dict[str, Any]:
+        """获取用于持久化的参数数据（含等级和值）。
+
+        Returns:
+            {"level": 当前等级, "values": 参数键值对}
+        """
+        return {"level": self._level, "values": self.get_values()}
 
     def on_value_changed(self, key: str, new_value: Any, param_group: str, task: str) -> ParamUpdates:  # noqa: ARG002
         """参数值变化回调。
@@ -258,9 +281,9 @@ if __name__ == "__main__":
     assert s.get("epochs").current_value == 200
     print(f"on_value_changed(epochs): empty={u.is_empty()}, current_value={s.get('epochs').current_value}")
 
-    # all_params
-    assert len(s.all_params()) == 4
-    print(f"all_params: {len(s.all_params())}")
+    # all_paramDefs
+    assert len(s.all_paramDefs()) == 4
+    print(f"all_paramDefs: {len(s.all_paramDefs())}")
 
     # current_value 初始为 None
     assert s.get("device").current_value is None

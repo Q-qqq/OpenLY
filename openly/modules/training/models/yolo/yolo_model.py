@@ -42,6 +42,12 @@ class YoloModel(TrainModel):
         super().__init__()
         self._params: YOLOParamSchema = YOLOParamSchema()
         self.pred_labels: dict[str, dict] = {}
+        self._stop_requested: bool = False  # 中断请求标志，由回调在安全时机写入 trainer.stop
+
+    @property
+    def param_schema(self):
+        """YOLO 参数配置 schema 实例。"""
+        return self._params
 
     @property
     def params(self) -> dict[str, Any]:
@@ -61,6 +67,33 @@ class YoloModel(TrainModel):
     def _train_cfg_path(self) -> Path:
         """训练配置文件路径。"""
         return self._exp_dir / "cfgs" / "train_cfg.yaml"
+
+    # ═══════════════════════════════════════════════════════
+    # 指标转换
+    # ═══════════════════════════════════════════════════════
+
+    @staticmethod
+    def _metrics_obj_to_dict(metrics_obj) -> dict[str, Any]:
+        """将 ultralytics 指标对象转换为普通字典。
+
+        ultralytics 的 validator.metrics 是 DetMetrics /
+        SegmentMetrics / PoseMetrics / ClassifyMetrics 等对象，
+        并非普通 dict。此方法通过 results_dict 属性统一提取为 dict。
+
+        Args:
+            metrics_obj: ultralytics 指标对象或普通字典。
+
+        Returns:
+            指标名 → 值的字典。入参为空时返回空字典。
+        """
+        if metrics_obj is None:
+            return {}
+        if isinstance(metrics_obj, dict):
+            return metrics_obj
+        # ultralytics 指标对象（DetMetrics / SegmentMetrics / ...）
+        if hasattr(metrics_obj, 'results_dict'):
+            return metrics_obj.results_dict
+        return {}
 
     # ═══════════════════════════════════════════════════════
     # 钩子方法 —— 子类可按需重写
@@ -245,14 +278,23 @@ class YoloModel(TrainModel):
     # ── 训练回调 ──────────────────────────────────
 
     def _cb_train_start(self, trainer: BaseTrainer) -> None:
-        self.training_started.emit()
+        if self._stop_requested:
+            trainer.stop = True  # interrupt() 在 on_train_start 之前被调用，补设 stop
+        self.training_started.emit(trainer.epochs)
 
     def _cb_train_epoch_start(self, trainer: BaseTrainer) -> None:
         self.training_epoch_started.emit(trainer.epoch)
 
     def _cb_train_epoch_end(self, trainer: BaseTrainer) -> None:
-        metrics: dict = getattr(trainer, 'metrics', {})
-        self.training_epoch_finished.emit(trainer.epoch, metrics)
+        if self._stop_requested:
+            trainer.stop = True  # 每个 epoch 结束时检查中断请求，安全置位
+        self._current_epoch = trainer.epoch
+        # ── 训练损失（来自 trainer 自身的 loss 追踪，与 batch 回调一致） ──
+        loss_items = getattr(trainer, 'loss_items', None)
+        if loss_items is not None:
+            loss_dict = dict(zip(trainer.loss_names, loss_items.tolist()))
+            self._update_loss(trainer.epoch, loss_dict)
+        self.training_epoch_finished.emit(trainer.epoch)
 
     def _cb_train_batch_start(self, trainer: BaseTrainer) -> None:
         self.training_batch_started.emit(trainer.epoch, trainer.batch_idx)
@@ -265,32 +307,50 @@ class YoloModel(TrainModel):
         self.training_batch_finished.emit(trainer.epoch, trainer.batch_idx, losses)
 
     def _cb_train_end(self, trainer: BaseTrainer) -> None:
-        metrics: dict = getattr(trainer, 'metrics', {})
-        self.training_finished.emit(metrics)
+        self._trainer = None
+        if self._stop_requested:
+            return  # 中断退出时不发 training_finished，由 train() 方法发 training_interrupted
+        self.training_finished.emit()
 
     # ── 验证回调 ──────────────────────────────────
 
     def _cb_val_start(self, validator: BaseValidator) -> None:
-        self.val_started.emit()
+        self.val_started.emit(len(validator.dataloader))
 
     def _cb_val_batch_start(self, validator: BaseValidator) -> None:
         self.val_batch_started.emit(validator.batch_i)
 
     def _cb_val_batch_end(self, validator: BaseValidator) -> None:
-        metrics: dict[str, float] = {}
+        losses: dict[str, float] = {}
         loss_items = getattr(validator, 'loss_items', None)
         if loss_items is not None:
-            metrics = dict(zip(validator.loss_names, loss_items.tolist()))
-        self.val_batch_finished.emit(validator.batch_i, metrics)
+            losses = dict(zip(validator.loss_names, loss_items.tolist()))
+        self.val_batch_finished.emit(validator.batch_i, losses)
 
     def _cb_val_end(self, validator: BaseValidator) -> None:
-        metrics: dict = getattr(validator, 'metrics', {})
-        self.val_finished.emit(metrics)
+        # validator.metrics 是 DetMetrics / SegmentMetrics 等对象，非 dict
+        metrics_obj = getattr(validator, 'metrics', None)
+        metrics_dict = self._metrics_obj_to_dict(metrics_obj)
+        self._update_metrics(self._current_epoch, metrics_dict)
+        # 混淆矩阵是 validator 上的 ConfusionMatrix 对象
+        confusion = getattr(validator, 'confusion_matrix', None)
+        if confusion is not None:
+            matrix = confusion.matrix
+            if hasattr(matrix, 'tolist'):
+                matrix = matrix.tolist()
+            # 类别名称从 ConfusionMatrix.names 获取，与 plot() 逻辑一致
+            names_dict = getattr(confusion, 'names', None) or {}
+            names = list(names_dict.values())
+            task = getattr(confusion, 'task', 'detect')
+            if task not in {"classify", "semantic"}:
+                names = [*names, "background"]
+            self._update_confusion(names, matrix)
+        self.val_finished.emit()
 
     # ── 预测回调 ──────────────────────────────────
 
     def _cb_predict_start(self, predictor: BasePredictor) -> None:
-        self.predict_started.emit()
+        pass  # predict_started 在 predict() 中发射（含 total_num）
 
     def _cb_predict_end(self, predictor: BasePredictor) -> None:
         pass  # predict_finished 在 predict() 中携带实际 labels 发射
@@ -350,28 +410,15 @@ class YoloModel(TrainModel):
     # 参数持久化
     # ═══════════════════════════════════════════════════════
 
-    @property
-    def _params_path(self) -> Path:
-        """参数配置 JSON 文件路径。"""
-        return self._exp_dir / "cfgs" / "params.json"
-
-    def load_params(self) -> None:
-        """从实验目录加载已保存的参数配置（重写 TrainModel）。
-
-        首次运行时 params.json 不存在，使用默认值并自动填入 project/name。
-        """
-        data = read_json(self._params_path)
-        if not data:
-            data["project"] = str(Path(self._proj_path) / "experiments")
-            data["name"] = self._exp_name
-        for k, v in data.items():
-            param_def = self._params.get(k)
-            if param_def is not None:
-                param_def.current_value = v
-
-    def save_params(self) -> None:
-        """将当前参数保存到实验目录（重写 TrainModel）。"""
-        write_json(self._params_path, self._params.get_values())
+    def _make_default_params(self) -> dict:
+        """首次运行时自动填入 project/name 的默认参数（重写 TrainModel）。"""
+        return {
+            "level": self._params.level,
+            "values": {
+                "project": str(Path(self._proj_path) / "experiments"),
+                "name": self._exp_name,
+            },
+        }
 
     def update_params(self, **kwargs) -> None:
         """更新训练参数（重写 TrainModel）。
@@ -397,6 +444,7 @@ class YoloModel(TrainModel):
         """
         try:
             LOGGER.training = True
+            self._stop_requested = False  # 每次训练开始时重置中断标志
             configs = self._params.get_values()
             configs["exist_ok"] = True
             task = configs.get("task", self._task)
@@ -442,6 +490,10 @@ class YoloModel(TrainModel):
             if isinstance(pretrained, str) and Path(pretrained).exists():
                 model.load(pretrained)
 
+            if self._stop_requested:
+                self.training_interrupted.emit("训练已被用户中断")
+                return
+
             # ── 切片数据集 ──
             do_slice = configs.pop("slice", False)
             slice_w = configs.pop("slice_w", max(256, configs.get("imgsz", 640)))
@@ -469,8 +521,16 @@ class YoloModel(TrainModel):
                     else:
                         LOGGER.warning("切分数据集失败，将默认不使用切分数据集")
 
+            if self._stop_requested:
+                self.training_interrupted.emit("训练已被用户中断")
+                return
+
             model.overrides["data"] = configs["data"]
             model.train(**configs)
+
+            # ── 中断检测：trainer.stop 导致正常退出，需手动发信号 ──
+            if self._stop_requested:
+                self.training_interrupted.emit("训练已被用户中断")
             LOGGER.training = False
 
         except ProcessLookupError:
@@ -570,6 +630,10 @@ class YoloModel(TrainModel):
             else:
                 src = configs.pop("source", source)
 
+            # ── 发射预测总数 ──
+            source_list = src if isinstance(src, (list, tuple)) else [src]
+            self.predict_started.emit(len(source_list))
+
             # ── 执行预测 ──
             configs["save_txt"] = False  # 由 _hook_save_pred_label 统一处理
 
@@ -640,6 +704,19 @@ class YoloModel(TrainModel):
             self.export_interrupted.emit(str(ex))
 
     # ═══════════════════════════════════════════════════════
+    # 中断
+    # ═══════════════════════════════════════════════════════
+
+    def interrupt(self) -> None:
+        """中断当前运行的模型操作（重写 TrainModel）。
+
+        仅设置中断请求标志，实际的 ``trainer.stop = True``
+        由 ``_cb_train_start`` 和 ``_cb_train_epoch_end`` 回调执行，
+        保证在安全的时机写入，不会被训练循环覆盖。
+        """
+        self._stop_requested = True
+
+    # ═══════════════════════════════════════════════════════
     # SAHI 切片预测
     # ═══════════════════════════════════════════════════════
 
@@ -676,7 +753,7 @@ class YoloModel(TrainModel):
         predict_ims = []
 
         for i, img_p in enumerate(source):
-            self.predict_image_started.emit(str(img_p))
+            self.predict_image_started.emit(i, str(img_p))
             img = cv2_readimg(img_p)
             ori_h, ori_w = img.shape[:2]
             slices = get_sahi_slices(
@@ -730,7 +807,7 @@ class YoloModel(TrainModel):
             )
             self._hook_save_pred_label(anno)
             predict_ims.append(str(Path(img_p)))
-            self.predict_image_finished.emit(str(img_p), results)
+            self.predict_image_finished.emit(i, str(img_p), results)
             PROGRESS_BAR.setValue(i + 1, f"{img_p}: {speed:.1f}ms")
             if PROGRESS_BAR.isStop():
                 break
@@ -768,13 +845,13 @@ class YoloModel(TrainModel):
                     [0, len(source_list)], True,
                 )
 
-            self.predict_image_started.emit(str(result.path))
+            self.predict_image_started.emit(i, str(result.path))
 
             pred = self._hook_extract_prediction(result)
 
             self._hook_save_pred_label(pred)
             predict_ims.append(str(Path(result.path)))
-            self.predict_image_finished.emit(str(result.path), result)
+            self.predict_image_finished.emit(i, str(result.path), result)
             PROGRESS_BAR.setValue(
                 i + 1,
                 f"{result.path}: {result.speed.get('inference', 0):.1f}ms",

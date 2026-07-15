@@ -1097,7 +1097,7 @@ class YOLOParamSchema(ParamSchema):
 
 if __name__ == "__main__":
     s = YOLOParamSchema()
-    print(f"Params: {len(s.all_params())}")
+    print(f"Params: {len(s.all_paramDefs())}")
     print(f"Levels: {list(s.level_params.keys())}")
     print(f"初学者: {len(s.level_params['初学者'])}")
 
