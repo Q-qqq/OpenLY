@@ -29,8 +29,6 @@ class ExperimentSettings:
     time: str = field(default_factory=lambda: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
     save_time: str = field(default_factory=lambda: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
     description: str = "暂无描述"
-    confusion: list[str] = field(default_factory=list)
-    slice: bool = False
     level: str = "初学者"
 
     # ── 字典式访问（过渡期兼容） ──

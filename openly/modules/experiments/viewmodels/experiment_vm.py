@@ -7,27 +7,26 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, Signal
 
-from ultralytics_old.utils import LOGGER
-
 from openly.core.observable import Observable
 from openly.modules.experiments.models.experiment_model import ExperimentModel
 from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
+from openly.share.Pathes import PATHES
 
 
 class ExperimentViewModel(Observable):
     """实验管理的 ViewModel —— 桥接 Qt 信号与纯 Model 逻辑。
 
     CRUD 操作委托给 ``ExperimentModel``，本类负责：
-    - 训练保护（通过 ``ultralytics.utils.LOGGER.training`` 检测训练状态）
     - 增删改操作完成后发射专用信号通知 View 精确更新
     """
 
     # ── 专用 CRUD 信号（带变更数据） ──
-    experiments_changed = Signal()              # init_project 全量刷新
+    experiments_changed = Signal()              # load_project 全量刷新
     experiment_added = Signal(str)             # name
     experiment_removed = Signal(str)           # name
     experiment_renamed = Signal(str, str)      # old_name, new_name
     experiment_copied = Signal(str)            # new_name
+    experiment_selected = Signal(ExperimentSettings)  # 实验切换成功
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -37,17 +36,13 @@ class ExperimentViewModel(Observable):
     # 项目绑定
     # ═══════════════════════════════════════════════════════
 
-    def init_project(self, project_path: str) -> None:
-        self._model.init_project(project_path)
+    def load_project(self, project_path: str) -> None:
+        self._model.load_project(project_path)
         self.experiments_changed.emit()
 
     # ═══════════════════════════════════════════════════════
     # 属性
     # ═══════════════════════════════════════════════════════
-
-    @property
-    def project_path(self) -> str:
-        return self._model.project_path
 
     @property
     def exp_settings(self) -> ExperimentSettings:
@@ -60,10 +55,6 @@ class ExperimentViewModel(Observable):
     @current_experiment.setter
     def current_experiment(self, name: str) -> None:
         self._model.current_experiment = name
-
-    @property
-    def is_training(self) -> bool:
-        return LOGGER.training
 
     # ═══════════════════════════════════════════════════════
     # CRUD
@@ -88,23 +79,19 @@ class ExperimentViewModel(Observable):
         return result
 
     def switch_experiment(self, name: str) -> bool:
-        if self.is_training:
-            raise RuntimeError("训练正在进行中，无法切换实验！")
-        return self._model.switch_experiment(name)
+
+        if self._model.switch_experiment(name):
+            PATHES.set_experiment_dir(name)
+            self.experiment_selected.emit(self._model.exp_settings)
+            return True
+        return False
+
 
     def copy_experiment(self, source_name: str) -> str:
         result = self._model.copy_experiment(source_name)
         if result:
             self.experiment_copied.emit(result)
         return result
-
-    def load_settings(self, name: str) -> None:
-        """加载实验设置（供 Service 调用）。
-
-        Args:
-            name: 实验名称。
-        """
-        self._model.load_settings(name)
 
     # ═══════════════════════════════════════════════════════
     # 查询
@@ -114,9 +101,6 @@ class ExperimentViewModel(Observable):
     def experiment_names(self) -> list[str]:
         return self._model.experiment_names
 
-    def get_description(self, name: str) -> str:
-        return self._model.get_description(name)
-
-    def set_description(self, name: str, description: str) -> None:
-        self._model.set_description(name, description)
-        self.notify_prop("description", description)
+    def save_exp_settings(self) -> None:
+        """持久化当前实验设置。"""
+        self._model.save_settings()

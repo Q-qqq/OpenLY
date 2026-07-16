@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 from openly.share.file_io import read_yaml, write_yaml
+from openly.share.Pathes import PATHES
 from ultralytics_old.utils.files import increment_path
 
 from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
@@ -33,7 +34,6 @@ class ExperimentModel:
 
     def __init__(self) -> None:
         """初始化实验模型（不绑定任何项目）。"""
-        self._project_path: str = ""
         self._exp_settings: ExperimentSettings = ExperimentSettings()
         self._experiment_names: list[str] = []
 
@@ -41,23 +41,17 @@ class ExperimentModel:
     # 项目绑定
     # ═══════════════════════════════════════════════════════
 
-    def init_project(self, project_path: str) -> None:
+    def load_project(self, project_path: str) -> None:
         """绑定项目目录，扫描并缓存实验列表。
 
         Args:
             project_path: 项目根目录路径。
         """
-        self._project_path = str(Path(project_path))
         self._scan()
 
     # ═══════════════════════════════════════════════════════
     # 属性
     # ═══════════════════════════════════════════════════════
-
-    @property
-    def project_path(self) -> str:
-        """项目根目录路径。"""
-        return self._project_path
 
     @property
     def experiment_names(self) -> list[str]:
@@ -83,50 +77,32 @@ class ExperimentModel:
     # ═══════════════════════════════════════════════════════
 
     def _scan(self) -> None:
-        """扫描磁盘目录，刷新实验名称缓存。"""
-        if not self._project_path:
+        """扫描磁盘目录，刷新实验名称缓存。
+
+        若实验目录或实验不存在，自动创建。
+        """
+        if not PATHES.project_dir:
             self._experiment_names = []
             return
-        exp_dir = Path(self._project_path) / "experiments"
-        if not exp_dir.exists():
-            self._experiment_names = []
-            return
+        exp_dir = PATHES.get_experiments_root()
+        exp_dir.mkdir(parents=True, exist_ok=True)
         self._experiment_names = sorted([
             d.name for d in exp_dir.iterdir()
             if d.is_dir() and (d / "SETTINGS.json").exists()
         ])
+        if not self._experiment_names:
+            self.add_experiment()
 
     def _exp_path(self, name: str) -> Path:
-        return Path(self._project_path) / "experiments" / name
-
-    def _settings_path(self, name: str) -> Path:
-        return self._exp_path(name) / "SETTINGS.json"
-
-    # ═══════════════════════════════════════════════════════
-    # 查询
-    # ═══════════════════════════════════════════════════════
-
-    def get_description(self, name: str) -> str:
-        path = self._settings_path(name)
-        if path.exists():
-            data = read_yaml(str(path))
-            return data.get("description", "暂无描述")
-        return "暂无描述"
-
-    def set_description(self, name: str, description: str) -> None:
-        path = self._settings_path(name)
-        if path.exists():
-            data = read_yaml(str(path))
-            data["description"] = description
-            write_yaml(str(path), data)
+        return PATHES.get_experiment_dir(name)
 
     # ═══════════════════════════════════════════════════════
     # 实验设置持久化
     # ═══════════════════════════════════════════════════════
 
-    def load_settings(self, name: str) -> None:
+    def _load_settings(self, name: str) -> None:
         """从 YAML 加载实验设置到 ``self._exp_settings``。"""
-        file_path = self._settings_path(name)
+        file_path = PATHES.get_experiment_settings_path(name)
         new_settings = ExperimentSettings(name=name)
 
         if file_path.exists():
@@ -144,7 +120,7 @@ class ExperimentModel:
         from dataclasses import asdict
 
         self._exp_settings.save_time = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
-        file_path = self._settings_path(self._exp_settings.name)
+        file_path = PATHES.get_experiment_settings_path(self._exp_settings.name)
         data = {k: v for k, v in asdict(self._exp_settings).items()
                 if not k.startswith("_")}
         write_yaml(str(file_path), data)
@@ -160,7 +136,7 @@ class ExperimentModel:
             新实验名称，失败返回空字符串。
         """
         if not name:
-            base = Path(self._project_path) / "experiments" / "experiment"
+            base = PATHES.get_experiments_root() / "experiment"
             name = Path(increment_path(base, sep="_")).name
         elif self._exp_path(name).exists():
             return ""
@@ -218,7 +194,7 @@ class ExperimentModel:
         if not exp_path.exists():
             return False
 
-        self.load_settings(name)
+        self._load_settings(name)
         return True
 
     def copy_experiment(self, source_name: str) -> str:
@@ -227,13 +203,13 @@ class ExperimentModel:
         if not source_path.exists():
             return ""
 
-        base = Path(self._project_path) / "experiments" / f"copy_{source_name}"
+        base = PATHES.get_experiments_root() / f"copy_{source_name}"
         target_path = increment_path(base, sep="_")
         target_name = Path(target_path).name
 
         shutil.copytree(str(source_path), str(target_path))
 
-        settings_path = target_path / "SETTINGS.json"
+        settings_path = PATHES.get_experiment_settings_path(target_name)
         if settings_path.exists():
             data = read_yaml(str(settings_path))
             data["description"] = f"{source_name}的复制实验"

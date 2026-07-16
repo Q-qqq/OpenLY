@@ -17,7 +17,7 @@ from PySide6.QtCore import QObject, Signal
 
 from openly.core.constants import ROOT
 
-logger = logging.getLogger(__name__)
+LOGGER = logging.getLogger(__name__)
 _file_handler: logging.FileHandler | None = None
 
 
@@ -58,8 +58,8 @@ _DEFAULT_FMT = logging.Formatter(
 signal_log_handler = SignalLogHandler()
 signal_log_handler.setLevel(logging.NOTSET)  # 不设级别限制，由 logger 级别控制
 signal_log_handler.setFormatter(_DEFAULT_FMT)
-logger.addHandler(signal_log_handler)
-logger.setLevel(logging.INFO)
+LOGGER.addHandler(signal_log_handler)
+LOGGER.setLevel(logging.INFO)
 
 
 # ═══════════════════════════════════════════════════════
@@ -86,7 +86,7 @@ def setup_logging(
 
     # 移除旧文件 handler
     if _file_handler is not None:
-        logger.removeHandler(_file_handler)
+        LOGGER.removeHandler(_file_handler)
         _file_handler.close()
 
     log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -94,10 +94,10 @@ def setup_logging(
     _file_handler = logging.FileHandler(str(log_path), encoding="utf-8")
     _file_handler.setLevel(level)
     _file_handler.setFormatter(_DEFAULT_FMT)
-    logger.addHandler(_file_handler)
+    LOGGER.addHandler(_file_handler)
 
-    if level < logger.level:
-        logger.setLevel(level)
+    if level < LOGGER.level:
+        LOGGER.setLevel(level)
 
 
 # ═══════════════════════════════════════════════════════

@@ -8,12 +8,11 @@ MVVM 原则：View 拥有自己的控件树，不接收外部传入的裸控件�
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from PySide6.QtCore import QObject, Signal, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QWidget, QMenu, QTextEdit
 
+from openly.share.Pathes import PATHES
 from openly.modules.experiments.viewmodels.experiment_list_vm import ExperimentListModel
 from openly.modules.experiments.viewmodels.experiment_vm import ExperimentViewModel
 from openly.modules.experiments.views.experiment_delegate import ExperimentDelegate
@@ -27,7 +26,6 @@ class ExperimentView(QObject):
     所有对外通信通过 Signal 完成。
     """
 
-    experiment_selected = Signal(str)
     status_message = Signal(str)
 
     def __init__(
@@ -96,9 +94,7 @@ class ExperimentView(QObject):
 
     def _sync_list_model(self) -> None:
         """从 ViewModel 同步实验数据到列表模型。"""
-        names = self.vm.experiment_names
-        descriptions = {name: self.vm.get_description(name) for name in names}
-        self._list_model.set_experiments(names, descriptions)
+        self._list_model.set_experiments(self.vm.experiment_names)
 
     # ═══════════════════════════════════════════════════════
     # 选择处理
@@ -107,22 +103,16 @@ class ExperimentView(QObject):
     def _on_selection(self, current, previous) -> None:
         """列表项选择变化 → 更新描述 + 切换实验。
 
-        训练中禁止切换。
+        描述编辑中禁止切换。
         """
-        if not current.isValid():
+        if not current.isValid() or self._desc_editing:
             return
 
         name = self.vm.experiment_names[current.row()]
-
-        # 更新描述显示（编辑中不覆盖）
-        if not self._desc_editing:
-            self.ui.desc_l.setText(self.vm.get_description(name))
-
         self._current_selected_name = name
 
-        # 切换实验（VM 内部检查训练状态）
-        if self.vm.switch_experiment(name):
-            self.experiment_selected.emit(name)
+        self.vm.switch_experiment(name)
+        self.ui.desc_l.setText(self.vm.exp_settings.description)
 
     # ═══════════════════════════════════════════════════════
     # 选择 / 重命名
@@ -208,7 +198,8 @@ class ExperimentView(QObject):
             if new_desc == current_desc:
                 return
 
-            self.vm.set_description(self._current_selected_name, new_desc)
+            self.vm.exp_settings.description = new_desc
+            self.vm.save_exp_settings()
             self.ui.desc_l.setText(new_desc)
 
         def cancel_editing() -> None:
@@ -305,7 +296,7 @@ class ExperimentView(QObject):
 
     def _show_in_explorer(self, name: str) -> None:
         """在系统文件管理器中打开实验目录。"""
-        exp_path = Path(self.vm.project_path) / "experiments" / name
+        exp_path = PATHES.get_experiment_dir(name)
         if exp_path.exists():
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(exp_path)))
         else:

@@ -11,6 +11,7 @@ import time
 
 import numpy as np
 from PySide6.QtCore import QObject, Signal
+from openly.modules.training.models.train_model import TrainModel
 from ultralytics_old.utils import threaded
 
 from openly.core.observable import Observable
@@ -24,7 +25,7 @@ class TrainingViewModel(Observable):
     桥接 ``TrainModel`` 信号到 Qt 信号，
     管理指标数据的 CSV 持久化，通过 Signal 通知 View 更新图表。
 
-    在 ``set_project`` 中根据任务类型创建对应的 ``YoloModel`` 子类实例，
+    在 ``load_project`` 中根据任务类型创建对应的 ``YoloModel`` 子类实例，
     与 ``TrainModel`` 保持一致的接口风格。
     """
 
@@ -32,6 +33,9 @@ class TrainingViewModel(Observable):
     progress_updated = Signal(int, int, str)  # current, total, remaining_time (H:M:S)
     training_finished = Signal()
     error_occurred = Signal(str)
+
+    # ── 等级变化信号 ──
+    level_changed = Signal(str)
 
     # ── 指标数据信号（View 监听以更新图表控件） ──
     loss_updated = Signal(int, dict)                # epoch, loss_dict
@@ -44,13 +48,15 @@ class TrainingViewModel(Observable):
     def __init__(self, parent: QObject | None = None) -> None:
         """初始化训练 ViewModel。
 
-        ``YoloModel`` 实例在 ``set_project`` 中根据任务类型延迟创建。
+        ``TrainModel`` 实例在 ``set_project`` 中根据任务类型延迟创建。
 
         Args:
             parent: Qt 父对象。
         """
         super().__init__(parent)
-        self._model: YoloModel | None = None
+        self._model: TrainModel  = None
+        self._task: str = "detect"
+        self._level: str = ""
 
         # 进度跟踪状态
         self._epoch_num: int = 0
@@ -67,49 +73,36 @@ class TrainingViewModel(Observable):
         self._is_training: bool = False
 
     # ═══════════════════════════════════════════════════════
-    # Model 属性
-    # ═══════════════════════════════════════════════════════
-
-    @property
-    def model(self) -> YoloModel | None:
-        """内部持有的 ``YoloModel`` 实例。
-
-        由 ``set_project`` 创建，供外部调用 train / val / predict / export。
-        """
-        return self._model
-
-    # ═══════════════════════════════════════════════════════
     # 依赖注入
     # ═══════════════════════════════════════════════════════
 
-    def set_project(
+    def load_project(
         self,
-        proj_path: str,
         task: str = "detect",
         model: ModelType = ModelType.YOLO,
     ) -> None:
-        """注入项目路径和任务类型，创建对应的 ``YoloModel`` 子类实例。
+        """根据任务类型创建对应的 ``YoloModel`` 子类实例。
 
-        根据 ``model`` 参数选择模型系列，根据 ``task`` 参数选择任务训练器，
-        然后注入项目路径。
+        根据 ``model`` 参数选择模型系列，根据 ``task`` 参数选择任务训练器。
 
         Args:
-            proj_path: 项目根目录路径。
             task: 任务类型（detect / classify / segment / pose / obb / rt_detr）。
             model: 模型系列类型（默认 YOLO）。
         """
         if model == ModelType.YOLO:
             self._model = create_yolo_trainer(task)
-        self._model.set_proj(proj_path, task)
+        self._task = task
+        self.connect_model()  # 连接 Model 信号到 ViewModel
 
-    def set_experiment(self, exp_name: str) -> None:
-        """注入实验名称 → 透传至 TrainModel 并加载历史指标。
+    def load_experiment(self, level: str = "") -> None:
+        """注入经验等级 → 透传至 TrainModel 并加载历史指标。
 
         Args:
-            exp_name: 实验名称。
+            level: 初始经验等级（初级/中级/高级）。
         """
         if self._model is not None:
-            self._model.set_exp(exp_name)
+            self._level = level
+            self._model.load_experiment()
 
     # ═══════════════════════════════════════════════════════
     # 训练/验证/预测/导出操作
@@ -120,8 +113,14 @@ class TrainingViewModel(Observable):
         if self._model is None:
             return
         from openly.modules.training.views.ParameSchemaDialog import ParamSchemaDialog
-        dialog = ParamSchemaDialog(self._model.param_schema, "train", self._model.task)
+        dialog = ParamSchemaDialog(
+            self._model.param_schema, "train", self._task,
+            level=self._level,
+        )
         if dialog.exec():
+            if dialog.level != self._level:
+                self._level = dialog.level
+                self.level_changed.emit(self._level)
             self._model.save_params()
             self._model.train()
 
@@ -130,8 +129,14 @@ class TrainingViewModel(Observable):
         if self._model is None:
             return
         from openly.modules.training.views.ParameSchemaDialog import ParamSchemaDialog
-        dialog = ParamSchemaDialog(self._model.param_schema, "val", self._model.task)
+        dialog = ParamSchemaDialog(
+            self._model.param_schema, "val", self._task,
+            level=self._level,
+        )
         if dialog.exec():
+            if dialog.level != self._level:
+                self._level = dialog.level
+                self.level_changed.emit(self._level)
             self._model.save_params()
             self._model.val()
 
@@ -140,8 +145,14 @@ class TrainingViewModel(Observable):
         if self._model is None:
             return
         from openly.modules.training.views.ParameSchemaDialog import ParamSchemaDialog
-        dialog = ParamSchemaDialog(self._model.param_schema, "predict", self._model.task)
+        dialog = ParamSchemaDialog(
+            self._model.param_schema, "predict", self._task,
+            level=self._level,
+        )
         if dialog.exec():
+            if dialog.level != self._level:
+                self._level = dialog.level
+                self.level_changed.emit(self._level)
             self._model.save_params()
             self._model.predict()
 
@@ -150,8 +161,14 @@ class TrainingViewModel(Observable):
         if self._model is None:
             return
         from openly.modules.training.views.ParameSchemaDialog import ParamSchemaDialog
-        dialog = ParamSchemaDialog(self._model.param_schema, "export", self._model.task)
+        dialog = ParamSchemaDialog(
+            self._model.param_schema, "export", self._task,
+            level=self._level,
+        )
         if dialog.exec():
+            if dialog.level != self._level:
+                self._level = dialog.level
+                self.level_changed.emit(self._level)
             self._model.save_params()
             self._model.export()
 
@@ -162,7 +179,7 @@ class TrainingViewModel(Observable):
     def connect_model(self) -> None:
         """连接 ``TrainModel`` 信号到内部指标更新方法。
 
-        应在 ``set_project`` / ``set_experiment`` 之后调用。
+        应在 ``load_project`` / ``load_experiment`` 之后调用。
         将 Model 的训练/验证信号桥接到 ViewModel 的指标持久化和通知逻辑。
         """
         if self._model is None:

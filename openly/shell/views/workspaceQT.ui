@@ -246,7 +246,7 @@
        <enum>QFrame::Shadow::Raised</enum>
       </property>
       <layout class="QGridLayout" name="gridLayout_12">
-       <item row="1" column="0">
+       <item row="2" column="0">
         <widget class="QProgressBar" name="Train_progressbar">
          <property name="styleSheet">
           <string notr="true"/>
@@ -259,7 +259,7 @@
          </property>
         </widget>
        </item>
-       <item row="0" column="0">
+       <item row="1" column="0">
         <widget class="QSplitter" name="Show_output_splitter">
          <property name="orientation">
           <enum>Qt::Orientation::Vertical</enum>
@@ -367,44 +367,6 @@
                     </spacer>
                    </item>
                    <item>
-                    <widget class="QPushButton" name="Panel_experiments_add_pb">
-                     <property name="minimumSize">
-                      <size>
-                       <width>25</width>
-                       <height>25</height>
-                      </size>
-                     </property>
-                     <property name="maximumSize">
-                      <size>
-                       <width>25</width>
-                       <height>25</height>
-                      </size>
-                     </property>
-                     <property name="text">
-                      <string>+</string>
-                     </property>
-                    </widget>
-                   </item>
-                   <item>
-                    <widget class="QPushButton" name="Panel_experiments_sub_pb">
-                     <property name="minimumSize">
-                      <size>
-                       <width>25</width>
-                       <height>25</height>
-                      </size>
-                     </property>
-                     <property name="maximumSize">
-                      <size>
-                       <width>25</width>
-                       <height>25</height>
-                      </size>
-                     </property>
-                     <property name="text">
-                      <string>-</string>
-                     </property>
-                    </widget>
-                   </item>
-                   <item>
                     <widget class="QPushButton" name="Panel_experiments_close_pb">
                      <property name="minimumSize">
                       <size>
@@ -427,25 +389,25 @@
                  </widget>
                 </item>
                 <item>
-                 <widget class="QListView" name="Experiments_show_lv"/>
-                </item>
-                <item>
-                 <widget class="QLabel" name="Experimen_desc_l">
-                  <property name="text">
-                   <string/>
+                 <widget class="QFrame" name="Experiment_f">
+                  <property name="frameShape">
+                   <enum>QFrame::Shape::StyledPanel</enum>
+                  </property>
+                  <property name="frameShadow">
+                   <enum>QFrame::Shadow::Raised</enum>
                   </property>
                  </widget>
                 </item>
                </layout>
               </widget>
-              <widget class="QFrame" name="Label_tool_f">
+              <widget class="QFrame" name="Annotation_f">
                <property name="frameShape">
                 <enum>QFrame::Shape::StyledPanel</enum>
                </property>
                <property name="frameShadow">
                 <enum>QFrame::Shadow::Raised</enum>
                </property>
-               <layout class="QGridLayout" name="gridLayout_2" rowstretch="0,0" columnstretch="3,0">
+               <layout class="QGridLayout" name="gridLayout_2" rowstretch="0" columnstretch="0">
                 <property name="leftMargin">
                  <number>0</number>
                 </property>
@@ -461,454 +423,10 @@
                 <property name="spacing">
                  <number>0</number>
                 </property>
-                <item row="0" column="0" colspan="2">
-                 <widget class="QFrame" name="Painter_tool_f">
-                  <property name="minimumSize">
-                   <size>
-                    <width>0</width>
-                    <height>0</height>
-                   </size>
-                  </property>
-                  <property name="maximumSize">
-                   <size>
-                    <width>16777215</width>
-                    <height>40</height>
-                   </size>
-                  </property>
-                  <property name="styleSheet">
-                   <string notr="true"/>
-                  </property>
-                  <property name="frameShape">
-                   <enum>QFrame::Shape::Box</enum>
-                  </property>
-                  <property name="frameShadow">
-                   <enum>QFrame::Shadow::Raised</enum>
-                  </property>
-                  <layout class="QHBoxLayout" name="horizontalLayout_4">
-                   <property name="spacing">
-                    <number>10</number>
-                   </property>
-                   <property name="leftMargin">
-                    <number>0</number>
-                   </property>
-                   <property name="topMargin">
-                    <number>0</number>
-                   </property>
-                   <property name="rightMargin">
-                    <number>0</number>
-                   </property>
-                   <property name="bottomMargin">
-                    <number>0</number>
-                   </property>
-                   <item>
-                    <widget class="QPushButton" name="Tool_paint_pb">
-                     <property name="minimumSize">
-                      <size>
-                       <width>50</width>
-                       <height>0</height>
-                      </size>
-                     </property>
-                     <property name="maximumSize">
-                      <size>
-                       <width>50</width>
-                       <height>16777215</height>
-                      </size>
-                     </property>
-                     <property name="font">
-                      <font>
-                       <family>Segoe UI</family>
-                       <pointsize>12</pointsize>
-                      </font>
-                     </property>
-                     <property name="toolTip">
-                      <string>允许标注</string>
-                     </property>
-                     <property name="styleSheet">
-                      <string notr="true"/>
-                     </property>
-                     <property name="text">
-                      <string>标注</string>
-                     </property>
-                    </widget>
-                   </item>
-                   <item>
-                    <widget class="Line" name="line_4">
-                     <property name="midLineWidth">
-                      <number>10</number>
-                     </property>
-                     <property name="orientation">
-                      <enum>Qt::Orientation::Vertical</enum>
-                     </property>
-                    </widget>
-                   </item>
-                   <item>
-                    <widget class="QPushButton" name="Tool_pencil_pb">
-                     <property name="minimumSize">
-                      <size>
-                       <width>50</width>
-                       <height>0</height>
-                      </size>
-                     </property>
-                     <property name="maximumSize">
-                      <size>
-                       <width>50</width>
-                       <height>16777215</height>
-                      </size>
-                     </property>
-                     <property name="font">
-                      <font>
-                       <family>Segoe UI</family>
-                       <pointsize>12</pointsize>
-                      </font>
-                     </property>
-                     <property name="toolTip">
-                      <string>涂抹绘制（分割）</string>
-                     </property>
-                     <property name="styleSheet">
-                      <string notr="true"/>
-                     </property>
-                     <property name="text">
-                      <string>铅笔</string>
-                     </property>
-                    </widget>
-                   </item>
-                   <item>
-                    <widget class="QPushButton" name="Tool_pen_pb">
-                     <property name="minimumSize">
-                      <size>
-                       <width>50</width>
-                       <height>0</height>
-                      </size>
-                     </property>
-                     <property name="maximumSize">
-                      <size>
-                       <width>50</width>
-                       <height>16777215</height>
-                      </size>
-                     </property>
-                     <property name="font">
-                      <font>
-                       <family>Segoe UI</family>
-                       <pointsize>12</pointsize>
-                      </font>
-                     </property>
-                     <property name="toolTip">
-                      <string>点线绘制</string>
-                     </property>
-                     <property name="styleSheet">
-                      <string notr="true"/>
-                     </property>
-                     <property name="text">
-                      <string>钢笔</string>
-                     </property>
-                    </widget>
-                   </item>
-                   <item>
-                    <widget class="Line" name="line">
-                     <property name="midLineWidth">
-                      <number>10</number>
-                     </property>
-                     <property name="orientation">
-                      <enum>Qt::Orientation::Vertical</enum>
-                     </property>
-                    </widget>
-                   </item>
-                   <item>
-                    <widget class="QPushButton" name="Tool_fast_select_pb">
-                     <property name="minimumSize">
-                      <size>
-                       <width>75</width>
-                       <height>0</height>
-                      </size>
-                     </property>
-                     <property name="maximumSize">
-                      <size>
-                       <width>80</width>
-                       <height>16777215</height>
-                      </size>
-                     </property>
-                     <property name="font">
-                      <font>
-                       <family>Segoe UI</family>
-                       <pointsize>12</pointsize>
-                      </font>
-                     </property>
-                     <property name="toolTip">
-                      <string>快速标注算法</string>
-                     </property>
-                     <property name="styleSheet">
-                      <string notr="true"/>
-                     </property>
-                     <property name="text">
-                      <string>快速选择</string>
-                     </property>
-                    </widget>
-                   </item>
-                   <item>
-                    <widget class="QPushButton" name="Tool_levels_augment_pb">
-                     <property name="minimumSize">
-                      <size>
-                       <width>50</width>
-                       <height>0</height>
-                      </size>
-                     </property>
-                     <property name="maximumSize">
-                      <size>
-                       <width>50</width>
-                       <height>16777215</height>
-                      </size>
-                     </property>
-                     <property name="font">
-                      <font>
-                       <family>Segoe UI</family>
-                       <pointsize>12</pointsize>
-                      </font>
-                     </property>
-                     <property name="toolTip">
-                      <string>色阶增强图像</string>
-                     </property>
-                     <property name="styleSheet">
-                      <string notr="true"/>
-                     </property>
-                     <property name="text">
-                      <string>色阶</string>
-                     </property>
-                    </widget>
-                   </item>
-                   <item>
-                    <widget class="Line" name="line_2">
-                     <property name="lineWidth">
-                      <number>1</number>
-                     </property>
-                     <property name="midLineWidth">
-                      <number>20</number>
-                     </property>
-                     <property name="orientation">
-                      <enum>Qt::Orientation::Vertical</enum>
-                     </property>
-                    </widget>
-                   </item>
-                   <item>
-                    <widget class="QPushButton" name="Tool_show_pred_pb">
-                     <property name="minimumSize">
-                      <size>
-                       <width>30</width>
-                       <height>0</height>
-                      </size>
-                     </property>
-                     <property name="maximumSize">
-                      <size>
-                       <width>30</width>
-                       <height>16777215</height>
-                      </size>
-                     </property>
-                     <property name="font">
-                      <font>
-                       <family>Segoe UI</family>
-                       <pointsize>12</pointsize>
-                      </font>
-                     </property>
-                     <property name="toolTip">
-                      <string>显示预测标签</string>
-                     </property>
-                     <property name="styleSheet">
-                      <string notr="true"/>
-                     </property>
-                     <property name="text">
-                      <string>P</string>
-                     </property>
-                    </widget>
-                   </item>
-                   <item>
-                    <widget class="QPushButton" name="Tool_show_true_pb">
-                     <property name="minimumSize">
-                      <size>
-                       <width>30</width>
-                       <height>0</height>
-                      </size>
-                     </property>
-                     <property name="maximumSize">
-                      <size>
-                       <width>30</width>
-                       <height>16777215</height>
-                      </size>
-                     </property>
-                     <property name="font">
-                      <font>
-                       <family>Segoe UI</family>
-                       <pointsize>12</pointsize>
-                      </font>
-                     </property>
-                     <property name="toolTip">
-                      <string>显示真实标签</string>
-                     </property>
-                     <property name="styleSheet">
-                      <string notr="true"/>
-                     </property>
-                     <property name="text">
-                      <string>T</string>
-                     </property>
-                    </widget>
-                   </item>
-                   <item>
-                    <widget class="QPushButton" name="Tool_pred_to_true_pb">
-                     <property name="minimumSize">
-                      <size>
-                       <width>50</width>
-                       <height>0</height>
-                      </size>
-                     </property>
-                     <property name="maximumSize">
-                      <size>
-                       <width>50</width>
-                       <height>16777215</height>
-                      </size>
-                     </property>
-                     <property name="font">
-                      <font>
-                       <family>Segoe UI</family>
-                       <pointsize>12</pointsize>
-                      </font>
-                     </property>
-                     <property name="toolTip">
-                      <string>预测标签转真实标签</string>
-                     </property>
-                     <property name="styleSheet">
-                      <string notr="true"/>
-                     </property>
-                     <property name="text">
-                      <string>P-&gt;T</string>
-                     </property>
-                    </widget>
-                   </item>
-                   <item>
-                    <widget class="Line" name="line_3">
-                     <property name="lineWidth">
-                      <number>1</number>
-                     </property>
-                     <property name="midLineWidth">
-                      <number>20</number>
-                     </property>
-                     <property name="orientation">
-                      <enum>Qt::Orientation::Vertical</enum>
-                     </property>
-                    </widget>
-                   </item>
-                   <item>
-                    <spacer name="horizontalSpacer_3">
-                     <property name="orientation">
-                      <enum>Qt::Orientation::Horizontal</enum>
-                     </property>
-                     <property name="sizeHint" stdset="0">
-                      <size>
-                       <width>40</width>
-                       <height>20</height>
-                      </size>
-                     </property>
-                    </spacer>
-                   </item>
-                   <item>
-                    <widget class="QWidget" name="widget_4" native="true">
-                     <property name="enabled">
-                      <bool>true</bool>
-                     </property>
-                     <layout class="QHBoxLayout" name="horizontalLayout_3">
-                      <property name="spacing">
-                       <number>1</number>
-                      </property>
-                      <property name="leftMargin">
-                       <number>1</number>
-                      </property>
-                      <property name="topMargin">
-                       <number>1</number>
-                      </property>
-                      <property name="rightMargin">
-                       <number>1</number>
-                      </property>
-                      <property name="bottomMargin">
-                       <number>1</number>
-                      </property>
-                      <item>
-                       <widget class="QRadioButton" name="Tool_train_rb">
-                        <property name="enabled">
-                         <bool>false</bool>
-                        </property>
-                        <property name="styleSheet">
-                         <string notr="true"/>
-                        </property>
-                        <property name="text">
-                         <string>train</string>
-                        </property>
-                        <property name="checkable">
-                         <bool>true</bool>
-                        </property>
-                        <property name="checked">
-                         <bool>true</bool>
-                        </property>
-                       </widget>
-                      </item>
-                      <item>
-                       <widget class="QRadioButton" name="Tool_val_rb">
-                        <property name="enabled">
-                         <bool>false</bool>
-                        </property>
-                        <property name="styleSheet">
-                         <string notr="true"/>
-                        </property>
-                        <property name="text">
-                         <string>val</string>
-                        </property>
-                        <property name="checkable">
-                         <bool>true</bool>
-                        </property>
-                       </widget>
-                      </item>
-                      <item>
-                       <widget class="QRadioButton" name="Tool_no_label_rb">
-                        <property name="enabled">
-                         <bool>false</bool>
-                        </property>
-                        <property name="styleSheet">
-                         <string notr="true"/>
-                        </property>
-                        <property name="text">
-                         <string>no_label</string>
-                        </property>
-                        <property name="checkable">
-                         <bool>true</bool>
-                        </property>
-                       </widget>
-                      </item>
-                     </layout>
-                    </widget>
-                   </item>
-                  </layout>
-                 </widget>
-                </item>
-                <item row="1" column="1">
-                 <widget class="QListView" name="Classes_lv">
-                  <property name="frameShape">
-                   <enum>QFrame::Shape::Box</enum>
-                  </property>
-                 </widget>
-                </item>
-                <item row="1" column="0">
-                 <widget class="QFrame" name="Source_show_f">
-                  <property name="styleSheet">
-                   <string notr="true"/>
-                  </property>
-                  <property name="frameShape">
-                   <enum>QFrame::Shape::Box</enum>
-                  </property>
-                  <property name="frameShadow">
-                   <enum>QFrame::Shadow::Plain</enum>
-                  </property>
-                 </widget>
-                </item>
                </layout>
               </widget>
              </widget>
-             <widget class="QFrame" name="Metrics_container_f">
+             <widget class="QFrame" name="train_container_f">
               <property name="minimumSize">
                <size>
                 <width>200</width>
@@ -937,6 +455,85 @@
                <property name="bottomMargin">
                 <number>0</number>
                </property>
+               <item>
+                <widget class="QFrame" name="Train_title_f">
+                 <property name="maximumSize">
+                  <size>
+                   <width>16777215</width>
+                   <height>25</height>
+                  </size>
+                 </property>
+                 <property name="frameShape">
+                  <enum>QFrame::Shape::StyledPanel</enum>
+                 </property>
+                 <property name="frameShadow">
+                  <enum>QFrame::Shadow::Raised</enum>
+                 </property>
+                 <layout class="QHBoxLayout" name="Train_title_layout">
+                  <property name="leftMargin">
+                   <number>5</number>
+                  </property>
+                  <property name="topMargin">
+                   <number>0</number>
+                  </property>
+                  <property name="rightMargin">
+                   <number>0</number>
+                  </property>
+                  <property name="bottomMargin">
+                   <number>0</number>
+                  </property>
+                  <item>
+                   <widget class="QLabel" name="Train_title_l">
+                    <property name="text">
+                     <string>训练指标</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <spacer name="Train_title_spacer">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>22</width>
+                      <height>20</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                  <item>
+                   <widget class="QPushButton" name="Train_close_pb">
+                    <property name="minimumSize">
+                     <size>
+                      <width>25</width>
+                      <height>25</height>
+                     </size>
+                    </property>
+                    <property name="maximumSize">
+                     <size>
+                      <width>25</width>
+                      <height>25</height>
+                     </size>
+                    </property>
+                    <property name="text">
+                     <string>x</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </widget>
+               </item>
+               <item>
+                <widget class="QFrame" name="Train_content_f">
+                 <property name="frameShape">
+                  <enum>QFrame::Shape::StyledPanel</enum>
+                 </property>
+                 <property name="frameShadow">
+                  <enum>QFrame::Shadow::Raised</enum>
+                 </property>
+                </widget>
+               </item>
               </layout>
              </widget>
             </widget>
@@ -968,636 +565,29 @@
              <number>0</number>
             </property>
             <item row="0" column="0">
-             <widget class="QFrame" name="Sift_f">
+             <widget class="QFrame" name="Dataset_f">
               <property name="frameShape">
                <enum>QFrame::Shape::StyledPanel</enum>
               </property>
               <property name="frameShadow">
                <enum>QFrame::Shadow::Raised</enum>
               </property>
-              <layout class="QGridLayout" name="gridLayout_4">
-               <item row="0" column="0">
-                <widget class="QSplitter" name="Select_image_splitter">
-                 <property name="orientation">
-                  <enum>Qt::Orientation::Horizontal</enum>
-                 </property>
-                 <widget class="QFrame" name="Sift_images_f">
-                  <property name="frameShape">
-                   <enum>QFrame::Shape::StyledPanel</enum>
-                  </property>
-                  <property name="frameShadow">
-                   <enum>QFrame::Shadow::Raised</enum>
-                  </property>
-                 </widget>
-                 <widget class="QGroupBox" name="Sift_gb">
-                  <property name="maximumSize">
-                   <size>
-                    <width>1677215</width>
-                    <height>16777215</height>
-                   </size>
-                  </property>
-                  <property name="font">
-                   <font>
-                    <family>Segoe UI</family>
-                    <pointsize>12</pointsize>
-                   </font>
-                  </property>
-                  <property name="styleSheet">
-                   <string notr="true"/>
-                  </property>
-                  <property name="title">
-                   <string>筛选</string>
-                  </property>
-                  <property name="flat">
-                   <bool>true</bool>
-                  </property>
-                  <property name="checkable">
-                   <bool>false</bool>
-                  </property>
-                  <layout class="QGridLayout" name="gridLayout_8">
-                   <property name="leftMargin">
-                    <number>0</number>
-                   </property>
-                   <property name="topMargin">
-                    <number>0</number>
-                   </property>
-                   <property name="rightMargin">
-                    <number>0</number>
-                   </property>
-                   <property name="bottomMargin">
-                    <number>0</number>
-                   </property>
-                   <property name="spacing">
-                    <number>0</number>
-                   </property>
-                   <item row="0" column="0">
-                    <widget class="QScrollArea" name="scrollArea">
-                     <property name="frameShape">
-                      <enum>QFrame::Shape::NoFrame</enum>
-                     </property>
-                     <property name="widgetResizable">
-                      <bool>true</bool>
-                     </property>
-                     <widget class="QWidget" name="scrollAreaWidgetContents">
-                      <property name="geometry">
-                       <rect>
-                        <x>0</x>
-                        <y>0</y>
-                        <width>951</width>
-                        <height>332</height>
-                       </rect>
-                      </property>
-                      <layout class="QGridLayout" name="gridLayout_3">
-                       <property name="leftMargin">
-                        <number>0</number>
-                       </property>
-                       <property name="topMargin">
-                        <number>0</number>
-                       </property>
-                       <property name="rightMargin">
-                        <number>0</number>
-                       </property>
-                       <property name="bottomMargin">
-                        <number>0</number>
-                       </property>
-                       <property name="spacing">
-                        <number>2</number>
-                       </property>
-                       <item row="0" column="0" colspan="2">
-                        <widget class="QWidget" name="widget" native="true">
-                         <property name="minimumSize">
-                          <size>
-                           <width>0</width>
-                           <height>35</height>
-                          </size>
-                         </property>
-                         <property name="maximumSize">
-                          <size>
-                           <width>16777215</width>
-                           <height>35</height>
-                          </size>
-                         </property>
-                         <layout class="QHBoxLayout" name="horizontalLayout" stretch="0,0,1,1,0,0,2">
-                          <property name="leftMargin">
-                           <number>2</number>
-                          </property>
-                          <property name="topMargin">
-                           <number>2</number>
-                          </property>
-                          <property name="rightMargin">
-                           <number>2</number>
-                          </property>
-                          <property name="bottomMargin">
-                           <number>2</number>
-                          </property>
-                          <item>
-                           <widget class="QLabel" name="label_3">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="text">
-                             <string>序号：</string>
-                            </property>
-                           </widget>
-                          </item>
-                          <item>
-                           <widget class="QComboBox" name="Image_num_cbb">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="focusPolicy">
-                             <enum>Qt::FocusPolicy::ClickFocus</enum>
-                            </property>
-                            <property name="toolTip">
-                             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;指定日期格式：YYYY-MM-DD&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-                            </property>
-                            <property name="styleSheet">
-                             <string notr="true"/>
-                            </property>
-                            <property name="editable">
-                             <bool>true</bool>
-                            </property>
-                           </widget>
-                          </item>
-                          <item>
-                           <widget class="QLabel" name="label">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="text">
-                             <string>   /</string>
-                            </property>
-                           </widget>
-                          </item>
-                          <item>
-                           <widget class="QLabel" name="Image_total_l">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="toolTip">
-                             <string/>
-                            </property>
-                            <property name="text">
-                             <string>nn</string>
-                            </property>
-                           </widget>
-                          </item>
-                          <item>
-                           <widget class="QPushButton" name="Select_reset_pb">
-                            <property name="text">
-                             <string>重置</string>
-                            </property>
-                           </widget>
-                          </item>
-                          <item>
-                           <widget class="QPushButton" name="Select_update_pb">
-                            <property name="minimumSize">
-                             <size>
-                              <width>30</width>
-                              <height>30</height>
-                             </size>
-                            </property>
-                            <property name="maximumSize">
-                             <size>
-                              <width>30</width>
-                              <height>30</height>
-                             </size>
-                            </property>
-                            <property name="text">
-                             <string>↺</string>
-                            </property>
-                           </widget>
-                          </item>
-                          <item>
-                           <spacer name="horizontalSpacer_4">
-                            <property name="orientation">
-                             <enum>Qt::Orientation::Horizontal</enum>
-                            </property>
-                            <property name="sizeHint" stdset="0">
-                             <size>
-                              <width>40</width>
-                              <height>20</height>
-                             </size>
-                            </property>
-                           </spacer>
-                          </item>
-                         </layout>
-                        </widget>
-                       </item>
-                       <item row="1" column="0" colspan="2">
-                        <widget class="QWidget" name="widget_2" native="true">
-                         <layout class="QGridLayout" name="gridLayout_6">
-                          <item row="2" column="0">
-                           <widget class="QLabel" name="label_5">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="text">
-                             <string>数据集：</string>
-                            </property>
-                           </widget>
-                          </item>
-                          <item row="1" column="0">
-                           <widget class="QLabel" name="label_7">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="text">
-                             <string>时间：</string>
-                            </property>
-                           </widget>
-                          </item>
-                          <item row="0" column="0">
-                           <widget class="QLabel" name="label_9">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="text">
-                             <string>id：</string>
-                            </property>
-                           </widget>
-                          </item>
-                          <item row="6" column="1">
-                           <widget class="QLineEdit" name="Select_search_le">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="inputMask">
-                             <string/>
-                            </property>
-                            <property name="frame">
-                             <bool>true</bool>
-                            </property>
-                           </widget>
-                          </item>
-                          <item row="5" column="1">
-                           <widget class="QComboBox" name="Select_tags_cbb">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="styleSheet">
-                             <string notr="true"/>
-                            </property>
-                            <property name="editable">
-                             <bool>true</bool>
-                            </property>
-                           </widget>
-                          </item>
-                          <item row="3" column="0">
-                           <widget class="QLabel" name="label_4">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="text">
-                             <string>种类：</string>
-                            </property>
-                           </widget>
-                          </item>
-                          <item row="5" column="0">
-                           <widget class="QLabel" name="label_10">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="text">
-                             <string>标签：</string>
-                            </property>
-                           </widget>
-                          </item>
-                          <item row="1" column="1">
-                           <layout class="QHBoxLayout" name="horizontalLayout_7" stretch="1,0">
-                            <property name="spacing">
-                             <number>2</number>
-                            </property>
-                            <item>
-                             <widget class="QComboBox" name="Select_date_cbb">
-                              <property name="font">
-                               <font>
-                                <family>Segoe UI</family>
-                                <pointsize>12</pointsize>
-                               </font>
-                              </property>
-                              <property name="focusPolicy">
-                               <enum>Qt::FocusPolicy::ClickFocus</enum>
-                              </property>
-                              <property name="toolTip">
-                               <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;指定日期格式：YYYY-MM-DD&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-                              </property>
-                              <property name="styleSheet">
-                               <string notr="true"/>
-                              </property>
-                              <property name="editable">
-                               <bool>false</bool>
-                              </property>
-                              <item>
-                               <property name="text">
-                                <string>所有日期</string>
-                               </property>
-                              </item>
-                              <item>
-                               <property name="text">
-                                <string>今日</string>
-                               </property>
-                              </item>
-                              <item>
-                               <property name="text">
-                                <string>本周</string>
-                               </property>
-                              </item>
-                              <item>
-                               <property name="text">
-                                <string>本月</string>
-                               </property>
-                              </item>
-                              <item>
-                               <property name="text">
-                                <string>今年</string>
-                               </property>
-                              </item>
-                             </widget>
-                            </item>
-                            <item>
-                             <widget class="QPushButton" name="Select_date_pb">
-                              <property name="font">
-                               <font>
-                                <family>Segoe UI</family>
-                                <pointsize>12</pointsize>
-                               </font>
-                              </property>
-                              <property name="text">
-                               <string>指定日期</string>
-                              </property>
-                             </widget>
-                            </item>
-                           </layout>
-                          </item>
-                          <item row="0" column="1">
-                           <widget class="QComboBox" name="Select_id_cbb">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="focusPolicy">
-                             <enum>Qt::FocusPolicy::ClickFocus</enum>
-                            </property>
-                            <property name="toolTip">
-                             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;指定日期格式：YYYY-MM-DD&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
-                            </property>
-                            <property name="styleSheet">
-                             <string notr="true"/>
-                            </property>
-                            <property name="editable">
-                             <bool>true</bool>
-                            </property>
-                           </widget>
-                          </item>
-                          <item row="3" column="1">
-                           <widget class="QComboBox" name="Select_class_cbb">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="styleSheet">
-                             <string notr="true"/>
-                            </property>
-                            <item>
-                             <property name="text">
-                              <string>all</string>
-                             </property>
-                            </item>
-                           </widget>
-                          </item>
-                          <item row="2" column="1">
-                           <widget class="QComboBox" name="Select_dataset_cbb">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="focusPolicy">
-                             <enum>Qt::FocusPolicy::ClickFocus</enum>
-                            </property>
-                            <property name="styleSheet">
-                             <string notr="true"/>
-                            </property>
-                            <item>
-                             <property name="text">
-                              <string>总样本集</string>
-                             </property>
-                            </item>
-                            <item>
-                             <property name="text">
-                              <string>训练集</string>
-                             </property>
-                            </item>
-                            <item>
-                             <property name="text">
-                              <string>验证集</string>
-                             </property>
-                            </item>
-                            <item>
-                             <property name="text">
-                              <string>未标注集</string>
-                             </property>
-                            </item>
-                           </widget>
-                          </item>
-                          <item row="6" column="0">
-                           <widget class="QLabel" name="label_6">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="text">
-                             <string>搜索：</string>
-                            </property>
-                           </widget>
-                          </item>
-                          <item row="4" column="0">
-                           <widget class="QLabel" name="label_8">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="text">
-                             <string>混淆矩阵：</string>
-                            </property>
-                           </widget>
-                          </item>
-                          <item row="4" column="1">
-                           <widget class="QComboBox" name="Select_confusion_cbb">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="styleSheet">
-                             <string notr="true"/>
-                            </property>
-                            <item>
-                             <property name="text">
-                              <string>all</string>
-                             </property>
-                            </item>
-                           </widget>
-                          </item>
-                         </layout>
-                        </widget>
-                       </item>
-                       <item row="3" column="0" colspan="2">
-                        <spacer name="verticalSpacer">
-                         <property name="orientation">
-                          <enum>Qt::Orientation::Vertical</enum>
-                         </property>
-                         <property name="sizeHint" stdset="0">
-                          <size>
-                           <width>20</width>
-                           <height>40</height>
-                          </size>
-                         </property>
-                        </spacer>
-                       </item>
-                       <item row="2" column="0" colspan="2">
-                        <widget class="QWidget" name="widget_5" native="true">
-                         <layout class="QHBoxLayout" name="horizontalLayout_5" stretch="1,0,0">
-                          <property name="spacing">
-                           <number>5</number>
-                          </property>
-                          <property name="leftMargin">
-                           <number>2</number>
-                          </property>
-                          <property name="topMargin">
-                           <number>2</number>
-                          </property>
-                          <property name="rightMargin">
-                           <number>2</number>
-                          </property>
-                          <property name="bottomMargin">
-                           <number>2</number>
-                          </property>
-                          <item>
-                           <widget class="QComboBox" name="Select_ops_cbb">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="styleSheet">
-                             <string notr="true"/>
-                            </property>
-                            <item>
-                             <property name="text">
-                              <string>删除</string>
-                             </property>
-                            </item>
-                            <item>
-                             <property name="text">
-                              <string>转训练集</string>
-                             </property>
-                            </item>
-                            <item>
-                             <property name="text">
-                              <string>转验证集</string>
-                             </property>
-                            </item>
-                            <item>
-                             <property name="text">
-                              <string>转未标注集</string>
-                             </property>
-                            </item>
-                            <item>
-                             <property name="text">
-                              <string>设置标签</string>
-                             </property>
-                            </item>
-                           </widget>
-                          </item>
-                          <item>
-                           <widget class="QPushButton" name="Select_all_pb">
-                            <property name="maximumSize">
-                             <size>
-                              <width>50</width>
-                              <height>16777215</height>
-                             </size>
-                            </property>
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="text">
-                             <string>全选</string>
-                            </property>
-                           </widget>
-                          </item>
-                          <item>
-                           <widget class="QPushButton" name="Select_batch_ops_pb">
-                            <property name="font">
-                             <font>
-                              <family>Segoe UI</family>
-                              <pointsize>12</pointsize>
-                             </font>
-                            </property>
-                            <property name="text">
-                             <string>批量执行</string>
-                            </property>
-                           </widget>
-                          </item>
-                         </layout>
-                        </widget>
-                       </item>
-                      </layout>
-                     </widget>
-                    </widget>
-                   </item>
-                  </layout>
-                 </widget>
-                </widget>
-               </item>
+              <layout class="QVBoxLayout" name="Sift_f_layout">
+               <property name="spacing">
+                <number>0</number>
+               </property>
+               <property name="leftMargin">
+                <number>0</number>
+               </property>
+               <property name="topMargin">
+                <number>0</number>
+               </property>
+               <property name="rightMargin">
+                <number>0</number>
+               </property>
+               <property name="bottomMargin">
+                <number>0</number>
+               </property>
               </layout>
              </widget>
             </item>
@@ -1673,95 +663,6 @@
        <property name="bottomMargin">
         <number>0</number>
        </property>
-       <item>
-        <widget class="QPushButton" name="Train_pb">
-         <property name="minimumSize">
-          <size>
-           <width>50</width>
-           <height>35</height>
-          </size>
-         </property>
-         <property name="maximumSize">
-          <size>
-           <width>50</width>
-           <height>35</height>
-          </size>
-         </property>
-         <property name="text">
-          <string>训练</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QPushButton" name="Val_pb">
-         <property name="minimumSize">
-          <size>
-           <width>50</width>
-           <height>35</height>
-          </size>
-         </property>
-         <property name="maximumSize">
-          <size>
-           <width>50</width>
-           <height>35</height>
-          </size>
-         </property>
-         <property name="text">
-          <string>验证</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QPushButton" name="Predict_pb">
-         <property name="minimumSize">
-          <size>
-           <width>50</width>
-           <height>35</height>
-          </size>
-         </property>
-         <property name="maximumSize">
-          <size>
-           <width>50</width>
-           <height>35</height>
-          </size>
-         </property>
-         <property name="text">
-          <string>预测</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QPushButton" name="Export_pb">
-         <property name="minimumSize">
-          <size>
-           <width>50</width>
-           <height>35</height>
-          </size>
-         </property>
-         <property name="maximumSize">
-          <size>
-           <width>50</width>
-           <height>35</height>
-          </size>
-         </property>
-         <property name="text">
-          <string>导出</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <spacer name="horizontalSpacer_2">
-         <property name="orientation">
-          <enum>Qt::Orientation::Horizontal</enum>
-         </property>
-         <property name="sizeHint" stdset="0">
-          <size>
-           <width>40</width>
-           <height>20</height>
-          </size>
-         </property>
-        </spacer>
-       </item>
       </layout>
      </widget>
     </item>

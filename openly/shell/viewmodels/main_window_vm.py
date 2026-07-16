@@ -12,6 +12,7 @@ from PySide6.QtCore import QObject, Signal
 
 from openly.core.observable import Observable
 from openly.shell._container import AppContainer
+from openly.share.Pathes import PATHES
 
 
 class MainWindowViewModel(Observable):
@@ -68,7 +69,7 @@ class MainWindowViewModel(Observable):
         c.experiment_service = ExperimentService(self.parent())
         c.dataset_service = DatasetService(self.parent())
         c.annotation_service = AnnotationService(self.parent())
-        c.training_service = TrainingService(c.proj_settings, c.exp_settings, self.parent())
+        c.training_service = TrainingService(self.parent())
         c.converter_service = ConverterService(self.parent())
 
         # ── 菜单（暂不封装为 Service，保持原有方式） ──
@@ -198,24 +199,27 @@ class MainWindowViewModel(Observable):
     # 实验切换
     # ═══════════════════════════════════════════════════════
 
-    def _on_experiment_changed(self, name: str) -> None:
-        """实验切换 → 重新加载实验设置。"""
-        self.container.bind_experiment(name)
+    def _on_experiment_changed(self, exp_settings) -> None:
+        """实验切换 → 绑定实验设置。"""
+        self.container.bind_experiment(exp_settings)
 
     # ═══════════════════════════════════════════════════════
     # 项目生命周期
     # ═══════════════════════════════════════════════════════
 
-    def open_project(self, project_path: str) -> None:
+    def open_project(self, project_dir: str) -> None:
         """打开项目并初始化所有子模块。"""
-        project_path = str(Path(project_path))
+        
+        project_path = str(Path(project_dir))
         self.container.bind_project(project_path)
 
         c = self.container
 
         # 初始化数据集
         if c.dataset_service:
-            c.dataset_service.initial(c.proj_settings)
+            c.dataset_service.load_project(
+                c.proj_settings.name, str(c.proj_settings.task),
+            )
 
         # 初始化筛选
         if c.dataset_service:
@@ -223,12 +227,12 @@ class MainWindowViewModel(Observable):
 
         # 初始化标注面板（Tool 切换 + 清空画布）
         if c.annotation_service:
-            c.annotation_service.initial(c.proj_settings)
+            c.annotation_service.load_project(c.proj_settings)
 
         # 初始化训练引擎
         if c.training_service:
             c.training_service.initialize()
-
+        PATHES.set_project_dir(project_dir)
         self.project_opened.emit(project_path)
 
     def close(self) -> None:

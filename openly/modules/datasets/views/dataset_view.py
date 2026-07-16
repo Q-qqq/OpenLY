@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.viewmodels.dataset_vm import DatasetViewModel
 from openly.modules.datasets.views import datasetQT_ui
+from openly.share.Pathes import PATHES
 from openly.modules.datasets.views.class_manager_view import ClassManagerView
 from openly.modules.datasets.viewmodels.image_list_vm import ImageListModel
 from openly.modules.datasets.views.image_list_delegate import ImageListDelegate
@@ -51,14 +52,13 @@ class DatasetView(QObject):
         self.ui.images_lv.setModel(self._lv_model)
         self.ui.images_lv.setItemDelegate(self._delegate)
 
-        # ── 连接图像列表数据信号 → Model 查询 ──
-        model = self.vm.model
+        # ── 连接图像列表数据信号 → ViewModel 查询委托 ──
         self._lv_model.CountRequested.connect(
-            lambda cond: self._lv_model.set_total_count(model.query_count(cond))
+            lambda cond: self._lv_model.set_total_count(self.vm.query_count(cond))
         )
         self._lv_model.DataBlockRequested.connect(
             lambda off, lim, cond: self._lv_model.append_data(
-                [ImageInfo.from_dict(row) for row in model.query_images(cond, off, lim)]
+                [ImageInfo.from_dict(row) for row in self.vm.query_images(cond, off, lim)]
             )
         )
 
@@ -108,8 +108,7 @@ class DatasetView(QObject):
 
     def _on_project_initialized(self) -> None:
         """VM 项目初始化完成 → 设置缩略图路径。"""
-        thumb_base = f"{self.vm.project_path}/data/thumbnails"
-        self._delegate.set_thumb_base(thumb_base)
+        self._delegate.set_thumb_base(str(PATHES.get_thumbnails_dir()))
 
     def _on_experiment_set(self) -> None:
         """VM 实验设置完成 → 刷新混淆矩阵下拉选项。"""

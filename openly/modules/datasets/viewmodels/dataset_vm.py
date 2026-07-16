@@ -37,8 +37,8 @@ class DatasetViewModel(Observable):
     classes_changed = Signal(list)        # 种类变更后 emit，View 刷新下拉框
 
     # ── 生命周期信号 ──
-    project_initialized = Signal()        # init_project 完成后 emit，View 做一次性 UI 设置
-    experiment_set = Signal()             # set_experiment 完成后 emit，View 刷新混淆矩阵选项
+    project_initialized = Signal()        # load_project 完成后 emit，View 做一次性 UI 设置
+    experiment_set = Signal()             # load_experiment 完成后 emit，View 刷新混淆矩阵选项
 
     # ── 筛选相关信号 ──
     total_count_changed = Signal(int)   # 筛选总数变更
@@ -46,9 +46,9 @@ class DatasetViewModel(Observable):
     DATE_MIN = "2000-01-01"
     DATE_MAX = "2099-12-31"
 
-    def __init__(self, model: DatasetModel, parent: QObject | None = None) -> None:
+    def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
-        self._model = model
+        self._model = DatasetModel()
 
         # ── 筛选状态 ──
         self._selected_class: str = ""
@@ -60,42 +60,46 @@ class DatasetViewModel(Observable):
         self._search_text: str = ""
         self._selected_id: str = ""
 
-    @property
-    def model(self) -> DatasetModel:
-        return self._model
+    # ═══════════════════════════════════════════════════════
+    # 数据库查询委托（供 View 使用）
+    # ═══════════════════════════════════════════════════════
+
+    def query_count(self, conditions: str = "") -> int:
+        """查询符合条件的图像记录总数。委托给 Model。"""
+        return self._model.query_count(conditions)
+
+    def query_images(
+        self, conditions: str = "", start_row: int = 0, load_count: int = 1_000_000_000
+    ) -> list[dict]:
+        """查询图像记录。委托给 Model。"""
+        return self._model.query_images(conditions, start_row, load_count)
 
     # ═══════════════════════════════════════════════════════
     # 初始化（级联委托给 Model）
     # ═══════════════════════════════════════════════════════
 
-    def init_project(self, project_path: str, init_task: str) -> None:
+    def load_project(self, project_path: str, init_task: str) -> None:
         """初始化项目数据集。委托给 Model，完成后通知 View。
 
         Args:
             project_path: 项目根路径。
             init_task: 任务类型。
         """
-        self._model.init_project(project_path, init_task)
+        self._model.load_project(project_path, init_task)
         self.classes_changed.emit(list(self._model.classes))
         self.project_initialized.emit()
 
-    def set_experiment(self, experiment_path: str) -> None:
-        """设置当前实验路径。委托给 Model，完成后通知 View。
+    def load_experiment(self) -> None:
+        """初始化实验混淆矩阵。委托给 Model，完成后通知 View。
 
-        Args:
-            experiment_path: 实验目录路径。
+        实验路径由 ``PATHES.set_experiment_dir()`` 在源头配置。
         """
-        self._model.set_experiment(experiment_path)
+        self._model.load_experiment()
         self.experiment_set.emit()
 
     # ═══════════════════════════════════════════════════════
     # 项目 & 实验状态（从 Model 读取，供 View 使用）
     # ═══════════════════════════════════════════════════════
-
-    @property
-    def project_path(self) -> str:
-        """项目根路径。委托给 Model。"""
-        return self._model.project_path
 
     def get_confusion_options(self) -> list[str]:
         """从 Model 读取混淆矩阵并转换为下拉选项。
@@ -145,8 +149,9 @@ class DatasetViewModel(Observable):
     def read_label(self, im_file, width: int, height: int) -> AnnotationInstances:
         return self._model.getLabel(im_file, width, height)[0]
 
-    def save_label(self, img_info: ImageInfo, instances, cls, width: int, height: int) -> None:
-        self._model.save_label(img_info, instances, cls, width, height)
+    def save_label(self, instances: AnnotationInstances) -> None:
+        """保存标注标签。委托给 Model。"""
+        self._model.Save_label(instances)
 
     # ═══════════════════════════════════════════════════════
     # 筛选参数 setter

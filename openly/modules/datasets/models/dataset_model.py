@@ -37,6 +37,7 @@ from ultralytics_old.utils import LOGGER, PROGRESS_BAR, NUM_THREADS
 from openly.data.validation import format_im_files
 from openly.data.image_db import ImageDatabase
 from openly.share.file_io import write_yaml
+from openly.share.Pathes import PATHES
 from openly.modules.datasets.contracts.ConfusionMatrix import ConfusionMatrix
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.models.task_models import (
@@ -76,8 +77,7 @@ class DatasetModel:
         """
         # ── 外部依赖 ──
         self.db = db or ImageDatabase()
-        self._experiment_path: str = ""  # 当前实验目录路径，由外部通过 set_experiment 注入
-        self._confusion_matrix: ConfusionMatrix | None = None  # 混淆矩阵，由 set_experiment 初始化
+        self._confusion_matrix: ConfusionMatrix | None = None  # 混淆矩阵，由 load_experiment 初始化
 
         # ── 任务状态 ──
         self.task: str = ""                        # 当前任务类型字符串
@@ -86,34 +86,25 @@ class DatasetModel:
         # ── 数据集状态 ──
         self.lock = threading.Lock()  # 线程安全锁
 
-    def set_experiment(self, experiment_path: str) -> None:
-        """设置当前实验路径并初始化混淆矩阵。
+    def load_experiment(self) -> None:
+        """初始化混淆矩阵。
 
-        用于读取预测标签目录和混淆矩阵实验名。
-        从 ``{experiment_path}/metrics/Confusion_Matrix_Imfiles.yaml`` 加载混淆矩阵。
-
-        Args:
-            experiment_path: 实验目录路径。
+        从 ``PATHES.get_confusion_matrix_imfiles_path()`` 加载混淆矩阵。
+        实验路径由 ``PATHES.set_experiment_dir()`` 在源头配置。
         """
-        self._experiment_path = experiment_path
-
         # ── 初始化混淆矩阵 ──
-        cm_path = Path(experiment_path) / "metrics" / "Confusion_Matrix_Imfiles.yaml"
         try:
-            self._confusion_matrix = ConfusionMatrix.load(cm_path, self.classes)
+            self._confusion_matrix = ConfusionMatrix.load(
+                PATHES.get_confusion_matrix_imfiles_path(), self.classes,
+            )
         except FileNotFoundError:
             self._confusion_matrix = None
-
-    @property
-    def project_path(self) -> str:
-        """项目根路径。委托给 ``_task_model``。"""
-        return self._task_model.project_path if self._task_model else ""
 
     @property
     def confusion_matrix(self) -> ConfusionMatrix | None:
         """当前实验的混淆矩阵。
 
-        由 ``set_experiment()`` 初始化，实验未设置时返回 None。
+        由 ``load_experiment()`` 初始化，实验未设置时返回 None。
         """
         return self._confusion_matrix
 
@@ -121,7 +112,7 @@ class DatasetModel:
     # 初始化 & 任务配置
     # ═══════════════════════════════════════════════════════
 
-    def init_project(self, project_path: str, task: str = "") -> None:
+    def load_project(self, project_path: str, task: str = "") -> None:
         """初始化项目数据集。
 
         设置任务类型、数据集根目录和数据库路径。
@@ -134,8 +125,7 @@ class DatasetModel:
         self.task = task
         task_cls = TASK_MODEL_MAP.get(task, DetectTaskModel)
         self._task_model = task_cls(project_path)
-        # 数据库文件存放在项目 data/ 子目录下
-        self.db.set_db_path(str(Path(project_path) / "data" / "data.db"))
+        self.db.set_db_path(str(PATHES.get_database_path()))
 
 
 
@@ -161,7 +151,7 @@ class DatasetModel:
             return self._task_model.get_train_dir()
         elif train_val == "val":
             return self._task_model.get_val_dir()
-        p = Path(self.project_path) / "data" / "no_label"
+        p = PATHES.get_no_label_dir()
         p.mkdir(parents=True, exist_ok=True)
         return p
     # ═══════════════════════════════════════════════════════
@@ -201,9 +191,9 @@ class DatasetModel:
     def _get_thumbnail_path(self, im_file: str) -> Path:
         """根据原图路径计算缩略图存储路径。
 
-        缩略图存放在 ``<项目>/data/thumbnails/thumb_<原图名>.png``。
+        缩略图存放在 ``PATHES.get_thumbnails_dir()/thumb_<原图名>.png``。
         """
-        thumb_dir = Path(self.project_path) / "data" / "thumbnails"
+        thumb_dir = PATHES.get_thumbnails_dir()
         thumb_dir.mkdir(parents=True, exist_ok=True)
         return thumb_dir / ("thumb_" + Path(im_file).stem + ".png")
 
@@ -591,9 +581,10 @@ class DatasetModel:
 
         # ── 预测标签 ──
         pred_label = None
-        if self._experiment_path:
-            pred_label_dir = str(Path(self._experiment_path) / "labels")
-            pred_label = self._task_model.get_pred_label(img_info, pred_label_dir)
+        if PATHES.experiment_dir:
+            pred_label = self._task_model.get_pred_label(
+                img_info, str(PATHES.get_predict_labels_dir()),
+            )
             if pred_label is not None:
                 pred_label.ori_shape = (height, width)
 

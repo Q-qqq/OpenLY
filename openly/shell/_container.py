@@ -38,7 +38,6 @@ class AppContainer:
         """绑定项目设置和实验设置。"""
         self.proj_settings = ProjectSettings.load(project_path)
 
-    def bind_experiment(self, experiment_name: str) -> None:
+    def bind_experiment(self, exp_settings: ExperimentSettings) -> None:
         """绑定实验设置。"""
-        if self.experiment_service:
-            self.experiment_service._vm.load_settings(experiment_name)
+        self.exp_settings = exp_settings

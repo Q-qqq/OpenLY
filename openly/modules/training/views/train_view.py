@@ -94,7 +94,6 @@ class TrainView(QWidget):
     def _connect(self) -> None:
         """UI 控件 → View 逻辑；ViewModel Signal → View 更新。"""
         # ── UI 控件 ──
-        self.ui.Train_close_pb.clicked.connect(self.hide)
         self.ui.Train_pb.clicked.connect(self.vm.train)
         self.ui.Val_pb.clicked.connect(self.vm.val)
         self.ui.Predict_pb.clicked.connect(self.vm.predict)

@@ -27,19 +27,15 @@ class ExperimentListModel(QAbstractListModel):
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._names: list[str] = []
-        self._descriptions: dict[str, str] = {}
 
     # ═══════════════════════════════════════════════════════
     # 数据设置（由 View 调用）
     # ═══════════════════════════════════════════════════════
 
-    def set_experiments(
-        self, names: list[str], descriptions: dict[str, str]
-    ) -> None:
-        """批量替换实验数据并通知视图刷新。"""
+    def set_experiments(self, names: list[str]) -> None:
+        """批量替换实验名称并通知视图刷新。"""
         self.beginResetModel()
         self._names = list(names)
-        self._descriptions = dict(descriptions)
         self.endResetModel()
 
     # ═══════════════════════════════════════════════════════
@@ -50,24 +46,11 @@ class ExperimentListModel(QAbstractListModel):
         return len(self._names)
 
     def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole):
-        """返回指定角色的数据。
-
-        DisplayRole → 实验名称；
-        UserRole → 实验描述；
-        ToolTipRole → 名称+描述提示文本。
-        """
+        """返回指定角色的数据。"""
         if not index.isValid() or index.row() >= len(self._names):
             return None
-
-        name = self._names[index.row()]
-
         if role == Qt.ItemDataRole.DisplayRole:
-            return name
-        elif role == Qt.ItemDataRole.UserRole:
-            return self._descriptions.get(name, "")
-        elif role == Qt.ItemDataRole.ToolTipRole:
-            desc = self._descriptions.get(name, "")
-            return f"实验名称: {name}\n描述: {desc}"
+            return self._names[index.row()]
         return None
 
     def setData(

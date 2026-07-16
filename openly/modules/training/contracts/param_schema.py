@@ -138,23 +138,6 @@ class ParamSchema:
     section_params: dict[str, dict[str, list[str]]] = {}
     """参数分组 → 子组 → 参数键列表。"""
 
-    def __init__(self) -> None:
-        self._level: str = next(iter(self.level_params), "初学者")
-        """当前经验等级，默认为 level_params 的第一个键。"""
-
-    # ── level ──
-
-    @property
-    def level(self) -> str:
-        """当前经验等级。"""
-        return self._level
-
-    @level.setter
-    def level(self, value: str) -> None:
-        """设置经验等级。"""
-        if value in self.level_params:
-            self._level = value
-
     # ── 统一入口 ──
 
     @classmethod
@@ -186,14 +169,6 @@ class ParamSchema:
             if val is not None:
                 result[key] = val
         return result
-
-    def get_save_dict(self) -> dict[str, Any]:
-        """获取用于持久化的参数数据（含等级和值）。
-
-        Returns:
-            {"level": 当前等级, "values": 参数键值对}
-        """
-        return {"level": self._level, "values": self.get_values()}
 
     def on_value_changed(self, key: str, new_value: Any, param_group: str, task: str) -> ParamUpdates:  # noqa: ARG002
         """参数值变化回调。

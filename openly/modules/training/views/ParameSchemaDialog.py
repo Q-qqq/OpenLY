@@ -45,6 +45,7 @@ class ParamSchemaDialog(FramelessDialog):
         param_schema: ParamSchema,
         param_group: str = "train",
         task: str = "detect",
+        level: str = "",
         parent=None,
     ) -> None:
         super().__init__(parent)
@@ -68,10 +69,22 @@ class ParamSchemaDialog(FramelessDialog):
         # ── 初始化等级下拉框 ──
         self.ui.Level_cbb.clear()
         self.ui.Level_cbb.addItems(list(self._param_schema.level_params.keys()))
-        self.ui.Level_cbb.setCurrentIndex(0)
+        if level and level in self._param_schema.level_params:
+            self.ui.Level_cbb.setCurrentText(level)
+        else:
+            self.ui.Level_cbb.setCurrentIndex(0)
 
         self._setup_ui()
         self._connect_signals()
+
+    # ═══════════════════════════════════════════════════════
+    # 属性
+    # ═══════════════════════════════════════════════════════
+
+    @property
+    def level(self) -> str:
+        """当前经验等级下拉框的选中值。"""
+        return self.ui.Level_cbb.currentText()
 
     # ═══════════════════════════════════════════════════════
     # UI 初始化
@@ -283,7 +296,7 @@ class ParamSchemaDialog(FramelessDialog):
     def reset_values(self) -> None:
         """将所有参数的 current_value 置为 None（回退到 default）。"""
         for param_def in self._param_schema.all_paramDefs().values():
-            param_def.current_value = None
+            param_def.current_value = param_def.default
 
     # ═══════════════════════════════════════════════════════
     # 值解析
@@ -447,9 +460,8 @@ class ParamSchemaDialog(FramelessDialog):
         self._setup_ui()
 
     def _on_level_changed(self, level: str) -> None:
-        """经验等级下拉框切换时同步 schema 并重建参数列表。"""
+        """经验等级下拉框切换时重建参数列表。"""
         if level:
-            self._param_schema.level = level
             self._setup_ui()
 
     # ═══════════════════════════════════════════════════════

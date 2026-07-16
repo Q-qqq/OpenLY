@@ -23,32 +23,16 @@ class Ui_TrainPanel(object):
     def setupUi(self, TrainPanel):
         if not TrainPanel.objectName():
             TrainPanel.setObjectName(u"TrainPanel")
-        TrainPanel.resize(338, 617)
-        self.verticalLayout = QVBoxLayout(TrainPanel)
+        TrainPanel.resize(362, 617)
+        self.verticalLayout_2 = QVBoxLayout(TrainPanel)
+        self.verticalLayout_2.setObjectName(u"verticalLayout_2")
+        self.train_f = QFrame(TrainPanel)
+        self.train_f.setObjectName(u"train_f")
+        self.train_f.setFrameShape(QFrame.Shape.StyledPanel)
+        self.train_f.setFrameShadow(QFrame.Shadow.Raised)
+        self.verticalLayout = QVBoxLayout(self.train_f)
         self.verticalLayout.setObjectName(u"verticalLayout")
-        self.Train_title_f = QFrame(TrainPanel)
-        self.Train_title_f.setObjectName(u"Train_title_f")
-        self.Train_title_f.setMaximumSize(QSize(16777215, 25))
-        self.Train_title_f.setFrameShape(QFrame.Shape.StyledPanel)
-        self.Train_title_f.setFrameShadow(QFrame.Shadow.Raised)
-        self.Train_title_layout = QHBoxLayout(self.Train_title_f)
-        self.Train_title_layout.setObjectName(u"Train_title_layout")
-        self.Train_title_layout.setContentsMargins(5, 0, 0, 0)
-        self.Train_title_spacer = QSpacerItem(22, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.Train_title_layout.addItem(self.Train_title_spacer)
-
-        self.Train_close_pb = QPushButton(self.Train_title_f)
-        self.Train_close_pb.setObjectName(u"Train_close_pb")
-        self.Train_close_pb.setMinimumSize(QSize(25, 25))
-        self.Train_close_pb.setMaximumSize(QSize(25, 25))
-
-        self.Train_title_layout.addWidget(self.Train_close_pb)
-
-
-        self.verticalLayout.addWidget(self.Train_title_f)
-
-        self.frame = QFrame(TrainPanel)
+        self.frame = QFrame(self.train_f)
         self.frame.setObjectName(u"frame")
         self.frame.setMinimumSize(QSize(0, 40))
         self.frame.setFrameShape(QFrame.Shape.StyledPanel)
@@ -86,7 +70,7 @@ class Ui_TrainPanel(object):
 
         self.verticalLayout.addWidget(self.frame)
 
-        self.splitter = QSplitter(TrainPanel)
+        self.splitter = QSplitter(self.train_f)
         self.splitter.setObjectName(u"splitter")
         self.splitter.setOrientation(Qt.Orientation.Vertical)
         self.Metrics_tw = QTabWidget(self.splitter)
@@ -113,16 +97,18 @@ class Ui_TrainPanel(object):
         self.verticalLayout.addWidget(self.splitter)
 
 
+        self.verticalLayout_2.addWidget(self.train_f)
+
+
         self.retranslateUi(TrainPanel)
 
-        self.Metrics_tw.setCurrentIndex(0)
+        self.Metrics_tw.setCurrentIndex(2)
 
 
         QMetaObject.connectSlotsByName(TrainPanel)
     # setupUi
 
     def retranslateUi(self, TrainPanel):
-        self.Train_close_pb.setText(QCoreApplication.translate("TrainPanel", u"x", None))
         self.Train_pb.setText(QCoreApplication.translate("TrainPanel", u"\u8bad\u7ec3", None))
         self.Val_pb.setText(QCoreApplication.translate("TrainPanel", u"\u9a8c\u8bc1", None))
         self.Predict_pb.setText(QCoreApplication.translate("TrainPanel", u"\u9884\u6d4b", None))

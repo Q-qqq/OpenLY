@@ -19,10 +19,10 @@ class BaseService(QObject):
 
     所有模块 Service 的公共父类，提供：
     - 统一的 QObject 父对象管理
-    - 标准的项目初始化入口 initial()
+    - 标准的项目初始化入口 load_project()
     - 标准的 widget 访问器接口 get_widget()
 
-    子类应覆盖 initial() 和 get_widget()。
+    子类应覆盖 load_project() 和 get_widget()。
     """
 
     def __init__(self, parent: QObject | None = None) -> None:
@@ -33,7 +33,7 @@ class BaseService(QObject):
         """
         super().__init__(parent)
 
-    def initial(self, project_settings: ProjectSettings) -> None:
+    def load_project(self, project_settings: ProjectSettings) -> None:
         """按项目设置初始化服务。
 
         项目打开时由 shell 调用。子类应覆盖此方法，

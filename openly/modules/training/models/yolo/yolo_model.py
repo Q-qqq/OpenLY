@@ -24,6 +24,7 @@ from ultralytics_old.utils.checks import check_yaml
 
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.share.datamodel.LYBox import Bboxes
+from openly.share.Pathes import PATHES
 from openly.share.file_io import read_yaml, write_yaml, read_json, write_json, write_txt, write_empty_txt
 
 from openly.modules.training.contracts.yolo_param_schema import YOLOParamSchema
@@ -61,12 +62,12 @@ class YoloModel(TrainModel):
     @property
     def _slice_dataset_path(self) -> str:
         """切片数据集 yaml 路径。"""
-        return str(self._exp_dir / "datasets" / "slice" / "dataset.yaml")
+        return str(PATHES.get_slice_dataset_path())
 
     @property
     def _train_cfg_path(self) -> Path:
         """训练配置文件路径。"""
-        return self._exp_dir / "cfgs" / "train_cfg.yaml"
+        return PATHES.get_train_cfg_path()
 
     # ═══════════════════════════════════════════════════════
     # 指标转换
@@ -398,7 +399,7 @@ class YoloModel(TrainModel):
                 new_model = Path(model).with_stem("-".join(names))
 
             new_model_path = (
-                self._exp_dir / "cfgs" / "models" / new_model.name
+                PATHES.get_models_dir() / new_model.name
             )
             if not new_model_path.parent.exists():
                 new_model_path.parent.mkdir(parents=True, exist_ok=True)
@@ -412,13 +413,10 @@ class YoloModel(TrainModel):
 
     def _make_default_params(self) -> dict:
         """首次运行时自动填入 project/name 的默认参数（重写 TrainModel）。"""
-        return {
-            "level": self._params.level,
-            "values": {
-                "project": str(Path(self._proj_path) / "experiments"),
-                "name": self._exp_name,
-            },
-        }
+        result = super()._make_default_params()
+        result["values"]["project"] = str(PATHES.get_experiments_root())
+        result["values"]["name"] = self._exp_name
+        return result
 
     def update_params(self, **kwargs) -> None:
         """更新训练参数（重写 TrainModel）。
@@ -429,7 +427,8 @@ class YoloModel(TrainModel):
             **kwargs: 要更新的参数键值对，未知键会被忽略。
         """
         for k, v in kwargs.items():
-            self._params.on_value_changed(k, v, "train", self._task)
+            task = self._params.get("task").current_value or "detect"
+            self._params.on_value_changed(k, v, "train", task)
 
     # ═══════════════════════════════════════════════════════
     # 训练
@@ -447,17 +446,17 @@ class YoloModel(TrainModel):
             self._stop_requested = False  # 每次训练开始时重置中断标志
             configs = self._params.get_values()
             configs["exist_ok"] = True
-            task = configs.get("task", self._task)
+            task = configs.get("task", "detect")
 
             # ── 数据集路径 ──
-            data_parent = self._dataset_dir
+            data_parent = PATHES.get_dataset_dir()
             configs["data"] = self._hook_resolve_data_path(data_parent)
 
             # ── 恢复训练校验 ──
             if configs.get("resume"):
                 model_path = configs.get("model", "")
                 if model_path in ("last.pt", "best.pt"):
-                    model_path = str(self._weights_dir / model_path)
+                    model_path = str(PATHES.get_weights_dir() / model_path)
                     configs["model"] = model_path
                 assert Path(model_path).exists(), f"模型 {model_path} 不存在"
                 assert Path(model_path).suffix in (".pt", ".pth"), (
@@ -558,7 +557,7 @@ class YoloModel(TrainModel):
             # ── 模型路径 ──
             model_path = configs.pop("model", "")
             if model_path in ("last.pt", "best.pt"):
-                model_path = str(self._weights_dir / model_path)
+                model_path = str(PATHES.get_weights_dir() / model_path)
             if not Path(model_path).exists():
                 raise FileNotFoundError(f"模型文件 {model_path} 不存在")
             if Path(model_path).suffix not in (".pt", ".pth"):
@@ -569,7 +568,7 @@ class YoloModel(TrainModel):
             self._wire_callbacks(model)
 
             # ── 数据集 ──
-            configs["data"] = str(self._dataset_yaml)
+            configs["data"] = str(PATHES.get_dataset_yaml_path())
 
             # ── 切片感知 ──
             if train_configs.get("slice", False):
@@ -612,7 +611,7 @@ class YoloModel(TrainModel):
             # ── 模型路径 ──
             model_path = configs.pop("model", "")
             if model_path in ("last.pt", "best.pt"):
-                model_path = str(self._weights_dir / model_path)
+                model_path = str(PATHES.get_weights_dir() / model_path)
             if not Path(model_path).exists():
                 raise FileNotFoundError(f"模型文件 {model_path} 不存在")
             if Path(model_path).suffix not in (".pt", ".pth"):
@@ -678,7 +677,7 @@ class YoloModel(TrainModel):
             # ── 模型路径 ──
             model_path = configs.pop("model", "")
             if model_path in ("last.pt", "best.pt"):
-                model_path = str(self._weights_dir / model_path)
+                model_path = str(PATHES.get_weights_dir() / model_path)
             if not Path(model_path).exists():
                 raise FileNotFoundError(f"模型文件 {model_path} 不存在")
 
@@ -893,7 +892,7 @@ class YoloModel(TrainModel):
             from openly.data.slicing import createSliceDataset
 
             createSliceDataset(
-                str(self._dataset_dir),
+                str(PATHES.get_dataset_dir()),
                 slice_w, slice_h,
                 overlap_w_r, overlap_h_r,
                 Path(self._slice_dataset_path).parent,

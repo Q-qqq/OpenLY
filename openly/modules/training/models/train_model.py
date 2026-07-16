@@ -5,10 +5,11 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QObject, Signal
+
+from openly.share.Pathes import PATHES
 
 
 class TrainModel(QObject):
@@ -17,6 +18,7 @@ class TrainModel(QObject):
     提供路径管理、配置存储和训练各阶段的细粒度信号。
     子类必须实现 ``train`` / ``val`` / ``predict`` / ``export``，
     并在执行过程中按阶段发射对应信号。
+    所有路径统一从 ``PATHES`` 获取。
     """
 
     # ── 训练信号 ──────────────────────────────────
@@ -92,9 +94,6 @@ class TrainModel(QObject):
         super().__init__(parent)
 
         # 内部状态
-        self._proj_path: str = ""
-        self._exp_name: str = ""
-        self._task: str = "detect"
         self._current_epoch: int = 0
 
         # ── 指标数据 ──
@@ -113,33 +112,14 @@ class TrainModel(QObject):
     # 依赖注入
     # ═══════════════════════════════════════════════════════
 
-    def set_proj(self, proj_path: str, task: str = "detect") -> None:
-        """注入项目路径和任务类型，计算项目相关派生路径。
+    def load_experiment(self) -> None:
+        """加载历史指标和参数配置。
 
-        Args:
-            proj_path: 项目根目录路径。
-            task: 任务类型（detect / classify / segment / pose / obb / rt_detr）。
+        实验路径由 ``PATHES.set_experiment_dir()`` 在源头配置。
         """
-        self._proj_path = proj_path
-        self._task = task
-
-    def set_exp(self, exp_name: str) -> None:
-        """注入实验名称，计算实验相关派生路径并加载历史指标。
-
-        子类应在此方法中加载已保存的参数配置。
-
-        Args:
-            exp_name: 实验名称。
-        """
-        self._exp_name = exp_name
         self._init_loss()
         self._init_metrics()
         self.load_params()
-
-    @property
-    def task(self) -> str:
-        """当前任务类型。"""
-        return self._task
 
     @property
     def param_schema(self):
@@ -156,16 +136,6 @@ class TrainModel(QObject):
         """当前参数配置字典（子类重写）。"""
         return {}
 
-    @property
-    def _params_dir(self) -> Path:
-        """参数配置目录路径。"""
-        return self._exp_dir / "cfgs"
-
-    @property
-    def _params_path(self) -> Path:
-        """参数配置 JSON 文件路径。"""
-        return self._params_dir / "params.json"
-
     # ── 参数持久化 ──────────────────────────────────────
 
     def load_params(self) -> None:
@@ -178,10 +148,9 @@ class TrainModel(QObject):
             return
         from openly.share.file_io.json_io import read_json
 
-        data = read_json(self._params_path)
+        data = read_json(PATHES.get_params_path())
         if not data:
             data = self._make_default_params()
-        self._params.level = data.get("level", self._params.level)
         for k, v in data.get("values", {}).items():
             param_def = self._params.get(k)
             if param_def is not None:
@@ -189,12 +158,19 @@ class TrainModel(QObject):
         self._on_params_loaded()
 
     def _make_default_params(self) -> dict:
-        """子类重写：首次运行时的默认参数数据。
+        """首次运行时的默认参数数据，从 ParamSchema 的 ParamDef.default 收集。
+
+        子类可重写以追加动态默认值（如 project / name）。
 
         Returns:
-            {"level": 当前等级, "values": {}} 格式的字典。
+            {"values": {key: default, ...}} 格式的字典。
         """
-        return {"level": self._params.level, "values": {}}
+        values: dict[str, Any] = {}
+        if self._params is not None:
+            for key, param_def in self._params.all_paramDefs().items():
+                if param_def.default is not None:
+                    values[key] = param_def.default
+        return {"values": values}
 
     def _on_params_loaded(self) -> None:
         """子类重写：参数加载完成后的回调。"""
@@ -209,8 +185,8 @@ class TrainModel(QObject):
         from openly.share.file_io.json_io import write_json
 
         self._on_before_params_save()
-        self._params_dir.mkdir(parents=True, exist_ok=True)
-        write_json(self._params_path, self._params.get_save_dict())
+        PATHES.get_cfgs_dir().mkdir(parents=True, exist_ok=True)
+        write_json(PATHES.get_params_path(), self._params.get_values())
 
     def _on_before_params_save(self) -> None:
         """子类重写：保存参数前的回调。"""
@@ -225,52 +201,12 @@ class TrainModel(QObject):
         """
 
     # ═══════════════════════════════════════════════════════
-    # 路径属性
+    # 路径方法
     # ═══════════════════════════════════════════════════════
-
-    @property
-    def _exp_dir(self) -> Path:
-        """实验目录路径。"""
-        return Path(self._proj_path) / "experiments" / self._exp_name
 
     def _pred_path_for(self, im_file: str | Path) -> Path:
         """预测标签输出路径。"""
-        return self._exp_dir / "labels" / f"{Path(im_file).stem}.txt"
-
-    @property
-    def _dataset_dir(self) -> Path:
-        """数据集目录路径。"""
-        return Path(self._proj_path) / "data" / "dataset"
-
-    @property
-    def _dataset_yaml(self) -> Path:
-        """数据集 yaml 路径。"""
-        return self._dataset_dir / "dataset.yaml"
-
-    @property
-    def _weights_dir(self) -> Path:
-        """模型权重目录路径。"""
-        return self._exp_dir / "weights"
-
-    @property
-    def _metrics_dir(self) -> Path:
-        """指标 CSV 输出目录路径。"""
-        return self._exp_dir / "metrics"
-
-    @property
-    def _loss_path(self) -> Path:
-        """损失 CSV 路径。"""
-        return self._metrics_dir / "loss.csv"
-
-    @property
-    def _metrics_path(self) -> Path:
-        """指标 CSV 路径（mAP / precision / recall 共用一个文件）。"""
-        return self._metrics_dir / "metrics.csv"
-
-    @property
-    def _confusion_path(self) -> Path:
-        """混淆矩阵 JSON 路径。"""
-        return self._metrics_dir / "confusion.json"
+        return PATHES.get_pred_labels_path(im_file)
 
     # ═══════════════════════════════════════════════════════
     # 指标数据
@@ -310,11 +246,11 @@ class TrainModel(QObject):
 
     def _init_loss(self) -> None:
         """从 CSV 文件加载历史 loss。"""
-        self._loss = self._load_csv_to_dict(self._loss_path)
+        self._loss = self._load_csv_to_dict(PATHES.get_loss_path())
 
     def _init_metrics(self) -> None:
         """从同一个 CSV 文件加载 mAP / precision / recall，按 key 关键字分流。"""
-        raw = self._load_csv_to_dict(self._metrics_path)
+        raw = self._load_csv_to_dict(PATHES.get_metrics_path())
         self._metrics = {
             "map": {e: {k: v for k, v in d.items() if "map" in k.lower()}
                     for e, d in raw.items()},
@@ -332,7 +268,7 @@ class TrainModel(QObject):
         """从 JSON 文件加载混淆矩阵（含类别名称和矩阵数据）。"""
         from openly.share.file_io.json_io import read_json
 
-        raw = read_json(self._confusion_path)
+        raw = read_json(PATHES.get_confusion_matrix_path())
         if raw:
             self._confusion = {
                 "names": raw.get("names", []),
@@ -380,7 +316,7 @@ class TrainModel(QObject):
                      if "loss" in k.lower()}
         if loss_data:
             self._loss[epoch] = loss_data
-            self._save_csv(epoch, loss_data, self._loss_path)
+            self._save_csv(epoch, loss_data, PATHES.get_loss_path())
 
     def _update_metrics(self, epoch: int, raw_metrics: dict) -> None:
         """从原始指标中提取 mAP / precision / recall，更新内存并持久化到同一个 CSV。
@@ -404,7 +340,7 @@ class TrainModel(QObject):
         # 三类指标合并写入同一个 CSV
         combined = {**map_data, **precision_data, **recall_data}
         if combined:
-            self._save_csv(epoch, combined, self._metrics_path)
+            self._save_csv(epoch, combined, PATHES.get_metrics_path())
 
     def _update_confusion(self, names: list[str], matrix: list) -> None:
         """更新混淆矩阵，更新内存并持久化到 JSON。
@@ -433,7 +369,7 @@ class TrainModel(QObject):
     def _save_confusion(self) -> None:
         """将混淆矩阵（含类别名称和矩阵数据）写入 JSON 文件。"""
         from openly.share.file_io.json_io import write_json
-        write_json(self._confusion_path, self._confusion)
+        write_json(PATHES.get_confusion_matrix_path(), self._confusion)
 
     # ═══════════════════════════════════════════════════════
     # 抽象接口（子类必须实现）

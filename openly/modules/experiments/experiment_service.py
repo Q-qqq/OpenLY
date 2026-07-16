@@ -14,6 +14,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QWidget
 
 from openly.core.base_service import BaseService
+from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
 from openly.modules.experiments.viewmodels.experiment_vm import ExperimentViewModel
 from openly.modules.experiments.views.experiment_view import ExperimentView
 
@@ -25,10 +26,10 @@ class ExperimentService(BaseService):
     """实验模块服务 —— 管理 VM/View 生命周期和信号转发。
 
     Signals:
-        experiment_changed: 切换到新实验时发射（携带实验名称）。
+        experiment_changed: 切换到新实验时发射（携带实验设置）。
     """
 
-    experiment_changed = Signal(str)
+    experiment_changed = Signal(ExperimentSettings)
 
     def __init__(
         self,
@@ -38,14 +39,14 @@ class ExperimentService(BaseService):
         self._vm = ExperimentViewModel(parent)
         self._view = ExperimentView(self._vm, parent)
 
-        # View → Service 信号转发
-        self._view.experiment_selected.connect(self.experiment_changed)
+        # VM → Service 信号转发
+        self._vm.experiment_selected.connect(self.experiment_changed)
 
     # ═══════════════════════════════════════════════════════
     # 初始化
     # ═══════════════════════════════════════════════════════
 
-    def initial(self, project_settings: ProjectSettings) -> None:
+    def load_project(self, project_settings: ProjectSettings) -> None:
         """按项目设置初始化实验模块。
 
         扫描 ``{project_path}/experiments/`` 目录获取实验列表。
@@ -53,7 +54,7 @@ class ExperimentService(BaseService):
         Args:
             project_settings: 项目设置数据对象。
         """
-        self._vm.init_project(project_settings.name)
+        self._vm.load_project(project_settings.name)
 
     # ═══════════════════════════════════════════════════════
     # View

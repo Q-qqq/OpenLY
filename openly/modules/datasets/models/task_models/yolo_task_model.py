@@ -1,5 +1,7 @@
-from openly.share.file_io import read_yaml, write_yaml
 from pathlib import Path
+
+from openly.share.file_io import read_yaml, write_yaml
+from openly.share.Pathes import PATHES
 from openly.modules.datasets.models.task_models.base_task_model import BaseTaskModel
 
 class YoloTaskModel(BaseTaskModel):
@@ -14,26 +16,6 @@ class YoloTaskModel(BaseTaskModel):
     # ═══════════════════════════════════════════════════════
     # 识别属性（子类可覆写）
     # ═══════════════════════════════════════════════════════
-
-    @classmethod
-    def default_root(cls, project_path: str) -> str:
-        """返回该任务类型的默认数据集根路径。
-
-        YOLO 系列：根路径即为 data.yaml 文件路径。
-        Classify：根路径为包含 dataset.yaml 的目录。
-
-        Args:
-            project_path: 项目根路径。
-
-        Returns:
-            默认数据集根路径字符串。
-        """
-        if cls.data_yaml_name:
-            # Classify: root 是目录，yaml 在 root/dataset.yaml
-            return str(Path(project_path) / "data" / "dataset")
-        else:
-            # YOLO: root 即为 yaml 文件路径
-            return str(Path(project_path) / "data" / "dataset" / "data.yaml")
 
     data_yaml_name: str = "dataset.yaml"
     """数据集配置文件名（相对于 root 的子路径）。
@@ -52,7 +34,7 @@ class YoloTaskModel(BaseTaskModel):
     def __init__(self, project_path: str) -> None:
         super().__init__(project_path)
         self.data: dict = {}    # data.yaml 解析结果（names, nc, path 等）
-        self.root: Path = Path(self.project_path) / "data"     # 数据集根路径
+        self.root: Path = PATHES.get_data_dir()  # 数据集根路径，统一从 PATHES 获取
         self.load_data(self.root / self.data_yaml_name)  # 加载 data.yaml 或 dataset.yaml
 
     # ── 数据加载 & 持久化 ──────────────────────────────────
