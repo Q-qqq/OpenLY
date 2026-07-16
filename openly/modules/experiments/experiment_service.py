@@ -46,7 +46,7 @@ class ExperimentService(BaseService):
     # 初始化
     # ═══════════════════════════════════════════════════════
 
-    def load_project(self, project_settings: ProjectSettings) -> None:
+    def on_project_loaded(self, project_settings: ProjectSettings) -> None:
         """按项目设置初始化实验模块。
 
         扫描 ``{project_path}/experiments/`` 目录获取实验列表。
@@ -54,7 +54,7 @@ class ExperimentService(BaseService):
         Args:
             project_settings: 项目设置数据对象。
         """
-        self._vm.load_project(project_settings.name)
+        self._vm.on_project_loaded(project_settings.name)
 
     # ═══════════════════════════════════════════════════════
     # View

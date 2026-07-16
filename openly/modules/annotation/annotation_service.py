@@ -37,7 +37,7 @@ class AnnotationService(BaseService):
         self._panel.label_changed.connect(self.label_changed)
 
 
-    def load_project(self, project_settings: ProjectSettings) -> None:
+    def on_project_loaded(self, project_settings: ProjectSettings) -> None:
         """按项目设置初始化标注面板。
 
         Args:

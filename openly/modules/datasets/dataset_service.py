@@ -18,6 +18,8 @@ from openly.modules.datasets.views.dataset_view import DatasetView
 from openly.share import LOGGER
 
 if TYPE_CHECKING:
+    from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
+    from openly.shell.contracts.project_settings import ProjectSettings
     from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 
 
@@ -39,25 +41,28 @@ class DatasetService(BaseService):
     # 初始化
     # ═══════════════════════════════════════════════════════
 
-    def load_project(self, project_path: str, task: str) -> None:
+    def on_project_loaded(self, project_settings: ProjectSettings) -> None:
         """按项目设置初始化数据集。
 
-        VM 完成 Model 初始化后发射 ``project_initialized`` 和 ``classes_changed``，
+        VM 完成 Model 初始化后发射 ``project_loaded`` 和 ``classes_changed``，
         View 自动响应刷新 UI，Service 通过已连接的 ``classes_changed`` 中继对外通知。
 
         Args:
-            project_path: 项目根路径。
-            task: 任务类型。
+            project_settings: 项目设置数据对象。
         """
-        self._vm.load_project(project_path, task)
+        task = str(project_settings.task)
+        self._vm.on_project_loaded(task)
 
-    def load_experiment(self) -> None:
+    def on_experiment_loaded(self, experiment_settings: ExperimentSettings) -> None:
         """初始化实验混淆矩阵。
 
-        VM 完成 Model 设置后发射 ``experiment_set``，View 自动刷新混淆矩阵选项。
+        VM 完成 Model 设置后发射 ``experiment_loaded``，View 自动刷新混淆矩阵选项。
         实验路径由 ``PATHES.set_experiment_dir()`` 在源头配置。
+
+        Args:
+            experiment_settings: 实验设置数据对象。
         """
-        self._vm.load_experiment()
+        self._vm.on_experiment_loaded()
 
     # ═══════════════════════════════════════════════════════
     # 视图
@@ -67,6 +72,9 @@ class DatasetService(BaseService):
         """返回 DatasetView 的根 widget，供 shell 嵌入主窗口布局。"""
         return self._dataset_view.widget
 
+    def refresh_dataset(self) -> None:
+        """强制刷新数据集筛选结果。"""
+        self._vm.refresh()
 
     # ═══════════════════════════════════════════════════════
     # 标注保存

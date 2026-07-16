@@ -106,11 +106,11 @@ class DatasetView(QObject):
         lv.customContextMenuRequested.connect(self._on_context_menu)
         lv.selectionModel().selectionChanged.connect(self._on_selection_changed)
 
-    def _on_project_initialized(self) -> None:
+    def _on_project_loaded(self) -> None:
         """VM 项目初始化完成 → 设置缩略图路径。"""
         self._delegate.set_thumb_base(str(PATHES.get_thumbnails_dir()))
 
-    def _on_experiment_set(self) -> None:
+    def _on_experiment_loaded(self) -> None:
         """VM 实验设置完成 → 刷新混淆矩阵下拉选项。"""
         options = self.vm.get_confusion_options()
         if options:
@@ -141,8 +141,8 @@ class DatasetView(QObject):
         # ── VM → View ──
         self.vm.total_count_changed.connect(self._on_total_changed)
         self.vm.classes_changed.connect(self._on_classes_changed)
-        self.vm.project_initialized.connect(self._on_project_initialized)
-        self.vm.experiment_set.connect(self._on_experiment_set)
+        self.vm.project_loaded.connect(self._on_project_loaded)
+        self.vm.experiment_loaded.connect(self._on_experiment_loaded)
 
     # ═══════════════════════════════════════════════════════
     # 公开控件填充方法

@@ -21,7 +21,7 @@ class ExperimentViewModel(Observable):
     """
 
     # ── 专用 CRUD 信号（带变更数据） ──
-    experiments_changed = Signal()              # load_project 全量刷新
+    experiments_changed = Signal()              # on_project_loaded 全量刷新
     experiment_added = Signal(str)             # name
     experiment_removed = Signal(str)           # name
     experiment_renamed = Signal(str, str)      # old_name, new_name
@@ -36,8 +36,8 @@ class ExperimentViewModel(Observable):
     # 项目绑定
     # ═══════════════════════════════════════════════════════
 
-    def load_project(self, project_path: str) -> None:
-        self._model.load_project(project_path)
+    def on_project_loaded(self, project_path: str) -> None:
+        self._model.on_project_loaded(project_path)
         self.experiments_changed.emit()
 
     # ═══════════════════════════════════════════════════════

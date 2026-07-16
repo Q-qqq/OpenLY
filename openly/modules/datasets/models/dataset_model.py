@@ -77,7 +77,7 @@ class DatasetModel:
         """
         # ── 外部依赖 ──
         self.db = db or ImageDatabase()
-        self._confusion_matrix: ConfusionMatrix | None = None  # 混淆矩阵，由 load_experiment 初始化
+        self._confusion_matrix: ConfusionMatrix | None = None  # 混淆矩阵，由 on_experiment_loaded 初始化
 
         # ── 任务状态 ──
         self.task: str = ""                        # 当前任务类型字符串
@@ -86,7 +86,7 @@ class DatasetModel:
         # ── 数据集状态 ──
         self.lock = threading.Lock()  # 线程安全锁
 
-    def load_experiment(self) -> None:
+    def on_experiment_loaded(self) -> None:
         """初始化混淆矩阵。
 
         从 ``PATHES.get_confusion_matrix_imfiles_path()`` 加载混淆矩阵。
@@ -104,7 +104,7 @@ class DatasetModel:
     def confusion_matrix(self) -> ConfusionMatrix | None:
         """当前实验的混淆矩阵。
 
-        由 ``load_experiment()`` 初始化，实验未设置时返回 None。
+        由 ``on_experiment_loaded()`` 初始化，实验未设置时返回 None。
         """
         return self._confusion_matrix
 
@@ -112,19 +112,19 @@ class DatasetModel:
     # 初始化 & 任务配置
     # ═══════════════════════════════════════════════════════
 
-    def load_project(self, project_path: str, task: str = "") -> None:
+    def on_project_loaded(self, task: str = "") -> None:
         """初始化项目数据集。
 
         设置任务类型、数据集根目录和数据库路径。
         数据集根目录由 task model 管理，各任务类型自行决定默认路径。
+        项目路径从 ``PATHES.project_dir`` 读取。
 
         Args:
-            project_path: 项目根路径。
             task: 项目任务类型（"detect" | "segment" | "pose" | "obb" | "classify"）。
         """
         self.task = task
         task_cls = TASK_MODEL_MAP.get(task, DetectTaskModel)
-        self._task_model = task_cls(project_path)
+        self._task_model = task_cls(str(PATHES.project_dir))
         self.db.set_db_path(str(PATHES.get_database_path()))
 
 

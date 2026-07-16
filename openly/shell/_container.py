@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from openly.core.repository import SettingsRepository
 from openly.shell.contracts.app_settings import AppSettings
 from openly.shell.contracts.project_settings import ProjectSettings
 from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
@@ -33,6 +34,9 @@ class AppContainer:
 
     # ── 日志信号桥接（SignalLogHandler，由 application.initialize 设置） ──
     signal_log_handler: object | None = None
+
+    # ── 设置持久化 ──
+    settings_repo: object = field(default_factory=lambda: SettingsRepository())
 
     def bind_project(self, project_path: str) -> None:
         """绑定项目设置和实验设置。"""

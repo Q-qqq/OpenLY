@@ -41,7 +41,7 @@ class ExperimentModel:
     # 项目绑定
     # ═══════════════════════════════════════════════════════
 
-    def load_project(self, project_path: str) -> None:
+    def on_project_loaded(self, project_path: str) -> None:
         """绑定项目目录，扫描并缓存实验列表。
 
         Args:

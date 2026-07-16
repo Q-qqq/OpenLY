@@ -37,8 +37,8 @@ class DatasetViewModel(Observable):
     classes_changed = Signal(list)        # 种类变更后 emit，View 刷新下拉框
 
     # ── 生命周期信号 ──
-    project_initialized = Signal()        # load_project 完成后 emit，View 做一次性 UI 设置
-    experiment_set = Signal()             # load_experiment 完成后 emit，View 刷新混淆矩阵选项
+    project_loaded = Signal()              # on_project_loaded 完成后 emit，View 做一次性 UI 设置
+    experiment_loaded = Signal()           # on_experiment_loaded 完成后 emit，View 刷新混淆矩阵选项
 
     # ── 筛选相关信号 ──
     total_count_changed = Signal(int)   # 筛选总数变更
@@ -78,24 +78,23 @@ class DatasetViewModel(Observable):
     # 初始化（级联委托给 Model）
     # ═══════════════════════════════════════════════════════
 
-    def load_project(self, project_path: str, init_task: str) -> None:
+    def on_project_loaded(self, init_task: str) -> None:
         """初始化项目数据集。委托给 Model，完成后通知 View。
 
         Args:
-            project_path: 项目根路径。
             init_task: 任务类型。
         """
-        self._model.load_project(project_path, init_task)
+        self._model.on_project_loaded(init_task)
         self.classes_changed.emit(list(self._model.classes))
-        self.project_initialized.emit()
+        self.project_loaded.emit()
 
-    def load_experiment(self) -> None:
+    def on_experiment_loaded(self) -> None:
         """初始化实验混淆矩阵。委托给 Model，完成后通知 View。
 
         实验路径由 ``PATHES.set_experiment_dir()`` 在源头配置。
         """
-        self._model.load_experiment()
-        self.experiment_set.emit()
+        self._model.on_experiment_loaded()
+        self.experiment_loaded.emit()
 
     # ═══════════════════════════════════════════════════════
     # 项目 & 实验状态（从 Model 读取，供 View 使用）

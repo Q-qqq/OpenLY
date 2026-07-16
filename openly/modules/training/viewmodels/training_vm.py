@@ -25,7 +25,7 @@ class TrainingViewModel(Observable):
     桥接 ``TrainModel`` 信号到 Qt 信号，
     管理指标数据的 CSV 持久化，通过 Signal 通知 View 更新图表。
 
-    在 ``load_project`` 中根据任务类型创建对应的 ``YoloModel`` 子类实例，
+    在 ``on_project_loaded`` 中根据任务类型创建对应的 ``YoloModel`` 子类实例，
     与 ``TrainModel`` 保持一致的接口风格。
     """
 
@@ -76,7 +76,7 @@ class TrainingViewModel(Observable):
     # 依赖注入
     # ═══════════════════════════════════════════════════════
 
-    def load_project(
+    def on_project_loaded(
         self,
         task: str = "detect",
         model: ModelType = ModelType.YOLO,
@@ -94,7 +94,7 @@ class TrainingViewModel(Observable):
         self._task = task
         self.connect_model()  # 连接 Model 信号到 ViewModel
 
-    def load_experiment(self, level: str = "") -> None:
+    def on_experiment_loaded(self, level: str = "") -> None:
         """注入经验等级 → 透传至 TrainModel 并加载历史指标。
 
         Args:
@@ -102,7 +102,7 @@ class TrainingViewModel(Observable):
         """
         if self._model is not None:
             self._level = level
-            self._model.load_experiment()
+            self._model.on_experiment_loaded()
 
     # ═══════════════════════════════════════════════════════
     # 训练/验证/预测/导出操作
@@ -179,7 +179,7 @@ class TrainingViewModel(Observable):
     def connect_model(self) -> None:
         """连接 ``TrainModel`` 信号到内部指标更新方法。
 
-        应在 ``load_project`` / ``load_experiment`` 之后调用。
+        应在 ``on_project_loaded`` / ``on_experiment_loaded`` 之后调用。
         将 Model 的训练/验证信号桥接到 ViewModel 的指标持久化和通知逻辑。
         """
         if self._model is None:
@@ -232,7 +232,7 @@ class TrainingViewModel(Observable):
         """训练开始 → 记录总 epoch 数并初始化时间跟踪。"""
         self._epoch_num = epoch_num
         self._batches_per_epoch = 0
-        self._current_epoch = 0
+        self._current_epoch = 0e
         self._cycle_start_time = time.time()
         self._left_time = "-:-:-"
         self._is_training = True
@@ -252,6 +252,7 @@ class TrainingViewModel(Observable):
             current = epoch_index * self._batches_per_epoch + batches
             total = self._epoch_num * self._batches_per_epoch
             self.progress_updated.emit(current, total, self._left_time)
+            
     def _on_train_epoch_finished(self, epoch: int) -> None:
         """训练 epoch 完成 → 记录训练耗时、更新剩余时间、读取 loss。
 

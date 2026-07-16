@@ -6,8 +6,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from PySide6.QtWidgets import QGridLayout, QWidget
 
 from openly.ui.framework.base_window import MainWindow
@@ -116,78 +114,113 @@ class MainWindowView(MainWindow):
     # 面板创建（从 application._create_views 迁移）
     # ═══════════════════════════════════════════════════════
 
-    def create_views(self, container, vm) -> None:
+    def create_views(self, container):
         """创建所有嵌入式 View 并插入主窗口布局。
 
         Args:
             container: AppContainer，持有所有模块 Service。
-            vm: MainWindowViewModel，用于设置 View 引用。
+
+        Returns:
+            RunView 实例，供 LOGGER 桥接和进度条连线使用。
         """
         c = container
 
         # ── 标注面板（中央图像显示区 + 工具栏 + 类别面板） ──
         panel = c.annotation_service.get_widget()
-        vm.annotation_panel = panel
-        vm.canvas_view = panel
         self.embed_annotation_panel(panel)
 
         # ── 实验面板 ──
         exp_widget = c.experiment_service.get_widget()
-        vm.experiment_view = c.experiment_service._view  # 过渡：保留 View 引用
         self.embed_experiment_view(exp_widget)
 
         # ── 筛选面板 ──
         dataset_widget = c.dataset_service.get_widget()
-        vm.dataset_view = c.dataset_service._dataset_view  # 过渡：保留 View 引用
         self.embed_dataset_view(dataset_widget)
 
         # ── 运行日志面板 ──
-        run_view = c.training_service.create_run_view(self)
-        vm.run_view = run_view  # 过渡：保留 View 引用（LOGGER 桥接用）
-        self.embed_run_view(run_view.widget)
+        self._run_view = c.training_service.create_run_view(self)
+        self.embed_run_view(self._run_view.widget)
 
         # ── 指标面板 ──
         train_view = c.training_service.create_train_view(self)
         self.embed_metrics_widget(train_view)
 
     # ═══════════════════════════════════════════════════════
-    # 训练按钮连接
+    # 内部连线（从 MainWindowViewModel 移入）
     # ═══════════════════════════════════════════════════════
 
-    def _connect_training_buttons(self, vm) -> None:
-        """连接训练/验证/预测/导出按钮到 ViewModel 方法。
+    def _wire_logger(self, signal_log_handler) -> None:
+        """桥接 SignalLogHandler 和 ultralytics LOGGER 信号到 RunView。
 
         Args:
-            vm: MainWindowViewModel，持有训练操作方法。
+            signal_log_handler: 应用级 SignalLogHandler 实例。
         """
-        ui = self.ui
+        rv = self._run_view
+        if rv is None:
+            return
 
-        if hasattr(ui, 'Train_pb'):
-            ui.Train_pb.clicked.connect(vm._on_train)
-        if hasattr(ui, 'Val_pb'):
-            ui.Val_pb.clicked.connect(vm._on_val)
-        if hasattr(ui, 'Predict_pb'):
-            ui.Predict_pb.clicked.connect(vm._on_predict)
-        if hasattr(ui, 'Export_pb'):
-            ui.Export_pb.clicked.connect(vm._on_export)
+        # ── openly.share SignalLogHandler → RunView ──
+        if signal_log_handler is not None and hasattr(signal_log_handler, 'log_emitted'):
+            signal_log_handler.log_emitted.connect(
+                lambda level, msg, ts: rv._on_show_message(level, msg)
+            )
+
+        # ── ultralytics LOGGER → RunView ──
+        try:
+            from ultralytics_old.utils import LOGGER
+            if hasattr(LOGGER, 'Show_Mes_Signal'):
+                LOGGER.Show_Mes_Signal.connect(rv._on_show_message)
+            if hasattr(LOGGER, 'Error_Signal'):
+                LOGGER.Error_Signal.connect(rv._on_error)
+            if hasattr(LOGGER, 'Start_Train_Signal'):
+                LOGGER.Start_Train_Signal.connect(rv._on_train_start)
+            if hasattr(LOGGER, 'Train_Batch_Signal'):
+                LOGGER.Train_Batch_Signal.connect(rv._on_train_batch)
+            if hasattr(LOGGER, 'Train_Epoch_Signal'):
+                LOGGER.Train_Epoch_Signal.connect(rv._on_train_epoch)
+            if hasattr(LOGGER, 'Train_Finish_Signal'):
+                LOGGER.Train_Finish_Signal.connect(rv._on_train_finish)
+        except Exception:
+            pass
+
+    def _wire_progress_bar(self) -> None:
+        """连接 RunView.progress_updated → ProgressBar 更新。"""
+        rv = self._run_view
+        if rv is None:
+            return
+        if hasattr(rv, 'progress_updated'):
+            rv.progress_updated.connect(self._on_progress_updated)
+
+    def _on_progress_updated(self, value: int, fmt: str) -> None:
+        """更新进度条值和格式。
+
+        Args:
+            value: 当前进度值。
+            fmt: 进度条格式字符串。
+        """
+        bar = self.progress_bar
+        if bar:
+            if value > 0:
+                bar.setValue(value)
+            bar.setFormat(fmt)
 
     # ═══════════════════════════════════════════════════════
     # 对话框
     # ═══════════════════════════════════════════════════════
 
-    def show_start_dialog(self, app_settings, vm) -> None:
+    def show_start_dialog(self, app_settings):
         """显示项目管理对话框。
 
         Args:
             app_settings: 应用设置。
-            vm: MainWindowViewModel，成功后调用其 open_project。
+
+        Returns:
+            (result_code, project_path) 元组。
+            result_code == 1 表示用户确认选择了项目。
         """
         from openly.shell.views.start_dialog import StartDialog
 
-        result, proj_path = StartDialog.show_dialog(app_settings, self)
-        if result == 1 and proj_path:
-            vm.open_project(proj_path)
-            self.setTitle(f"OpenLY - {Path(proj_path).name}")
+        return StartDialog.show_dialog(app_settings, self)
 
     def show_coco_converter(self, container) -> None:
         """显示 COCO→YOLO 转换器对话框。"""

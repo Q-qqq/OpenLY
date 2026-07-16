@@ -112,7 +112,7 @@ class TrainModel(QObject):
     # 依赖注入
     # ═══════════════════════════════════════════════════════
 
-    def load_experiment(self) -> None:
+    def on_experiment_loaded(self) -> None:
         """加载历史指标和参数配置。
 
         实验路径由 ``PATHES.set_experiment_dir()`` 在源头配置。
