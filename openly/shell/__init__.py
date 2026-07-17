@@ -1,7 +1,6 @@
-"""OpenLY 应用外壳模块 —— DI 容器、主窗口连接和入口点。
+"""OpenLY 应用外壳模块 —— 主窗口连接和入口点。
 
 功能：
-- ``AppContainer``: 依赖注入容器（替代全局单例）
 - ``OpenLYApplication``: 应用引导器
 - ``MainWindowView`` / ``MainWindowViewModel``: 主窗口 MVVM
 - ``StartDialog``: 项目管理 Dialog
@@ -9,17 +8,14 @@
 为防循环导入，View/ViewModel 通过 ``__getattr__`` 懒加载。
 """
 
-from openly.shell._container import AppContainer
 from openly.shell.contracts.app_settings import AppSettings
 from openly.shell.contracts.project_settings import ProjectSettings
-from openly.shell.models.project_model import ProjectInfo, check_project
+from openly.shell.models.project_model import SettingsModel
 
 __all__ = [
-    "AppContainer",
     "AppSettings",
     "ProjectSettings",
-    "ProjectInfo",
-    "check_project",
+    "SettingsModel",
     "OpenLYApplication",
     "MainWindowView",
     "MainWindowViewModel",

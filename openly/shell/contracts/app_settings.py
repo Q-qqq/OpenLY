@@ -9,11 +9,11 @@
 from __future__ import annotations
 
 import copy
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from openly.core.constants import __version__
+from openly.share import __version__
 
 
 @dataclass
@@ -62,7 +62,7 @@ class AppSettings:
         project = str(Path(project))
         self.projects.append(project)
         self.current_project = project
-        self._dedupe_projects()
+        self.dedupe_projects()
 
     def remove_project(self, project: str | Path) -> None:
         project = str(Path(project))
@@ -70,9 +70,9 @@ class AppSettings:
             self.projects.remove(project)
             if self.current_project == project:
                 self.current_project = ""
-        self._dedupe_projects()
+        self.dedupe_projects()
 
-    def _dedupe_projects(self) -> None:
+    def dedupe_projects(self) -> None:
         """删除不存在或重复的项目路径。"""
         self.projects = [str(Path(p)) for p in self.projects]
         cleaned: list[str] = []
@@ -86,20 +86,6 @@ class AppSettings:
 
     @property
     def valid_projects(self) -> list[str]:
-        self._dedupe_projects()
+        self.dedupe_projects()
         return copy.deepcopy(self.projects)
 
-    # ── 持久化 ──
-
-    def save(self, file_path: str | Path | None = None) -> None:
-        """将应用设置保存为 JSON。
-
-        Args:
-            file_path: JSON 文件路径。默认 ``ROOT / "SETTINGS.json"``。
-        """
-        from openly.core.constants import ROOT
-        from openly.share.file_io import write_json
-
-        file_path = Path(file_path) if file_path else ROOT / "SETTINGS.json"
-        self._dedupe_projects()
-        write_json(str(file_path), asdict(self))

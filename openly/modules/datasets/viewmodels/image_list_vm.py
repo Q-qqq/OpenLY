@@ -300,13 +300,13 @@ class ImageListModel(QAbstractListModel):
         target_set = set(mutation.filenames)
         changed_indices: list[int] = []
 
-        if mutation.field == "train_val":
+        if mutation.field_name == "train_val":
             new_val = mutation.value
             for i, item in enumerate(self.images):
                 if item.filename in target_set:
                     item.train_val = new_val
                     changed_indices.append(i)
-        elif mutation.field == "tags":
+        elif mutation.field_name == "tags":
             for i, item in enumerate(self.images):
                 if item.filename in mutation.tags_map:
                     item.tags = mutation.tags_map[item.filename]

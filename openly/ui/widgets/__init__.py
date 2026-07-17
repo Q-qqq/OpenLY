@@ -2,7 +2,12 @@
 
 新 canvas 层（推荐）:
 
-- ``AnnotationCanvas`` + ``DetectTool`` / ``SegmentTool`` / ``KeypointTool`` / ``ObbTool`` / ``ClassifyTool``
+- ``AnnotationCanvas`` — 画布（从 ``canvas`` 子包导入）
+- ``CoordinateTransform`` — 坐标变换
+
+标注工具（DetectTool / SegmentTool 等）请直接从 ``annotationtools`` 导入::
+
+    from openly.modules.annotation.views.annotationtools import SegmentTool
 
 旧 labels 层（迁移中，部分功能可能不可用）:
 
@@ -12,13 +17,7 @@
 
 from openly.ui.widgets.canvas import (
     AnnotationCanvas,
-    DetectTool,
-    SegmentTool,
-    KeypointTool,
-    ObbTool,
-    ClassifyTool,
     CoordinateTransform,
-    AnnotationTool,
 )
 
 # Legacy labels —— 迁移期间可能因 datamodel 变更导致导入失败
@@ -59,15 +58,9 @@ from openly.ui.widgets.geometry import (
 )
 
 __all__ = [
-    # New canvas
+    # Canvas
     "AnnotationCanvas",
-    "DetectTool",
-    "SegmentTool",
-    "KeypointTool",
-    "ObbTool",
-    "ClassifyTool",
     "CoordinateTransform",
-    "AnnotationTool",
     # Editable list
     "EditableListWidget",
     # Legacy labels

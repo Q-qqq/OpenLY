@@ -1,34 +1,39 @@
 """项目管理 Dialog —— 创建/打开/删除项目。
 
-继承 ``FramelessDialog``，直接操作 ``AppSettings``，无需额外 Model/ViewModel。
+继承 ``FramelessDialog``，通过 ``MainWindowViewModel`` 中转操作 Model。
 提供 ``show_dialog()`` 作为对外唯一入口。
 """
 
 from __future__ import annotations
 
 import glob
-import shutil
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QDialogButtonBox, QFileDialog, QMenu
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QDialogButtonBox, QFileDialog, QMenu, QWidget
 
-from openly.shell.contracts.app_settings import AppSettings
 from openly.shell.contracts.project_settings import ProjectSettings
 from openly.shell.views import startQT_ui
 from openly.ui.framework.base_dialog import FramelessDialog
 from openly.ui.framework.dialogs import MessageDialog, InputDialog
 
+if TYPE_CHECKING:
+    from openly.shell.viewmodels.main_window_vm import MainWindowViewModel
+
 
 class StartDialog(FramelessDialog):
     """项目管理对话框 —— 创建/打开/删除项目。"""
 
-    project_opened = Signal(ProjectSettings)
-    """打开项目信号，携带已加载的 ProjectSettings 实例。"""
+    def __init__(self, vm: MainWindowViewModel, parent: QWidget | None = None) -> None:
+        """初始化对话框。
 
-    def __init__(self, app_settings: AppSettings, parent=None) -> None:
+        Args:
+            vm: MainWindowViewModel 实例，作为 Model 操作的中转层。
+            parent: 父窗口。
+        """
         super().__init__(parent)
-        self._app_settings = app_settings
+        self._vm = vm
 
         self.ui = startQT_ui.Ui_Dialog()
         self.ui.setupUi(self)
@@ -42,11 +47,11 @@ class StartDialog(FramelessDialog):
     # =============================================================
 
     @staticmethod
-    def show_dialog(app_settings: AppSettings, parent=None) -> tuple[int, str]:
+    def show_dialog(vm: MainWindowViewModel, parent: QWidget | None = None) -> tuple[int, str]:
         """显示项目管理对话框。
 
         Args:
-            app_settings: 应用设置实例。
+            vm: MainWindowViewModel 实例。
             parent: 父窗口。
 
         Returns:
@@ -54,9 +59,9 @@ class StartDialog(FramelessDialog):
             result_code: 1 表示成功选择了项目，0 表示取消。
             project_path: 选中的项目路径（取消时为空字符串）。
         """
-        view = StartDialog(app_settings, parent)
+        view = StartDialog(vm, parent)
         result = view.exec()
-        project_path = app_settings.current_project if result == 1 else ""
+        project_path = vm.current_project if result == 1 else ""
         return result, project_path
 
     # =============================================================
@@ -65,19 +70,8 @@ class StartDialog(FramelessDialog):
 
     def _new_project(self, project_path: str, task: str = "detect") -> bool:
         """创建新项目。"""
-        project_path = str(Path(project_path))
-
-        sub_files = glob.glob(f"{project_path}\\*")
-        if sub_files:
-            return False
-
-        Path(project_path).mkdir(parents=True, exist_ok=True)
-        self._app_settings.add_project(project_path)
-        self._app_settings.save()
-
-        proj = ProjectSettings(name=project_path, task=task)
-        proj.save()
-        return True
+        proj = self._vm.create_project(project_path, task)
+        return proj is not None
 
     def _open_project(self, project_path: str) -> ProjectSettings | None:
         """打开已有项目。
@@ -85,42 +79,15 @@ class StartDialog(FramelessDialog):
         Returns:
             加载的 ProjectSettings 实例，失败时返回 None。
         """
-        project_path = str(Path(project_path))
-
-        if not Path(project_path).exists():
-            return None
-        settings_file = Path(project_path) / "SETTINGS.json"
-        if not settings_file.exists():
-            return None
-
-        self._app_settings.add_project(project_path)
-        self._app_settings.save()
-        return ProjectSettings.load(project_path)
+        return self._vm.load_project(project_path)
 
     def _remove_project(self, project_path: str) -> bool:
         """删除项目（从列表和磁盘）。"""
-        project_path = str(Path(project_path))
-
-        if self._app_settings.current_project == project_path:
-            return False
-
-        self._app_settings.remove_project(project_path)
-        self._app_settings.save()
-
-        if Path(project_path).exists():
-            shutil.rmtree(project_path)
-        return True
+        return self._vm.delete_project(project_path, from_disk=True)
 
     def _validate_project(self, project_path: str) -> bool:
         """检查项目路径是否为有效的 OpenLY 项目。"""
-        from openly.share.file_io import read_yaml
-
-        project_path = Path(project_path)
-        settings_file = project_path / "SETTINGS.json"
-
-        if not project_path.exists() or not settings_file.exists():
-            return False
-        return True
+        return self._vm.validate_project(project_path)
 
     # =============================================================
     # UI 逻辑
@@ -128,7 +95,7 @@ class StartDialog(FramelessDialog):
 
     def _populate_projects(self) -> None:
         self.ui.Projs_lw.clear()
-        for p in self._app_settings.valid_projects:
+        for p in self._vm.valid_project_paths:
             if Path(p).exists():
                 self.ui.Projs_lw.addItem(p)
 
@@ -149,6 +116,7 @@ class StartDialog(FramelessDialog):
     def _on_create(self) -> None:
         project = self.ui.Proj_dir_le.text()
         if not project:
+            MessageDialog.warning(self, "警告", f"le 项目路径为空，请选择项目文件夹")
             return
         sub = glob.glob(f"{project}\\*")
         if sub:
@@ -178,8 +146,7 @@ class StartDialog(FramelessDialog):
                 self._populate_projects()
             return
 
-        if settings := self._open_project(proj):
-            self.project_opened.emit(settings)
+        if self._open_project(proj):
             self.done(1)
 
     def _on_load_proj(self) -> None:

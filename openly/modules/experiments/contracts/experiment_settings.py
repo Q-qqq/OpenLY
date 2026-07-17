@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from openly.core.constants import __version__
+from openly.share import __version__
 
 
 @dataclass

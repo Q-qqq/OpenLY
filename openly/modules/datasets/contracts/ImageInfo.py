@@ -42,15 +42,17 @@ class ImageInfo:
     # ── 工厂方法 ──
 
     @classmethod
-    def from_dict(cls, data: dict) -> ImageInfo:
-        """从数据库查询结果 dict 创建实例。
+    def from_dict(cls, data: dict | ImageInfo) -> ImageInfo:
+        """从数据库查询结果 dict（或已有 ImageInfo）创建实例。
 
         Args:
-            data: 数据库行 dict，可包含额外动态列。
+            data: 数据库行 dict 或 ImageInfo 实例。
 
         Returns:
             ImageInfo 实例。
         """
+        if isinstance(data, ImageInfo):
+            return data
         known = {f.name for f in fields(cls) if f.name != '_extra'}
         base = {k: data[k] for k in known if k in data}
         extra = {k: v for k, v in data.items() if k not in known}
@@ -60,7 +62,7 @@ class ImageInfo:
         """转换为 dict（兼容需要 dict 的旧接口）。"""
         result = {}
         for f in fields(self):
-            if f.name == '_extra':
+            if f.name in ('_extra', 'id'):
                 continue
             result[f.name] = getattr(self, f.name)
         result.update(self._extra)

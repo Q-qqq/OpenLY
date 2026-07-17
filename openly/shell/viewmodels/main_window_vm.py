@@ -1,7 +1,7 @@
 """主窗口 ViewModel —— 项目生命周期管理。
 
-仅负责项目打开/关闭的状态管理和子模块初始化编排。
-不持有任何 View 引用，不参与跨模块信号连线。
+仅负责项目打开/关闭的状态管理，不持有任何子 VM 或 View 引用。
+所有跨 VM 交互通过 Signal 完成，由 ``MainWindowView`` 负责连线。
 """
 
 from __future__ import annotations
@@ -12,65 +12,121 @@ from PySide6.QtCore import Signal
 
 from openly.core.observable import Observable
 from openly.shell.contracts.project_settings import ProjectSettings
+from openly.shell.models.project_model import SettingsModel
 from openly.share.Pathes import PATHES
 
 
 class MainWindowViewModel(Observable):
-    """主窗口 ViewModel —— 纯项目生命周期管理，不持有任何 View 引用。
+    """主窗口 ViewModel —— 纯项目生命周期管理。
 
-    跨模块信号连线由 ``OpenLYApplication.__init__`` 负责。
-    View 内部管理（LOGGER 桥接、进度条）由 ``MainWindowView`` 负责。
+    不持有任何子 VM 或 View 引用。项目打开/关闭通过 Signal 通知，
+    由 ``MainWindowView`` 连接各子 VM 的初始化槽。
+
+    Signals:
+        project_opened: 项目已加载，携带 ProjectSettings。
+        project_closed: 项目已关闭。
+        start_dialog_requested: 请求显示启动对话框。
     """
 
     project_opened = Signal(ProjectSettings)
     project_closed = Signal()
+    start_dialog_requested = Signal()
 
-    def __init__(self, container, parent=None) -> None:
+    def __init__(self, parent=None) -> None:
         """初始化 ViewModel。
 
+        内部创建 ``SettingsModel``，自动从磁盘加载应用设置。
+
         Args:
-            container: AppContainer，持有所有模块 Service。
             parent: Qt 父对象。
         """
         super().__init__(parent)
-        self.container = container
+        self._model = SettingsModel()
+        self.proj_settings: ProjectSettings | None = None
+
+    # ── 便捷属性 ──────────────────────────────────────
+
+    @property
+    def style(self) -> str:
+        """当前主题样式名。"""
+        return self._model.app_settings.style
+
+    @property
+    def current_project(self) -> str:
+        """当前打开的项目路径。"""
+        return self._model.current_project
+
+    @property
+    def valid_project_paths(self) -> list[str]:
+        """所有有效项目的路径列表。"""
+        return self._model.valid_project_paths
 
     # ═══════════════════════════════════════════════════════
     # 项目生命周期
     # ═══════════════════════════════════════════════════════
 
     def open_project(self, project_dir: str) -> None:
-        """打开项目并初始化所有子模块。
+        """打开项目：加载设置、绑定路径、发射信号。
 
-        加载项目设置、绑定路径，按顺序初始化各模块 Service。
+        子 VM 的初始化由 ``MainWindowView._on_project_opened`` 按序完成。
 
         Args:
             project_dir: 项目目录路径。
         """
         project_path = str(Path(project_dir))
-        self.container.bind_project(project_path)
+        self.proj_settings = ProjectSettings.load(project_path)
         PATHES.set_project_dir(project_dir)
+        self.project_opened.emit(self.proj_settings)
 
-        c = self.container
+    # ═══════════════════════════════════════════════════════
+    # 项目 CRUD（中转 Model）
+    # ═══════════════════════════════════════════════════════
 
-        # 初始化数据集
-        if c.dataset_service:
-            c.dataset_service.on_project_loaded(c.proj_settings)
-            c.dataset_service.refresh_dataset()
+    def create_project(self, project_path: str, task: str = "detect") -> ProjectSettings | None:
+        """创建新项目。"""
+        return self._model.create_project(project_path, task)
 
-        # 初始化标注面板
-        if c.annotation_service:
-            c.annotation_service.on_project_loaded(c.proj_settings)
+    def load_project(self, project_path: str) -> ProjectSettings | None:
+        """加载已有项目设置（不触发 project_opened）。"""
+        return self._model.open_project(project_path)
 
-        # 初始化训练引擎
-        if c.training_service:
-            c.training_service.on_project_loaded(c.proj_settings)
+    def delete_project(self, project_path: str, *, from_disk: bool = False) -> bool:
+        """删除项目。"""
+        return self._model.delete_project(project_path, from_disk=from_disk)
 
-        # 初始化实验列表
-        if c.experiment_service:
-            c.experiment_service.on_project_loaded(c.proj_settings)
+    def validate_project(self, project_path: str) -> bool:
+        """检查项目路径是否为有效的 OpenLY 项目。"""
+        return self._model.validate_project(project_path)
 
-        self.project_opened.emit(c.proj_settings)
+    def save_app_settings(self) -> None:
+        """持久化应用设置。"""
+        self._model.save_app_settings()
+
+    # ═══════════════════════════════════════════════════════
+    # 对话框
+    # ═══════════════════════════════════════════════════════
+
+    def manage_projects(self, parent=None) -> bool:
+        """显示项目管理对话框，成功则加载返回的项目。
+
+        Args:
+            parent: 父窗口。
+
+        Returns:
+            True 表示成功打开项目，False 表示取消。
+        """
+        from openly.shell.views.start_dialog import StartDialog
+
+        result, proj_path = StartDialog.show_dialog(self, parent)
+        if result == 1 and proj_path:
+            self.open_project(proj_path)
+            return True
+        return False
+
+    def on_style_changed(self, style: str) -> None:
+        """主题切换时更新设置并持久化。"""
+        self._model.app_settings.style = style
+        self._model.save_app_settings()
 
     def close(self) -> None:
         """关闭项目并通知所有订阅者清理。"""

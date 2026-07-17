@@ -7,10 +7,8 @@ from openly.modules.converter.viewmodels import (
     CocoToYoloViewModel, VocToYoloViewModel, PngToYoloViewModel,
 )
 from openly.modules.converter.views import CocoToYoloView, VocToYoloView, PngToYoloView
-from openly.modules.converter.converter_service import ConverterService
 
 __all__ = [
     "CocoToYoloViewModel", "VocToYoloViewModel", "PngToYoloViewModel",
     "CocoToYoloView", "VocToYoloView", "PngToYoloView",
-    "ConverterService",
 ]

@@ -19,7 +19,7 @@ from ultralytics_old.engine.validator import BaseValidator
 from ultralytics_old.engine.predictor import BasePredictor
 from ultralytics_old.engine.exporter import Exporter
 from ultralytics_old.nn.tasks import guess_model_scale, torch_safe_load
-from ultralytics_old.utils import LOGGER, PROGRESS_BAR, threaded
+from ultralytics_old.utils import LOGGER, threaded
 from ultralytics_old.utils.checks import check_yaml
 
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
@@ -30,6 +30,7 @@ from openly.share.file_io import read_yaml, write_yaml, read_json, write_json, w
 from openly.modules.training.contracts.yolo_param_schema import YOLOParamSchema
 from openly.modules.training.models.train_model import TrainModel
 from openly.modules.training.models.slice_results import SliceResults
+from openly.ui.progressbar_dialog import ProgressBarDialog
 
 
 class YoloModel(TrainModel):
@@ -415,7 +416,7 @@ class YoloModel(TrainModel):
         """首次运行时自动填入 project/name 的默认参数（重写 TrainModel）。"""
         result = super()._make_default_params()
         result["values"]["project"] = str(PATHES.get_experiments_root())
-        result["values"]["name"] = self._exp_name
+        result["values"]["name"] = PATHES.experiment_dir.name
         return result
 
     def update_params(self, **kwargs) -> None:
@@ -745,10 +746,8 @@ class YoloModel(TrainModel):
         """
         from openly.data.slicing import get_sahi_slices
 
-        PROGRESS_BAR.start(
-            "Inference", "Start...",
-            [0, len(source) if isinstance(source, (list, tuple)) else 0], True,
-        )
+        total = len(source) if isinstance(source, (list, tuple)) else 0
+        dialog = ProgressBarDialog.start("Inference", "Start...", [0, total])
         predict_ims = []
 
         for i, img_p in enumerate(source):
@@ -807,11 +806,11 @@ class YoloModel(TrainModel):
             self._hook_save_pred_label(anno)
             predict_ims.append(str(Path(img_p)))
             self.predict_image_finished.emit(i, str(img_p), results)
-            PROGRESS_BAR.setValue(i + 1, f"{img_p}: {speed:.1f}ms")
-            if PROGRESS_BAR.isStop():
+            dialog.set_value(i + 1, f"{img_p}: {speed:.1f}ms")
+            if dialog.is_stop_requested:
                 break
 
-        PROGRESS_BAR.close()
+        dialog.accept_close()
         return predict_ims
 
     # ═══════════════════════════════════════════════════════
@@ -836,12 +835,13 @@ class YoloModel(TrainModel):
         """
         predict_ims = []
         source_list = source if isinstance(source, (list, tuple)) else [source]
+        dialog: ProgressBarDialog | None = None
 
         for i, result in enumerate(results):
             if i == 0:
-                PROGRESS_BAR.start(
+                dialog = ProgressBarDialog.start(
                     "Inference", "Start...",
-                    [0, len(source_list)], True,
+                    [0, len(source_list)],
                 )
 
             self.predict_image_started.emit(i, str(result.path))
@@ -851,14 +851,15 @@ class YoloModel(TrainModel):
             self._hook_save_pred_label(pred)
             predict_ims.append(str(Path(result.path)))
             self.predict_image_finished.emit(i, str(result.path), result)
-            PROGRESS_BAR.setValue(
+            dialog.set_value(
                 i + 1,
                 f"{result.path}: {result.speed.get('inference', 0):.1f}ms",
             )
-            if PROGRESS_BAR.isStop():
+            if dialog.is_stop_requested:
                 break
 
-        PROGRESS_BAR.close()
+        if dialog:
+            dialog.accept_close()
         return predict_ims
 
     # ═══════════════════════════════════════════════════════

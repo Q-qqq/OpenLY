@@ -27,7 +27,7 @@ class DataMutation:
 
     action: str
     filenames: list[str] = field(default_factory=list)
-    field: str = ""
+    field_name: str = ""
     value: str = ""
     tags_map: dict[str, str] = field(default_factory=dict)
     new_infos: list[dict] = field(default_factory=list)

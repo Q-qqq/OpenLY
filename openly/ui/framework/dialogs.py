@@ -11,6 +11,7 @@ from typing import Any
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainter, QPen, QBrush, QPixmap, QFont, QPolygon, QPaintDevice
 from PySide6.QtWidgets import (
+    QDialog,
     QDialogButtonBox,
     QMessageBox,
 )
@@ -358,10 +359,10 @@ class InputDialog(FramelessDialog):
         """
         from openly.ui.framework import input_dialog_ui
 
-        dialog = InputDialog(parent, input_dialog_ui.Ui_Dialog)
+        dialog = InputDialog(parent, input_dialog_ui.Ui_InputDialog)
         dialog.setup_ui(title, label, default_text)
         result = dialog.exec()
-        return dialog.input_text, result == QDialogButtonBox.Accepted
+        return dialog.input_text, result == QDialog.DialogCode.Accepted
 
     @staticmethod
     def get_password(
@@ -374,10 +375,10 @@ class InputDialog(FramelessDialog):
         """
         from openly.ui.framework import input_dialog_ui
 
-        dialog = InputDialog(parent, input_dialog_ui.Ui_Dialog)
+        dialog = InputDialog(parent, input_dialog_ui.Ui_InputDialog)
         dialog.setup_password_ui(title, label, text)
         result = dialog.exec()
-        return dialog.input_text, result == QDialogButtonBox.Accepted
+        return dialog.input_text, result == QDialog.DialogCode.Accepted
 
     @staticmethod
     def get_double(
@@ -392,10 +393,10 @@ class InputDialog(FramelessDialog):
         """
         from openly.ui.framework import input_dialog_ui
 
-        dialog = InputDialog(parent, input_dialog_ui.Ui_Dialog)
+        dialog = InputDialog(parent, input_dialog_ui.Ui_InputDialog)
         dialog.setup_double_ui(title, label, value, decimals, min_val, max_val, step)
         result = dialog.exec()
-        return dialog.double_value(), result == QDialogButtonBox.Accepted
+        return dialog.double_value(), result == QDialog.DialogCode.Accepted
 
     @staticmethod
     def get_int(
@@ -409,10 +410,10 @@ class InputDialog(FramelessDialog):
         """
         from openly.ui.framework import input_dialog_ui
 
-        dialog = InputDialog(parent, input_dialog_ui.Ui_Dialog)
+        dialog = InputDialog(parent, input_dialog_ui.Ui_InputDialog)
         dialog.setup_int_ui(title, label, value, min_val, max_val)
         result = dialog.exec()
-        return dialog.int_value(), result == QDialogButtonBox.Accepted
+        return dialog.int_value(), result == QDialog.DialogCode.Accepted
 
     @staticmethod
     def get_item(
@@ -426,10 +427,10 @@ class InputDialog(FramelessDialog):
         """
         from openly.ui.framework import input_dialog_ui
 
-        dialog = InputDialog(parent, input_dialog_ui.Ui_Dialog)
+        dialog = InputDialog(parent, input_dialog_ui.Ui_InputDialog)
         dialog.setup_item_ui(title, label, items, current, editable)
         result = dialog.exec()
-        return dialog.input_text, result == QDialogButtonBox.Accepted
+        return dialog.input_text, result == QDialog.DialogCode.Accepted
 
     @staticmethod
     def get_multiline_text(
@@ -442,7 +443,7 @@ class InputDialog(FramelessDialog):
         """
         from openly.ui.framework import input_dialog_ui
 
-        dialog = InputDialog(parent, input_dialog_ui.Ui_Dialog)
+        dialog = InputDialog(parent, input_dialog_ui.Ui_InputDialog)
         dialog.setup_multiline_ui(title, label, text)
         result = dialog.exec()
-        return dialog.input_text, result == QDialogButtonBox.Accepted
+        return dialog.input_text, result == QDialog.DialogCode.Accepted

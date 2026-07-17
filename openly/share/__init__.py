@@ -15,7 +15,9 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
-from openly.core.constants import ROOT
+# 项目根目录（share/__init__.py → share/ → openly/ → OpenLY-pro/）
+ROOT = Path(__file__).resolve().parents[2]
+__version__ = "洛业LY"
 
 LOGGER = logging.getLogger(__name__)
 _file_handler: logging.FileHandler | None = None

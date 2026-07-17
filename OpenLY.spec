@@ -12,7 +12,7 @@ a = Analysis(
     ['OpenLY.py'],
     pathex=[],
     binaries=[],
-    datas=[("APP/resources", "APP/resources"), ("SETTINGS.yaml", "."), ("yolov8n.pt", ".")] + datas,
+    datas=[("resources", "resources"), ("SETTINGS.yaml", "."), ("yolov8n.pt", ".")] + datas,
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

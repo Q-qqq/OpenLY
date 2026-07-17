@@ -14,7 +14,6 @@ from PySide6.QtWidgets import *
 from ultralytics_old.data.utils import IMG_FORMATS
 from ultralytics_old.utils.instance import Bboxes, Instances
 
-from openly.share.datamodel.AnnotationInstances import QBboxes, QInstances
 from openly.ui.widgets.geometry import (
     cvImg2Qpix,
     generate_distinct_colors,

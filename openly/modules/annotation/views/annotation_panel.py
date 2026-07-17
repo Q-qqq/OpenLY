@@ -1,17 +1,16 @@
 """标注面板 —— 自包含的标注 QWidget。
 
 整合**顶部工具栏** + **AnnotationCanvas 画布** + **类别面板**为一个嵌入式面板。
-直接持有 Tool 引用，通过 ``label_changed`` 信号直接对接 DatasetService 保存标签。
+直接持有 Tool 引用，通过 ``label_changed`` 信号直接对接 DatasetViewModel 保存标签。
 """
 
 from __future__ import annotations
-
-from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget
 
 from openly.modules.annotation.views import annotation_panelQT_ui
+from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.commons.binding import BindingGroup
 from openly.ui.widgets.canvas.canvas import AnnotationCanvas
 from openly.ui.widgets.editable_list import EditableListWidget
@@ -23,10 +22,9 @@ from openly.modules.annotation.views.annotationtools import (
     KeypointTool,
     ObbTool,
     ClassifyTool,
+    FastSelectMixin,
+    PencilMixin,
 )
-
-if TYPE_CHECKING:
-    from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 
 # ── Tool 类注册表 ─────────────────────────────────────────
 _TOOL_MAP: dict[str, type] = {
@@ -51,7 +49,7 @@ class AnnotationPanel(QWidget):
     status_message = Signal(str)
     next_image_requested = Signal()
     last_image_requested = Signal()
-    label_changed = Signal(AnnotationInstances)  # 标注保存数据 → AnnotationService → DatasetService
+    label_changed = Signal(AnnotationInstances)  # 标注保存数据 → OpenLYApplication._wire_all → DatasetViewModel.save_label
 
     def __init__(
         self,
@@ -123,6 +121,10 @@ class AnnotationPanel(QWidget):
         tool.Change_Label_Signal.connect(self.label_changed)
         if self._canvas is not None:
             self._canvas.set_tool(tool)
+
+        # 按 Tool 的 Mixin 能力控制按钮可见性
+        self.ui.Tool_fast_select_pb.setVisible(isinstance(tool, FastSelectMixin))
+        self.ui.Tool_pencil_pb.setVisible(isinstance(tool, PencilMixin))
 
     def create_tool(self, task: str, parent=None) -> AnnotationTool:
         """根据 task 创建对应的 Tool 并设入 Panel。"""
@@ -301,27 +303,36 @@ class AnnotationPanel(QWidget):
     # ═══════════════════════════════════════════════════════
 
     def _show_fastselect_dialog(self) -> None:
+        if not isinstance(self._tool, FastSelectMixin):
+            from openly.ui.framework.dialogs import MessageDialog
+            MessageDialog.warning(self, "提示", "当前工具不支持快速选择功能")
+            return
         if self._fastselect_view is None:
             from openly.modules.annotation.views.fastselect_view import FastSelectDialog
             self._fastselect_view = FastSelectDialog(self)
-        if self._tool is not None:
-            self._fastselect_view.set_mixin(self._tool)
+        self._fastselect_view.set_mixin(self._tool)
         self._fastselect_view.show()
 
     def _show_levels_dialog(self) -> None:
+        if self._tool is None:
+            from openly.ui.framework.dialogs import MessageDialog
+            MessageDialog.warning(self, "提示", "请先加载图像和标注工具")
+            return
         if self._levels_view is None:
             from openly.modules.annotation.views.levels_view import LevelsAugmentDialog
             self._levels_view = LevelsAugmentDialog(self)
-        if self._tool is not None:
-            self._levels_view.set_mixin(self._tool)
+        self._levels_view.set_mixin(self._tool)
         self._levels_view.show()
 
     def _show_pencilset_dialog(self) -> None:
+        if not isinstance(self._tool, PencilMixin):
+            from openly.ui.framework.dialogs import MessageDialog
+            MessageDialog.warning(self, "提示", "当前工具不支持铅笔设置功能")
+            return
         if self._pencilset_view is None:
             from openly.modules.annotation.views.pencilset_view import PencilSetDialog
             self._pencilset_view = PencilSetDialog(self)
-        if self._tool is not None:
-            self._pencilset_view.set_mixin(self._tool)
+        self._pencilset_view.set_mixin(self._tool)
         self._pencilset_view.show()
 
 

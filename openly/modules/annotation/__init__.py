@@ -10,12 +10,10 @@ from openly.modules.annotation.views import (
     LevelsAugmentDialog,
     FastSelectDialog,
 )
-from openly.modules.annotation.annotation_service import AnnotationService
 
 __all__ = [
     "AnnotationPanel",
     "PencilSetDialog",
     "LevelsAugmentDialog",
     "FastSelectDialog",
-    "AnnotationService",
 ]

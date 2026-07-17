@@ -17,7 +17,6 @@ from openly.modules.datasets.models import (
 )
 from openly.modules.datasets.viewmodels import DatasetViewModel, ImageListModel
 from openly.modules.datasets.views import DatasetView, ImageListDelegate
-from openly.modules.datasets.dataset_service import DatasetService
 
 __all__ = [
     "ImageInfo",
@@ -25,5 +24,4 @@ __all__ = [
     "LRUCache", "ImageListModel", "ImageListDelegate",
     "DatasetViewModel",
     "DatasetView",
-    "DatasetService",
 ]

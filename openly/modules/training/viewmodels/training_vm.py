@@ -232,7 +232,7 @@ class TrainingViewModel(Observable):
         """训练开始 → 记录总 epoch 数并初始化时间跟踪。"""
         self._epoch_num = epoch_num
         self._batches_per_epoch = 0
-        self._current_epoch = 0e
+        self._current_epoch = 0
         self._cycle_start_time = time.time()
         self._left_time = "-:-:-"
         self._is_training = True

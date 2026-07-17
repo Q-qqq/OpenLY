@@ -11,7 +11,6 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QMenu, QMenuBar, QSizePolicy
 
 from openly.core.observable import Observable
-from openly.shell.contracts.app_settings import AppSettings
 
 
 class MenuToolViewModel(Observable):
@@ -45,11 +44,11 @@ class MenuToolViewModel(Observable):
 
     def __init__(
         self,
-        app_settings: AppSettings,
+        style: str = "technology",
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
-        self.app_settings = app_settings
+        self._style = style
 
     def build_menubar(self, head_layout) -> QMenuBar:
         """构建菜单栏并插入到给定布局。
@@ -101,7 +100,7 @@ class MenuToolViewModel(Observable):
         set_menu.addMenu(styles_menu)
 
         # 初始选中状态
-        if self.app_settings.style == "cute":
+        if self._style == "cute":
             self.style_cute_a.setChecked(True)
         else:
             self.style_technology_a.setChecked(True)
@@ -154,12 +153,12 @@ class MenuToolViewModel(Observable):
             self.load_dataset_requested.emit(data)
 
     def _on_style_changed(self, style: str) -> None:
-        self.app_settings.style = style
+        self._style = style
         if self.style_cute_a.isChecked():
             self.style_technology_a.setChecked(False)
         elif self.style_technology_a.isChecked():
             self.style_cute_a.setChecked(False)
-        self.set_prop("style", style)
+        self.style_changed.emit(style)
 
     def _on_add_no_labels(self) -> None:
         from PySide6.QtWidgets import QFileDialog

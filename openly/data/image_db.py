@@ -32,6 +32,7 @@ class ImageDatabase:
         """创建 IMAGES 表及索引（如尚不存在）。"""
         if not self.db_path:
             return
+        Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(self.db_path)
         c = conn.cursor()
         c.execute("PRAGMA auto_vacuum = FULL")

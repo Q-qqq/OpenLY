@@ -1,25 +1,53 @@
-"""主窗口 View —— 加载 workspaceQT.ui 布局的薄包装。
+"""主窗口 View —— Shell 层 VM 管理中心。
 
-继承 ``MainWindow``（frameless 基类），加载 ``workspaceQT_ui.Ui_MainWindow``。
-提供嵌入式面板的插入 API、项目对话框和服务面板的创建。
+初始化时接收所有模块 VM 和 View，负责嵌入布局和跨模块信号连线。
+VM 之间仅通过 Signal 交互，不进行直接方法调用。
 """
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QGridLayout, QWidget
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QFont, QTextCharFormat, QTextCursor
+from PySide6.QtWidgets import QGridLayout, QVBoxLayout, QWidget
 
 from openly.ui.framework.base_window import MainWindow
 
+if TYPE_CHECKING:
+    from openly.modules.datasets.viewmodels.dataset_vm import DatasetViewModel
+    from openly.modules.experiments.viewmodels.experiment_vm import ExperimentViewModel
+    from openly.modules.training.viewmodels.training_vm import TrainingViewModel
+    from openly.shell.viewmodels.main_window_vm import MainWindowViewModel
+    from openly.shell.viewmodels.menu_vm import MenuToolViewModel
+
 
 class MainWindowView(MainWindow):
-    """Shell 主窗口 View，加载 workspaceQT.ui 布局。
+    """Shell 主窗口 View，管理所有模块 VM 和 View。
 
-    提供方法将各模块面板嵌入到 UI 的对应容器中。
+    构造时注入全部 VM，内部创建各模块 View 并嵌入布局。
+    VM 之间仅通过 Signal 通信，不持有彼此引用。
     """
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        main_vm: MainWindowViewModel,
+        dataset_vm: DatasetViewModel,
+        experiment_vm: ExperimentViewModel,
+        training_vm: TrainingViewModel,
+        menu_vm: MenuToolViewModel,
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
         self.setObjectName("OpenLYMainWindow")
+
+        # ── VM 引用 ──
+        self._main_vm = main_vm
+        self._dataset_vm = dataset_vm
+        self._experiment_vm = experiment_vm
+        self._training_vm = training_vm
+        self._menu_vm = menu_vm
 
         # 加载 workspaceQT.ui 设计
         from openly.shell.views.workspaceQT_ui import Ui_MainWindow
@@ -30,206 +58,331 @@ class MainWindowView(MainWindow):
         # 初始化 frameless 窗口（标题栏、min/max/close 按钮）
         self.init()
 
+        # ── 创建模块 View 并嵌入布局 ──
+        self._create_module_views()
+
+        # 跨模块信号连线
+        self._wire_all()
+
+        # 构建菜单栏
+        self.build_menubar()
+
     # ═══════════════════════════════════════════════════════
-    # 嵌入式面板 API
+    # 模块 View 创建
     # ═══════════════════════════════════════════════════════
 
-    def embed_annotation_panel(self, widget: QWidget) -> None:
-        """将标注面板插入 Source_show_f 容器。"""
-        source_frame = self.ui.Source_show_f
-        layout = source_frame.layout()
-        if layout:
-            layout.addWidget(widget)
-        else:
-            gl = QGridLayout(source_frame)
-            gl.setContentsMargins(0, 0, 0, 0)
-            gl.addWidget(widget, 0, 0, 1, 1)
+    def _create_module_views(self) -> None:
+        """创建各模块 View 并嵌入主窗口布局。"""
+        from openly.modules.annotation.views.annotation_panel import AnnotationPanel
+        from openly.modules.datasets.views.dataset_view import DatasetView
+        from openly.modules.experiments.views.experiment_view import ExperimentView
+        from openly.modules.training.views.train_view import TrainView
 
-        # 隐藏旧的 Classes_lv（已移入 panel 内部）
-        if hasattr(self.ui, 'Classes_lv'):
-            self.ui.Classes_lv.hide()
+        # ── 标注面板 ──
+        self._annotation_panel = AnnotationPanel()
+        self._embed_annotation_panel(self._annotation_panel)
 
-    def embed_experiment_view(self, widget: QWidget) -> None:
-        """将实验列表插入 Panel_experiments_gb。"""
-        layout = self.ui.Panel_experiments_gb.layout()
-        if layout:
-            layout.addWidget(widget)
+        # ── 数据集筛选面板 ──
+        self._dataset_view = DatasetView(self._dataset_vm)
+        self._embed_dataset_view(self._dataset_view.widget)
 
-    def embed_dataset_view(self, widget: QWidget) -> None:
-        """将筛选面板插入 Sift_images_lv 父容器。"""
-        if hasattr(self.ui, 'Sift_images_lv'):
-            parent = self.ui.Sift_images_lv.parent()
-            if parent and parent.layout():
-                parent.layout().addWidget(widget)
+        # ── 实验列表 ──
+        self._experiment_view = ExperimentView(self._experiment_vm)
+        self._embed_experiment_view(self._experiment_view.widget)
 
-    def embed_run_view(self, widget: QWidget) -> None:
-        """将运行日志面板替换 Show_mes_te。"""
-        if hasattr(self.ui, 'Show_mes_te'):
-            out_parent = self.ui.Show_mes_te.parent()
-            if out_parent and out_parent.layout():
-                idx = out_parent.layout().indexOf(self.ui.Show_mes_te)
-                self.ui.Show_mes_te.hide()
-                out_parent.layout().insertWidget(idx, widget)
+        # ── 训练指标面板 ──
+        self._training_view = TrainView(self._training_vm)
+        self._embed_metrics_widget(self._training_view)
 
-    def embed_metrics_widget(self, widget: QWidget) -> None:
-        """将指标面板插入 Metrics_container_f 容器。"""
-        container = self.ui.Metrics_container_f
+    # ═══════════════════════════════════════════════════════
+    # 属性访问（供 application.py 使用）
+    # ═══════════════════════════════════════════════════════
+
+    @property
+    def main_vm(self):
+        """主窗口 ViewModel。"""
+        return self._main_vm
+
+    # ═══════════════════════════════════════════════════════
+    # 信号连线（集中管理所有跨模块通信）
+    # ═══════════════════════════════════════════════════════
+
+    def _wire_all(self) -> None:
+        """集中连接所有跨模块信号。VM 之间仅通过 Signal 交互。"""
+        mvm = self._main_vm
+        dvm = self._dataset_vm
+        evm = self._experiment_vm
+        tvm = self._training_vm
+        mnu = self._menu_vm
+        ap = self._annotation_panel
+
+        # ── 主 VM 项目打开 → 子 VM 按序初始化 ──
+        mvm.project_opened.connect(self._on_project_opened)
+
+        # ── 主 VM 项目打开 → View 标题更新 ──
+        mvm.project_opened.connect(
+            lambda s: self.setTitle(f"OpenLY - {Path(s.name).name}")
+        )
+
+        # ── 菜单 → 项目操作 ──
+        mnu.new_project_requested.connect(self.show_start_dialog)
+        mnu.show_start_requested.connect(self.show_start_dialog)
+        mnu.exit_requested.connect(self.close)
+
+        # ── 菜单 → 主题切换 ──
+        mnu.style_changed.connect(mvm.on_style_changed)
+
+        # ── 菜单 → 数据集操作 ──
+        mnu.add_no_labels_requested.connect(dvm.add_images)
+
+        # ── 菜单 → 转换器 ──
+        mnu.coco_to_yolo_requested.connect(self._show_coco_converter)
+        mnu.voc_to_yolo_requested.connect(self._show_voc_converter)
+        mnu.png_to_yolo_requested.connect(self._show_png_converter)
+
+        # ── 实验切换 → 重新加载实验 ──
+        evm.experiment_selected.connect(self._on_experiment_changed)
+
+        # ── 类别变更 → 标注刷新 ──
+        dvm.classes_changed.connect(ap.refresh_class_list)
+
+        # ── 图像选中 → 标注面板加载 ──
+        dvm.selection_changed.connect(
+            lambda true_inst, pred_inst: (
+                ap.load_image(true_inst.im_file),
+                ap.load_instances(true_inst, pred_inst, true_inst.im_file),
+            )
+        )
+
+        # ── 标注变更 → 保存标签 ──
+        ap.label_changed.connect(dvm.save_label)
+
+        # ── 训练进度 → 进度条 ──
+        tvm.progress_updated.connect(self.on_progress_updated)
+
+    # ═══════════════════════════════════════════════════════
+    # 项目打开编排（子 VM 按序初始化）
+    # ═══════════════════════════════════════════════════════
+
+    def _on_project_opened(self, proj_settings) -> None:
+        """项目打开后按序初始化各子模块。
+
+        初始化顺序：数据集 → 标注面板 → 训练引擎 → 实验列表。
+
+        Args:
+            proj_settings: 已加载的项目设置。
+        """
+        task = str(proj_settings.task)
+
+        # 1. 初始化数据集（数据库 + 刷新）
+        self._dataset_vm.on_project_loaded(task)
+        self._dataset_vm.refresh()
+
+        # 2. 初始化标注面板（清空 + 创建工具）
+        self._annotation_panel.clear()
+        self._annotation_panel.create_tool(task)
+
+        # 3. 初始化训练引擎
+        self._training_vm.on_project_loaded(task)
+
+        # 4. 初始化实验列表
+        self._experiment_vm.on_project_loaded(proj_settings.name)
+
+    # ═══════════════════════════════════════════════════════
+    # 实验切换
+    # ═══════════════════════════════════════════════════════
+
+    def _on_experiment_changed(self, exp_settings) -> None:
+        """实验切换时重新初始化各模块实验数据。
+
+        Args:
+            exp_settings: 新选中的实验设置对象。
+        """
+        self._dataset_vm.on_experiment_loaded()
+        self._training_vm.on_experiment_loaded(level=exp_settings.level)
+
+    # ═══════════════════════════════════════════════════════
+    # 菜单栏
+    # ═══════════════════════════════════════════════════════
+
+    def build_menubar(self) -> None:
+        """构建菜单栏 widget 并插入标题栏布局。"""
+        head_layout = self.ui.Head_layout
+        self._menu_vm.build_menubar(head_layout)
+
+    # ═══════════════════════════════════════════════════════
+    # 启动对话框
+    # ═══════════════════════════════════════════════════════
+
+    def show_start_dialog(self) -> None:
+        """显示项目启动对话框，成功则打开项目，取消则退出。"""
+        if not self._main_vm.manage_projects(self):
+            self.close()
+
+    # ═══════════════════════════════════════════════════════
+    # 转换器对话框
+    # ═══════════════════════════════════════════════════════
+
+    def _show_coco_converter(self) -> None:
+        from openly.modules.converter.viewmodels.coco_to_yolo_vm import (
+            CocoToYoloViewModel,
+        )
+        from openly.modules.converter.views.coco_to_yolo_view import CocoToYoloView
+
+        vm = CocoToYoloViewModel(self)
+        view = CocoToYoloView(vm, self)
+        view.exec()
+
+    def _show_voc_converter(self) -> None:
+        from openly.modules.converter.viewmodels.voc_to_yolo_vm import (
+            VocToYoloViewModel,
+        )
+        from openly.modules.converter.views.voc_to_yolo_view import VocToYoloView
+
+        vm = VocToYoloViewModel(self)
+        view = VocToYoloView(vm, self)
+        view.exec()
+
+    def _show_png_converter(self) -> None:
+        from openly.modules.converter.viewmodels.png_to_yolo_vm import (
+            PngToYoloViewModel,
+        )
+        from openly.modules.converter.views.png_to_yolo_view import PngToYoloView
+
+        vm = PngToYoloViewModel(self)
+        view = PngToYoloView(vm, self)
+        view.exec()
+
+    # ═══════════════════════════════════════════════════════
+    # 嵌入式面板（内部使用）
+    # ═══════════════════════════════════════════════════════
+
+    def _embed_annotation_panel(self, widget: QWidget) -> None:
+        """将标注面板插入 Annotation_f 容器。"""
+        annotation_frame = self.ui.Annotation_f
+        layout = annotation_frame.layout()
+        if layout is None:
+            layout = QGridLayout(annotation_frame)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(0)
+        layout.addWidget(widget)
+
+    def _embed_experiment_view(self, widget: QWidget) -> None:
+        """将实验列表插入 Experiment_f 容器。"""
+        experiment_frame = self.ui.Experiment_f
+        layout = experiment_frame.layout()
+        if layout is None:
+            layout = QVBoxLayout(experiment_frame)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(0)
+        layout.addWidget(widget)
+
+    def _embed_dataset_view(self, widget: QWidget) -> None:
+        """将筛选面板插入 Dataset_f 容器。"""
+        self.ui.Sift_f_layout.addWidget(widget)
+
+    def _embed_metrics_widget(self, widget: QWidget) -> None:
+        """将指标面板插入 Train_content_f 容器。"""
+        container = self.ui.Train_content_f
         layout = container.layout()
-        if layout:
-            layout.addWidget(widget)
+        if layout is None:
+            layout = QVBoxLayout(container)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(0)
+        layout.addWidget(widget)
 
     # ═══════════════════════════════════════════════════════
-    # 按钮属性访问器
+    # 进度条
     # ═══════════════════════════════════════════════════════
-
-    @property
-    def train_button(self):
-        return self.ui.Train_pb
-
-    @property
-    def val_button(self):
-        return self.ui.Val_pb
-
-    @property
-    def predict_button(self):
-        return self.ui.Predict_pb
-
-    @property
-    def export_button(self):
-        return self.ui.Export_pb
 
     @property
     def progress_bar(self):
         return self.ui.Train_progressbar
 
+    def on_progress_updated(self, current: int, total: int, remaining: str) -> None:
+        """训练进度更新 → 进度条。
+
+        Args:
+            current: 当前进度值。
+            total: 总进度值。
+            remaining: 剩余时间字符串（H:M:S 或空）。
+        """
+        bar = self.progress_bar
+        if bar is None:
+            return
+        bar.setMaximum(total)
+        if current > 0:
+            bar.setValue(current)
+        suffix = f"   剩余：{remaining}" if remaining else ""
+        bar.setFormat(f"进度：{current}/{total}{suffix}   %p%")
+
+    # ═══════════════════════════════════════════════════════
+    # 日志输出（Tip_te）
+    # ═══════════════════════════════════════════════════════
+
+    @property
+    def _tip_te(self):
+        """Tip_te QTextEdit 访问器。"""
+        return self.ui.Tip_te
+
+    @staticmethod
+    def _clean_color(msg: str) -> str:
+        """去除 ANSI 转义序列。"""
+        if "\033[0m" in msg:
+            msg = msg.replace("\033[0m", "")
+            msg = msg.split("\033")[-1]
+            msg = msg.split("m", 1)[-1]
+        return msg
+
+    def _append_text(
+        self, text: str, font_size: int = 11,
+        color: QColor | None = None, bold: bool = False,
+    ) -> None:
+        """向 Tip_te 追加带格式文本。"""
+        if not text:
+            return
+        te = self._tip_te
+        if te is None:
+            return
+        if te.document().lineCount() > 1000:
+            te.setPlainText("")
+
+        cursor = te.textCursor()
+        cursor.movePosition(QTextCursor.End)
+
+        fmt = QTextCharFormat()
+        fmt.setFont(QFont("Consolas", font_size))
+        if color:
+            fmt.setForeground(color)
+        if bold:
+            fmt.setFontWeight(QFont.Weight.Bold)
+
+        prefix = "\n" if te.toPlainText() != "" else ""
+        cursor.insertText(prefix + text, fmt)
+        te.setTextCursor(cursor)
+        te.ensureCursorVisible()
+
+    def _on_log_message(self, level: str, msg: str, _ts: str = "") -> None:
+        """signal_log_handler.log_emitted → Tip_te 追加日志。
+
+        Args:
+            level: 日志级别（INFO / WARNING / ERROR 等）。
+            msg: 日志消息文本。
+            _ts: 时间戳（忽略，由 _append_text 处理）。
+        """
+        msg = self._clean_color(msg)
+        upper = level.upper()
+        if upper in ("WARNING", "WARN"):
+            self._append_text(msg, 13, QColor(255, 165, 0))      # 橙色
+        elif upper == "ERROR":
+            self._append_text(msg, 15, QColor(Qt.GlobalColor.red), True)  # 红色加粗
+        else:
+            self._append_text(msg, 11)                           # 默认
+
     # ═══════════════════════════════════════════════════════
     # 标题栏
     # ═══════════════════════════════════════════════════════
 
-    def set_title(self, title: str) -> None:
+    def setTitle(self, title: str) -> None:
         """设置标题栏文本。"""
         self.ui.Title_l.setText(title)
-
-    # ═══════════════════════════════════════════════════════
-    # 面板创建（从 application._create_views 迁移）
-    # ═══════════════════════════════════════════════════════
-
-    def create_views(self, container):
-        """创建所有嵌入式 View 并插入主窗口布局。
-
-        Args:
-            container: AppContainer，持有所有模块 Service。
-
-        Returns:
-            RunView 实例，供 LOGGER 桥接和进度条连线使用。
-        """
-        c = container
-
-        # ── 标注面板（中央图像显示区 + 工具栏 + 类别面板） ──
-        panel = c.annotation_service.get_widget()
-        self.embed_annotation_panel(panel)
-
-        # ── 实验面板 ──
-        exp_widget = c.experiment_service.get_widget()
-        self.embed_experiment_view(exp_widget)
-
-        # ── 筛选面板 ──
-        dataset_widget = c.dataset_service.get_widget()
-        self.embed_dataset_view(dataset_widget)
-
-        # ── 运行日志面板 ──
-        self._run_view = c.training_service.create_run_view(self)
-        self.embed_run_view(self._run_view.widget)
-
-        # ── 指标面板 ──
-        train_view = c.training_service.create_train_view(self)
-        self.embed_metrics_widget(train_view)
-
-    # ═══════════════════════════════════════════════════════
-    # 内部连线（从 MainWindowViewModel 移入）
-    # ═══════════════════════════════════════════════════════
-
-    def _wire_logger(self, signal_log_handler) -> None:
-        """桥接 SignalLogHandler 和 ultralytics LOGGER 信号到 RunView。
-
-        Args:
-            signal_log_handler: 应用级 SignalLogHandler 实例。
-        """
-        rv = self._run_view
-        if rv is None:
-            return
-
-        # ── openly.share SignalLogHandler → RunView ──
-        if signal_log_handler is not None and hasattr(signal_log_handler, 'log_emitted'):
-            signal_log_handler.log_emitted.connect(
-                lambda level, msg, ts: rv._on_show_message(level, msg)
-            )
-
-        # ── ultralytics LOGGER → RunView ──
-        try:
-            from ultralytics_old.utils import LOGGER
-            if hasattr(LOGGER, 'Show_Mes_Signal'):
-                LOGGER.Show_Mes_Signal.connect(rv._on_show_message)
-            if hasattr(LOGGER, 'Error_Signal'):
-                LOGGER.Error_Signal.connect(rv._on_error)
-            if hasattr(LOGGER, 'Start_Train_Signal'):
-                LOGGER.Start_Train_Signal.connect(rv._on_train_start)
-            if hasattr(LOGGER, 'Train_Batch_Signal'):
-                LOGGER.Train_Batch_Signal.connect(rv._on_train_batch)
-            if hasattr(LOGGER, 'Train_Epoch_Signal'):
-                LOGGER.Train_Epoch_Signal.connect(rv._on_train_epoch)
-            if hasattr(LOGGER, 'Train_Finish_Signal'):
-                LOGGER.Train_Finish_Signal.connect(rv._on_train_finish)
-        except Exception:
-            pass
-
-    def _wire_progress_bar(self) -> None:
-        """连接 RunView.progress_updated → ProgressBar 更新。"""
-        rv = self._run_view
-        if rv is None:
-            return
-        if hasattr(rv, 'progress_updated'):
-            rv.progress_updated.connect(self._on_progress_updated)
-
-    def _on_progress_updated(self, value: int, fmt: str) -> None:
-        """更新进度条值和格式。
-
-        Args:
-            value: 当前进度值。
-            fmt: 进度条格式字符串。
-        """
-        bar = self.progress_bar
-        if bar:
-            if value > 0:
-                bar.setValue(value)
-            bar.setFormat(fmt)
-
-    # ═══════════════════════════════════════════════════════
-    # 对话框
-    # ═══════════════════════════════════════════════════════
-
-    def show_start_dialog(self, app_settings):
-        """显示项目管理对话框。
-
-        Args:
-            app_settings: 应用设置。
-
-        Returns:
-            (result_code, project_path) 元组。
-            result_code == 1 表示用户确认选择了项目。
-        """
-        from openly.shell.views.start_dialog import StartDialog
-
-        return StartDialog.show_dialog(app_settings, self)
-
-    def show_coco_converter(self, container) -> None:
-        """显示 COCO→YOLO 转换器对话框。"""
-        container.converter_service.show_coco_dialog(self)
-
-    def show_voc_converter(self, container) -> None:
-        """显示 VOC→YOLO 转换器对话框。"""
-        container.converter_service.show_voc_dialog(self)
-
-    def show_png_converter(self, container) -> None:
-        """显示 PNG→YOLO 转换器对话框。"""
-        container.converter_service.show_png_dialog(self)

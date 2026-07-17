@@ -21,9 +21,9 @@ from openly.modules.datasets.models.lru_cache import LRUCache
 # 常量
 # ═══════════════════════════════════════════════════════════
 
-_RESOURCE_ERROR_PNG = ".\\APP\\resources\\images\\error.png"
-_RESOURCE_HOLDER_PNG = ".\\APP\\resources\\images\\holder.png"
-_RESOURCE_BG_PNG = ".\\APP\\resources\\images\\background.png"
+_RESOURCE_ERROR_PNG = ".\\resources\\images\\error.png"
+_RESOURCE_HOLDER_PNG = ".\\resources\\images\\holder.png"
+_RESOURCE_BG_PNG = ".\\resources\\images\\background.png"
 
 DEFAULT_CACHE_SIZE = 500
 

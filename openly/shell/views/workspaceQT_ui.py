@@ -168,7 +168,18 @@ class Ui_MainWindow(object):
 
         self.gridLayout_12.addWidget(self.Train_progressbar, 2, 0, 1, 1)
 
-        self.Show_output_splitter = QSplitter(self.Main_f)
+
+        self.gridLayout_5.addWidget(self.Main_f, 2, 0, 1, 1)
+
+        self.Handle_buttons_f = QFrame(self.centralwidget)
+        self.Handle_buttons_f.setObjectName(u"Handle_buttons_f")
+        self.Handle_buttons_f.setFrameShape(QFrame.Shape.StyledPanel)
+        self.Handle_buttons_f.setFrameShadow(QFrame.Shadow.Raised)
+        self.Handle_buttons_layout = QHBoxLayout(self.Handle_buttons_f)
+        self.Handle_buttons_layout.setSpacing(2)
+        self.Handle_buttons_layout.setObjectName(u"Handle_buttons_layout")
+        self.Handle_buttons_layout.setContentsMargins(0, 0, 0, 0)
+        self.Show_output_splitter = QSplitter(self.Handle_buttons_f)
         self.Show_output_splitter.setObjectName(u"Show_output_splitter")
         self.Show_output_splitter.setOrientation(Qt.Orientation.Vertical)
         self.Show_f = QFrame(self.Show_output_splitter)
@@ -230,7 +241,8 @@ class Ui_MainWindow(object):
         self.Label_expriment_splitter.addWidget(self.Panel_expriments_f)
         self.Annotation_f = QFrame(self.Label_expriment_splitter)
         self.Annotation_f.setObjectName(u"Annotation_f")
-        self.Annotation_f.setFrameShape(QFrame.Shape.StyledPanel)
+        self.Annotation_f.setMinimumSize(QSize(0, 0))
+        self.Annotation_f.setFrameShape(QFrame.Shape.Box)
         self.Annotation_f.setFrameShadow(QFrame.Shadow.Raised)
         self.gridLayout_2 = QGridLayout(self.Annotation_f)
         self.gridLayout_2.setSpacing(0)
@@ -240,7 +252,7 @@ class Ui_MainWindow(object):
         self.Label_results_splitter.addWidget(self.Label_expriment_splitter)
         self.train_container_f = QFrame(self.Label_results_splitter)
         self.train_container_f.setObjectName(u"train_container_f")
-        self.train_container_f.setMinimumSize(QSize(200, 0))
+        self.train_container_f.setMinimumSize(QSize(0, 0))
         self.train_container_f.setFrameShape(QFrame.Shape.Box)
         self.train_container_f.setFrameShadow(QFrame.Shadow.Raised)
         self.Metrics_container_layout = QVBoxLayout(self.train_container_f)
@@ -329,19 +341,8 @@ class Ui_MainWindow(object):
         self.Output_tw.addTab(self.Output_t, "")
         self.Show_output_splitter.addWidget(self.Output_tw)
 
-        self.gridLayout_12.addWidget(self.Show_output_splitter, 1, 0, 1, 1)
+        self.Handle_buttons_layout.addWidget(self.Show_output_splitter)
 
-
-        self.gridLayout_5.addWidget(self.Main_f, 2, 0, 1, 1)
-
-        self.Handle_buttons_f = QFrame(self.centralwidget)
-        self.Handle_buttons_f.setObjectName(u"Handle_buttons_f")
-        self.Handle_buttons_f.setFrameShape(QFrame.Shape.StyledPanel)
-        self.Handle_buttons_f.setFrameShadow(QFrame.Shadow.Raised)
-        self.Handle_buttons_layout = QHBoxLayout(self.Handle_buttons_f)
-        self.Handle_buttons_layout.setSpacing(2)
-        self.Handle_buttons_layout.setObjectName(u"Handle_buttons_layout")
-        self.Handle_buttons_layout.setContentsMargins(0, 0, 0, 0)
 
         self.gridLayout_5.addWidget(self.Handle_buttons_f, 1, 0, 1, 1)
 

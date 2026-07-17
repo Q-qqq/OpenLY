@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
@@ -12,7 +13,9 @@ from PySide6.QtWidgets import *
 from ultralytics_old.data.utils import IMG_FORMATS
 
 from openly.ui.widgets.canvas.transform import CoordinateTransform
-from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
+
+if TYPE_CHECKING:
+    from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
 
 
 class _LabelPainterMixin:

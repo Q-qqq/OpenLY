@@ -1,0 +1,304 @@
+"""项目设置管理模型 —— AppSettings 和 ProjectSettings 的统一管理层。
+
+提供项目的增删改查操作，封装持久化逻辑。
+位于 MVVM 的 Model 层，不依赖 Qt，仅操作纯数据合约。
+"""
+
+from __future__ import annotations
+
+import glob
+import shutil
+import time
+from pathlib import Path
+
+from openly.shell.contracts.app_settings import AppSettings
+from openly.shell.contracts.project_settings import ProjectSettings
+
+
+class SettingsModel:
+    """AppSettings 和 ProjectSettings 的统一管理模型。
+
+    封装项目的增删改查操作和持久化逻辑。
+    纯 Python 类，不依赖 Qt，供 ViewModel 层调用。
+
+    用法::
+
+        model = SettingsModel(app_settings)
+        proj = model.create_project("/path/to/project", "detect")
+        projects = model.list_projects()
+        model.delete_project("/path/to/project", from_disk=True)
+    """
+
+    def __init__(self, app_settings: AppSettings | None = None) -> None:
+        """初始化设置模型，自动从磁盘加载当前设置。
+
+        Args:
+            app_settings: 应用级设置实例。为 None 时从 SETTINGS.json 加载。
+        """
+        if app_settings is not None:
+            self.app_settings = app_settings
+        else:
+            self.app_settings = AppSettings()
+            self.load_app_settings()
+
+    # ── 便捷属性 ──────────────────────────────────────
+
+    @property
+    def current_project(self) -> str:
+        """当前打开的项目路径。"""
+        return self.app_settings.current_project
+
+    @property
+    def valid_project_paths(self) -> list[str]:
+        """所有有效项目的路径列表（去重且存在）。"""
+        return self.app_settings.valid_projects
+
+    # ── 项目验证 ──────────────────────────────────────
+
+    @staticmethod
+    def check_project(project_path: str | Path) -> bool:
+        """检查目录是否为有效的 OpenLY 项目。
+
+        一个有效的项目必须包含 ``SETTINGS.json`` 文件。
+
+        Args:
+            project_path: 要检查的目录路径。
+
+        Returns:
+            True 表示是有效项目。
+        """
+        project_path = Path(project_path)
+        if not project_path.exists() or not project_path.is_dir():
+            return False
+        settings_file = project_path / "SETTINGS.json"
+        return settings_file.exists() and settings_file.is_file()
+
+    def validate_project(self, project_path: str | Path) -> bool:
+        """检查项目路径是否为有效的 OpenLY 项目。
+
+        实例方法，委托给静态方法 ``check_project``。
+
+        Args:
+            project_path: 项目根目录路径。
+
+        Returns:
+            True 表示是有效项目。
+        """
+        return self.check_project(project_path)
+
+    # ── 项目 CRUD ──────────────────────────────────────
+
+    def create_project(
+        self,
+        project_path: str | Path,
+        task: str = "detect",
+        model: str = "yolo",
+    ) -> ProjectSettings | None:
+        """创建新项目。
+
+        在目标路径创建目录和 SETTINGS.json，并注册到应用项目列表。
+
+        Args:
+            project_path: 项目根目录路径（应为空文件夹）。
+            task: 任务类型（detect / segment / classify / pose / obb）。
+            model: 模型类型（yolo 等）。
+
+        Returns:
+            创建的 ProjectSettings 实例，目标非空时返回 None。
+        """
+        project_path = Path(project_path)
+
+        # 检查目标是否为空
+        sub_files = glob.glob(str(project_path / "*"))
+        if sub_files:
+            return None
+
+        # 创建目录结构
+        project_path.mkdir(parents=True, exist_ok=True)
+
+        # 解析枚举
+        from openly.share.enums.tasks import TaskType
+        from openly.share.enums.models import ModelType
+
+        try:
+            task_enum = TaskType(task)
+        except ValueError:
+            task_enum = TaskType.DETECT
+
+        try:
+            model_enum = ModelType(model)
+        except ValueError:
+            model_enum = ModelType.YOLO
+
+        # 构建项目设置并持久化
+        project_path_str = str(project_path)
+        proj = ProjectSettings(
+            name=project_path_str,
+            task=task_enum,
+            model=model_enum,
+            time=time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
+        )
+        proj.save()
+
+        # 注册到应用设置
+        self.app_settings.add_project(project_path_str)
+        self.save_app_settings()
+
+        return proj
+
+    def open_project(self, project_path: str | Path) -> ProjectSettings | None:
+        """打开已有项目。
+
+        加载项目设置并更新应用设置中的当前项目。
+
+        Args:
+            project_path: 项目根目录路径。
+
+        Returns:
+            加载的 ProjectSettings 实例，项目无效时返回 None。
+        """
+        project_path_str = str(Path(project_path))
+
+        if not self.check_project(project_path_str):
+            return None
+
+        # 注册到应用设置（更新列表和 current_project）
+        self.app_settings.add_project(project_path_str)
+        self.save_app_settings()
+
+        return ProjectSettings.load(project_path_str)
+
+    def delete_project(
+        self,
+        project_path: str | Path,
+        *,
+        from_disk: bool = False,
+    ) -> bool:
+        """删除项目。
+
+        Args:
+            project_path: 项目根目录路径。
+            from_disk: 是否同时从磁盘删除项目文件。
+
+        Returns:
+            True 表示删除成功，当前打开的项目不可删除时返回 False。
+        """
+        project_path_str = str(Path(project_path))
+
+        # 当前打开的项目不可删除
+        if self.app_settings.current_project == project_path_str:
+            return False
+
+        self.app_settings.remove_project(project_path_str)
+        self.save_app_settings()
+
+        if from_disk:
+            disk_path = Path(project_path_str)
+            if disk_path.exists():
+                shutil.rmtree(disk_path)
+
+        return True
+
+    def modify_project(
+        self,
+        project_path: str | Path,
+        *,
+        task: str | None = None,
+        model: str | None = None,
+    ) -> ProjectSettings | None:
+        """修改项目设置。
+
+        Args:
+            project_path: 项目根目录路径。
+            task: 新的任务类型（为 None 则不变）。
+            model: 新的模型类型（为 None 则不变）。
+
+        Returns:
+            更新后的 ProjectSettings 实例，项目无效时返回 None。
+        """
+        project_path_str = str(Path(project_path))
+
+        if not self.check_project(project_path_str):
+            return None
+
+        proj = ProjectSettings.load(project_path_str)
+
+        if task is not None:
+            from openly.share.enums.tasks import TaskType
+            try:
+                proj.task = TaskType(task)
+            except ValueError:
+                pass
+
+        if model is not None:
+            from openly.share.enums.models import ModelType
+            try:
+                proj.model = ModelType(model)
+            except ValueError:
+                pass
+
+        proj.save()
+        return proj
+
+    def list_projects(self) -> list[ProjectSettings]:
+        """获取所有有效项目的设置列表。
+
+        Returns:
+            ProjectSettings 列表（自动去重和清理无效路径）。
+        """
+        projects: list[ProjectSettings] = []
+        for p in self.app_settings.valid_projects:
+            if self.check_project(p):
+                try:
+                    projects.append(ProjectSettings.load(p))
+                except Exception:
+                    continue
+        return projects
+
+    # ── 设置持久化 ────────────────────────────────────
+
+    def save_app_settings(self, file_path: str | Path | None = None) -> None:
+        """持久化应用设置到磁盘。
+
+        Args:
+            file_path: JSON 文件路径。默认 ROOT / "SETTINGS.json"。
+        """
+        from dataclasses import asdict
+        from openly.share import ROOT
+        from openly.share.file_io import write_json
+
+        file_path = Path(file_path) if file_path else ROOT / "SETTINGS.json"
+        self.app_settings.dedupe_projects()
+        write_json(str(file_path), asdict(self.app_settings))
+
+    def load_app_settings(self, file_path: str | Path | None = None) -> AppSettings:
+        """从磁盘加载应用设置。
+
+        Args:
+            file_path: JSON 文件路径。默认 ROOT / "SETTINGS.json"。
+
+        Returns:
+            加载的 AppSettings 实例。
+        """
+        from openly.share import ROOT
+        from openly.share.file_io import read_json
+        from dataclasses import asdict, fields
+
+        file_path = Path(file_path) if file_path else ROOT / "SETTINGS.json"
+
+        if not file_path.exists():
+            self.app_settings = AppSettings()
+            self.save_app_settings()
+            return self.app_settings
+
+        data = read_json(str(file_path))
+        settings = AppSettings()
+
+        # 仅应用已声明字段
+        field_names = {f.name for f in fields(settings)}
+        for k, v in data.items():
+            if k in field_names:
+                setattr(settings, k, v)
+
+        self.app_settings = settings
+        return self.app_settings

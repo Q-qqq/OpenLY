@@ -1,4 +1,4 @@
-"""训练模型层 —— 使用 ultralytics 原生 callbacks/threaded/TryExcept/PROGRESS_BAR。
+"""训练模型层 —— 使用 ultralytics 原生 callbacks/threaded/TryExcept。
 
 薄包装 ultralytics YOLO/RTDETR，不重新发明回调机制。
 
@@ -49,7 +49,6 @@ __all__ = [
     "YoloSegment",
     "YoloKeypoints",
     "YoloOBB",
-    "YoloRTDETR",
     "SliceResults",
     "YOLO_TRAINER_MAP",
     "create_yolo_trainer",

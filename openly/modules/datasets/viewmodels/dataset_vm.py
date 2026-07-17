@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from pathlib import Path
 import shutil
-from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QFileDialog
@@ -21,9 +20,7 @@ from openly.modules.datasets.contracts.ConfusionMatrix import ConfusionMatrix
 from openly.modules.datasets.contracts.DataMutation import DataMutation
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.models.dataset_model import DatasetModel
-
-if TYPE_CHECKING:
-    from openly.share.datamodel.AnnotationInstances import AnnotationInstances
+from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 
 
 class DatasetViewModel(Observable):
@@ -40,8 +37,13 @@ class DatasetViewModel(Observable):
     project_loaded = Signal()              # on_project_loaded 完成后 emit，View 做一次性 UI 设置
     experiment_loaded = Signal()           # on_experiment_loaded 完成后 emit，View 刷新混淆矩阵选项
 
+    # ── 选中图像信号 ──
+    selection_changed = Signal(AnnotationInstances, AnnotationInstances)
+    # true_instances, pred_instances
+
     # ── 筛选相关信号 ──
-    total_count_changed = Signal(int)   # 筛选总数变更
+    total_count_changed = Signal(int)       # 筛选总数变更
+    filter_conditions_changed = Signal(str) # 筛选条件变更，View 连接以刷新图像列表
     # ── 日期哨兵值（等于该值时不筛选） ──
     DATE_MIN = "2000-01-01"
     DATE_MAX = "2099-12-31"
@@ -146,7 +148,24 @@ class DatasetViewModel(Observable):
         return self._model.img_infos()
 
     def read_label(self, im_file, width: int, height: int) -> AnnotationInstances:
-        return self._model.getLabel(im_file, width, height)[0]
+        info = ImageInfo(filename=Path(im_file).name, width=width, height=height)
+        return self._model.getLabel(info)[0]
+
+    def get_image_full_path(self, info: ImageInfo) -> Path:
+        """从 ImageInfo 推导图像全路径。"""
+        return self._model.get_image_full_path(info)
+
+    def on_image_selected(self, info: ImageInfo) -> None:
+        """图像列表选中项变更 → 加载标注数据并 emit selection_changed。
+
+        View 在 ``_on_selection_changed`` 中调用此方法，
+        VM 负责加载标签和预测数据，完成后通知 AnnotationPanel。
+
+        Args:
+            info: 选中的 ImageInfo 实例。
+        """
+        true_inst, pred_inst = self._model.getLabel(info)
+        self.selection_changed.emit(true_inst, pred_inst)
 
     def save_label(self, instances: AnnotationInstances) -> None:
         """保存标注标签。委托给 Model。"""
@@ -273,9 +292,11 @@ class DatasetViewModel(Observable):
         if search:
             conditions.append(f"filename LIKE '%{search}%'")
 
-        where = "WHERE " + " AND ".join(conditions) if conditions else ""
+        cond_str = " AND ".join(conditions)
+        where = f"WHERE {cond_str}" if cond_str else ""
         total = self._model.query_count(where)
         self.total_count_changed.emit(total)
+        self.filter_conditions_changed.emit(cond_str)
 
     # ═══════════════════════════════════════════════════════
     # 批量操作

@@ -560,33 +560,34 @@ class DatasetModel:
     # 标签读取与解析（委托给 TaskModel）
     # ═══════════════════════════════════════════════════════
 
-    def getLabel(self, im_file: str, width: int, height: int, category: str = "") -> tuple[AnnotationInstances, AnnotationInstances | None]:
+    def getLabel(self, info: ImageInfo) -> tuple[AnnotationInstances, AnnotationInstances | None]:
         """获取单张图像的完整标签数据。委托给 ``_task_model``。
 
         这是标注画布加载图像时的**主要入口**。
+
+        Args:
+            info: 图像元数据（包含 filename、width、height、categories、train_val）。
         """
-        # ── 从 im_file 构造 ImageInfo ──
-        p = Path(im_file)
-        parts = p.parts
-        train_val = "no_label"
-        if "train" in parts:
-            train_val = "train"
-        elif "val" in parts or "validation" in parts:
-            train_val = "val"
-        img_info = ImageInfo(filename=p.name, train_val=train_val, categories=category)
+        # ── no_label 图像：无标签文件，直接构建空实例 ──
+        if info.train_val == "no_label":
+            im_file = str(self.get_image_full_path(info))
+            return (
+                AnnotationInstances(normalized=True, im_file=im_file, ori_shape=(info.height, info.width)),
+                None,
+            )
 
         # ── 真实标签 ──
-        true_label = self._task_model.get_true_label(img_info)
-        true_label.ori_shape = (height, width)
+        true_label = self._task_model.get_true_label(info)
+        true_label.ori_shape = (info.height, info.width)
 
         # ── 预测标签 ──
         pred_label = None
         if PATHES.experiment_dir:
             pred_label = self._task_model.get_pred_label(
-                img_info, str(PATHES.get_predict_labels_dir()),
+                info, str(PATHES.get_predict_labels_dir()),
             )
             if pred_label is not None:
-                pred_label.ori_shape = (height, width)
+                pred_label.ori_shape = (info.height, info.width)
 
         return true_label, pred_label
 

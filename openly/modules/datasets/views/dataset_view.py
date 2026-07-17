@@ -6,7 +6,7 @@ MVVM 原则：View 纯 UI，不处理业务逻辑，通过信号委托给 ViewMo
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QObject, Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QWidget, QListView, QAbstractItemView, QMenu,
@@ -31,8 +31,6 @@ class DatasetView(QObject):
         parent: 父级 QObject。
     """
 
-    selection_changed = Signal(dict)
-
     def __init__(self, view_model : DatasetViewModel, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self.vm = view_model
@@ -51,6 +49,11 @@ class DatasetView(QObject):
         self._delegate = ImageListDelegate("", self.ui.images_lv)
         self.ui.images_lv.setModel(self._lv_model)
         self.ui.images_lv.setItemDelegate(self._delegate)
+
+        # selectionChanged 必须在 setModel 之后连接，否则 selectionModel() 为 None
+        self.ui.images_lv.selectionModel().selectionChanged.connect(
+            self._on_selection_changed
+        )
 
         # ── 连接图像列表数据信号 → ViewModel 查询委托 ──
         self._lv_model.CountRequested.connect(
@@ -104,11 +107,11 @@ class DatasetView(QObject):
         lv.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         lv.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         lv.customContextMenuRequested.connect(self._on_context_menu)
-        lv.selectionModel().selectionChanged.connect(self._on_selection_changed)
 
     def _on_project_loaded(self) -> None:
-        """VM 项目初始化完成 → 设置缩略图路径。"""
+        """VM 项目初始化完成 → 设置缩略图路径并加载图像列表。"""
         self._delegate.set_thumb_base(str(PATHES.get_thumbnails_dir()))
+        self._lv_model.refresh_data()
 
     def _on_experiment_loaded(self) -> None:
         """VM 实验设置完成 → 刷新混淆矩阵下拉选项。"""
@@ -143,6 +146,7 @@ class DatasetView(QObject):
         self.vm.classes_changed.connect(self._on_classes_changed)
         self.vm.project_loaded.connect(self._on_project_loaded)
         self.vm.experiment_loaded.connect(self._on_experiment_loaded)
+        self.vm.filter_conditions_changed.connect(self._lv_model.apply_filter)
 
     # ═══════════════════════════════════════════════════════
     # 公开控件填充方法
@@ -309,14 +313,14 @@ class DatasetView(QObject):
                     break
 
     def _on_selection_changed(self) -> None:
-        """选中图像变更 → 记录文件名并发射信号。"""
+        """选中图像变更 → 记录文件名并委托 VM 加载标注数据。"""
         indexes = self.ui.images_lv.selectedIndexes()
         if indexes:
             idx = indexes[0]
             info = idx.data(Qt.ItemDataRole.UserRole)
             if info:
                 self._selected_filename = info.get("filename", "")
-                self.selection_changed.emit(info)
+                self.vm.on_image_selected(info)
 
     # ═══════════════════════════════════════════════════════
     # 私有槽 —— ViewModel 通知
@@ -324,7 +328,6 @@ class DatasetView(QObject):
 
     def _on_total_changed(self, total: int) -> None:
         """筛选总数变更 → 更新状态标签和总数标签。"""
-        self.ui.status_l.setText(f"共 {total} 张图像")
         self.ui.total_count_l.setText(str(total))
 
     def _on_classes_changed(self, names: list[str]) -> None:
