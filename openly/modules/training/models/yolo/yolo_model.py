@@ -19,7 +19,8 @@ from ultralytics_old.engine.validator import BaseValidator
 from ultralytics_old.engine.predictor import BasePredictor
 from ultralytics_old.engine.exporter import Exporter
 from ultralytics_old.nn.tasks import guess_model_scale, torch_safe_load
-from ultralytics_old.utils import LOGGER, threaded
+from ultralytics_old.utils import threaded
+from openly.share import LOGGER
 from ultralytics_old.utils.checks import check_yaml
 
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
@@ -229,10 +230,13 @@ class YoloModel(TrainModel):
         Args:
             anno: AnnotationInstances 对象。
         """
-        label_file = self._pred_path_for(anno.im_file)
-        if not Path(label_file).parent.exists():
-            Path(label_file).parent.mkdir(parents=True, exist_ok=True)
-        write_txt(label_file, anno.get_yolo_data())
+        try:
+            label_file = self._pred_path_for(anno.im_file)
+            if not Path(label_file).parent.exists():
+                Path(label_file).parent.mkdir(parents=True, exist_ok=True)
+            write_txt(label_file, anno.get_yolo_data())
+        except Exception as e:
+            LOGGER.error(f"保存预测标签失败 file={anno.im_file}: {e}")
 
     def _hook_get_model_items(self, task: str) -> list[str] | None:
         """获取模型选项列表（用于 UI）。
@@ -383,29 +387,33 @@ class YoloModel(TrainModel):
         """
         model = str(model)
         if Path(model).suffix in (".yaml", ".yam"):
-            model_path = check_yaml(model)
-            s = guess_model_scale(model_path)
-            model_cfg = read_yaml(model_path)
-            scales = model_cfg.get("scales", {})
-            if s != "":
-                LOGGER.info(f"模型 {model} 已指定模型尺寸 {s}，无法更改")
-            if scales and scale not in scales:
-                LOGGER.info(f"模型 {model} 不存在尺寸 {scale}，请在 {list(scales.keys())} 中选择")
+            try:
+                model_path = check_yaml(model)
+                s = guess_model_scale(model_path)
+                model_cfg = read_yaml(model_path)
+                scales = model_cfg.get("scales", {})
+                if s != "":
+                    LOGGER.info(f"模型 {model} 已指定模型尺寸 {s}，无法更改")
+                if scales and scale not in scales:
+                    LOGGER.info(f"模型 {model} 不存在尺寸 {scale}，请在 {list(scales.keys())} 中选择")
 
-            new_model = Path(model)
-            if s == "" and scale in scales:
-                model_name = Path(model).stem
-                names = model_name.split("-")
-                names[0] += scale
-                new_model = Path(model).with_stem("-".join(names))
+                new_model = Path(model)
+                if s == "" and scale in scales:
+                    model_name = Path(model).stem
+                    names = model_name.split("-")
+                    names[0] += scale
+                    new_model = Path(model).with_stem("-".join(names))
 
-            new_model_path = (
-                PATHES.get_models_dir() / new_model.name
-            )
-            if not new_model_path.parent.exists():
-                new_model_path.parent.mkdir(parents=True, exist_ok=True)
-            write_yaml(new_model_path, model_cfg)
-            return str(new_model_path)
+                new_model_path = (
+                    PATHES.get_models_dir() / new_model.name
+                )
+                if not new_model_path.parent.exists():
+                    new_model_path.parent.mkdir(parents=True, exist_ok=True)
+                write_yaml(new_model_path, model_cfg)
+                return str(new_model_path)
+            except Exception as e:
+                LOGGER.error(f"解析模型路径失败 model={model} scale={scale}: {e}")
+                return model
         return model
 
     # ═══════════════════════════════════════════════════════
@@ -534,8 +542,9 @@ class YoloModel(TrainModel):
             LOGGER.training = False
 
         except ProcessLookupError:
-            pass
+            LOGGER.warning("训练进程查找失败，可能已被外部终止")
         except Exception as ex:
+            LOGGER.error(f"训练异常: {ex}")
             self.training_interrupted.emit(str(ex))
             LOGGER.training = False
     # ═══════════════════════════════════════════════════════
@@ -584,6 +593,7 @@ class YoloModel(TrainModel):
             LOGGER.valing = False
 
         except Exception as ex:
+            LOGGER.error(f"验证异常: {ex}")
             self.val_interrupted.emit(str(ex))
             LOGGER.valing = False
     # ═══════════════════════════════════════════════════════
@@ -655,6 +665,7 @@ class YoloModel(TrainModel):
             LOGGER.predicting = False
 
         except Exception as ex:
+            LOGGER.error(f"预测异常: {ex}")
             self.predict_interrupted.emit(str(ex))
             LOGGER.predicting = False
 
@@ -701,6 +712,7 @@ class YoloModel(TrainModel):
             model.export(**configs)
 
         except Exception as ex:
+            LOGGER.error(f"导出异常: {ex}")
             self.export_interrupted.emit(str(ex))
 
     # ═══════════════════════════════════════════════════════
@@ -900,5 +912,6 @@ class YoloModel(TrainModel):
                 bg_scale,
             )
             return True
-        except Exception:
+        except Exception as e:
+            LOGGER.error(f"创建切片数据集失败 w={slice_w} h={slice_h}: {e}")
             return False

@@ -1,6 +1,6 @@
 """数据集模型层。"""
 
-from openly.data.image_db import ImageDatabase
+from openly.modules.datasets.models.image_db import ImageDatabase
 from openly.modules.datasets.models.dataset_model import DatasetModel
 from openly.modules.datasets.models.lru_cache import LRUCache
 from openly.modules.datasets.viewmodels.image_list_vm import ImageListModel

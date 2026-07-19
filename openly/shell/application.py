@@ -3,15 +3,17 @@
 替代旧 ``OpenLY.py`` 入口。创建 QApplication、加载 QSS、显示主窗口。
 ``__init__`` 轻量初始化，``initialize`` 中创建全部 VM 和 View 并连线。
 """
+import asyncio
 import sys
 from pathlib import Path
+
+import qasync
+from PySide6.QtWidgets import QApplication
 
 # 将项目根目录加入 Python 路径，支持直接运行此文件
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
-
-import qasync
 
 from openly.share import LOGGER, ROOT, __version__, signal_log_handler
 from openly.shell.viewmodels.main_window_vm import MainWindowViewModel
@@ -24,11 +26,14 @@ class OpenLYApplication:
 
     用法::
 
-        app = qasync.QApplication(sys.argv)
+        app = QApplication(sys.argv)
+        loop = qasync.QEventLoop(app)
+        asyncio.set_event_loop(loop)
         openly = OpenLYApplication()
         openly.initialize()
         openly.show()
-        sys.exit(app.exec())
+        with loop:
+            loop.run_forever()
     """
 
     def __init__(self) -> None:
@@ -44,10 +49,12 @@ class OpenLYApplication:
         self._main_vm = MainWindowViewModel()
 
         # ── 模块 VM ──
+        from openly.modules.annotation.viewmodels.annotation_vm import AnnotationViewModel
         from openly.modules.datasets.viewmodels.dataset_vm import DatasetViewModel
         from openly.modules.experiments.viewmodels.experiment_vm import ExperimentViewModel
         from openly.modules.training.viewmodels.training_vm import TrainingViewModel
 
+        self._annotation_vm = AnnotationViewModel()
         self._dataset_vm = DatasetViewModel()
         self._experiment_vm = ExperimentViewModel()
         self._training_vm = TrainingViewModel()
@@ -64,6 +71,7 @@ class OpenLYApplication:
 
         self._main_window = MainWindowView(
             main_vm=self._main_vm,
+            annotation_vm=self._annotation_vm,
             dataset_vm=self._dataset_vm,
             experiment_vm=self._experiment_vm,
             training_vm=self._training_vm,
@@ -98,7 +106,10 @@ class OpenLYApplication:
     @staticmethod
     def run() -> int:
         """标准入口点（供 ``python -m openly`` 调用）。"""
-        app = qasync.QApplication(sys.argv)
+        app = QApplication(sys.argv)
+        loop = qasync.QEventLoop(app)
+        asyncio.set_event_loop(loop)
+
         openly = OpenLYApplication()
         openly.initialize()
 
@@ -109,4 +120,7 @@ class OpenLYApplication:
             pass
 
         openly.show()
-        return app.exec()
+
+        with loop:
+            loop.run_forever()
+        return 0

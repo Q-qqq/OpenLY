@@ -1,6 +1,6 @@
 """任务模型注册表与导出。
 
-模式对齐 ``annotation_panel.py`` 中的 ``_TOOL_MAP``。
+模式对齐 ``annotation_vm.py`` 中的 ``_TOOL_MAP``。
 通过 ``TASK_MODEL_MAP`` 将任务类型字符串映射到对应的模型类。
 """
 

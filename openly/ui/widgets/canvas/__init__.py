@@ -13,7 +13,7 @@
         ClassifyTool,           # 分类标注 Tool
         CoordinateTransform,    # pix ↔ label 坐标映射
         BaseTool,               # 工具抽象基类（纯接口）
-        FastSelectMixin,        # 快速选区 Mixin（阈值/泛洪填充，发射 Create_Select_Signal）
+        FastSelectMixin,        # 快速选区 Mixin（阈值/泛洪填充，发射 select_created）
         PencilMixin,            # 掩膜笔刷 Mixin（add/erase）
     )
 
@@ -24,7 +24,7 @@
     canvas.set_tool(tool)
     canvas.load_image("image.jpg")
     tool.load_instances(true_instances, pred_instances, im_file="image.jpg")
-    tool.Change_Label_Signal.connect(on_label_changed)
+    tool.label_changed.connect(on_label_changed)
 """
 
 from openly.ui.widgets.canvas.transform import CoordinateTransform

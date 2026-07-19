@@ -21,7 +21,7 @@ class MenuToolViewModel(Observable):
         open_project_requested: 请求打开项目 (project_path).
         open_experiment_requested: 请求打开实验 (experiment_name).
         load_dataset_requested: 请求加载数据集 (dataset_path).
-        add_no_labels_requested: 请求添加未标注图像 (file_paths).
+        add_not_train_requested: 请求添加非训练图像 (file_paths).
         style_changed: 请求切换主题 (style_name).
         voc_to_yolo_requested: 请求打开 VOC→YOLO 转换器.
         coco_to_yolo_requested: 请求打开 COCO→YOLO 转换器.
@@ -34,7 +34,7 @@ class MenuToolViewModel(Observable):
     open_project_requested = Signal(str)
     open_experiment_requested = Signal(str)
     load_dataset_requested = Signal(str)
-    add_no_labels_requested = Signal(list)
+    add_not_train_requested = Signal(list)
     style_changed = Signal(str)
     voc_to_yolo_requested = Signal()
     coco_to_yolo_requested = Signal()
@@ -72,7 +72,7 @@ class MenuToolViewModel(Observable):
         # 编辑
         edit_menu = QMenu("编辑", parent=parent)
         dataset_menu = QMenu("数据集", parent=edit_menu)
-        self.add_no_labels_a = dataset_menu.addAction("添加")
+        self.add_not_train_a = dataset_menu.addAction("添加")
         self.load_dataset_a = dataset_menu.addAction("加载")
         edit_menu.addMenu(dataset_menu)
 
@@ -128,7 +128,7 @@ class MenuToolViewModel(Observable):
         self.png_to_yolo_a.triggered.connect(lambda: self.png_to_yolo_requested.emit())
         self.style_cute_a.triggered.connect(lambda: self._on_style_changed("cute"))
         self.style_technology_a.triggered.connect(lambda: self._on_style_changed("technology"))
-        self.add_no_labels_a.triggered.connect(self._on_add_no_labels)
+        self.add_not_train_a.triggered.connect(self._on_add_not_train)
 
         return menubar
 
@@ -160,7 +160,7 @@ class MenuToolViewModel(Observable):
             self.style_cute_a.setChecked(False)
         self.style_changed.emit(style)
 
-    def _on_add_no_labels(self) -> None:
+    def _on_add_not_train(self) -> None:
         from PySide6.QtWidgets import QFileDialog
         from ultralytics_old.data.utils import IMG_FORMATS
         files, _ = QFileDialog.getOpenFileNames(
@@ -168,4 +168,4 @@ class MenuToolViewModel(Observable):
             filter=f"Image files (*.{' *.'.join(IMG_FORMATS)})",
         )
         if files:
-            self.add_no_labels_requested.emit(files)
+            self.add_not_train_requested.emit(files)

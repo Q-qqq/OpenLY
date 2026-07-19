@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>960</width>
-    <height>337</height>
+    <width>1054</width>
+    <height>236</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -68,8 +68,8 @@
       </property>
       <property name="font">
        <font>
-        <family>Segoe UI</family>
-        <pointsize>12</pointsize>
+        <family>Microsoft YaHei UI</family>
+        <pointsize>9</pointsize>
        </font>
       </property>
       <property name="title">
@@ -79,6 +79,9 @@
        <bool>true</bool>
       </property>
       <layout class="QVBoxLayout" name="sift_gb_layout">
+       <property name="spacing">
+        <number>1</number>
+       </property>
        <property name="leftMargin">
         <number>0</number>
        </property>
@@ -104,8 +107,8 @@
            <rect>
             <x>0</x>
             <y>0</y>
-            <width>559</width>
-            <height>290</height>
+            <width>614</width>
+            <height>239</height>
            </rect>
           </property>
           <layout class="QVBoxLayout" name="scroll_layout">
@@ -113,13 +116,13 @@
             <number>2</number>
            </property>
            <property name="leftMargin">
-            <number>0</number>
+            <number>6</number>
            </property>
            <property name="topMargin">
             <number>0</number>
            </property>
            <property name="rightMargin">
-            <number>0</number>
+            <number>6</number>
            </property>
            <property name="bottomMargin">
             <number>0</number>
@@ -155,8 +158,8 @@
                <widget class="QLabel" name="nav_index_l">
                 <property name="font">
                  <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
                  </font>
                 </property>
                 <property name="text">
@@ -165,18 +168,12 @@
                </widget>
               </item>
               <item>
-               <widget class="QComboBox" name="id_cbb">
+               <widget class="QLineEdit" name="Current_index_le">
                 <property name="font">
                  <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
                  </font>
-                </property>
-                <property name="focusPolicy">
-                 <enum>Qt::FocusPolicy::ClickFocus</enum>
-                </property>
-                <property name="editable">
-                 <bool>true</bool>
                 </property>
                </widget>
               </item>
@@ -184,8 +181,8 @@
                <widget class="QLabel" name="nav_slash_l">
                 <property name="font">
                  <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
                  </font>
                 </property>
                 <property name="text">
@@ -197,8 +194,8 @@
                <widget class="QLabel" name="total_count_l">
                 <property name="font">
                  <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
                  </font>
                 </property>
                 <property name="text">
@@ -207,7 +204,26 @@
                </widget>
               </item>
               <item>
+               <spacer name="horizontalSpacer_2">
+                <property name="orientation">
+                 <enum>Qt::Orientation::Horizontal</enum>
+                </property>
+                <property name="sizeHint" stdset="0">
+                 <size>
+                  <width>40</width>
+                  <height>20</height>
+                 </size>
+                </property>
+               </spacer>
+              </item>
+              <item>
                <widget class="QPushButton" name="reset_pb">
+                <property name="font">
+                 <font>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
+                 </font>
+                </property>
                 <property name="text">
                  <string>重置</string>
                 </property>
@@ -227,6 +243,12 @@
                   <height>30</height>
                  </size>
                 </property>
+                <property name="font">
+                 <font>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
+                 </font>
+                </property>
                 <property name="text">
                  <string>↺</string>
                 </property>
@@ -236,7 +258,29 @@
             </widget>
            </item>
            <item>
+            <spacer name="nav_filter_gap">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeType">
+              <enum>QSizePolicy::Policy::Fixed</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>0</width>
+               <height>4</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+           <item>
             <widget class="QWidget" name="filter_widget" native="true">
+             <property name="font">
+              <font>
+               <family>Microsoft YaHei UI</family>
+               <pointsize>9</pointsize>
+              </font>
+             </property>
              <layout class="QGridLayout" name="filter_grid">
               <property name="leftMargin">
                <number>2</number>
@@ -250,19 +294,25 @@
               <property name="bottomMargin">
                <number>2</number>
               </property>
-              <property name="spacing">
+              <property name="horizontalSpacing">
                <number>4</number>
+              </property>
+              <property name="verticalSpacing">
+               <number>5</number>
               </property>
               <item row="0" column="0">
                <widget class="QLabel" name="filter_time_l">
                 <property name="font">
                  <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
                  </font>
                 </property>
                 <property name="text">
                  <string>时间：</string>
+                </property>
+                <property name="alignment">
+                 <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
                 </property>
                </widget>
               </item>
@@ -275,8 +325,8 @@
                  <widget class="QDateEdit" name="date_start_de">
                   <property name="font">
                    <font>
-                    <family>Segoe UI</family>
-                    <pointsize>12</pointsize>
+                    <family>Microsoft YaHei UI</family>
+                    <pointsize>9</pointsize>
                    </font>
                   </property>
                   <property name="specialValueText">
@@ -301,8 +351,8 @@
                  <widget class="QLabel" name="date_to_l">
                   <property name="font">
                    <font>
-                    <family>Segoe UI</family>
-                    <pointsize>12</pointsize>
+                    <family>Microsoft YaHei UI</family>
+                    <pointsize>9</pointsize>
                    </font>
                   </property>
                   <property name="text">
@@ -314,9 +364,12 @@
                  <widget class="QDateEdit" name="date_end_de">
                   <property name="font">
                    <font>
-                    <family>Segoe UI</family>
-                    <pointsize>12</pointsize>
+                    <family>Microsoft YaHei UI</family>
+                    <pointsize>9</pointsize>
                    </font>
+                  </property>
+                  <property name="specialValueText">
+                   <string>结束日期</string>
                   </property>
                   <property name="maximumDate">
                    <date>
@@ -337,13 +390,6 @@
                   </property>
                   <property name="calendarPopup">
                    <bool>true</bool>
-                  </property>
-                  <property name="date">
-                   <date>
-                    <year>2099</year>
-                    <month>12</month>
-                    <day>31</day>
-                   </date>
                   </property>
                  </widget>
                 </item>
@@ -366,12 +412,15 @@
                <widget class="QLabel" name="filter_dataset_l">
                 <property name="font">
                  <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
                  </font>
                 </property>
                 <property name="text">
                  <string>数据集：</string>
+                </property>
+                <property name="alignment">
+                 <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
                 </property>
                </widget>
               </item>
@@ -379,8 +428,8 @@
                <widget class="QComboBox" name="dataset_cbb">
                 <property name="font">
                  <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
                  </font>
                 </property>
                 <item>
@@ -400,7 +449,7 @@
                 </item>
                 <item>
                  <property name="text">
-                  <string>未标注集</string>
+                  <string>非训练集</string>
                  </property>
                 </item>
                </widget>
@@ -409,12 +458,15 @@
                <widget class="QLabel" name="filter_class_l">
                 <property name="font">
                  <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
                  </font>
                 </property>
                 <property name="text">
                  <string>种类：</string>
+                </property>
+                <property name="alignment">
+                 <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
                 </property>
                </widget>
               </item>
@@ -427,8 +479,8 @@
                  <widget class="QComboBox" name="class_cbb">
                   <property name="font">
                    <font>
-                    <family>Segoe UI</family>
-                    <pointsize>12</pointsize>
+                    <family>Microsoft YaHei UI</family>
+                    <pointsize>9</pointsize>
                    </font>
                   </property>
                   <item>
@@ -454,8 +506,8 @@
                   </property>
                   <property name="font">
                    <font>
-                    <family>Segoe UI</family>
-                    <pointsize>12</pointsize>
+                    <family>Microsoft YaHei UI</family>
+                    <pointsize>9</pointsize>
                    </font>
                   </property>
                   <property name="text">
@@ -469,12 +521,15 @@
                <widget class="QLabel" name="filter_confusion_l">
                 <property name="font">
                  <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
                  </font>
                 </property>
                 <property name="text">
                  <string>混淆矩阵：</string>
+                </property>
+                <property name="alignment">
+                 <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
                 </property>
                </widget>
               </item>
@@ -482,8 +537,8 @@
                <widget class="QComboBox" name="confusion_cbb">
                 <property name="font">
                  <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
                  </font>
                 </property>
                 <item>
@@ -497,12 +552,15 @@
                <widget class="QLabel" name="filter_tags_l">
                 <property name="font">
                  <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
                  </font>
                 </property>
                 <property name="text">
                  <string>标签：</string>
+                </property>
+                <property name="alignment">
+                 <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
                 </property>
                </widget>
               </item>
@@ -510,8 +568,8 @@
                <widget class="QComboBox" name="tags_cbb">
                 <property name="font">
                  <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
                  </font>
                 </property>
                 <property name="editable">
@@ -523,12 +581,15 @@
                <widget class="QLabel" name="filter_search_l">
                 <property name="font">
                  <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
                  </font>
                 </property>
                 <property name="text">
                  <string>搜索：</string>
+                </property>
+                <property name="alignment">
+                 <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
                 </property>
                </widget>
               </item>
@@ -536,9 +597,12 @@
                <widget class="QLineEdit" name="search_le">
                 <property name="font">
                  <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
                  </font>
+                </property>
+                <property name="placeholderText">
+                 <string>搜索文件名...</string>
                 </property>
                </widget>
               </item>
@@ -549,7 +613,7 @@
             <widget class="QWidget" name="batch_widget" native="true">
              <layout class="QHBoxLayout" name="batch_layout">
               <property name="spacing">
-               <number>5</number>
+               <number>4</number>
               </property>
               <property name="leftMargin">
                <number>2</number>
@@ -564,69 +628,67 @@
                <number>2</number>
               </property>
               <item>
-               <widget class="QPushButton" name="select_all_pb">
+               <widget class="QLabel" name="label">
                 <property name="maximumSize">
                  <size>
-                  <width>50</width>
+                  <width>30</width>
                   <height>16777215</height>
                  </size>
                 </property>
-                <property name="font">
-                 <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
-                 </font>
-                </property>
                 <property name="text">
-                 <string>全选</string>
+                 <string>ALL:</string>
                 </property>
                </widget>
               </item>
               <item>
-               <widget class="QComboBox" name="ops_cbb">
+               <widget class="QPushButton" name="del_all_pb">
                 <property name="font">
                  <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
-                 </font>
-                </property>
-                <item>
-                 <property name="text">
-                  <string>删除</string>
-                 </property>
-                </item>
-                <item>
-                 <property name="text">
-                  <string>转训练集</string>
-                 </property>
-                </item>
-                <item>
-                 <property name="text">
-                  <string>转验证集</string>
-                 </property>
-                </item>
-                <item>
-                 <property name="text">
-                  <string>转未标注集</string>
-                 </property>
-                </item>
-                <item>
-                 <property name="text">
-                  <string>设置标签</string>
-                 </property>
-                </item>
-               </widget>
-              </item>
-              <item>
-               <widget class="QPushButton" name="batch_ops_pb">
-                <property name="font">
-                 <font>
-                  <family>Segoe UI</family>
-                  <pointsize>12</pointsize>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
                  </font>
                 </property>
                 <property name="text">
-                 <string>批量执行</string>
+                 <string>删除</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="to_train_all_pb">
+                <property name="font">
+                 <font>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
+                 </font>
+                </property>
+                <property name="text">
+                 <string>转训练集</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="to_val_all_pb">
+                <property name="font">
+                 <font>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
+                 </font>
+                </property>
+                <property name="text">
+                 <string>转验证集</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="to_not_train_all_pb">
+                <property name="font">
+                 <font>
+                  <family>Microsoft YaHei UI</family>
+                  <pointsize>9</pointsize>
+                 </font>
+                </property>
+                <property name="text">
+                 <string>转非训练集</string>
                 </property>
                </widget>
               </item>

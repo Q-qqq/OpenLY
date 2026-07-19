@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QGridLayout, QVBoxLayout, QWidget
 from openly.ui.framework.base_window import MainWindow
 
 if TYPE_CHECKING:
+    from openly.modules.annotation.viewmodels.annotation_vm import AnnotationViewModel
     from openly.modules.datasets.viewmodels.dataset_vm import DatasetViewModel
     from openly.modules.experiments.viewmodels.experiment_vm import ExperimentViewModel
     from openly.modules.training.viewmodels.training_vm import TrainingViewModel
@@ -33,6 +34,7 @@ class MainWindowView(MainWindow):
     def __init__(
         self,
         main_vm: MainWindowViewModel,
+        annotation_vm: AnnotationViewModel,
         dataset_vm: DatasetViewModel,
         experiment_vm: ExperimentViewModel,
         training_vm: TrainingViewModel,
@@ -44,6 +46,7 @@ class MainWindowView(MainWindow):
 
         # ── VM 引用 ──
         self._main_vm = main_vm
+        self._annotation_vm = annotation_vm
         self._dataset_vm = dataset_vm
         self._experiment_vm = experiment_vm
         self._training_vm = training_vm
@@ -60,6 +63,9 @@ class MainWindowView(MainWindow):
 
         # ── 创建模块 View 并嵌入布局 ──
         self._create_module_views()
+
+        # 设置各 UI 块的初始大小
+        self._init_splitter_sizes()
 
         # 跨模块信号连线
         self._wire_all()
@@ -79,7 +85,7 @@ class MainWindowView(MainWindow):
         from openly.modules.training.views.train_view import TrainView
 
         # ── 标注面板 ──
-        self._annotation_panel = AnnotationPanel()
+        self._annotation_panel = AnnotationPanel(self._annotation_vm)
         self._embed_annotation_panel(self._annotation_panel)
 
         # ── 数据集筛选面板 ──
@@ -93,6 +99,26 @@ class MainWindowView(MainWindow):
         # ── 训练指标面板 ──
         self._training_view = TrainView(self._training_vm)
         self._embed_metrics_widget(self._training_view)
+
+    def _init_splitter_sizes(self) -> None:
+        """设置各 UI 块的初始分割比例。
+
+        垂直方向：工作区占 ~70%，输出面板占 ~30%。
+        水平方向：实验面板 18% | 标注画布 58% | 训练面板 24%。
+        """
+        total_w = self.width()
+        total_h = self.height()
+
+        # ── 垂直分割：工作区 / 输出面板 ──
+        work_h = int(total_h * 0.70)
+        output_h = total_h - work_h
+        self.ui.Main_splitter.setSizes([work_h, output_h])
+
+        # ── 水平分割：实验面板 / 标注画布 / 训练面板 ──
+        experiment_w = int(total_w * 0.18)
+        train_w = int(total_w * 0.24)
+        annotation_w = total_w - experiment_w - train_w
+        self.ui.Main_hsplitter.setSizes([experiment_w, annotation_w, train_w])
 
     # ═══════════════════════════════════════════════════════
     # 属性访问（供 application.py 使用）
@@ -115,6 +141,7 @@ class MainWindowView(MainWindow):
         tvm = self._training_vm
         mnu = self._menu_vm
         ap = self._annotation_panel
+        avm = self._annotation_vm
 
         # ── 主 VM 项目打开 → 子 VM 按序初始化 ──
         mvm.project_opened.connect(self._on_project_opened)
@@ -133,7 +160,7 @@ class MainWindowView(MainWindow):
         mnu.style_changed.connect(mvm.on_style_changed)
 
         # ── 菜单 → 数据集操作 ──
-        mnu.add_no_labels_requested.connect(dvm.add_images)
+        mnu.add_not_train_requested.connect(dvm.add_images)
 
         # ── 菜单 → 转换器 ──
         mnu.coco_to_yolo_requested.connect(self._show_coco_converter)
@@ -144,18 +171,18 @@ class MainWindowView(MainWindow):
         evm.experiment_selected.connect(self._on_experiment_changed)
 
         # ── 类别变更 → 标注刷新 ──
-        dvm.classes_changed.connect(ap.refresh_class_list)
+        dvm.classes_changed.connect(avm.on_classes_changed)
 
         # ── 图像选中 → 标注面板加载 ──
         dvm.selection_changed.connect(
             lambda true_inst, pred_inst: (
                 ap.load_image(true_inst.im_file),
-                ap.load_instances(true_inst, pred_inst, true_inst.im_file),
+                avm.load_instances(true_inst, pred_inst, true_inst.im_file),
             )
         )
 
         # ── 标注变更 → 保存标签 ──
-        ap.label_changed.connect(dvm.save_label)
+        avm.label_changed.connect(dvm.save_label)
 
         # ── 训练进度 → 进度条 ──
         tvm.progress_updated.connect(self.on_progress_updated)
@@ -178,9 +205,8 @@ class MainWindowView(MainWindow):
         self._dataset_vm.on_project_loaded(task)
         self._dataset_vm.refresh()
 
-        # 2. 初始化标注面板（清空 + 创建工具）
-        self._annotation_panel.clear()
-        self._annotation_panel.create_tool(task)
+        # 2. 初始化标注面板（VM 内部清空 + 创建工具，通过 Signal 驱动 View）
+        self._annotation_vm.on_project_loaded(task)
 
         # 3. 初始化训练引擎
         self._training_vm.on_project_loaded(task)

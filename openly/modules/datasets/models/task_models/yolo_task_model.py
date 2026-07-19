@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from openly.share import LOGGER
 from openly.share.file_io import read_yaml, write_yaml
 from openly.share.Pathes import PATHES
 from openly.modules.datasets.models.task_models.base_task_model import BaseTaskModel
@@ -48,45 +49,49 @@ class YoloTaskModel(BaseTaskModel):
         if yaml_path.exists():
             self.data = read_yaml(yaml_path)
         else:
+            LOGGER.warning(f"数据集 yaml 不存在: {yaml_path}，使用默认值")
             self.data = {"path": "./", "train": "images/train", "val": "images/val", "names": []}
 
     def save_data(self) -> None:
         """将 data 持久化到 YAML 文件。"""
-        write_yaml(Path(self.root) / self.data_yaml_name, self.data)
+        try:
+            write_yaml(Path(self.root) / self.data_yaml_name, self.data)
+        except Exception as e:
+            LOGGER.error(f"保存数据集 yaml 失败 path={Path(self.root) / self.data_yaml_name}: {e}")
 
 
     # ── data 字段访问器（DatasetModel 不直接访问 self.data） ──
 
     @property
-    def names(self) -> list[str]:
+    def class_names(self) -> list[str]:
         """类别名称列表。"""
         return self.data.get("names", [])
 
-    @names.setter
-    def names(self, value: list[str]) -> None:
+    @class_names.setter
+    def class_names(self, value: list[str]) -> None:
         self.data["names"] = value
 
-    @property
-    def nc(self) -> int:
-        """类别数量。"""
-        return self.data.get("nc", 0)
-
-    @nc.setter
-    def nc(self, value: int) -> None:
-        self.data["nc"] = value
-
-    @property
-    def tags(self) -> list[str]:
-        """标签列表。"""
-        return self.data.get("tags", [])
-    
     # ═══════════════════════════════════════════════════════
     # 路径解析
     # ═══════════════════════════════════════════════════════
 
+    def _resolve_data_path(self) -> Path:
+        """将 data.yaml 中的 ``path`` 字段解析为绝对路径。
+
+        YOLO data.yaml 的 ``path`` 常为相对路径（如 ``"."``），
+        以数据集根目录 ``PATHES.get_dataset_dir()`` 为基准解析。
+
+        Returns:
+            data.yaml ``path`` 字段对应的绝对路径。
+        """
+        raw = Path(self.data.get("path", "."))
+        if raw.is_absolute():
+            return raw
+        return (PATHES.get_dataset_dir() / raw).resolve()
+
     def get_train_dir(self) -> Path:
         """训练集图像目录：``<dataset>/images/train/``。"""
-        p = Path(self.data.get("path", ".")) / "images" / "train"
+        p = self._resolve_data_path() / "images" / "train"
         p.mkdir(parents=True, exist_ok=True)
         return p
 
@@ -95,14 +100,26 @@ class YoloTaskModel(BaseTaskModel):
 
         优先 ``val/``，其次 ``validation/``，最后回退到 ``val/``。
         """
-        base = Path(self.data.get("path", "."))/ "images"
+        base = self._resolve_data_path() / "images"
         val_set = (
             base / "val" if (base / "val").exists() else
             base / "validation" if (base / "validation").exists() else
             base / "val"
         )
         val_set.mkdir(parents=True, exist_ok=True)
-        return val_set 
+        return val_set
+
+    def get_not_train_images_dir(self) -> Path:
+        """非训练集图像目录：``<project>/data/not_train/images/``。"""
+        p = PATHES.project_dir / "data" / "not_train" / "images"
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+
+    def get_not_train_labels_dir(self) -> Path:
+        """非训练集标签目录：``<project>/data/not_train/labels/``。"""
+        p = PATHES.project_dir / "data" / "not_train" / "labels"
+        p.mkdir(parents=True, exist_ok=True)
+        return p
 
 
     def get_class_name(self, cls: int) -> str:
@@ -114,4 +131,4 @@ class YoloTaskModel(BaseTaskModel):
         Returns:
             类别名称字符串。
         """
-        return self.data["names"][cls]
+        return self.class_names[cls]

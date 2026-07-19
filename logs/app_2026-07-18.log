@@ -1,0 +1,63 @@
+2026-07-18 15:22:05 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 18:54:26 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 19:01:37 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 19:14:51 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 19:19:33 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 19:27:46 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 19:37:36 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 20:25:28 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 20:29:21 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 22:54:52 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 22:54:55 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-18 22:57:28 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 22:57:31 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-18 23:01:37 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 23:01:54 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-18 23:04:15 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 23:05:48 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 23:05:58 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-18 23:08:31 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 23:08:35 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-18 23:53:47 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 23:53:59 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-18 23:55:18 [openly.share] ERROR: 删除图像记录失败 filename=RBB_edgeoily2 (58).bmp: database is locked
+2026-07-18 23:55:22 [openly.share] ERROR: 删除图像记录失败 filename=RBB_balckprint2 (21).bmp: database is locked
+2026-07-18 23:55:23 [openly.share] ERROR: 删除图像记录失败 filename=RBB_balckprint2 (19).bmp: database is locked
+2026-07-18 23:55:30 [openly.share] ERROR: 删除图像记录失败 filename=centerng (34).bmp: database is locked
+2026-07-18 23:55:36 [openly.share] ERROR: 删除图像记录失败 filename=b1 (28).bmp: database is locked
+2026-07-18 23:55:39 [openly.share] ERROR: 删除图像记录失败 filename=a33 (175).bmp: database is locked
+2026-07-18 23:55:50 [openly.share] ERROR: 删除图像记录失败 filename=01_36_03_3.bmp: database is locked
+2026-07-18 23:55:56 [openly.share] ERROR: 删除图像记录失败 filename=01_28_40_2.bmp: database is locked
+2026-07-18 23:55:56 [openly.share] ERROR: 删除图像记录失败 filename=01_28_26_2.bmp: database is locked
+2026-07-18 23:58:03 [openly.share] ERROR: 添加图像失败 count=1027 train_val=no_label
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\viewmodels\dataset_vm.py", line 475, in add_images
+    "\n".join(msg_parts) + "\n\n确认添加？",
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 394, in addImage
+    await asyncio.gather(*[_insert(info) for info in img_infos])
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 392, in _insert
+    return await _run_in_thread(self.db.addImage, **info.to_dict())
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: _run_in_thread() got an unexpected keyword argument 'filename'
+2026-07-18 23:58:27 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-18 23:59:44 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-18 23:59:57 [openly.share] ERROR: 添加图像失败 count=1 train_val=no_label
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\viewmodels\dataset_vm.py", line 483, in add_images
+    await self._model.addImage(new_files, train_val)
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 394, in addImage
+    await asyncio.gather(*[_insert(info) for info in img_infos])
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 392, in _insert
+    return await _run_in_thread(self.db.addImage, **info.to_dict())
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: _run_in_thread() got an unexpected keyword argument 'filename'
+2026-07-19 00:04:11 [openly.share] ERROR: 添加图像失败 count=1 train_val=no_label
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\viewmodels\dataset_vm.py", line 483, in add_images
+    await self._model.addImage(new_files, train_val)
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 394, in addImage
+    await asyncio.gather(*[_insert(info) for info in img_infos])
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 392, in _insert
+    return await _run_in_thread(self.db.addImage, **info.to_dict())
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: _run_in_thread() got an unexpected keyword argument 'filename'

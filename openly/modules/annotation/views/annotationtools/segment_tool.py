@@ -8,11 +8,14 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 from PySide6.QtCore import QObject, Qt, QPoint
 from PySide6.QtGui import QMouseEvent, QKeyEvent, QPainter, QColor, QPen, QBrush, QAction
 from PySide6.QtWidgets import QMenu
 
+from openly.share import LOGGER
 from openly.share.datamodel.LYSegment import Segment, Segments
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.geometry import (
@@ -510,6 +513,7 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
 
     def clear(self) -> None:
         """清空当前实例的所有分割多边形。"""
+        LOGGER.info(f"清空分割标注 file={Path(self._im_file).name if self._im_file else '?'}")
         self.true_instances.segments = None
         self.true_instances.getBoundingRect()
 

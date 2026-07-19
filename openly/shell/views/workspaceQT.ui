@@ -14,7 +14,7 @@
    <string>MainWindow</string>
   </property>
   <widget class="QWidget" name="centralwidget">
-   <layout class="QGridLayout" name="gridLayout_5" rowstretch="0,0,0" columnstretch="0" rowminimumheight="0,0,0">
+   <layout class="QGridLayout" name="gridLayout_5" rowstretch="0,1,0" columnstretch="0">
     <property name="leftMargin">
      <number>0</number>
     </property>
@@ -30,6 +30,9 @@
     <property name="spacing">
      <number>0</number>
     </property>
+    <!-- ══════════════════════════════════════════════ -->
+    <!-- row 0: 标题栏 (固定 42px) -->
+    <!-- ══════════════════════════════════════════════ -->
     <item row="0" column="0">
      <widget class="QFrame" name="Head_f">
       <property name="minimumSize">
@@ -106,6 +109,13 @@
        </item>
        <item>
         <widget class="QLabel" name="Title_l">
+         <property name="font">
+          <font>
+           <family>Arial</family>
+           <pointsize>10</pointsize>
+           <bold>true</bold>
+          </font>
+         </property>
          <property name="minimumSize">
           <size>
            <width>200</width>
@@ -237,40 +247,18 @@
       </layout>
      </widget>
     </item>
-    <item row="2" column="0">
-     <widget class="QFrame" name="Main_f">
-      <property name="frameShape">
-       <enum>QFrame::Shape::StyledPanel</enum>
-      </property>
-      <property name="frameShadow">
-       <enum>QFrame::Shadow::Raised</enum>
-      </property>
-      <layout class="QGridLayout" name="gridLayout_12" rowstretch="0,0,0" rowminimumheight="0,0,0">
-       <item row="2" column="0">
-        <widget class="QProgressBar" name="Train_progressbar">
-         <property name="styleSheet">
-          <string notr="true"/>
-         </property>
-         <property name="maximum">
-          <number>100</number>
-         </property>
-         <property name="value">
-          <number>0</number>
-         </property>
-        </widget>
-       </item>
-      </layout>
-     </widget>
-    </item>
+    <!-- ══════════════════════════════════════════════ -->
+    <!-- row 1: 主工作区 (stretch=1, 自动伸缩) -->
+    <!-- ══════════════════════════════════════════════ -->
     <item row="1" column="0">
-     <widget class="QFrame" name="Handle_buttons_f">
+     <widget class="QFrame" name="Content_f">
       <property name="frameShape">
        <enum>QFrame::Shape::StyledPanel</enum>
       </property>
       <property name="frameShadow">
        <enum>QFrame::Shadow::Raised</enum>
       </property>
-      <layout class="QHBoxLayout" name="Handle_buttons_layout">
+      <layout class="QHBoxLayout" name="Content_layout">
        <property name="spacing">
         <number>2</number>
        </property>
@@ -287,18 +275,19 @@
         <number>0</number>
        </property>
        <item>
-        <widget class="QSplitter" name="Show_output_splitter">
+        <widget class="QSplitter" name="Main_splitter">
          <property name="orientation">
           <enum>Qt::Orientation::Vertical</enum>
          </property>
-         <widget class="QFrame" name="Show_f">
+         <!-- ── 上半区：3-pane 水平分割 ── -->
+         <widget class="QFrame" name="Work_area_f">
           <property name="frameShape">
            <enum>QFrame::Shape::StyledPanel</enum>
           </property>
           <property name="frameShadow">
            <enum>QFrame::Shadow::Raised</enum>
           </property>
-          <layout class="QGridLayout" name="gridLayout">
+          <layout class="QGridLayout" name="Work_area_layout">
            <property name="leftMargin">
             <number>0</number>
            </property>
@@ -315,150 +304,155 @@
             <number>0</number>
            </property>
            <item row="0" column="0">
-            <widget class="QSplitter" name="Label_results_splitter">
+            <widget class="QSplitter" name="Main_hsplitter">
              <property name="orientation">
               <enum>Qt::Orientation::Horizontal</enum>
              </property>
-             <widget class="QSplitter" name="Label_expriment_splitter">
-              <property name="orientation">
-               <enum>Qt::Orientation::Horizontal</enum>
+             <!-- Pane 1: 实验面板 -->
+             <widget class="QFrame" name="Panel_expriments_f">
+              <property name="frameShape">
+               <enum>QFrame::Shape::Box</enum>
               </property>
-              <widget class="QFrame" name="Panel_expriments_f">
-               <property name="frameShape">
-                <enum>QFrame::Shape::Box</enum>
+              <property name="frameShadow">
+               <enum>QFrame::Shadow::Raised</enum>
+              </property>
+              <layout class="QVBoxLayout" name="verticalLayout">
+               <property name="spacing">
+                <number>0</number>
                </property>
-               <property name="frameShadow">
-                <enum>QFrame::Shadow::Raised</enum>
+               <property name="leftMargin">
+                <number>0</number>
                </property>
-               <layout class="QVBoxLayout" name="verticalLayout">
-                <property name="spacing">
-                 <number>0</number>
-                </property>
-                <property name="leftMargin">
-                 <number>0</number>
-                </property>
-                <property name="topMargin">
-                 <number>0</number>
-                </property>
-                <property name="rightMargin">
-                 <number>0</number>
-                </property>
-                <property name="bottomMargin">
-                 <number>0</number>
-                </property>
-                <item>
-                 <widget class="QFrame" name="frame_2">
-                  <property name="maximumSize">
-                   <size>
-                    <width>16777215</width>
-                    <height>25</height>
-                   </size>
-                  </property>
-                  <property name="frameShape">
-                   <enum>QFrame::Shape::StyledPanel</enum>
-                  </property>
-                  <property name="frameShadow">
-                   <enum>QFrame::Shadow::Raised</enum>
-                  </property>
-                  <layout class="QHBoxLayout" name="horizontalLayout_2">
-                   <property name="leftMargin">
-                    <number>5</number>
-                   </property>
-                   <property name="topMargin">
-                    <number>0</number>
-                   </property>
-                   <property name="rightMargin">
-                    <number>0</number>
-                   </property>
-                   <property name="bottomMargin">
-                    <number>0</number>
-                   </property>
-                   <item>
-                    <widget class="QLabel" name="Panel_title_experiment_l">
-                     <property name="text">
-                      <string>实验面板</string>
-                     </property>
-                    </widget>
-                   </item>
-                   <item>
-                    <spacer name="horizontalSpacer_5">
-                     <property name="orientation">
-                      <enum>Qt::Orientation::Horizontal</enum>
-                     </property>
-                     <property name="sizeHint" stdset="0">
-                      <size>
-                       <width>25</width>
-                       <height>15</height>
-                      </size>
-                     </property>
-                    </spacer>
-                   </item>
-                   <item>
-                    <widget class="QPushButton" name="Panel_experiments_close_pb">
-                     <property name="minimumSize">
-                      <size>
-                       <width>25</width>
-                       <height>25</height>
-                      </size>
-                     </property>
-                     <property name="maximumSize">
-                      <size>
-                       <width>25</width>
-                       <height>25</height>
-                      </size>
-                     </property>
-                     <property name="text">
-                      <string>x</string>
-                     </property>
-                    </widget>
-                   </item>
-                  </layout>
-                 </widget>
-                </item>
-                <item>
-                 <widget class="QFrame" name="Experiment_f">
-                  <property name="frameShape">
-                   <enum>QFrame::Shape::StyledPanel</enum>
-                  </property>
-                  <property name="frameShadow">
-                   <enum>QFrame::Shadow::Raised</enum>
-                  </property>
-                 </widget>
-                </item>
-               </layout>
-              </widget>
-              <widget class="QFrame" name="Annotation_f">
-               <property name="minimumSize">
-                <size>
-                 <width>0</width>
-                 <height>0</height>
-                </size>
+               <property name="topMargin">
+                <number>0</number>
                </property>
-               <property name="frameShape">
-                <enum>QFrame::Shape::Box</enum>
+               <property name="rightMargin">
+                <number>0</number>
                </property>
-               <property name="frameShadow">
-                <enum>QFrame::Shadow::Raised</enum>
+               <property name="bottomMargin">
+                <number>0</number>
                </property>
-               <layout class="QGridLayout" name="gridLayout_2" rowstretch="0" columnstretch="0">
-                <property name="leftMargin">
-                 <number>0</number>
-                </property>
-                <property name="topMargin">
-                 <number>0</number>
-                </property>
-                <property name="rightMargin">
-                 <number>0</number>
-                </property>
-                <property name="bottomMargin">
-                 <number>0</number>
-                </property>
-                <property name="spacing">
-                 <number>0</number>
-                </property>
-               </layout>
-              </widget>
+               <item>
+                <widget class="QFrame" name="Experiment_title_f">
+                 <property name="maximumSize">
+                  <size>
+                   <width>16777215</width>
+                   <height>25</height>
+                  </size>
+                 </property>
+                 <property name="frameShape">
+                  <enum>QFrame::Shape::StyledPanel</enum>
+                 </property>
+                 <property name="frameShadow">
+                  <enum>QFrame::Shadow::Raised</enum>
+                 </property>
+                 <layout class="QHBoxLayout" name="horizontalLayout_2">
+                  <property name="leftMargin">
+                   <number>5</number>
+                  </property>
+                  <property name="topMargin">
+                   <number>0</number>
+                  </property>
+                  <property name="rightMargin">
+                   <number>0</number>
+                  </property>
+                  <property name="bottomMargin">
+                   <number>0</number>
+                  </property>
+                  <item>
+                   <widget class="QLabel" name="Panel_title_experiment_l">
+                    <property name="font">
+                     <font>
+                      <family>Arial</family>
+                      <pointsize>9</pointsize>
+                      <bold>true</bold>
+                     </font>
+                    </property>
+                    <property name="text">
+                     <string>实验面板</string>
+                    </property>
+                   </widget>
+                  </item>
+                  <item>
+                   <spacer name="horizontalSpacer_5">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>25</width>
+                      <height>15</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                  <item>
+                   <widget class="QPushButton" name="Panel_experiments_close_pb">
+                    <property name="minimumSize">
+                     <size>
+                      <width>25</width>
+                      <height>25</height>
+                     </size>
+                    </property>
+                    <property name="maximumSize">
+                     <size>
+                      <width>25</width>
+                      <height>25</height>
+                     </size>
+                    </property>
+                    <property name="text">
+                     <string>x</string>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </widget>
+               </item>
+               <item>
+                <widget class="QFrame" name="Experiment_f">
+                 <property name="frameShape">
+                  <enum>QFrame::Shape::StyledPanel</enum>
+                 </property>
+                 <property name="frameShadow">
+                  <enum>QFrame::Shadow::Raised</enum>
+                 </property>
+                </widget>
+               </item>
+              </layout>
              </widget>
+             <!-- Pane 2: 标注画布 -->
+             <widget class="QFrame" name="Annotation_f">
+              <property name="minimumSize">
+               <size>
+                <width>0</width>
+                <height>0</height>
+               </size>
+              </property>
+              <property name="frameShape">
+               <enum>QFrame::Shape::Box</enum>
+              </property>
+              <property name="frameShadow">
+               <enum>QFrame::Shadow::Raised</enum>
+              </property>
+              <layout class="QGridLayout" name="gridLayout_2" rowstretch="0" columnstretch="0">
+               <property name="leftMargin">
+                <number>0</number>
+               </property>
+               <property name="topMargin">
+                <number>0</number>
+               </property>
+               <property name="rightMargin">
+                <number>0</number>
+               </property>
+               <property name="bottomMargin">
+                <number>0</number>
+               </property>
+               <property name="spacing">
+                <number>0</number>
+               </property>
+              </layout>
+             </widget>
+             <!-- Pane 3: 训练指标 -->
              <widget class="QFrame" name="train_container_f">
               <property name="minimumSize">
                <size>
@@ -517,6 +511,13 @@
                   </property>
                   <item>
                    <widget class="QLabel" name="Train_title_l">
+                    <property name="font">
+                     <font>
+                      <family>Arial</family>
+                      <pointsize>9</pointsize>
+                      <bold>true</bold>
+                     </font>
+                    </property>
                     <property name="text">
                      <string>训练指标</string>
                     </property>
@@ -573,6 +574,7 @@
            </item>
           </layout>
          </widget>
+         <!-- ── 下半区：Tab 页 ── -->
          <widget class="QTabWidget" name="Output_tw">
           <property name="currentIndex">
            <number>0</number>
@@ -584,7 +586,10 @@
            <attribute name="title">
             <string>图像</string>
            </attribute>
-           <layout class="QGridLayout" name="gridLayout_11">
+           <layout class="QVBoxLayout" name="Sift_tab_layout">
+            <property name="spacing">
+             <number>0</number>
+            </property>
             <property name="leftMargin">
              <number>0</number>
             </property>
@@ -597,7 +602,7 @@
             <property name="bottomMargin">
              <number>0</number>
             </property>
-            <item row="0" column="0">
+            <item>
              <widget class="QFrame" name="Dataset_f">
               <property name="frameShape">
                <enum>QFrame::Shape::StyledPanel</enum>
@@ -630,7 +635,10 @@
            <attribute name="title">
             <string>输出</string>
            </attribute>
-           <layout class="QGridLayout" name="gridLayout_9">
+           <layout class="QVBoxLayout" name="Output_tab_layout">
+            <property name="spacing">
+             <number>0</number>
+            </property>
             <property name="leftMargin">
              <number>0</number>
             </property>
@@ -643,25 +651,20 @@
             <property name="bottomMargin">
              <number>0</number>
             </property>
-            <item row="0" column="0">
-             <widget class="QSplitter" name="Output_msg_splitter">
-              <property name="orientation">
-               <enum>Qt::Orientation::Horizontal</enum>
+            <item>
+             <widget class="QTextEdit" name="Tip_te">
+              <property name="font">
+               <font>
+                <family>Arial</family>
+                <pointsize>9</pointsize>
+               </font>
               </property>
-              <widget class="QTextEdit" name="Tip_te">
-               <property name="font">
-                <font>
-                 <family>Arial</family>
-                 <pointsize>9</pointsize>
-                </font>
-               </property>
-               <property name="styleSheet">
-                <string notr="true"/>
-               </property>
-               <property name="readOnly">
-                <bool>true</bool>
-               </property>
-              </widget>
+              <property name="styleSheet">
+               <string notr="true"/>
+              </property>
+              <property name="readOnly">
+               <bool>true</bool>
+              </property>
              </widget>
             </item>
            </layout>
@@ -670,6 +673,22 @@
         </widget>
        </item>
       </layout>
+     </widget>
+    </item>
+    <!-- ══════════════════════════════════════════════ -->
+    <!-- row 2: 进度条 -->
+    <!-- ══════════════════════════════════════════════ -->
+    <item row="2" column="0">
+     <widget class="QProgressBar" name="Train_progressbar">
+      <property name="styleSheet">
+       <string notr="true"/>
+      </property>
+      <property name="maximum">
+       <number>100</number>
+      </property>
+      <property name="value">
+       <number>0</number>
+      </property>
      </widget>
     </item>
    </layout>
@@ -815,12 +834,12 @@
     <string>加载训练模型</string>
    </property>
   </action>
-  <action name="Add_no_labels_a">
+  <action name="Add_not_train_a">
    <property name="text">
     <string>添加</string>
    </property>
    <property name="toolTip">
-    <string>添加未标注数据</string>
+    <string>添加非训练数据</string>
    </property>
   </action>
   <action name="Voc_to_yolo_a">

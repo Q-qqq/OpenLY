@@ -15,6 +15,8 @@ from openly.modules.training.models.train_model import TrainModel
 from ultralytics_old.utils import threaded
 
 from openly.core.observable import Observable
+from openly.share import LOGGER
+from openly.ui.framework.dialogs import MessageDialog
 from openly.modules.training.models import YoloModel, create_yolo_trainer
 from openly.share.enums.models import ModelType
 
@@ -122,6 +124,7 @@ class TrainingViewModel(Observable):
                 self._level = dialog.level
                 self.level_changed.emit(self._level)
             self._model.save_params()
+            LOGGER.info(f"开始训练 task={self._task} level={self._level}")
             self._model.train()
 
     def val(self) -> None:
@@ -138,6 +141,7 @@ class TrainingViewModel(Observable):
                 self._level = dialog.level
                 self.level_changed.emit(self._level)
             self._model.save_params()
+            LOGGER.info(f"开始验证 task={self._task}")
             self._model.val()
 
     def predict(self) -> None:
@@ -154,6 +158,7 @@ class TrainingViewModel(Observable):
                 self._level = dialog.level
                 self.level_changed.emit(self._level)
             self._model.save_params()
+            LOGGER.info(f"开始预测 task={self._task}")
             self._model.predict()
 
     def export(self) -> None:
@@ -170,6 +175,7 @@ class TrainingViewModel(Observable):
                 self._level = dialog.level
                 self.level_changed.emit(self._level)
             self._model.save_params()
+            LOGGER.info(f"开始导出 task={self._task}")
             self._model.export()
 
     # ═══════════════════════════════════════════════════════
@@ -192,15 +198,21 @@ class TrainingViewModel(Observable):
         model.training_batch_finished.connect(self._on_training_batch_finished)
         model.training_epoch_finished.connect(self._on_train_epoch_finished)
         model.training_finished.connect(self._on_training_finished)
+        model.training_interrupted.connect(self._on_training_interrupted)
 
         # 验证生命周期
         model.val_started.connect(self._on_val_started)
         model.val_batch_finished.connect(self._on_val_batch_finished)
         model.val_finished.connect(self._on_val_finished)
+        model.val_interrupted.connect(self._on_val_interrupted)
 
         # 预测生命周期
         model.predict_started.connect(self._on_predict_started)
         model.predict_image_finished.connect(self._on_predict_image_finished)
+        model.predict_interrupted.connect(self._on_predict_interrupted)
+
+        # 导出生命周期
+        model.export_interrupted.connect(self._on_export_interrupted)
 
         # 从历史 CSV 加载初始化图表
         self.init_metrics()
@@ -290,6 +302,7 @@ class TrainingViewModel(Observable):
         if self._model is None:
             return
         self._is_training = False
+        LOGGER.info(f"训练完成 task={self._task} epochs={self._current_epoch}")
         self.training_finished.emit()
 
     # ── 验证信号槽 ──
@@ -347,6 +360,28 @@ class TrainingViewModel(Observable):
         m = math.floor((total_seconds - h * 3600) / 60)
         s = math.floor(total_seconds - h * 3600 - m * 60)
         self._left_time = f"{h}:{m}:{s}"
+
+    # ── 中断槽（日志 + 弹窗 + 信号） ──
+
+    def _on_training_interrupted(self, msg: str) -> None:
+        LOGGER.error(f"训练中断: {msg}")
+        self.error_occurred.emit(msg)
+        MessageDialog.critical(self.parent(), "训练中断", msg)
+
+    def _on_val_interrupted(self, msg: str) -> None:
+        LOGGER.error(f"验证中断: {msg}")
+        self.error_occurred.emit(msg)
+        MessageDialog.critical(self.parent(), "验证中断", msg)
+
+    def _on_predict_interrupted(self, msg: str) -> None:
+        LOGGER.error(f"预测中断: {msg}")
+        self.error_occurred.emit(msg)
+        MessageDialog.critical(self.parent(), "预测中断", msg)
+
+    def _on_export_interrupted(self, msg: str) -> None:
+        LOGGER.error(f"导出中断: {msg}")
+        self.error_occurred.emit(msg)
+        MessageDialog.critical(self.parent(), "导出中断", msg)
 
     # ── 预测信号槽 ──
     def _on_predict_started(self, total_num: int) -> None:

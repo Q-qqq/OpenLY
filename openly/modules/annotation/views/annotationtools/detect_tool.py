@@ -7,11 +7,13 @@
 from __future__ import annotations
 
 import copy
+from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QPoint
 from PySide6.QtGui import QPainter, QColor, QKeyEvent, QMouseEvent, QAction
 from PySide6.QtWidgets import QMenu
 
+from openly.share import LOGGER
 from openly.share.datamodel.LYBox import Box, Bboxes
 from openly.share.datamodel.LYSegment import Segment
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
@@ -489,6 +491,7 @@ class DetectTool(FastSelectMixin, AnnotationTool):
 
     def clear(self) -> None:
         """清空当前实例的所有矩形框。"""
+        LOGGER.info(f"清空检测标注 file={Path(self._im_file).name if self._im_file else '?'}")
         self.true_instances.bboxes = None
 
     # ── 快速选区回调 ──────────────────────────────────────

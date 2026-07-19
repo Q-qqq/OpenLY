@@ -32,9 +32,12 @@ class ImageInfo:
     width: int = 0
     height: int = 0
     categories: str = ""
-    train_val: str = "no_label"
+    train_val: str = "not_train"
     tags: str = ""
     added_date: float = 0.0
+
+    # 原图全路径（不参与数据库序列化，由 DatasetModel 查询后填充）
+    full_path: str = field(default="", repr=False)
 
     # 动态列（confusion_matrix_* 等，不在预定义字段中）
     _extra: dict = field(default_factory=dict, repr=False)
@@ -62,7 +65,7 @@ class ImageInfo:
         """转换为 dict（兼容需要 dict 的旧接口）。"""
         result = {}
         for f in fields(self):
-            if f.name in ('_extra', 'id'):
+            if f.name in ('_extra', 'id', 'full_path'):
                 continue
             result[f.name] = getattr(self, f.name)
         result.update(self._extra)

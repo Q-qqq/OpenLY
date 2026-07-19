@@ -23,7 +23,8 @@ import numpy as np
 import torch
 
 from ultralytics_old.data.utils import IMG_FORMATS, cv2_readimg
-from ultralytics_old.utils import LOGGER, NUM_THREADS, PROGRESS_BAR
+from ultralytics_old.utils import NUM_THREADS, PROGRESS_BAR
+from openly.share import LOGGER
 
 from openly.share.file_io import write_yaml
 from ultralytics_old.utils.ops import xyxy2xywh

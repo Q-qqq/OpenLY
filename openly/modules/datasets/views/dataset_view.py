@@ -6,19 +6,19 @@ MVVM 原则：View 纯 UI，不处理业务逻辑，通过信号委托给 ViewMo
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, Qt
+from PySide6.QtCore import QDate, QEvent, QObject, Qt, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
-    QWidget, QListView, QAbstractItemView, QMenu,
+    QWidget, QListView, QAbstractItemView, QMenu, QDialogButtonBox,
 )
 
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.viewmodels.dataset_vm import DatasetViewModel
 from openly.modules.datasets.views import datasetQT_ui
-from openly.share.Pathes import PATHES
 from openly.modules.datasets.views.class_manager_view import ClassManagerView
 from openly.modules.datasets.viewmodels.image_list_vm import ImageListModel
 from openly.modules.datasets.views.image_list_delegate import ImageListDelegate
+from openly.ui.framework.dialogs import MessageDialog
 
 
 class DatasetView(QObject):
@@ -40,13 +40,23 @@ class DatasetView(QObject):
         self.ui = datasetQT_ui.Ui_Dataset()
         self.ui.setupUi(self._widget)
 
+        # ── 设置分割器初始比例（左侧图像列表 : 右侧筛选面板 = 4:1）──
+        self.ui.images_splitter.setStretchFactor(0, 4)
+        self.ui.images_splitter.setStretchFactor(1, 1)
+
+        # ── 日历下拉初始页面设为当前月份（事件过滤器拦截 Show 事件）──
+        self._start_cal = self.ui.date_start_de.calendarWidget()
+        self._end_cal = self.ui.date_end_de.calendarWidget()
+        self._start_cal.installEventFilter(self)
+        self._end_cal.installEventFilter(self)
+
         # ── 配置 QListView ──
         self._selected_filename: str = ""  # 当前选中图像的文件名，用于修改操作后重新定位
         self._setup_list_view()
 
         # ── 创建图像列表 Model / Delegate ──
         self._lv_model = ImageListModel(self.ui.images_lv)
-        self._delegate = ImageListDelegate("", self.ui.images_lv)
+        self._delegate = ImageListDelegate(self.ui.images_lv)
         self.ui.images_lv.setModel(self._lv_model)
         self.ui.images_lv.setItemDelegate(self._delegate)
 
@@ -55,15 +65,11 @@ class DatasetView(QObject):
             self._on_selection_changed
         )
 
-        # ── 连接图像列表数据信号 → ViewModel 查询委托 ──
-        self._lv_model.CountRequested.connect(
-            lambda cond: self._lv_model.set_total_count(self.vm.query_count(cond))
-        )
-        self._lv_model.DataBlockRequested.connect(
-            lambda off, lim, cond: self._lv_model.append_data(
-                [ImageInfo.from_dict(row) for row in self.vm.query_images(cond, off, lim)]
-            )
-        )
+        # ── ImageListModel 请求信号 → ViewModel 槽 → 回填信号 → ImageListModel ──
+        self._lv_model.CountRequested.connect(self.vm.on_count_requested)
+        self.vm.total_count_ready.connect(self._lv_model.set_total_count)
+        self._lv_model.DataBlockRequested.connect(self.vm.on_data_block_requested)
+        self.vm.data_block_ready.connect(self._lv_model.append_data)
 
         # ── VM 数据变更 → Model 精准更新 ──
         self.vm.data_mutated.connect(self._lv_model.handle_mutation)
@@ -107,10 +113,46 @@ class DatasetView(QObject):
         lv.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         lv.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         lv.customContextMenuRequested.connect(self._on_context_menu)
+        lv.viewport().installEventFilter(self)  # 拦截滚轮事件，优先水平滚动
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        """拦截滚轮事件 → 水平滚动；拦截 resize 事件 → 自适应缩略图高度；
+        拦截日历 Show 事件 → 设置初始页面为当前月份。"""
+        # ── 日历弹出时：跳转到当前月份（不影响 QDateEdit 的 date 值）──
+        if event.type() == QEvent.Type.Show:
+            if watched is self._start_cal or watched is self._end_cal:
+                today = QDate.currentDate()
+                QTimer.singleShot(
+                    0,
+                    lambda cal=watched, y=today.year(), m=today.month(): cal.setCurrentPage(y, m),
+                )
+                return False
+        if event.type() == QEvent.Type.Resize and watched is self.ui.images_lv.viewport():
+            self._sync_item_height()
+            return False  # 不吞 resize 事件，让 Qt 布局继续处理
+        if event.type() == QEvent.Type.Wheel and watched is self.ui.images_lv.viewport():
+            hbar = self.ui.images_lv.horizontalScrollBar()
+            if hbar:
+                delta = event.angleDelta().y()
+                hbar.setValue(hbar.value() - delta)
+            return True  # 吞掉原始事件，防止垂直滚动
+        return super().eventFilter(watched, event)
+
+    def _sync_item_height(self) -> None:
+        """将列表项高度同步为 images_lv 视口高度（扣除水平滚动条）。"""
+        lv = self.ui.images_lv
+        vp = lv.viewport()
+        if not vp:
+            return
+        h = vp.height()
+        hbar = lv.horizontalScrollBar()
+        if hbar and hbar.isVisible():
+            h -= hbar.height()  # 留出滚动条空间，避免文件名被遮挡
+        self._delegate.set_item_height(h)
 
     def _on_project_loaded(self) -> None:
-        """VM 项目初始化完成 → 设置缩略图路径并加载图像列表。"""
-        self._delegate.set_thumb_base(str(PATHES.get_thumbnails_dir()))
+        """VM 项目初始化完成 → 加载图像列表。"""
+        self._sync_item_height()  # 初次加载时自适应缩略图高度
         self._lv_model.refresh_data()
 
     def _on_experiment_loaded(self) -> None:
@@ -126,7 +168,7 @@ class DatasetView(QObject):
     def _connect(self) -> None:
         """View 控件 → ViewModel，以及 ViewModel → View 更新。"""
         # ── View → VM ──
-        self.ui.id_cbb.currentTextChanged.connect(self.vm.set_id_filter)
+        #self.ui.id_cbb.currentTextChanged.connect(self.vm.set_id_filter)
         self.ui.date_start_de.dateChanged.connect(self._on_date_changed)
         self.ui.date_end_de.dateChanged.connect(self._on_date_changed)
         self.ui.dataset_cbb.currentTextChanged.connect(self._on_dataset_changed)
@@ -136,10 +178,14 @@ class DatasetView(QObject):
         self.ui.tags_cbb.currentTextChanged.connect(self.vm.set_tag_filter)
         self.ui.search_le.textChanged.connect(self.vm.set_search)
 
+        self.ui.Current_index_le.returnPressed.connect(self._on_index_jump)
+
         self.ui.reset_pb.clicked.connect(self._on_reset)
         self.ui.refresh_pb.clicked.connect(self.vm.refresh)
-        self.ui.select_all_pb.clicked.connect(self.ui.images_lv.selectAll)
-        self.ui.batch_ops_pb.clicked.connect(self._on_batch_ops)
+        self.ui.del_all_pb.clicked.connect(lambda: self._on_all_ops("删除"))
+        self.ui.to_train_all_pb.clicked.connect(lambda: self._on_all_ops("转训练集"))
+        self.ui.to_val_all_pb.clicked.connect(lambda: self._on_all_ops("转验证集"))
+        self.ui.to_not_train_all_pb.clicked.connect(lambda: self._on_all_ops("转非训练集"))
 
         # ── VM → View ──
         self.vm.total_count_changed.connect(self._on_total_changed)
@@ -181,27 +227,6 @@ class DatasetView(QObject):
             self.ui.confusion_cbb.addItem(n)
         self.ui.confusion_cbb.blockSignals(False)
 
-    def set_ops_options(self, ops: list[str]) -> None:
-        """设置批量操作下拉选项。"""
-        self.ui.ops_cbb.blockSignals(True)
-        self.ui.ops_cbb.clear()
-        self.ui.ops_cbb.addItems(ops)
-        self.ui.ops_cbb.blockSignals(False)
-
-
-
-    @staticmethod
-    def _ops_for_dataset(dataset: str) -> list[str]:
-        """根据数据集类型返回可用操作列表。"""
-        if dataset == "训练集":
-            return ["删除", "转验证集", "转未标注集", "设置标签"]
-        elif dataset == "验证集":
-            return ["删除", "转训练集", "转未标注集", "设置标签"]
-        elif dataset in ("未标注集", "no_label"):
-            return ["删除", "转训练集", "转验证集", "设置标签"]
-        else:
-            return ["删除", "转训练集", "转验证集", "转未标注集", "设置标签"]
-
     # ═══════════════════════════════════════════════════════
     # 获取选中图像
     # ═══════════════════════════════════════════════════════
@@ -221,9 +246,8 @@ class DatasetView(QObject):
 
     def _on_reset(self) -> None:
         """重置所有筛选条件并清空控件。"""
-        self.ui.id_cbb.setCurrentText("")
         self.ui.date_start_de.setDate(self.ui.date_start_de.minimumDate())
-        self.ui.date_end_de.setDate(self.ui.date_end_de.maximumDate())
+        self.ui.date_end_de.setDate(self.ui.date_end_de.minimumDate())
         self.ui.dataset_cbb.setCurrentText("总样本集")
         self.ui.class_cbb.setCurrentText("all")
         self.ui.confusion_cbb.setCurrentText("all")
@@ -232,9 +256,8 @@ class DatasetView(QObject):
         self.vm.reset_filters()
 
     def _on_dataset_changed(self, ds: str) -> None:
-        """数据集下拉切换 → 通知 VM 并直接更新操作下拉框。"""
+        """数据集下拉切换 → 通知 VM。"""
         self.vm.set_dataset_filter(ds)
-        self.set_ops_options(self._ops_for_dataset(ds))
 
     def _on_date_changed(self) -> None:
         """任一日期控件变更 → 通知 VM。"""
@@ -242,13 +265,17 @@ class DatasetView(QObject):
         end = self.ui.date_end_de.date().toString("yyyy-MM-dd")
         self.vm.set_date_range(start, end)
 
-    def _on_batch_ops(self) -> None:
-        """批量操作按钮点击 —— 收集选中图像并委托 VM。"""
-        ops = self.ui.ops_cbb.currentText()
-        img_infos = self.get_selected_images()
-        if not img_infos:
+    def _on_all_ops(self, ops: str) -> None:
+        """对当前筛选的**全部**图像执行批量操作（需确认）。"""
+        total = self._lv_model.total_count
+        if total <= 0:
             return
-        self.vm.batch_operation(ops, img_infos)
+        result = MessageDialog.question(
+            self._widget, f"确认{ops}",
+            f"确定要对当前筛选的全部 {total} 张图像执行【{ops}】吗？",
+        )
+        if result == QDialogButtonBox.StandardButton.Yes:
+            self.vm.batch_operation_all(ops)
 
     def _on_class_ops(self) -> None:
         """打开种类管理对话框。"""
@@ -278,9 +305,9 @@ class DatasetView(QObject):
         to_val_a.setToolTip("数据转移至验证集")
         to_val_a.triggered.connect(lambda: self._modify_and_reselect("转验证集", img_infos))
 
-        to_no_label_a = QAction(text="转未标注", parent=menu)
-        to_no_label_a.setToolTip("转未标注")
-        to_no_label_a.triggered.connect(lambda: self._modify_and_reselect("转未标注集", img_infos))
+        to_not_train_a = QAction(text="转非训练", parent=menu)
+        to_not_train_a.setToolTip("转非训练")
+        to_not_train_a.triggered.connect(lambda: self._modify_and_reselect("转非训练集", img_infos))
 
         set_tag_a = QAction(text="设置标签", parent=menu)
         set_tag_a.setToolTip("给图像贴上标签")
@@ -292,35 +319,73 @@ class DatasetView(QObject):
 
         menu.addAction(delete_a)
         if dataset == "训练集":
-            menu.addActions([to_val_a, to_no_label_a, set_tag_a, export_a])
+            menu.addActions([to_val_a, to_not_train_a, set_tag_a, export_a])
         elif dataset == "验证集":
-            menu.addActions([to_train_a, to_no_label_a, set_tag_a, export_a])
-        elif dataset == "未标注集":
+            menu.addActions([to_train_a, to_not_train_a, set_tag_a, export_a])
+        elif dataset == "非训练集":
             menu.addActions([to_train_a, to_val_a, set_tag_a, export_a])
         elif dataset == "总样本集":
-            menu.addActions([to_train_a, to_val_a, to_no_label_a, set_tag_a, export_a])
+            menu.addActions([to_train_a, to_val_a, to_not_train_a, set_tag_a, export_a])
 
         menu.exec_(self.ui.images_lv.mapToGlobal(pos))
 
     def _modify_and_reselect(self, op_name: str, img_infos: list[ImageInfo]) -> None:
-        """修改操作后重新选中当前图像。"""
+        """修改操作后重新选中当前图像（异步，通过回调实现）。"""
         filename = self._selected_filename
-        self.vm.batch_operation(op_name, img_infos)
-        if filename:
-            for i, item in enumerate(self._lv_model.images):
-                if item.filename == filename:
-                    self.ui.images_lv.setCurrentIndex(self._lv_model.index(i, 0))
-                    break
+
+        def on_done() -> None:
+            if filename:
+                for i, item in enumerate(self._lv_model.images):
+                    if item.filename == filename:
+                        self.ui.images_lv.setCurrentIndex(
+                            self._lv_model.index(i, 0))
+                        break
+
+        self.vm.batch_operation(op_name, img_infos, on_completed=on_done)
 
     def _on_selection_changed(self) -> None:
-        """选中图像变更 → 记录文件名并委托 VM 加载标注数据。"""
+        """选中图像变更 → 记录文件名、更新序号并委托 VM 加载标注数据。"""
         indexes = self.ui.images_lv.selectedIndexes()
         if indexes:
             idx = indexes[0]
+            self.ui.Current_index_le.setText(str(idx.row() + 1))
             info = idx.data(Qt.ItemDataRole.UserRole)
             if info:
                 self._selected_filename = info.get("filename", "")
                 self.vm.on_image_selected(info)
+
+    def _on_index_jump(self) -> None:
+        """序号输入框回车 → 逐步滚到最右端触发懒加载，直到目标就位。"""
+        text = self.ui.Current_index_le.text().strip()
+        if not text:
+            return
+        try:
+            target = int(text) - 1  # 1-based → 0-based
+        except ValueError:
+            MessageDialog.warning(self._widget, "序号无效",
+                                  f"「{text}」不是有效的数字，请输入 1 到 {self._lv_model.total_count} 之间的序号。")
+            self.ui.Current_index_le.selectAll()
+            self.ui.Current_index_le.setFocus()
+            return
+        if target < 0 or target >= self._lv_model.total_count:
+            MessageDialog.warning(self._widget, "序号越界",
+                                  f"序号 {text} 超出范围，当前共 {self._lv_model.total_count} 张图像。")
+            self.ui.Current_index_le.selectAll()
+            self.ui.Current_index_le.setFocus()
+            return
+
+        def _tick() -> None:
+            if target < len(self._lv_model.images):
+                model_idx = self._lv_model.index(target, 0)
+                self.ui.images_lv.setCurrentIndex(model_idx)
+                self.ui.images_lv.scrollTo(model_idx, QListView.ScrollHint.EnsureVisible)
+                return
+            hbar = self.ui.images_lv.horizontalScrollBar()
+            if hbar:
+                hbar.setValue(hbar.maximum())
+            QTimer.singleShot(150, _tick)
+
+        _tick()
 
     # ═══════════════════════════════════════════════════════
     # 私有槽 —— ViewModel 通知

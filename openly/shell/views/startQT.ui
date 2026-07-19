@@ -116,6 +116,13 @@
              <height>32</height>
             </size>
            </property>
+           <property name="font">
+            <font>
+             <family>Arial</family>
+             <pointsize>10</pointsize>
+             <bold>true</bold>
+            </font>
+           </property>
            <property name="text">
             <string>开始</string>
            </property>
@@ -164,7 +171,7 @@
         <widget class="QListWidget" name="Projs_lw">
          <property name="minimumSize">
           <size>
-           <width>0</width>
+           <width>250</width>
            <height>0</height>
           </size>
          </property>
@@ -206,7 +213,8 @@
             <property name="font">
              <font>
               <family>黑体</family>
-              <pointsize>36</pointsize>
+              <pointsize>20</pointsize>
+              <bold>true</bold>
              </font>
             </property>
             <property name="text">
@@ -243,7 +251,8 @@
               <property name="font">
                <font>
                 <family>宋体</family>
-                <pointsize>10</pointsize>
+                <pointsize>12</pointsize>
+                <bold>true</bold>
                </font>
               </property>
               <property name="text">
@@ -266,6 +275,12 @@
             </item>
             <item>
              <widget class="QPushButton" name="Browse_proj_dir_pb">
+              <property name="minimumSize">
+               <size>
+                <width>0</width>
+                <height>0</height>
+               </size>
+              </property>
               <property name="maximumSize">
                <size>
                 <width>40</width>
@@ -275,7 +290,7 @@
               <property name="font">
                <font>
                 <family>宋体</family>
-                <pointsize>9</pointsize>
+                <pointsize>12</pointsize>
                </font>
               </property>
               <property name="styleSheet">
@@ -298,7 +313,8 @@
               <property name="font">
                <font>
                 <family>宋体</family>
-                <pointsize>10</pointsize>
+                <pointsize>12</pointsize>
+                <bold>true</bold>
                </font>
               </property>
               <property name="text">

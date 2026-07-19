@@ -25,7 +25,7 @@ class Ui_Dataset(object):
     def setupUi(self, Dataset):
         if not Dataset.objectName():
             Dataset.setObjectName(u"Dataset")
-        Dataset.resize(960, 337)
+        Dataset.resize(1054, 236)
         self.root_layout = QVBoxLayout(Dataset)
         self.root_layout.setSpacing(0)
         self.root_layout.setObjectName(u"root_layout")
@@ -50,11 +50,12 @@ class Ui_Dataset(object):
         self.sift_gb.setObjectName(u"sift_gb")
         self.sift_gb.setMaximumSize(QSize(16777215, 16777215))
         font = QFont()
-        font.setFamilies([u"Segoe UI"])
-        font.setPointSize(12)
+        font.setFamilies([u"Microsoft YaHei UI"])
+        font.setPointSize(9)
         self.sift_gb.setFont(font)
         self.sift_gb.setFlat(True)
         self.sift_gb_layout = QVBoxLayout(self.sift_gb)
+        self.sift_gb_layout.setSpacing(1)
         self.sift_gb_layout.setObjectName(u"sift_gb_layout")
         self.sift_gb_layout.setContentsMargins(0, 0, 0, 0)
         self.scroll_area = QScrollArea(self.sift_gb)
@@ -63,11 +64,11 @@ class Ui_Dataset(object):
         self.scroll_area.setWidgetResizable(True)
         self.scrollAreaWidgetContents = QWidget()
         self.scrollAreaWidgetContents.setObjectName(u"scrollAreaWidgetContents")
-        self.scrollAreaWidgetContents.setGeometry(QRect(0, 0, 559, 290))
+        self.scrollAreaWidgetContents.setGeometry(QRect(0, 0, 614, 239))
         self.scroll_layout = QVBoxLayout(self.scrollAreaWidgetContents)
         self.scroll_layout.setSpacing(2)
         self.scroll_layout.setObjectName(u"scroll_layout")
-        self.scroll_layout.setContentsMargins(0, 0, 0, 0)
+        self.scroll_layout.setContentsMargins(6, 0, 6, 0)
         self.nav_widget = QWidget(self.scrollAreaWidgetContents)
         self.nav_widget.setObjectName(u"nav_widget")
         self.nav_widget.setMinimumSize(QSize(0, 35))
@@ -81,13 +82,11 @@ class Ui_Dataset(object):
 
         self.nav_layout.addWidget(self.nav_index_l)
 
-        self.id_cbb = QComboBox(self.nav_widget)
-        self.id_cbb.setObjectName(u"id_cbb")
-        self.id_cbb.setFont(font)
-        self.id_cbb.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
-        self.id_cbb.setEditable(True)
+        self.Current_index_le = QLineEdit(self.nav_widget)
+        self.Current_index_le.setObjectName(u"Current_index_le")
+        self.Current_index_le.setFont(font)
 
-        self.nav_layout.addWidget(self.id_cbb)
+        self.nav_layout.addWidget(self.Current_index_le)
 
         self.nav_slash_l = QLabel(self.nav_widget)
         self.nav_slash_l.setObjectName(u"nav_slash_l")
@@ -101,8 +100,13 @@ class Ui_Dataset(object):
 
         self.nav_layout.addWidget(self.total_count_l)
 
+        self.horizontalSpacer_2 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.nav_layout.addItem(self.horizontalSpacer_2)
+
         self.reset_pb = QPushButton(self.nav_widget)
         self.reset_pb.setObjectName(u"reset_pb")
+        self.reset_pb.setFont(font)
 
         self.nav_layout.addWidget(self.reset_pb)
 
@@ -110,21 +114,29 @@ class Ui_Dataset(object):
         self.refresh_pb.setObjectName(u"refresh_pb")
         self.refresh_pb.setMinimumSize(QSize(30, 30))
         self.refresh_pb.setMaximumSize(QSize(30, 30))
+        self.refresh_pb.setFont(font)
 
         self.nav_layout.addWidget(self.refresh_pb)
 
 
         self.scroll_layout.addWidget(self.nav_widget)
 
+        self.nav_filter_gap = QSpacerItem(0, 4, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
+
+        self.scroll_layout.addItem(self.nav_filter_gap)
+
         self.filter_widget = QWidget(self.scrollAreaWidgetContents)
         self.filter_widget.setObjectName(u"filter_widget")
+        self.filter_widget.setFont(font)
         self.filter_grid = QGridLayout(self.filter_widget)
-        self.filter_grid.setSpacing(4)
         self.filter_grid.setObjectName(u"filter_grid")
+        self.filter_grid.setHorizontalSpacing(4)
+        self.filter_grid.setVerticalSpacing(5)
         self.filter_grid.setContentsMargins(2, 2, 2, 2)
         self.filter_time_l = QLabel(self.filter_widget)
         self.filter_time_l.setObjectName(u"filter_time_l")
         self.filter_time_l.setFont(font)
+        self.filter_time_l.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignTrailing|Qt.AlignmentFlag.AlignVCenter)
 
         self.filter_grid.addWidget(self.filter_time_l, 0, 0, 1, 1)
 
@@ -151,7 +163,6 @@ class Ui_Dataset(object):
         self.date_end_de.setMaximumDate(QDate(2099, 12, 31))
         self.date_end_de.setMinimumDate(QDate(2000, 1, 1))
         self.date_end_de.setCalendarPopup(True)
-        self.date_end_de.setDate(QDate(2099, 12, 31))
 
         self.date_row.addWidget(self.date_end_de)
 
@@ -165,6 +176,7 @@ class Ui_Dataset(object):
         self.filter_dataset_l = QLabel(self.filter_widget)
         self.filter_dataset_l.setObjectName(u"filter_dataset_l")
         self.filter_dataset_l.setFont(font)
+        self.filter_dataset_l.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignTrailing|Qt.AlignmentFlag.AlignVCenter)
 
         self.filter_grid.addWidget(self.filter_dataset_l, 1, 0, 1, 1)
 
@@ -181,6 +193,7 @@ class Ui_Dataset(object):
         self.filter_class_l = QLabel(self.filter_widget)
         self.filter_class_l.setObjectName(u"filter_class_l")
         self.filter_class_l.setFont(font)
+        self.filter_class_l.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignTrailing|Qt.AlignmentFlag.AlignVCenter)
 
         self.filter_grid.addWidget(self.filter_class_l, 2, 0, 1, 1)
 
@@ -208,6 +221,7 @@ class Ui_Dataset(object):
         self.filter_confusion_l = QLabel(self.filter_widget)
         self.filter_confusion_l.setObjectName(u"filter_confusion_l")
         self.filter_confusion_l.setFont(font)
+        self.filter_confusion_l.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignTrailing|Qt.AlignmentFlag.AlignVCenter)
 
         self.filter_grid.addWidget(self.filter_confusion_l, 3, 0, 1, 1)
 
@@ -221,6 +235,7 @@ class Ui_Dataset(object):
         self.filter_tags_l = QLabel(self.filter_widget)
         self.filter_tags_l.setObjectName(u"filter_tags_l")
         self.filter_tags_l.setFont(font)
+        self.filter_tags_l.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignTrailing|Qt.AlignmentFlag.AlignVCenter)
 
         self.filter_grid.addWidget(self.filter_tags_l, 4, 0, 1, 1)
 
@@ -234,6 +249,7 @@ class Ui_Dataset(object):
         self.filter_search_l = QLabel(self.filter_widget)
         self.filter_search_l.setObjectName(u"filter_search_l")
         self.filter_search_l.setFont(font)
+        self.filter_search_l.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignTrailing|Qt.AlignmentFlag.AlignVCenter)
 
         self.filter_grid.addWidget(self.filter_search_l, 5, 0, 1, 1)
 
@@ -249,32 +265,38 @@ class Ui_Dataset(object):
         self.batch_widget = QWidget(self.scrollAreaWidgetContents)
         self.batch_widget.setObjectName(u"batch_widget")
         self.batch_layout = QHBoxLayout(self.batch_widget)
-        self.batch_layout.setSpacing(5)
+        self.batch_layout.setSpacing(4)
         self.batch_layout.setObjectName(u"batch_layout")
         self.batch_layout.setContentsMargins(2, 2, 2, 2)
-        self.select_all_pb = QPushButton(self.batch_widget)
-        self.select_all_pb.setObjectName(u"select_all_pb")
-        self.select_all_pb.setMaximumSize(QSize(50, 16777215))
-        self.select_all_pb.setFont(font)
+        self.label = QLabel(self.batch_widget)
+        self.label.setObjectName(u"label")
+        self.label.setMaximumSize(QSize(30, 16777215))
 
-        self.batch_layout.addWidget(self.select_all_pb)
+        self.batch_layout.addWidget(self.label)
 
-        self.ops_cbb = QComboBox(self.batch_widget)
-        self.ops_cbb.addItem("")
-        self.ops_cbb.addItem("")
-        self.ops_cbb.addItem("")
-        self.ops_cbb.addItem("")
-        self.ops_cbb.addItem("")
-        self.ops_cbb.setObjectName(u"ops_cbb")
-        self.ops_cbb.setFont(font)
+        self.del_all_pb = QPushButton(self.batch_widget)
+        self.del_all_pb.setObjectName(u"del_all_pb")
+        self.del_all_pb.setFont(font)
 
-        self.batch_layout.addWidget(self.ops_cbb)
+        self.batch_layout.addWidget(self.del_all_pb)
 
-        self.batch_ops_pb = QPushButton(self.batch_widget)
-        self.batch_ops_pb.setObjectName(u"batch_ops_pb")
-        self.batch_ops_pb.setFont(font)
+        self.to_train_all_pb = QPushButton(self.batch_widget)
+        self.to_train_all_pb.setObjectName(u"to_train_all_pb")
+        self.to_train_all_pb.setFont(font)
 
-        self.batch_layout.addWidget(self.batch_ops_pb)
+        self.batch_layout.addWidget(self.to_train_all_pb)
+
+        self.to_val_all_pb = QPushButton(self.batch_widget)
+        self.to_val_all_pb.setObjectName(u"to_val_all_pb")
+        self.to_val_all_pb.setFont(font)
+
+        self.batch_layout.addWidget(self.to_val_all_pb)
+
+        self.to_not_train_all_pb = QPushButton(self.batch_widget)
+        self.to_not_train_all_pb.setObjectName(u"to_not_train_all_pb")
+        self.to_not_train_all_pb.setFont(font)
+
+        self.batch_layout.addWidget(self.to_not_train_all_pb)
 
 
         self.scroll_layout.addWidget(self.batch_widget)
@@ -309,12 +331,13 @@ class Ui_Dataset(object):
         self.date_start_de.setSpecialValueText(QCoreApplication.translate("Dataset", u"\u8d77\u59cb\u65e5\u671f", None))
         self.date_start_de.setDisplayFormat(QCoreApplication.translate("Dataset", u"yyyy-M-d", None))
         self.date_to_l.setText(QCoreApplication.translate("Dataset", u"\u2014", None))
+        self.date_end_de.setSpecialValueText(QCoreApplication.translate("Dataset", u"\u7ed3\u675f\u65e5\u671f", None))
         self.date_end_de.setDisplayFormat(QCoreApplication.translate("Dataset", u"yyyy-M-d", None))
         self.filter_dataset_l.setText(QCoreApplication.translate("Dataset", u"\u6570\u636e\u96c6\uff1a", None))
         self.dataset_cbb.setItemText(0, QCoreApplication.translate("Dataset", u"\u603b\u6837\u672c\u96c6", None))
         self.dataset_cbb.setItemText(1, QCoreApplication.translate("Dataset", u"\u8bad\u7ec3\u96c6", None))
         self.dataset_cbb.setItemText(2, QCoreApplication.translate("Dataset", u"\u9a8c\u8bc1\u96c6", None))
-        self.dataset_cbb.setItemText(3, QCoreApplication.translate("Dataset", u"\u672a\u6807\u6ce8\u96c6", None))
+        self.dataset_cbb.setItemText(3, QCoreApplication.translate("Dataset", u"\u975e\u8bad\u7ec3\u96c6", None))
 
         self.filter_class_l.setText(QCoreApplication.translate("Dataset", u"\u79cd\u7c7b\uff1a", None))
         self.class_cbb.setItemText(0, QCoreApplication.translate("Dataset", u"all", None))
@@ -325,13 +348,11 @@ class Ui_Dataset(object):
 
         self.filter_tags_l.setText(QCoreApplication.translate("Dataset", u"\u6807\u7b7e\uff1a", None))
         self.filter_search_l.setText(QCoreApplication.translate("Dataset", u"\u641c\u7d22\uff1a", None))
-        self.select_all_pb.setText(QCoreApplication.translate("Dataset", u"\u5168\u9009", None))
-        self.ops_cbb.setItemText(0, QCoreApplication.translate("Dataset", u"\u5220\u9664", None))
-        self.ops_cbb.setItemText(1, QCoreApplication.translate("Dataset", u"\u8f6c\u8bad\u7ec3\u96c6", None))
-        self.ops_cbb.setItemText(2, QCoreApplication.translate("Dataset", u"\u8f6c\u9a8c\u8bc1\u96c6", None))
-        self.ops_cbb.setItemText(3, QCoreApplication.translate("Dataset", u"\u8f6c\u672a\u6807\u6ce8\u96c6", None))
-        self.ops_cbb.setItemText(4, QCoreApplication.translate("Dataset", u"\u8bbe\u7f6e\u6807\u7b7e", None))
-
-        self.batch_ops_pb.setText(QCoreApplication.translate("Dataset", u"\u6279\u91cf\u6267\u884c", None))
+        self.search_le.setPlaceholderText(QCoreApplication.translate("Dataset", u"\u641c\u7d22\u6587\u4ef6\u540d...", None))
+        self.label.setText(QCoreApplication.translate("Dataset", u"ALL:", None))
+        self.del_all_pb.setText(QCoreApplication.translate("Dataset", u"\u5220\u9664", None))
+        self.to_train_all_pb.setText(QCoreApplication.translate("Dataset", u"\u8f6c\u8bad\u7ec3\u96c6", None))
+        self.to_val_all_pb.setText(QCoreApplication.translate("Dataset", u"\u8f6c\u9a8c\u8bc1\u96c6", None))
+        self.to_not_train_all_pb.setText(QCoreApplication.translate("Dataset", u"\u8f6c\u975e\u8bad\u7ec3\u96c6", None))
     # retranslateUi
 

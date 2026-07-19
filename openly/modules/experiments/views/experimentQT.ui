@@ -31,6 +31,12 @@
    </property>
    <item>
     <widget class="QListView" name="experiments_lv">
+     <property name="font">
+      <font>
+       <family>Arial</family>
+       <pointsize>10</pointsize>
+      </font>
+     </property>
      <property name="spacing">
       <number>5</number>
      </property>
@@ -44,6 +50,12 @@
    </item>
    <item>
     <widget class="QLabel" name="desc_l">
+     <property name="font">
+      <font>
+       <family>Arial</family>
+       <pointsize>10</pointsize>
+      </font>
+     </property>
      <property name="text">
       <string>选择实验查看详情</string>
      </property>
@@ -65,6 +77,12 @@
     <layout class="QHBoxLayout" name="btn_layout">
      <item>
       <widget class="QPushButton" name="add_pb">
+       <property name="font">
+        <font>
+         <family>Arial</family>
+         <pointsize>10</pointsize>
+        </font>
+       </property>
        <property name="text">
         <string>＋ 新建</string>
        </property>

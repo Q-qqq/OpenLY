@@ -19,7 +19,7 @@ from openly.data.formats import (
     COCO2YOLO,
     PNG2YOLO,
 )
-from openly.data.image_db import ImageDatabase
+from openly.modules.datasets.models.image_db import ImageDatabase
 from openly.data.slicing import (
     get_sahi_slices, slice_image, delete_extra_files,
     predicts2OriPredicts, segments2masks, segmentsNMS,

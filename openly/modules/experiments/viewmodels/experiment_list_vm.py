@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, QAbstractListModel, QModelIndex, QObject, Signal
 
+from openly.share import LOGGER
+
 
 class ExperimentListModel(QAbstractListModel):
     """实验列表的 Qt Model（ViewModel 层）。
@@ -73,8 +75,10 @@ class ExperimentListModel(QAbstractListModel):
 
         old_name = self._names[index.row()]
         if not value or value == old_name:
+            LOGGER.warning(f"重命名实验校验失败，名称为空或未变更 old={old_name} new={value!r}")
             return False
         if value in self._names:
+            LOGGER.warning(f"重命名实验校验失败，名称重复 old={old_name} new={value}")
             return False
 
         # 通过信号委托实际重命名操作（由 View 桥接到 VM）

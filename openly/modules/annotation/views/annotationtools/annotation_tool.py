@@ -15,12 +15,14 @@ from __future__ import annotations
 
 import copy
 from abc import abstractmethod
+from pathlib import Path
 
 import numpy as np
 from PySide6.QtCore import QObject, Signal, Qt
 from PySide6.QtGui import QMouseEvent, QKeyEvent, QPainter, QColor, QAction
 from PySide6.QtWidgets import QMenu
 
+from openly.share import LOGGER
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.geometry import generate_distinct_colors
 from openly.ui.widgets.canvas.transform import CoordinateTransform
@@ -50,7 +52,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
 
     属性:
         task (str): 任务类型标识，子类必须覆写。
-        Change_Label_Signal (Signal): 标注变更信号，参数为 (image_info_dict, instances)。
+        label_changed (Signal): 标注变更信号，参数为 AnnotationInstances。
     """
 
     # ═══════════════════════════════════════════════════════
@@ -63,7 +65,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
     # 信号
     # ═══════════════════════════════════════════════════════
 
-    Change_Label_Signal = Signal(AnnotationInstances)  # 发射 AnnotationInstances，供 DatasetModel.Save_label 使用
+    label_changed = Signal(AnnotationInstances)  # 发射 AnnotationInstances，供 AnnotationViewModel 转发
 
     # ═══════════════════════════════════════════════════════
     # 初始化
@@ -84,7 +86,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         self._img: np.ndarray | None = None
         self._cls: int = 0
         self._colors: list = []
-        self._train_val: str = "no_label"
+        self._train_val: str = "not_train"
 
         # 交互状态（基类统一管理）
         self._paint_enabled: bool = False
@@ -202,9 +204,11 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         return self._true_instances is not None and len(self._true_instances) > 0
 
     @property
-    def names(self) -> dict:
-        """类别名映射 {id: name}。"""
-        return self._true_instances.names if self._true_instances else {}
+    def class_names(self) -> list[str]:
+        """当前类别列表。"""
+        if self._true_instances is not None:
+            return self._true_instances.class_names
+        return []
 
     # ═══════════════════════════════════════════════════════
     # Instances 加载
@@ -216,7 +220,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         pred_instances: AnnotationInstances | None = None,
         im_file: str = "",
         img: np.ndarray | None = None,
-        train_val: str = "no_label",
+        train_val: str = "not_train",
     ) -> None:
         """加载标注实例和图像数据。
 
@@ -228,7 +232,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
             pred_instances: 预测标注实例。
             im_file: 图像文件路径。
             img: 图像数组。
-            train_val: 数据集划分（"train" | "val" | "no_label"）。
+            train_val: 数据集划分（"train" | "val" | "not_train"）。
         """
         self._true_instances = true_instances
         self._pred_instances = pred_instances
@@ -251,13 +255,13 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
                 self._pred_instances.denormalize(ori_shape[1], ori_shape[0])
 
         # 修正 cls 索引（防止越界）
-        if self.has_instances and self._cls >= len(self._true_instances.names):
-            self._cls = (max(0, len(self._true_instances.names) - 1)
-                         if self._true_instances.names else 0)
+        if self.has_instances and self._cls >= len(self._true_instances.class_names):
+            self._cls = (max(0, len(self._true_instances.class_names) - 1)
+                         if self._true_instances.class_names else 0)
 
         # 生成类别颜色表
-        self._colors = (generate_distinct_colors(len(self._true_instances.names))
-                        if self._true_instances else [])
+        self._colors = (generate_distinct_colors(len(self._true_instances.class_names))
+                        if self._true_instances is not None else [])
         self._on_instances_loaded()
 
     def _on_instances_loaded(self) -> None:
@@ -282,13 +286,13 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         self.reset_state()
 
     def emit_change(self) -> None:
-        """发射 Change_Label_Signal，直接携带 true_instances。
+        """发射 label_changed，直接携带 true_instances。
 
-        接收方直接调用 DatasetModel.Save_label 写入标签文件。
+        接收方（AnnotationViewModel）转发至 DatasetViewModel.save_label 写入标签文件。
         """
         if self._true_instances is None:
             return
-        self.Change_Label_Signal.emit(self._true_instances)
+        self.label_changed.emit(self._true_instances)
 
     # ═══════════════════════════════════════════════════════
     # Instances 通用处理
@@ -371,17 +375,17 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
 
         # 分类任务：直接绘制，不走坐标转换
         if self.task == "classify":
-            if show_true and self._true_instances:
+            if show_true and self._true_instances is not None:
                 self._draw_task(painter, self._true_instances, transform, self._colors, False)
-            if show_pred and self._pred_instances:
+            if show_pred and self._pred_instances is not None:
                 self._draw_task(painter, self._pred_instances, transform, self._colors, True)
             return
 
         # 非分类任务：收集需要绘制的实例对
         items = []
-        if show_true and self._true_instances:
+        if show_true and self._true_instances is not None:
             items.append((self._true_instances, False))
-        if show_pred and self._pred_instances:
+        if show_pred and self._pred_instances is not None:
             items.append((self._pred_instances, True))
 
         for src, is_pred in items:
@@ -600,10 +604,10 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
 
         # 种类选择子菜单
         self._cls_menu = QMenu(title="种类", parent=menu)
-        for ci, name in self.names.items():
+        for ci, name in enumerate(self.class_names):
             a = self._cls_menu.addAction(name)
             a.setCheckable(True)
-            a.setChecked(name == self.names.get(self.cls, ""))
+            a.setChecked(ci == self.cls)
         menu.addMenu(self._cls_menu)
 
         # 通用菜单项
@@ -650,6 +654,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         if action.text() == "清空":
             self.clear()
             self.emit_change()
+            LOGGER.info(f"清空标注 task={self.task} file={Path(self._im_file).name if self._im_file else '?'}")
             return True
         if action.text() == "显示种类":
             self.show_cls = action.isChecked()

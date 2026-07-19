@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
+from openly.share import LOGGER
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.share.datamodel.LYBox import Box, Bboxes
 from openly.modules.datasets.models.task_models.yolo_detect_task_model import YoloDetectTaskModel
@@ -68,19 +69,22 @@ class DetectTaskModel(YoloDetectTaskModel):
         """
         from openly.share.file_io.txt_io import write_txt, write_empty_txt
 
-        im_file = instances.im_file or str(self.get_image_fill_path(img_info.filename, img_info.train_val))
-        label_file = self.img2label_paths([im_file])[0]
+        try:
+            im_file = instances.im_file or str(self.get_image_full_path(img_info.filename, img_info.train_val))
+            label_file = self.img2label_paths([im_file])[0]
 
-        if instances.bboxes is None or len(instances.bboxes) == 0:
-            write_empty_txt(label_file)
-            return
+            if instances.bboxes is None or len(instances.bboxes) == 0:
+                write_empty_txt(label_file)
+                return
 
-        # 过滤零面积框（同时过滤关联的 segments / keypoints / obbs）
-        instances.remove_zero_area_boxes()
+            # 过滤零面积框（同时过滤关联的 segments / keypoints / obbs）
+            instances.remove_zero_area_boxes()
 
-        if instances.bboxes is None or len(instances.bboxes) == 0:
-            write_empty_txt(label_file)
-            return
+            if instances.bboxes is None or len(instances.bboxes) == 0:
+                write_empty_txt(label_file)
+                return
 
-        lines = instances.get_yolo_data()
-        write_txt(label_file, lines)
+            lines = instances.get_yolo_data()
+            write_txt(label_file, lines)
+        except Exception as e:
+            LOGGER.error(f"保存检测标签失败 {img_info.filename}: {e}")

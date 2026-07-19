@@ -26,7 +26,7 @@ class FastSelectMixin:
     FastSelectDialog 计算结果写入 FastSelectSegment。
     """
 
-    Create_Select_Signal = Signal()
+    select_created = Signal()
 
     def __init__(self):
         self._fast_active: bool = False
@@ -93,5 +93,5 @@ class FastSelectMixin:
         if event.button() == Qt.MouseButton.LeftButton:
             px, py = transform.point_screen2pix(event.x(), event.y())
             self.seed = [px, py]
-            self.Create_Select_Signal.emit()
+            self.select_created.emit()
         return True

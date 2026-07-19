@@ -85,7 +85,11 @@ class Ui_Dialog(object):
 
         self.Show_mes_te = QTextEdit(self.widget)
         self.Show_mes_te.setObjectName(u"Show_mes_te")
-        self.Show_mes_te.setStyleSheet(u"")
+        font = QFont()
+        font.setFamilies([u"Consolas"])
+        font.setPointSize(9)
+        self.Show_mes_te.setFont(font)
+        self.Show_mes_te.setStyleSheet(u"padding: 8px;")
 
         self.verticalLayout.addWidget(self.Show_mes_te)
 

@@ -3,8 +3,10 @@
 将 ImageInfo 数据适配为 QListView 可消费的格式，
 管理懒加载、筛选、数据块请求等展示状态。
 
-缩略图加载和缓存已移至 View 层的 ``ImageListDelegate``，
+图像加载和缓存已移至 View 层的 ``ImageListDelegate``，
 遵循 MVVM 原则：ViewModel 不持有渲染资源（QPixmap）。
+Model 通过 ``FilePathRole`` 返回 ``ImageInfo.full_path``，
+该字段由 DatasetViewModel 在查询后填充。
 """
 
 from __future__ import annotations
@@ -40,7 +42,7 @@ class ImageListModel(QAbstractListModel):
     - **懒加载**：通过 ``canFetchMore`` / ``fetchMore`` 按需分块追加，
       每次 ``DEFAULT_LOAD_COUNT`` 条，通过 ``DataBlockRequested`` 信号请求外部加载。
     - **动态筛选**：支持 SQL WHERE 条件筛选，筛选后通过信号重新请求数据。
-    - **不持有渲染资源**：缩略图 QPixmap 的加载和缓存由 View 层的
+    - **不持有渲染资源**：图像 QPixmap 的加载和缓存由 View 层的
       ``ImageListDelegate`` 负责，遵循 MVVM 原则。
 
     通知信号（Model → 外部）:
@@ -52,6 +54,9 @@ class ImageListModel(QAbstractListModel):
         CountRequested: 请求查询总数，外部查询后调用 set_total_count()。
         DataBlockRequested: 请求加载数据块，外部查询后调用 append_data()。
     """
+
+    # ── 自定义 Role ──
+    FilePathRole = Qt.ItemDataRole.UserRole + 1  # 原图绝对路径（ImageInfo.full_path）
 
     # ── 通知信号 ──
     Update_Imglabel_Signal = Signal(dict)
@@ -191,9 +196,10 @@ class ImageListModel(QAbstractListModel):
         根据 role 返回不同数据：
         - DisplayRole: 文件名。
         - UserRole: 完整 ImageInfo 对象。
+        - FilePathRole: 原图绝对路径（ImageInfo.full_path）。
         - ToolTipRole: 格式化的图像详细信息。
 
-        注意：缩略图由 View 层的 ImageListDelegate 负责加载和缓存，
+        注意：图像加载和缩放由 View 层的 ImageListDelegate 负责，
         DecorationRole 不返回 QPixmap。
         """
         if not index.isValid():
@@ -207,6 +213,8 @@ class ImageListModel(QAbstractListModel):
             return item.filename
         elif role == Qt.ItemDataRole.UserRole:
             return item
+        elif role == ImageListModel.FilePathRole:
+            return item.full_path
         elif role == Qt.ItemDataRole.ToolTipRole:
             added = datetime.datetime.fromtimestamp(item.added_date)
             return (

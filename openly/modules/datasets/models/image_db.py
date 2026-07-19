@@ -1,0 +1,368 @@
+"""图像元数据数据库模块 —— 纯 Python SQLite 封装。
+
+从 ``APP.Data.data_db.ImageDataDB(QObject)`` 迁移，移除 QObject 基类。
+"""
+
+from __future__ import annotations
+
+import sqlite3
+import threading
+from pathlib import Path
+from typing import Any
+
+from openly.share import LOGGER
+
+
+class ImageDatabase:
+    """图像元数据的 SQLite 数据库（纯 Python，无 Qt 依赖）。
+
+    管理 IMAGES 表及其 CRUD 操作和查询。
+    """
+
+    def __init__(self, db_path: str | Path = "") -> None:
+        self.db_path: str = str(db_path) if db_path else ""
+        self._write_lock = threading.Lock()  # SQLite 只允许一个写者，写操作需互斥
+        if self.db_path:
+            self._init_db()
+
+    def set_db_path(self, db_path: str | Path) -> None:
+        """设置数据库路径并初始化表结构。"""
+        self.db_path = str(db_path)
+        self._init_db()
+
+    def _connect(self) -> sqlite3.Connection:
+        """创建带超时的数据库连接（支持并发）。"""
+        conn = sqlite3.connect(self.db_path, timeout=10)
+        conn.execute("PRAGMA busy_timeout=5000")
+        return conn
+
+    def _init_db(self) -> None:
+        """创建 IMAGES 表及索引（如尚不存在）。"""
+        if not self.db_path:
+            return
+        Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+        conn = self._connect()
+        c = conn.cursor()
+        c.execute("PRAGMA journal_mode=WAL")  # WAL 模式支持并发读写
+        c.execute("PRAGMA auto_vacuum = FULL")
+        c.execute(
+            """CREATE TABLE IF NOT EXISTS IMAGES(
+                  id INTEGER PRIMARY KEY AUTOINCREMENT,
+                  filename TEXT UNIQUE NOT NULL,
+                  last_modified REAL,
+                  width INTEGER,
+                  height INTEGER,
+                  categories TEXT DEFAULT 'not_train',
+                  train_val TEXT,
+                  tags TEXT,
+                  added_date REAL
+                  )"""
+        )
+        for idx in ("filename", "categories", "train_val", "tags", "added_date"):
+            c.execute(f"CREATE INDEX IF NOT EXISTS idx_{idx} ON images ({idx})")
+        conn.commit()
+        conn.close()
+
+    # ── 图像 CRUD ──
+
+    def add_image(
+        self,
+        filename: str,
+        width: int,
+        height: int,
+        last_modified: float,
+        categories: str,
+        train_val: str,
+        tags: str,
+        added_date: float,
+    ) -> int | None:
+        """添加或更新图像记录。以 filename 为唯一键。"""
+        with self._write_lock:
+            conn = self._connect()
+            c = conn.cursor()
+
+            fields = [
+                ("filename", filename),
+                ("width", width),
+                ("height", height),
+                ("last_modified", last_modified),
+                ("categories", categories),
+                ("train_val", train_val),
+                ("tags", tags),
+                ("added_date", added_date),
+            ]
+            cols = [f[0] for f in fields]
+            vals = [f[1] for f in fields]
+
+            try:
+                placeholders = ", ".join(["?" for _ in vals])
+                c.execute(f"INSERT INTO IMAGES ({', '.join(cols)}) VALUES ({placeholders})", vals)
+                image_id = c.lastrowid
+                conn.commit()
+                return image_id
+            except sqlite3.IntegrityError:
+                c.execute("SELECT id FROM images WHERE filename = ?", (filename,))
+                row = c.fetchone()
+                if row is not None:
+                    image_id = row[0]
+                    set_clause = ", ".join(f"{f[0]} = ?" for f in fields)
+                    c.execute(f"UPDATE images SET {set_clause} WHERE filename = ?", vals + [filename])
+                    conn.commit()
+                    return image_id
+                raise
+            finally:
+                conn.close()
+
+    def change_image(
+        self,
+        old_filename: str,
+        filename: str,
+        width: int,
+        height: int,
+        last_modified: float,
+        categories: str,
+        train_val: str,
+        tags: str,
+        added_date: float,
+    ) -> int | None:
+        """修改或插入图像记录。以 filename 为唯一键。"""
+        with self._write_lock:
+            conn = self._connect()
+            c = conn.cursor()
+            try:
+                c.execute("SELECT id FROM images WHERE filename = ?", (old_filename,))
+                result = c.fetchone()
+
+                fields = [
+                    ("filename", filename),
+                    ("width", width),
+                    ("height", height),
+                    ("last_modified", last_modified),
+                    ("categories", categories),
+                    ("train_val", train_val),
+                    ("tags", tags),
+                    ("added_date", added_date),
+                ]
+
+                if result:
+                    set_clause = ", ".join(f"{f[0]} = ?" for f in fields)
+                    vals = [f[1] for f in fields]
+                    c.execute(f"UPDATE images SET {set_clause} WHERE filename = ?", vals + [old_filename])
+                    conn.commit()
+                    c.execute("SELECT id FROM images WHERE filename = ?", (filename,))
+                    return c.fetchone()[0]
+                else:
+                    cols = [f[0] for f in fields]
+                    vals = [f[1] for f in fields]
+                    placeholders = ", ".join(["?" for _ in vals])
+                    c.execute(f"INSERT INTO images ({', '.join(cols)}) VALUES ({placeholders})", vals)
+                    conn.commit()
+                    return c.lastrowid
+            except Exception as e:
+                LOGGER.error(f"更新或插入图像记录失败 filename={filename}: {e}")
+                return None
+            finally:
+                conn.close()
+
+    def delete_image(self, filename: str) -> bool:
+        """删除指定文件名的图像记录。"""
+        with self._write_lock:
+            conn = self._connect()
+            try:
+                c = conn.cursor()
+                c.execute("DELETE FROM images WHERE filename = ?", (filename,))
+                conn.commit()
+                return c.rowcount > 0
+            except sqlite3.Error as e:
+                LOGGER.error(f"删除图像记录失败 filename={filename}: {e}")
+                return False
+            finally:
+                conn.close()
+
+    # ── 查询 ──
+
+    def query_images(
+        self, conditions: str = "", start_row: int = 0, load_count: int = 1_000_000_000
+    ) -> list[dict]:
+        """查询图像记录，返回字典列表。"""
+        conn = self._connect()
+        c = conn.cursor()
+        c.execute("PRAGMA table_info(images)")
+        col_names = [col[1] for col in c.fetchall()]
+        query = f"SELECT {', '.join(col_names)} FROM images {conditions} ORDER BY added_date DESC LIMIT {load_count} OFFSET {start_row}"
+        c.execute(query)
+        rows = []
+        for row in c.fetchall():
+            rows.append({col_names[i]: row[i] for i in range(len(col_names))})
+        conn.close()
+        return rows
+
+    def query_count(self, conditions: str = "") -> int:
+        """查询符合条件的记录总数。"""
+        conn = self._connect()
+        c = conn.cursor()
+        c.execute(f"SELECT COUNT(*) FROM images {conditions}")
+        count = c.fetchone()[0]
+        conn.close()
+        return count
+
+    # ── 更新 ──
+
+    def update_tag(self, filename: str, tag: str) -> bool:
+        """更新图像的标签。"""
+        with self._write_lock:
+            conn = self._connect()
+            try:
+                c = conn.cursor()
+                c.execute("UPDATE images SET tags = ? WHERE filename = ?", (tag, filename))
+                conn.commit()
+                return c.rowcount > 0
+            except sqlite3.Error as e:
+                LOGGER.error(f"更新标签失败 filename={filename} tag={tag}: {e}")
+                return False
+            finally:
+                conn.close()
+
+    def update_categories(self, filename: str, categories: str) -> bool:
+        """更新图像的类别字段。
+
+        Args:
+            filename: 图像文件名。
+            categories: 逗号分隔的类别名称字符串。
+
+        Returns:
+            成功更新返回 True，否则返回 False。
+        """
+        with self._write_lock:
+            conn = self._connect()
+            try:
+                c = conn.cursor()
+                c.execute("UPDATE images SET categories = ? WHERE filename = ?", (categories, filename))
+                conn.commit()
+                return c.rowcount > 0
+            except sqlite3.Error as e:
+                LOGGER.error(f"更新类别失败 filename={filename} categories={categories}: {e}")
+                return False
+            finally:
+                conn.close()
+
+    # ── 批量操作（单连接 + 单事务，消除 N 次 connect/commit 开销）──
+
+    def add_images_batch(self, images: list[dict[str, Any]]) -> None:
+        """批量添加图像记录，单事务 ``executemany`` 执行。
+
+        以 filename 为唯一键，已存在的记录被忽略（INSERT OR IGNORE）。
+
+        Args:
+            images: 图像字典列表，每个字典包含所有数据库列的值。
+        """
+        if not images:
+            return
+        with self._write_lock:
+            conn = self._connect()
+            try:
+                c = conn.cursor()
+                cols = list(images[0].keys())
+                placeholders = ", ".join(["?" for _ in cols])
+                sql = f"INSERT OR IGNORE INTO images ({', '.join(cols)}) VALUES ({placeholders})"
+                rows = [tuple(img.get(col, "") for col in cols) for img in images]
+                c.executemany(sql, rows)
+                conn.commit()
+                LOGGER.info(f"批量添加图像记录完成 count={len(images)}")
+            except sqlite3.Error as e:
+                LOGGER.error(f"批量添加图像记录失败 count={len(images)}: {e}")
+                raise
+            finally:
+                conn.close()
+
+    def update_images_batch(self, updates: list[dict[str, Any]]) -> None:
+        """批量更新图像记录，单事务执行。
+
+        每条记录须包含 ``old_filename`` 字段标识目标行，
+        其余字段为要更新的列值。单次 commit 消除 fsync 开销。
+
+        Args:
+            updates: 更新字典列表，每个字典含 old_filename 及要更新的字段。
+        """
+        if not updates:
+            return
+        with self._write_lock:
+            conn = self._connect()
+            try:
+                c = conn.cursor()
+                for u in updates:
+                    old_filename = u.pop("old_filename")
+                    cols = list(u.keys())
+                    set_clause = ", ".join(f"{col} = ?" for col in cols)
+                    vals = [u[col] for col in cols] + [old_filename]
+                    c.execute(f"UPDATE images SET {set_clause} WHERE filename = ?", vals)
+                conn.commit()
+                LOGGER.info(f"批量更新图像记录完成 count={len(updates)}")
+            except sqlite3.Error as e:
+                LOGGER.error(f"批量更新图像记录失败 count={len(updates)}: {e}")
+                raise
+            finally:
+                conn.close()
+
+    def delete_images_batch(self, filenames: list[str]) -> int:
+        """批量删除图像记录，单事务 ``executemany`` 执行。
+
+        Args:
+            filenames: 待删除的文件名列表。
+
+        Returns:
+            实际删除的行数。
+        """
+        if not filenames:
+            return 0
+        with self._write_lock:
+            conn = self._connect()
+            try:
+                c = conn.cursor()
+                c.executemany(
+                    "DELETE FROM images WHERE filename = ?",
+                    [(f,) for f in filenames],
+                )
+                deleted = c.rowcount
+                conn.commit()
+                LOGGER.info(f"批量删除图像记录完成 deleted={deleted}")
+                return deleted
+            except sqlite3.Error as e:
+                LOGGER.error(f"批量删除图像记录失败 count={len(filenames)}: {e}")
+                raise
+            finally:
+                conn.close()
+
+    def query_images_by_filenames(self, filenames: list[str]) -> list[dict]:
+        """批量按文件名查询图像记录。
+
+        分批使用 IN 子句避免 SQL 语句过长。
+
+        Args:
+            filenames: 文件名列表。
+
+        Returns:
+            匹配的图像记录字典列表（顺序不保证与输入一致）。
+        """
+        if not filenames:
+            return []
+        conn = self._connect()
+        try:
+            c = conn.cursor()
+            c.execute("PRAGMA table_info(images)")
+            col_names = [col[1] for col in c.fetchall()]
+            cols_str = ", ".join(col_names)
+
+            results: list[dict] = []
+            batch_size = 500
+            for i in range(0, len(filenames), batch_size):
+                batch = filenames[i:i + batch_size]
+                placeholders = "','".join(batch)
+                sql = f"SELECT {cols_str} FROM images WHERE filename IN ('{placeholders}')"
+                c.execute(sql)
+                for row in c.fetchall():
+                    results.append({col_names[j]: row[j] for j in range(len(col_names))})
+            return results
+        finally:
+            conn.close()
+

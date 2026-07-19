@@ -224,7 +224,7 @@ class AnnotationInstances:
         obbs: Optional[OBBS] = None,
         classify: Optional[LyClassify] = None,
         normalized: bool = True,
-        names: Optional[dict] = None,
+        class_names: list[str] | None = None,
         ori_shape: Optional[tuple] = None,
         im_file: str = "",
     ) -> None:
@@ -237,12 +237,12 @@ class AnnotationInstances:
             obbs: OBBS 对象，可为 None。
             classify: LyClassify 分类结果对象，可为 None（默认 cls=-1, conf=-1.0）。
             normalized: 是否为归一化坐标，默认 True。
-            names: 类别名称映射 {id: name}。
+            class_names: 类别名称列表。
             ori_shape: 原始图像尺寸 (height, width)。
             im_file: 图像文件路径。
         """
         self.normalized = normalized
-        self.names: dict[int, str] = names if names is not None else {}
+        self.class_names: list[str] = class_names if class_names is not None else []
         self.ori_shape: Optional[tuple] = ori_shape
         self.im_file: str = im_file
         self._classify = classify if classify is not None else LyClassify()
@@ -263,7 +263,9 @@ class AnnotationInstances:
 
     def class_name(self, cls_id: int) -> str:
         """获取类别名称。"""
-        return self.names.get(cls_id, str(cls_id))
+        if 0 <= cls_id < len(self.class_names):
+            return self.class_names[cls_id]
+        return str(cls_id)
 
     @property
     def classify(self) -> LyClassify:
@@ -570,7 +572,7 @@ class AnnotationInstances:
             字典，键: bboxes, segments, keypoints, obbs, classify, cls, cls_names。
         """
         cls_list = self.get_cls_list()
-        cls_names = list(self.names.values())
+        cls_names = self.class_names
 
         # 分类任务：无需提取几何数据
         if self._classify.cls >= 0:
@@ -728,7 +730,7 @@ class AnnotationInstances:
             obbs=obbs,
             classify=self._classify,
             normalized=self.normalized,
-            names=self.names,
+            class_names=self.class_names,
             ori_shape=self.ori_shape,
             im_file=self.im_file,
         )
@@ -925,7 +927,7 @@ class AnnotationInstances:
             cat_boxes, cat_segments, cat_keypoints, cat_obbs,
             classify=instances_list[0]._classify,
             normalized=normalized,
-            names=instances_list[0].names,
+            class_names=instances_list[0].class_names,
             ori_shape=instances_list[0].ori_shape,
             im_file=instances_list[0].im_file,
         )

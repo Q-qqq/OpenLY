@@ -7,19 +7,22 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 import shutil
 
+import qasync
 from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QFileDialog
-
-from ultralytics_old.utils import PROGRESS_BAR
+from PySide6.QtWidgets import QDialogButtonBox, QFileDialog, QMessageBox
 
 from openly.core.observable import Observable
+from openly.data.validation import format_im_files
 from openly.modules.datasets.contracts.ConfusionMatrix import ConfusionMatrix
 from openly.modules.datasets.contracts.DataMutation import DataMutation
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.models.dataset_model import DatasetModel
+from openly.share import LOGGER
+from openly.ui.framework.dialogs import InputDialog, MessageDialog
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 
 
@@ -32,6 +35,10 @@ class DatasetViewModel(Observable):
     # ── 数据变更信号 ──
     data_mutated = Signal(DataMutation)   # 增/删/改后 emit，ImageListModel 精准更新
     classes_changed = Signal(list)        # 种类变更后 emit，View 刷新下拉框
+
+    # ── 数据块就绪信号（供 View 连接 → ImageListModel.append_data）──
+    total_count_ready = Signal(int)        # 查询总数就绪
+    data_block_ready = Signal(list)        # 数据块就绪（list[ImageInfo]，已填充 full_path）
 
     # ── 生命周期信号 ──
     project_loaded = Signal()              # on_project_loaded 完成后 emit，View 做一次性 UI 设置
@@ -51,6 +58,7 @@ class DatasetViewModel(Observable):
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._model = DatasetModel()
+        self._busy = False  # 防重入
 
         # ── 筛选状态 ──
         self._selected_class: str = ""
@@ -63,7 +71,48 @@ class DatasetViewModel(Observable):
         self._selected_id: str = ""
 
     # ═══════════════════════════════════════════════════════
-    # 数据库查询委托（供 View 使用）
+    # ImageListModel 信号槽（供 View 直接连接，View 层无逻辑）
+    # ═══════════════════════════════════════════════════════
+
+    def on_count_requested(self, conditions: str) -> None:
+        """响应 ImageListModel.CountRequested 信号。
+
+        查询总数后通过 ``total_count_ready`` 信号发出，
+        View 将其连接到 ``ImageListModel.set_total_count()``。
+
+        ``conditions`` 为纯条件表达式（不含 WHERE 关键字），
+        由 ``ImageListModel`` 从 ``filter_conditions_changed`` 信号接收后转发。
+
+        Args:
+            conditions: SQL WHERE 条件表达式（不含 "WHERE" 关键字）。
+        """
+        where = f"WHERE {conditions}" if conditions else ""
+        count = self._model.query_count(where)
+        self.total_count_ready.emit(count)
+
+    def on_data_block_requested(self, offset: int, limit: int, conditions: str) -> None:
+        """响应 ImageListModel.DataBlockRequested 信号。
+
+        查询数据库、转换为 ImageInfo、填充 full_path 后
+        通过 ``data_block_ready`` 信号发出，
+        View 将其连接到 ``ImageListModel.append_data()``。
+
+        ``conditions`` 为纯条件表达式（不含 WHERE 关键字），
+        由 ``ImageListModel`` 从 ``filter_conditions_changed`` 信号接收后转发。
+
+        Args:
+            offset: 起始行号。
+            limit: 最大返回行数。
+            conditions: SQL WHERE 条件表达式（不含 "WHERE" 关键字）。
+        """
+        where = f"WHERE {conditions}" if conditions else ""
+        rows = self._model.query_images(where, offset, limit)
+        infos = [ImageInfo.from_dict(row) for row in rows]
+        self.enrich_image_infos(infos)
+        self.data_block_ready.emit(infos)
+
+    # ═══════════════════════════════════════════════════════
+    # 数据库查询委托（供外部直接调用，非信号路径）
     # ═══════════════════════════════════════════════════════
 
     def query_count(self, conditions: str = "") -> int:
@@ -87,7 +136,7 @@ class DatasetViewModel(Observable):
             init_task: 任务类型。
         """
         self._model.on_project_loaded(init_task)
-        self.classes_changed.emit(list(self._model.classes))
+        self.classes_changed.emit(list(self._model.class_names))
         self.project_loaded.emit()
 
     def on_experiment_loaded(self) -> None:
@@ -126,15 +175,27 @@ class DatasetViewModel(Observable):
 
     @property
     def class_names(self) -> list[str]:
-        return self._model.classes
+        return self._model.class_names
 
     def add_class(self, name: str) -> None:
         """添加新种类。"""
         self._model.addClass(name)
 
-    def delete_class(self, idx: int) -> None:
+    @qasync.asyncSlot()
+    async def delete_class(self, idx: int, on_completed=None) -> None:
         """删除指定索引的种类。"""
-        self._model.deleteClass(idx)
+        if self._busy:
+            return
+        self._busy = True
+        try:
+            await self._model.deleteClass(idx)
+        except Exception as e:
+            LOGGER.exception(f"删除种类失败 idx={idx} name={self.class_names[idx] if idx < len(self.class_names) else '?'}: {e}")
+            MessageDialog.critical(self.parent(), "删除种类失败", f"无法删除种类 {self.class_names[idx] if idx < len(self.class_names) else '?'}\n{e}")
+        finally:
+            self._busy = False
+            if on_completed:
+                on_completed()
 
     def rename_class(self, idx: int, new_name: str) -> None:
         """重命名指定索引的种类。"""
@@ -155,6 +216,23 @@ class DatasetViewModel(Observable):
         """从 ImageInfo 推导图像全路径。"""
         return self._model.get_image_full_path(info)
 
+    def enrich_image_infos(self, infos: list[ImageInfo]) -> list[ImageInfo]:
+        """填充 ImageInfo 的 full_path 字段。
+
+        在从数据库查询后、传递给 ImageListModel 之前调用，
+        使 ``ImageInfo.full_path`` 携带原图绝对路径，
+        供 Delegate 通过 ``FilePathRole`` 获取。
+
+        Args:
+            infos: 从 DB 字典转换后的 ImageInfo 列表（full_path 为空）。
+
+        Returns:
+            已填充 full_path 的同一批 ImageInfo 列表（原地修改）。
+        """
+        for info in infos:
+            info.full_path = str(self._model.get_image_full_path(info))
+        return infos
+
     def on_image_selected(self, info: ImageInfo) -> None:
         """图像列表选中项变更 → 加载标注数据并 emit selection_changed。
 
@@ -167,9 +245,14 @@ class DatasetViewModel(Observable):
         true_inst, pred_inst = self._model.getLabel(info)
         self.selection_changed.emit(true_inst, pred_inst)
 
-    def save_label(self, instances: AnnotationInstances) -> None:
+    @qasync.asyncSlot()
+    async def save_label(self, instances: AnnotationInstances) -> None:
         """保存标注标签。委托给 Model。"""
-        self._model.Save_label(instances)
+        try:
+            await self._model.Save_label(instances)
+        except Exception as e:
+            LOGGER.exception(f"保存标签失败 file={Path(instances.im_file).name}: {e}")
+            MessageDialog.critical(self.parent(), "保存标签失败", f"无法保存 {Path(instances.im_file).name} 的标签\n{e}")
 
     # ═══════════════════════════════════════════════════════
     # 筛选参数 setter
@@ -235,6 +318,14 @@ class DatasetViewModel(Observable):
         if self._model is None:
             return
 
+        cond_str = self._build_conditions()
+        where = f"WHERE {cond_str}" if cond_str else ""
+        total = self._model.query_count(where)
+        self.total_count_changed.emit(total)
+        self.filter_conditions_changed.emit(cond_str)
+
+    def _build_conditions(self) -> str:
+        """构建当前筛选条件的 SQL WHERE 表达式（不含 WHERE 关键字）。"""
         conditions = []
 
         # id 过滤
@@ -255,8 +346,8 @@ class DatasetViewModel(Observable):
                 conditions.append("train_val = 'train'")
             elif ds == "验证集":
                 conditions.append("train_val = 'val'")
-            elif ds in ("未标注集", "no_label"):
-                conditions.append("train_val = 'no_label'")
+            elif ds in ("非训练集", "not_train"):
+                conditions.append("train_val = 'not_train'")
             else:
                 conditions.append(f"train_val = '{ds}'")
 
@@ -264,11 +355,16 @@ class DatasetViewModel(Observable):
         cls = self._selected_class
         if cls and cls != "all":
             if "," in cls:
-                sub_conditions = [f"categories LIKE '%{c.strip()},%'" for c in cls.split(",") if c.strip()]
+                sub_conditions = [
+                    f"(categories LIKE '%{c.strip()},%' OR categories = '{c.strip()}')"
+                    for c in cls.split(",") if c.strip()
+                ]
                 if sub_conditions:
                     conditions.append("(" + " OR ".join(sub_conditions) + ")")
             else:
-                conditions.append(f"categories LIKE '%{cls},%'")
+                conditions.append(
+                    f"(categories LIKE '%{cls},%' OR categories = '{cls}')"
+                )
 
         # 混淆矩阵过滤
         confusion = self._selected_confusion
@@ -292,115 +388,274 @@ class DatasetViewModel(Observable):
         if search:
             conditions.append(f"filename LIKE '%{search}%'")
 
-        cond_str = " AND ".join(conditions)
-        where = f"WHERE {cond_str}" if cond_str else ""
-        total = self._model.query_count(where)
-        self.total_count_changed.emit(total)
-        self.filter_conditions_changed.emit(cond_str)
+        return " AND ".join(conditions)
 
     # ═══════════════════════════════════════════════════════
     # 批量操作
     # ═══════════════════════════════════════════════════════
 
-    def batch_operation(self, ops: str, img_infos: list[ImageInfo]) -> None:
-        """执行批量操作。
+    @qasync.asyncSlot()
+    async def batch_operation(
+        self, ops: str, img_infos: list[ImageInfo], on_completed=None,
+    ) -> None:
+        """执行批量操作（后台执行）。
 
         Args:
             ops: 操作名称（"删除" / "转训练集" / "转验证集" / "转未标注集" / "设置标签"）。
             img_infos: 选中的图像信息列表。
+            on_completed: 操作完成后的回调（可选，无参数）。
         """
         if not img_infos:
             return
-
-        filenames = [info.filename for info in img_infos]
-
-        if ops == "删除":
-            self._model.deleteImage(filenames)
-            mutation = DataMutation(action="deleted", filenames=filenames)
-
-        elif ops in ("转训练集", "转验证集", "转未标注集"):
-            target_map = {"转训练集": "train", "转验证集": "val", "转未标注集": "no_label"}
-            target = target_map[ops]
-            self._model.changeImage(img_infos, target)
-            mutation = DataMutation(
-                action="modified", filenames=filenames, field="train_val", value=target
-            )
-
-        elif ops == "设置标签":
-            self._model.setTags(img_infos)
-            tags_map = {info.filename: info.tags for info in img_infos}
-            mutation = DataMutation(
-                action="modified", filenames=filenames, field="tags", tags_map=tags_map
-            )
-
-        else:
+        if self._busy:
             return
 
-        self.data_mutated.emit(mutation)
-        self._apply_filters()
+        if ops == "删除":
+            # 删除前确认，提供详细信息
+            detail = f"共 {len(img_infos)} 张图像将被永久删除，此操作不可撤销。"
+            result = MessageDialog.question(
+                self.parent(), "确认删除", f"确定要删除这些图像吗？\n\n{detail}",
+                buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
+            )
+            if result != QDialogButtonBox.Yes:
+                return
+            self._busy = True
+            filenames = [info.filename for info in img_infos]
+            try:
+                await self._model.delete_image(filenames)
+                mutation = DataMutation(action="deleted", filenames=filenames)
+            except Exception as e:
+                LOGGER.exception(f"批量删除失败 count={len(img_infos)}: {e}")
+                MessageDialog.critical(self.parent(), "批量操作失败", f"删除失败（{len(img_infos)} 张图像）\n{e}")
+                return
+            finally:
+                self._busy = False
+            self.data_mutated.emit(mutation)
+            self._apply_filters()
+            if on_completed:
+                on_completed()
+            return
 
-    def add_images(self, im_files: list[str], train_val: str = "no_label") -> None:
-        """批量添加图像到数据集。
+        if ops in ("转训练集", "转验证集", "转未标注集"):
+            target = {
+                "转训练集": "train", "转验证集": "val",
+                "转非训练集": "not_train",
+                "转未标注集": "not_train",  # 向后兼容旧 UI 字符串
+            }[ops]
+
+            # 过滤掉已为目标值的图像
+            to_convert = [i for i in img_infos if i.train_val != target]
+            skipped = len(img_infos) - len(to_convert)
+            if not to_convert:
+                MessageDialog.information(
+                    self.parent(), "无需转换",
+                    f"所选 {len(img_infos)} 张图像已全部为 {ops}，无需转换。",
+                )
+                return
+
+            # 转换前确认
+            detail = f"共 {len(to_convert)} 张图像将转为 {ops}"
+            if skipped > 0:
+                detail += f"（已跳过 {skipped} 张已为 {ops} 的图像）"
+            result = MessageDialog.question(
+                self.parent(), "确认转换", f"确定要转换这些图像吗？\n\n{detail}",
+                buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
+            )
+            if result != QDialogButtonBox.Yes:
+                return
+            self._busy = True
+            filenames = [info.filename for info in to_convert]
+            try:
+                await self._model.change_image(to_convert, target)
+                mutation = DataMutation(
+                    action="modified", filenames=filenames,
+                    field_name="train_val", value=target,
+                )
+            except Exception as e:
+                LOGGER.exception(f"批量转换失败 ops={ops} count={len(to_convert)}: {e}")
+                MessageDialog.critical(self.parent(), "批量操作失败", f"{ops} 失败（{len(to_convert)} 张图像）\n{e}")
+                return
+            finally:
+                self._busy = False
+            self.data_mutated.emit(mutation)
+            self._apply_filters()
+            MessageDialog.information(
+                self.parent(), "转换完成",
+                f"已成功将 {len(to_convert)} 张图像转为 {ops}。",
+            )
+            if on_completed:
+                on_completed()
+            return
+
+        if ops == "设置标签":
+            self._busy = True
+            filenames = [info.filename for info in img_infos]
+            try:
+                self._model.setTags(img_infos)
+                tags_map = {info.filename: info.tags for info in img_infos}
+                mutation = DataMutation(
+                    action="modified", filenames=filenames,
+                    field_name="tags", tags_map=tags_map,
+                )
+                self.data_mutated.emit(mutation)
+                self._apply_filters()
+                MessageDialog.information(
+                    self.parent(), "设置标签",
+                    f"已为 {len(img_infos)} 张图像设置标签",
+                )
+            except Exception as e:
+                LOGGER.exception(f"设置标签失败 count={len(img_infos)}: {e}")
+                MessageDialog.critical(self.parent(), "批量操作失败", f"设置标签失败（{len(img_infos)} 张图像）\n{e}")
+            finally:
+                self._busy = False
+                if on_completed:
+                    on_completed()
+            return
+
+    @qasync.asyncSlot()
+    async def batch_operation_all(self, ops: str) -> None:
+        """对当前筛选条件下的**全部**图像执行批量操作（需查询全部数据后执行）。
+
+        Args:
+            ops: 操作名称（"删除" / "转训练集" / "转验证集" / "转非训练集"）。
+        """
+        cond_str = self._build_conditions()
+        where = f"WHERE {cond_str}" if cond_str else ""
+        rows = self._model.query_images(where)  # 不限量，查询全部
+        if not rows:
+            MessageDialog.information(self.parent(), "提示", "当前筛选条件下没有图像。")
+            return
+        infos = [ImageInfo.from_dict(row) for row in rows]
+        self.enrich_image_infos(infos)
+        await self.batch_operation(ops, infos)
+
+    @qasync.asyncSlot()
+    async def add_images(
+        self, im_files: list[str], train_val: str = "not_train",
+        category: str = "",
+    ) -> None:
+        """批量添加图像到数据集（校验→确认→后台执行）。
+
+        分类任务会弹出种类选择对话框。
 
         Args:
             im_files: 待添加的图像文件路径列表。
-            train_val: 目标数据划分（"train" | "val" | "no_label"）。
+            train_val: 目标数据划分（"train" | "val" | "not_train"）。
+            category: 类别名称（分类任务必须指定，其他任务忽略）。
         """
-        self._model.addImage(im_files, train_val)
-        # 查询新增记录以构建精准插入的 ImageInfo
-        new_filenames = [Path(f).name for f in im_files]
-        placeholders = ", ".join([f"'{fn}'" for fn in new_filenames])
-        rows = self._model.db.query_images(f"WHERE filename IN ({placeholders})")
-        new_infos = [ImageInfo.from_dict(r).to_dict() for r in rows]
-        mutation = DataMutation(action="added", new_infos=new_infos)
-        self.data_mutated.emit(mutation)
-        self._apply_filters()
+        if self._busy:
+            return
+
+        # ── 校验（同步，第一个 await 之前执行） ──
+        im_files = format_im_files(im_files)
+        if not im_files:
+            return
+
+        valid_files = [f for f in im_files if Path(f).exists()]
+        invalid_count = len(im_files) - len(valid_files)
+
+        existing = self._model._batch_check_existing(valid_files)
+        new_files = [f for f in valid_files if Path(f).name not in existing]
+        dup_count = len(valid_files) - len(new_files)
+
+        if not new_files:
+            return
+
+        # ── 分类任务：让用户指定种类 ──
+        if self._model.task == "classify" and not category:
+            names = self._model.class_names
+            if names:
+                category, ok = InputDialog.get_item(
+                    self.parent(), "选择种类", "请选择图像所属种类:",
+                    items=names, current=0,
+                )
+                if not ok or not category:
+                    return
+            else:
+                category, ok = InputDialog.get_text(
+                    self.parent(), "输入种类", "请输入种类名称:",
+                )
+                if not ok or not category:
+                    return
+
+        # ── 用户确认 ──
+        msg_parts = [f"待添加: {len(new_files)} 张"]
+        if category:
+            msg_parts.append(f"种类: {category}")
+        if invalid_count:
+            msg_parts.append(f"文件不存在: {invalid_count}")
+        if dup_count:
+            msg_parts.append(f"已存在(跳过): {dup_count}")
+        reply = QMessageBox.question(
+            self.parent(), "确认添加图像",
+            "\n".join(msg_parts) + "\n\n确认添加？",
+            QDialogButtonBox.Yes | QMessageBox.StandardButton.No,
+        )
+        if reply != QDialogButtonBox.Yes:
+            return
+
+        self._busy = True
+        try:
+            await self._model.add_image(new_files, train_val, category)
+            # 查询新增记录以构建精准插入的 ImageInfo
+            new_filenames = [Path(f).name for f in new_files]
+            placeholders = ", ".join([f"'{fn}'" for fn in new_filenames])
+            rows = self._model.db.query_images(
+                f"WHERE filename IN ({placeholders})")
+            new_infos = [ImageInfo.from_dict(r).to_dict() for r in rows]
+            mutation = DataMutation(action="added", new_infos=new_infos)
+            self.data_mutated.emit(mutation)
+            self._apply_filters()
+        except Exception as e:
+            LOGGER.exception(f"添加图像失败 count={len(new_files)} train_val={train_val}: {e}")
+            MessageDialog.critical(self.parent(), "添加图像失败", f"无法添加 {len(new_files)} 张图像\n{e}")
+        finally:
+            self._busy = False
 
     def select_all(self) -> list:
         """返回当前筛选条件下的全部图像信息。"""
         self._apply_filters()
         return self._model.query_images()
 
-    def export_images(self, img_infos: list[ImageInfo]) -> None:
-        """导出选中的图像到指定目录。
+    @qasync.asyncSlot()
+    async def export_images(self, img_infos: list[ImageInfo]) -> None:
+        """导出选中的图像到指定目录（后台执行）。
 
         Args:
             img_infos: 要导出的图像信息列表。
         """
         if not img_infos:
             return
+        if self._busy:
+            return
+        self._busy = True
 
         parent_widget = self.parent()
         export_dir = QFileDialog.getExistingDirectory(
-            parent_widget,
-            "选择导出目录",
-            str(Path.home()),
+            parent_widget, "选择导出目录", str(Path.home()),
         )
         if not export_dir:
+            self._busy = False
             return
 
         export_path = Path(export_dir)
-        success_count = 0
-        fail_count = 0
-
-        PROGRESS_BAR.start("导出图像", "开始导出...", [0, len(img_infos)], True)
         try:
-            for i, info in enumerate(img_infos):
-                if PROGRESS_BAR.isStop():
-                    break
-                try:
-                    src = self._model.get_image_full_path(info)
-                    dst = export_path / src.name
-                    counter = 1
-                    while dst.exists():
-                        dst = export_path / f"{src.stem}_{counter}{src.suffix}"
-                        counter += 1
-                    shutil.copy2(src, dst)
-                    success_count += 1
-                    PROGRESS_BAR.setValue(i + 1, f"已导出: {src.name}")
-                except Exception:
-                    fail_count += 1
+            for info in img_infos:
+                src = self._model.get_image_full_path(info)
+                dst = export_path / src.name
+                counter = 1
+                while dst.exists():
+                    dst = export_path / f"{src.stem}_{counter}{src.suffix}"
+                    counter += 1
+                await asyncio.to_thread(shutil.copy2, src, dst)
+            MessageDialog.information(
+                self.parent(), "导出图像",
+                f"已导出 {len(img_infos)} 张图像到 {export_dir}",
+            )
+        except Exception as e:
+            LOGGER.exception(f"导出图像失败 count={len(img_infos)} dir={export_dir}: {e}")
+            MessageDialog.critical(self.parent(), "导出图像失败", f"导出 {len(img_infos)} 张图像到 {export_dir} 失败\n{e}")
         finally:
-            PROGRESS_BAR.close()
+            self._busy = False
 
 

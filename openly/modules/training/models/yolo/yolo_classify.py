@@ -8,6 +8,7 @@ from __future__ import annotations
 import glob as glob_module
 from pathlib import Path
 
+from openly.share import LOGGER
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 
 from openly.modules.training.models.yolo.yolo_model import YoloModel
@@ -60,9 +61,12 @@ class YoloClassify(YoloModel):
         anno: AnnotationInstances,
     ) -> None:
         """分类任务保存简洁的 conf,cls 格式。"""
-        label_file = self._pred_path_for(anno.im_file)
-        if not Path(label_file).parent.exists():
-            Path(label_file).parent.mkdir(parents=True, exist_ok=True)
-        if anno.classify is not None:
-            with open(label_file, "w") as f:
-                f.write(f"{anno.classify.conf},{anno.classify.cls}")
+        try:
+            label_file = self._pred_path_for(anno.im_file)
+            if not Path(label_file).parent.exists():
+                Path(label_file).parent.mkdir(parents=True, exist_ok=True)
+            if anno.classify is not None:
+                with open(label_file, "w") as f:
+                    f.write(f"{anno.classify.conf},{anno.classify.cls}")
+        except Exception as e:
+            LOGGER.error(f"保存分类预测标签失败 file={anno.im_file}: {e}")

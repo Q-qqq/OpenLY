@@ -12,7 +12,8 @@ from random import sample
 from PIL import Image, ImageOps
 
 from ultralytics_old.data.utils import IMG_FORMATS, exif_size, FORMATS_HELP_MSG, check_det_dataset, img2label_paths
-from ultralytics_old.utils import LOGGER, ROOT
+from ultralytics_old.utils import ROOT
+from openly.share import LOGGER
 from ultralytics_old.utils.checks import check_file
 from ultralytics_old.nn.tasks import guess_model_task, yaml_model_load, parse_model, attempt_load_one_weight
 

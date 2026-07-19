@@ -23,7 +23,9 @@ from ultralytics_old.data.utils import (
     IMG_FORMATS, check_det_dataset,
 )
 from ultralytics_old.nn.autobackend import check_class_names
-from ultralytics_old.utils import LOGGER, NUM_THREADS, PROGRESS_BAR
+from ultralytics_old.utils import NUM_THREADS, PROGRESS_BAR
+from openly.share import LOGGER
+
 
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.modules.datasets.models.task_models.yolo_task_model import YoloTaskModel
@@ -35,7 +37,7 @@ class YoloDetectTaskModel(YoloTaskModel):
     封装 detect / segment / obb / keypoints 的全部共同行为。
     """
 
-    def get_image_fill_path(self, fileName: str, train_val: str, category: str = None) -> Path:
+    def get_image_full_path(self, fileName: str, train_val: str, category: str = None) -> Path:
         """从filename 和 train_val 推导图像全路径。
 
         训练图像不允许同名，通过 train_val 确定目录后拼接 filename。
@@ -43,12 +45,14 @@ class YoloDetectTaskModel(YoloTaskModel):
 
         Args:
             fileName: 图像文件名。
-            train_val: 训练/验证集标识。
+            train_val: 训练/验证集标识（"train" | "val" | "not_train"）。
             category: 类别名称（用于分类任务）。
 
         Returns:
             图像文件的绝对 Path。
         """
+        if train_val == "not_train":
+            return self.get_not_train_images_dir() / fileName
         base = self.get_train_dir() if train_val == "train" else self.get_val_dir()
         return base / fileName
 
@@ -62,20 +66,20 @@ class YoloDetectTaskModel(YoloTaskModel):
         提取标签中所有唯一类别 ID，映射为名称后用逗号连接。
         末尾逗号用于 SQL LIKE '%name,%' 精确匹配。
         """
-        im_file = self.get_image_fill_path(img_info.filename, img_info.train_val)
+        im_file = self.get_image_full_path(img_info.filename, img_info.train_val)
         label_file = self.img2label_paths([str(im_file)])[0]
         if not Path(label_file).exists():
             return ""
         lb = self.read_label_file(label_file)
         cls = [int(l[0]) for l in lb]
-        return ",".join([self.names[c] for c in np.unique(cls)]) + "," if cls else ""
+        return ",".join([self.class_names[c] for c in np.unique(cls)]) + "," if cls else ""
 
     def get_true_label(self, img_info: ImageInfo) -> AnnotationInstances:
         """获取 YOLO 任务的真实标签。
 
         从 .txt 标签文件读取。
         """
-        im_file = str(self.get_image_fill_path(img_info.filename, img_info.train_val))
+        im_file = str(self.get_image_full_path(img_info.filename, img_info.train_val))
         return self._read_label(im_file)
 
     def get_pred_label(self, img_info: ImageInfo, pred_label_dir: str) -> AnnotationInstances | None:
@@ -183,19 +187,28 @@ class YoloDetectTaskModel(YoloTaskModel):
 
     def add_image(
         self,
-        image_info: ImageInfo,
+        im_file: str,
         train_val: str,
+        category: str = "",
     ) -> str:
         """复制图像到数据集目录，同步复制标签文件。
 
-        仅处理 train / val。no_label 由 ``DatasetModel`` 层负责。
+        处理 train / val / not_train。
         """
         import shutil
+        if train_val == "not_train":
+            target_dir = self.get_not_train_images_dir()
+            target_dir.mkdir(parents=True, exist_ok=True)
+            new_im_file = str(target_dir / Path(im_file).name)
+            shutil.copy(im_file, str(target_dir))
+            # not_train 新添加的图像不复制标签
+            return new_im_file
+
         target_dir = self.get_train_dir() if train_val == "train" else self.get_val_dir()
         target_dir.mkdir(parents=True, exist_ok=True)
-        new_im_file = str(target_dir / Path(image_info.filename).name)
-        shutil.copy(image_info.filename, str(target_dir))
-        self._copy_label(image_info.filename, new_im_file)
+        new_im_file = str(target_dir / Path(im_file).name)
+        shutil.copy(im_file, str(target_dir))
+        self._copy_label(im_file, new_im_file)
         return new_im_file
 
 
@@ -207,14 +220,17 @@ class YoloDetectTaskModel(YoloTaskModel):
     ) -> str:
         """移动图像及标签文件到新划分目录。
 
-        仅处理 train / val 之间的移动。no_label 由 ``DatasetModel`` 层负责。
+        处理 train / val / not_train 之间的移动。
         """
         import shutil
 
-        target_dir = self.get_train_dir() if train_val == "train" else self.get_val_dir()
+        if train_val == "not_train":
+            target_dir = self.get_not_train_images_dir()
+        else:
+            target_dir = self.get_train_dir() if train_val == "train" else self.get_val_dir()
         target_dir.mkdir(parents=True, exist_ok=True)
 
-        old_im_file = self.get_image_fill_path(
+        old_im_file = self.get_image_full_path(
             image_info.filename, image_info.train_val, image_info.categories,
         )
         dst = str(target_dir / image_info.filename)
@@ -228,7 +244,7 @@ class YoloDetectTaskModel(YoloTaskModel):
         缩略图由 ``DatasetModel`` 层负责删除。
         """
         import os
-        im_file = self.get_image_fill_path(
+        im_file = self.get_image_full_path(
             image_info.filename, image_info.train_val, image_info.categories,
         )
         if Path(im_file).exists():
@@ -285,10 +301,10 @@ class YoloDetectTaskModel(YoloTaskModel):
                 str(Path(dataset_path) / "**" / "*.yaml"), recursive=True,
             )
             if len(yamls) > 1:
-                LOGGER.warning("数据集无效, yaml参数文件超过1个")
+                LOGGER.warning(f"数据集无效, yaml参数文件超过1个: {dataset_path}")
                 return None, None
             elif not yamls:
-                LOGGER.warning("数据集无效, 不存在yaml参数文件")
+                LOGGER.warning(f"数据集无效, 不存在yaml参数文件: {dataset_path}")
                 return None, None
             data = check_det_dataset(yamls[0])
 
@@ -305,7 +321,7 @@ class YoloDetectTaskModel(YoloTaskModel):
             val_files = get_im_files(data["val"])
             return train_files, val_files
         except Exception as e:
-            LOGGER.warning(str(e))
+            LOGGER.warning(f"解析外部数据集失败 path={dataset_path}: {e}")
             return None, None
 
     def get_confusion_classes(self, classes: list[str]) -> list[str]:
@@ -318,8 +334,7 @@ class YoloDetectTaskModel(YoloTaskModel):
 
     def on_add_class(self, cls_name: str) -> None:
         """添加类别：更新 names 并持久化。"""
-        self.names = list(self.names) + [cls_name]
-        self.nc = len(self.names)
+        self.class_names = list(self.class_names) + [cls_name]
         self.save_data()
 
     def on_delete_class(self, cls: int, img_infos: list[ImageInfo]) -> None:
@@ -329,7 +344,7 @@ class YoloDetectTaskModel(YoloTaskModel):
             cls: 待删除的类别索引。
             img_infos: 所有 train/val 图像元数据列表，用于定位标签文件。
         """
-        im_files = [str(self.get_image_fill_path(i.filename, i.train_val)) for i in img_infos]
+        im_files = [str(self.get_image_full_path(i.filename, i.train_val)) for i in img_infos]
         label_files = self.img2label_paths(im_files)
         with ThreadPool(NUM_THREADS) as pool:
             results = pool.imap(func=self.read_label_file, iterable=label_files)
@@ -344,8 +359,7 @@ class YoloDetectTaskModel(YoloTaskModel):
                         new_lb.append(b)
                 if len(new_lb) != len(lb) or changed:
                     self.write_label_file(label_file, new_lb)
-        self.names.pop(cls)
-        self.nc = len(self.names)
+        self.class_names.pop(cls)
         self.save_data()
 
     def on_rename_class(self, cls: int, new_name: str) -> None:
@@ -360,14 +374,14 @@ class YoloDetectTaskModel(YoloTaskModel):
         Raises:
             ValueError: cls 越界或 new_name 为空。
         """
-        if cls < 0 or cls >= len(self.names):
-            raise ValueError(f"类别索引 {cls} 越界（当前类别数 {len(self.names)}）")
+        if cls < 0 or cls >= len(self.class_names):
+            raise ValueError(f"类别索引 {cls} 越界（当前类别数 {len(self.class_names)}）")
         if not new_name or not new_name.strip():
             raise ValueError("类别名称不能为空")
         new_name = new_name.strip()
-        if self.names[cls] == new_name:
+        if self.class_names[cls] == new_name:
             return  # 名称未变，无需保存
-        self.names[cls] = new_name
+        self.class_names[cls] = new_name
         self.save_data()
 
     def on_reorder_class(self, cls: int, to: int, img_infos: list[ImageInfo]) -> bool:
@@ -378,12 +392,12 @@ class YoloDetectTaskModel(YoloTaskModel):
             to: 目标类别索引。
             img_infos: 所有 train/val 图像元数据列表。
         """
-        names = list(self.names)
+        names = list(self.class_names)
         cls_name = names.pop(cls)
         names.insert(to, cls_name)
-        self.names = names
+        self.class_names = names
 
-        im_files = [str(self.get_image_fill_path(i.filename, i.train_val)) for i in img_infos]
+        im_files = [str(self.get_image_full_path(i.filename, i.train_val)) for i in img_infos]
         label_files = self.img2label_paths(im_files)
         with ThreadPool(NUM_THREADS) as pool:
             results = pool.imap(func=self.read_label_file, iterable=label_files)
@@ -414,12 +428,11 @@ class YoloDetectTaskModel(YoloTaskModel):
             cls_name: 新类别名称。
             img_infos: 所有 train/val 图像元数据列表。
         """
-        names = list(self.names)
+        names = list(self.class_names)
         names.insert(index, cls_name)
-        self.names = names
-        self.nc = len(names)
+        self.class_names = names
 
-        im_files = [str(self.get_image_fill_path(i.filename, i.train_val)) for i in img_infos]
+        im_files = [str(self.get_image_full_path(i.filename, i.train_val)) for i in img_infos]
         label_files = self.img2label_paths(im_files)
         with ThreadPool(NUM_THREADS) as pool:
             results = pool.imap(func=self.read_label_file, iterable=label_files)

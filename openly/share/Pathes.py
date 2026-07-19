@@ -70,10 +70,6 @@ class Pathes:
         """数据库文件路径：``<project>/data/data.db``。"""
         return self.project_dir / "data" / "data.db"
 
-    def get_no_label_dir(self) -> Path:
-        """未标注图像目录：``<project>/data/no_label/``。"""
-        return self.project_dir / "data" / "no_label"
-
     def get_thumbnails_dir(self) -> Path:
         """缩略图目录：``<project>/data/thumbnails/``。"""
         return self.project_dir / "data" / "thumbnails"

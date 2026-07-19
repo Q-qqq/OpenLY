@@ -44,6 +44,16 @@ class BaseTaskModel(ABC):
         self.project_path: str = project_path
 
     # ═══════════════════════════════════════════════════════
+    # 类别元数据
+    # ═══════════════════════════════════════════════════════
+
+    @property
+    @abstractmethod
+    def class_names(self) -> list[str]:
+        """类别名称列表。"""
+        ...
+
+    # ═══════════════════════════════════════════════════════
     # 路径解析
     # ═══════════════════════════════════════════════════════
 
@@ -58,12 +68,12 @@ class BaseTaskModel(ABC):
         ...
     
     @abstractmethod
-    def get_image_fill_path(self, imageName, train_val: str, category: str) -> Path:
+    def get_image_full_path(self, imageName, train_val: str, category: str) -> Path:
         """获取图像文件的完整路径。
 
         Args:
             imageName: 图像文件名。
-            train_val: 数据划分（"train" | "val" | "no_label"）。
+            train_val: 数据划分（"train" | "val" | "not_train"）。
             category: 类别名称。
 
         Returns:
@@ -167,16 +177,18 @@ class BaseTaskModel(ABC):
     @abstractmethod
     def add_image(
         self,
-        image_info: ImageInfo,
+        im_file: str,
         train_val: str,
+        category: str = "",
     ) -> str:
-        """将单张图像及其关联文件复制到数据集目录。
+        """将单张图像复制到数据集目录。
 
-        仅处理 train / val。no_label 由 ``DatasetModel`` 层负责。
+        处理 train / val / not_train。
 
         Args:
-            image_info: 源图像信息。
-            train_val: 数据划分（"train" | "val"）。
+            im_file: 源图像文件路径。
+            train_val: 数据划分（"train" | "val" | "not_train"）。
+            category: 类别名称（分类任务必须指定）。
 
         Returns:
             新位置的图像路径。

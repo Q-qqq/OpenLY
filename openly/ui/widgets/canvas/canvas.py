@@ -33,10 +33,10 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
     """图像标注画布。只负责图像显示 + 缩放/平移，Instances 由 Tool 管理。"""
 
     # ── 信号 ────────────────────────────────────────────────
-    Next_Image_Signal = Signal()                 # 下一张图像
-    Last_Image_Signal = Signal()                 # 上一张图像
-    Show_Status_Signal = Signal(str)             # 状态栏: 像素坐标 + BGR 值
-    Edge_Hover_Signal = Signal(str)              # 鼠标在控件边缘: direction
+    next_requested = Signal()                    # 请求下一张图像
+    last_requested = Signal()                    # 请求上一张图像
+    status_message = Signal(str)                 # 状态栏: 像素坐标 + BGR 值
+    edge_hovered = Signal(str)                   # 鼠标在控件边缘: direction
                                                  # direction ∈ {"top","bottom","left","right"}
 
     EDGE_THRESHOLD: int = 5  # 边缘触发阈值（像素）
@@ -157,17 +157,17 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
     # ── 边缘触发 ────────────────────────────────────────────
 
     def _emit_edge_signals(self, x: float, y: float) -> None:
-        """检测鼠标是否在控件边缘，发送 Edge_Hover_Signal(direction)。"""
+        """检测鼠标是否在控件边缘，发送 edge_hovered(direction)。"""
         w, h = self.width(), self.height()
         t = self.EDGE_THRESHOLD
         if w - t <= x <= w:
-            self.Edge_Hover_Signal.emit("right")
+            self.edge_hovered.emit("right")
         elif 0 <= x <= t:
-            self.Edge_Hover_Signal.emit("left")
+            self.edge_hovered.emit("left")
         elif h - t <= y <= h:
-            self.Edge_Hover_Signal.emit("bottom")
+            self.edge_hovered.emit("bottom")
         elif 0 <= y <= t:
-            self.Edge_Hover_Signal.emit("top")
+            self.edge_hovered.emit("top")
 
     # ── 绘制 ────────────────────────────────────────────────
 
@@ -274,7 +274,7 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
                 c = src[int(py), int(px), :]
                 tip = f"x:{px:0.2f} y:{py:0.2f}, BGR:({int(c[0])},{int(c[1])},{int(c[2])})"
             else: tip = ""
-            self.Show_Status_Signal.emit(tip)
+            self.status_message.emit(tip)
         if self._tool and not self._should_skip_event(event):
             if not self._tool.on_mouse_move(event, self._transform):
                 self._hit_test()
@@ -298,12 +298,12 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
         super().keyReleaseEvent(ev)
 
     def keyPressEvent(self, ev):
-        if ev.key() in (Qt.Key.Key_Down, Qt.Key.Key_Right): self.Next_Image_Signal.emit(); return
-        elif ev.key() in (Qt.Key.Key_Up, Qt.Key.Key_Left): self.Last_Image_Signal.emit(); return
+        if ev.key() in (Qt.Key.Key_Down, Qt.Key.Key_Right): self.next_requested.emit(); return
+        elif ev.key() in (Qt.Key.Key_Up, Qt.Key.Key_Left): self.last_requested.emit(); return
         if self._tool and self._tool.has_instances:
             if ev.key() in (Qt.Key.Key_0,Qt.Key.Key_1,Qt.Key.Key_2,Qt.Key.Key_3,Qt.Key.Key_4,
                              Qt.Key.Key_5,Qt.Key.Key_6,Qt.Key.Key_7,Qt.Key.Key_8,Qt.Key.Key_9):
-                if int(ev.text()) < len(self._tool.names):
+                if int(ev.text()) < len(self._tool.class_names):
                     self._tool.cls = int(ev.text()); return
         if ev.key() == Qt.Key.Key_Space:
             if self._tool: self._tool.show_pred = not self._tool.show_pred

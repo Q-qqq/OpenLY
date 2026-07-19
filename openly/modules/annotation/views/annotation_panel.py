@@ -1,65 +1,53 @@
 """标注面板 —— 自包含的标注 QWidget。
 
+遵循 MVVM 架构：
+- ``AnnotationViewModel`` 管理 tool 生命周期和 UI 状态
+- View 仅负责控件读写和信号桥接
+- Canvas 生命周期保留在 View 层（纯 UI 管理）
+
 整合**顶部工具栏** + **AnnotationCanvas 画布** + **类别面板**为一个嵌入式面板。
-直接持有 Tool 引用，通过 ``label_changed`` 信号直接对接 DatasetViewModel 保存标签。
 """
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget
 
 from openly.modules.annotation.views import annotation_panelQT_ui
-from openly.share.datamodel.AnnotationInstances import AnnotationInstances
-from openly.ui.commons.binding import BindingGroup
 from openly.ui.widgets.canvas.canvas import AnnotationCanvas
 from openly.ui.widgets.editable_list import EditableListWidget
 
-from openly.modules.annotation.views.annotationtools import (
-    AnnotationTool,
-    DetectTool,
-    SegmentTool,
-    KeypointTool,
-    ObbTool,
-    ClassifyTool,
-    FastSelectMixin,
-    PencilMixin,
-)
-
-# ── Tool 类注册表 ─────────────────────────────────────────
-_TOOL_MAP: dict[str, type] = {
-    "detect": DetectTool,
-    "v5detect": DetectTool,
-    "rt-detr": DetectTool,
-    "segment": SegmentTool,
-    "v5segment": SegmentTool,
-    "obb": ObbTool,
-    "pose": KeypointTool,
-    "classify": ClassifyTool,
-}
+if TYPE_CHECKING:
+    from openly.modules.annotation.viewmodels.annotation_vm import AnnotationViewModel
 
 
 class AnnotationPanel(QWidget):
     """自包含标注面板 —— 工具栏 + AnnotationCanvas + 类别面板。
 
-    直接持有 Tool 引用，所有 Tool 操作由 Panel 方法执行。
-    标签保存通过 ``label_changed`` 信号向外发射。
+    直接通过 ``AnnotationViewModel`` 管理 tool 操作和 UI 状态。
+    标签保存由 VM 的 ``label_changed`` 信号向外发射。
     """
 
+    # ── View 层信号（Canvas 生命周期） ──
     status_message = Signal(str)
     next_image_requested = Signal()
     last_image_requested = Signal()
-    label_changed = Signal(AnnotationInstances)  # 标注保存数据 → OpenLYApplication._wire_all → DatasetViewModel.save_label
 
     def __init__(
         self,
+        view_model: AnnotationViewModel,
         parent: QWidget | None = None,
     ) -> None:
+        """初始化标注面板。
+
+        Args:
+            view_model: 标注会话 ViewModel。
+            parent: Qt 父对象。
+        """
         super().__init__(parent)
-
-        self._tool: AnnotationTool | None = None
-
-        self._bindings = BindingGroup(self)
+        self.vm = view_model
 
         # ── 工具对话框（懒创建） ──
         self._fastselect_view = None
@@ -81,6 +69,7 @@ class AnnotationPanel(QWidget):
 
         # ── 按钮连接 ──
         self._connect_buttons()
+        self._connect_vm()
 
         # ── 初始画布 ──
         self._create_canvas()
@@ -91,10 +80,12 @@ class AnnotationPanel(QWidget):
 
     @property
     def widget(self) -> QWidget:
+        """根 widget（自身）。"""
         return self
 
     @property
     def canvas(self) -> AnnotationCanvas | None:
+        """当前画布。"""
         return self._canvas
 
     @property
@@ -103,92 +94,40 @@ class AnnotationPanel(QWidget):
         return self._canvas
 
     @property
-    def tool(self) -> AnnotationTool | None:
-        return self._tool
+    def tool(self):
+        """当前 Tool（从 VM 读取）。"""
+        return self.vm.tool
 
     # ═══════════════════════════════════════════════════════
-    # Tool 生命周期
+    # Tool 生命周期（委托给 VM）
     # ═══════════════════════════════════════════════════════
 
-    def set_tool(self, tool: AnnotationTool) -> None:
-        """替换当前 Tool。断开旧 Tool 信号，连接 label_changed。"""
-        if self._tool is not None:
-            try:
-                self._tool.Change_Label_Signal.disconnect(self.label_changed)
-            except RuntimeError:
-                pass
-        self._tool = tool
-        tool.Change_Label_Signal.connect(self.label_changed)
+    def set_tool_ui(self) -> None:
+        """Tool 加载后更新 UI：按钮可见性和 Mixin 绑定。"""
+        tool = self.vm.tool
+        if tool is None:
+            return
+
         if self._canvas is not None:
             self._canvas.set_tool(tool)
 
         # 按 Tool 的 Mixin 能力控制按钮可见性
-        self.ui.Tool_fast_select_pb.setVisible(isinstance(tool, FastSelectMixin))
-        self.ui.Tool_pencil_pb.setVisible(isinstance(tool, PencilMixin))
+        self.ui.Tool_fast_select_pb.setVisible(self.vm.is_fast_select_tool)
+        self.ui.Tool_pencil_pb.setVisible(self.vm.is_pencil_tool)
 
-    def create_tool(self, task: str, parent=None) -> AnnotationTool:
-        """根据 task 创建对应的 Tool 并设入 Panel。"""
-        tool_cls = _TOOL_MAP.get(task, DetectTool)
-        new_tool = tool_cls(parent)
-        self.set_tool(new_tool)
-        return new_tool
+    def create_tool(self, task: str, parent=None):
+        """根据 task 创建对应的 Tool 并更新 UI。
 
-    # ═══════════════════════════════════════════════════════
-    # Tool 操作方法（直接操作 Tool + UI，不经过信号）
-    # ═══════════════════════════════════════════════════════
-
-    def toggle_paint(self) -> None:
-        """切换画笔模式。"""
-        if self._tool is None:
-            return
-        names = self._tool.names if self._tool.names else {}
-        if not names:
-            return
-        self._tool.paint_enabled = not self._tool.paint_enabled
-        self.ui.Tool_paint_pb.setChecked(self._tool.paint_enabled)
-
-    def activate_pen(self) -> None:
-        """激活钢笔模式，关闭铅笔设置界面。"""
-        if self._tool is None:
-            return
-        if hasattr(self._tool, 'openPen'):
-            self._tool.openPen()
-        self.ui.Tool_pen_pb.setChecked(True)
-        self.ui.Tool_pencil_pb.setChecked(False)
-        if self._pencilset_view is not None:
-            self._pencilset_view.close()
-
-    def activate_pencil(self) -> None:
-        """激活铅笔模式并显示铅笔设置对话框（仅 segment 任务）。"""
-        if self._tool is None:
-            return
-        if not hasattr(self._tool, 'openPencil'):
-            return
-        self._tool.openPencil()
-        self.ui.Tool_pen_pb.setChecked(False)
-        self.ui.Tool_pencil_pb.setChecked(True)
-        self._show_pencilset_dialog()
-
-    def toggle_show_pred(self) -> None:
-        """切换预测显示。"""
-        if self._tool is None:
-            return
-        self._tool.show_pred = not self._tool.show_pred
-        self.ui.Tool_show_pred_pb.setChecked(self._tool.show_pred)
-        if self._canvas:
-            self._canvas.update()
-
-    def toggle_show_true(self) -> None:
-        """切换真实标签显示。"""
-        if self._tool is None:
-            return
-        self._tool.show_true = not self._tool.show_true
-        self.ui.Tool_show_true_pb.setChecked(self._tool.show_true)
-        if self._canvas:
-            self._canvas.update()
+        Args:
+            task: 任务类型字符串。
+            parent: Tool 的 Qt 父对象。
+        """
+        tool = self.vm.create_tool(task, parent)
+        self.set_tool_ui()
+        return tool
 
     # ═══════════════════════════════════════════════════════
-    # 数据操作
+    # 数据操作（委托给 VM）
     # ═══════════════════════════════════════════════════════
 
     def load_instances(
@@ -197,60 +136,133 @@ class AnnotationPanel(QWidget):
         pred_instances=None,
         im_file: str = "",
         img=None,
-        train_val: str = "no_label",
+        train_val: str = "not_train",
     ) -> None:
-        """加载标注实例到 Tool。"""
-        if self._tool is not None:
-            self._tool.load_instances(
-                true_instances, pred_instances, im_file, img, train_val,
-            )
+        """加载标注实例（委托给 VM）。"""
+        self.vm.load_instances(
+            true_instances, pred_instances, im_file, img, train_val,
+        )
 
     def emit_change(self) -> None:
-        """触发 Tool 标注变更信号。"""
-        if self._tool is not None:
-            self._tool.emit_change()
+        """触发 Tool 标注变更信号（委托给 VM）。"""
+        self.vm.emit_change()
 
     # ═══════════════════════════════════════════════════════
     # 类别列表显示
     # ═══════════════════════════════════════════════════════
 
     def refresh_class_list(self, names: list[str]) -> None:
-        """刷新类别列表显示，颜色由 EditableListWidget 内部自动生成。"""
+        """刷新类别列表显示。
+
+        Args:
+            names: 类别名称列表。
+        """
         self._class_widget.set_items(names, None)
 
     def select_class(self, row: int) -> None:
-        """选中指定行。"""
+        """选中指定行。
+
+        Args:
+            row: 行索引。
+        """
         self._class_widget.select_item(row)
 
     # ═══════════════════════════════════════════════════════
-    # 按钮连接
+    # 按钮连接（UI → VM）
     # ═══════════════════════════════════════════════════════
 
     def _connect_buttons(self) -> None:
+        """UI 按钮 → VM 方法（直接连接，无中间槽函数）。"""
         self.ui.Tool_fast_select_pb.clicked.connect(self._show_fastselect_dialog)
         self.ui.Tool_levels_augment_pb.clicked.connect(self._show_levels_dialog)
         self.ui.Tool_pred_to_true_pb.clicked.connect(self._on_pred_to_true_clicked)
-        self.ui.Tool_paint_pb.clicked.connect(self.toggle_paint)
-        self.ui.Tool_pen_pb.clicked.connect(self.activate_pen)
-        self.ui.Tool_pencil_pb.clicked.connect(self.activate_pencil)
-        self.ui.Tool_show_pred_pb.clicked.connect(self.toggle_show_pred)
-        self.ui.Tool_show_true_pb.clicked.connect(self.toggle_show_true)
+        self.ui.Tool_paint_pb.clicked.connect(self._on_paint_toggled)
+        self.ui.Tool_pen_pb.clicked.connect(self._on_pen_clicked)
+        self.ui.Tool_pencil_pb.clicked.connect(self._on_pencil_clicked)
+        self.ui.Tool_show_pred_pb.clicked.connect(self._on_show_pred_toggled)
+        self.ui.Tool_show_true_pb.clicked.connect(self._on_show_true_toggled)
+
+    # ═══════════════════════════════════════════════════════
+    # VM 信号 → View 更新
+    # ═══════════════════════════════════════════════════════
+
+    def _connect_vm(self) -> None:
+        """VM 信号 → View UI 更新。"""
+        self.vm.property_changed.connect(self._on_vm_property_changed)
+        # 种类变更 → 刷新类别列表控件
+        self.vm.classes_changed.connect(self._class_widget.set_items)
+        # VM 请求清空画布
+        self.vm.clear_requested.connect(self.clear)
+        # VM 请求更新 tool UI（canvas.set_tool + 按钮可见性）
+        self.vm.tool_changed.connect(self.set_tool_ui)
+
+    def _on_vm_property_changed(self, name: str, value: object) -> None:
+        """响应 VM 属性变更，更新 UI 控件状态。
+
+        Args:
+            name: 属性名。
+            value: 新值。
+        """
+        if name == "paint_active":
+            self.ui.Tool_paint_pb.setChecked(value)
+        elif name == "show_pred":
+            self.ui.Tool_show_pred_pb.setChecked(value)
+            if self._canvas:
+                self._canvas.update()
+        elif name == "show_true":
+            self.ui.Tool_show_true_pb.setChecked(value)
+            if self._canvas:
+                self._canvas.update()
+        elif name == "pen_active":
+            self.ui.Tool_pen_pb.setChecked(value)
+        elif name == "pencil_active":
+            self.ui.Tool_pencil_pb.setChecked(value)
+        elif name == "class_names":
+            self._class_widget.set_items(value, None)
+
+    # ═══════════════════════════════════════════════════════
+    # 按钮槽函数（委托给 VM + UI 操作）
+    # ═══════════════════════════════════════════════════════
+
+    def _on_paint_toggled(self) -> None:
+        """标注模式切换。"""
+        self.vm.toggle_paint()
+
+    def _on_pen_clicked(self) -> None:
+        """钢笔模式：委托给 VM 并关闭铅笔对话框。"""
+        self.vm.activate_pen()
+        if self._pencilset_view is not None:
+            self._pencilset_view.close()
+
+    def _on_pencil_clicked(self) -> None:
+        """铅笔模式：委托给 VM 并显示铅笔设置对话框。"""
+        if self.vm.tool is None or not self.vm.is_pencil_tool:
+            return
+        self.vm.activate_pencil()
+        self._show_pencilset_dialog()
+
+    def _on_show_pred_toggled(self) -> None:
+        """预测显示切换。"""
+        self.vm.toggle_show_pred()
+
+    def _on_show_true_toggled(self) -> None:
+        """真实标签显示切换。"""
+        self.vm.toggle_show_true()
 
     def _on_pred_to_true_clicked(self) -> None:
         """预测转真实标签 —— 将预测实例设为真实实例。"""
-        if self._tool is None:
+        tool = self.vm.tool
+        if tool is None:
             return
-        pred_instances = self._tool.pred_instances
+        pred_instances = tool.pred_instances
         if pred_instances is None:
             return
         img_shape = (
             (self._canvas.img.shape[0], self._canvas.img.shape[1])
             if self._canvas and self._canvas.img is not None else (0, 0)
         )
-        pred_instances.ori_shape = img_shape
-        self.load_instances(
-            true_instances=pred_instances,
-            pred_instances=None,
+        self.vm.pred_to_true(
+            img_shape=img_shape,
             im_file=self._canvas.im_file if self._canvas else "",
             img=self._canvas.img if self._canvas else None,
         )
@@ -264,36 +276,41 @@ class AnnotationPanel(QWidget):
     def _create_canvas(self) -> None:
         """创建并放置 AnnotationCanvas。"""
         if self._canvas is not None:
-            self._canvas.Next_Image_Signal.disconnect()
-            self._canvas.Last_Image_Signal.disconnect()
-            self._canvas.Show_Status_Signal.disconnect()
+            self._canvas.next_requested.disconnect()
+            self._canvas.last_requested.disconnect()
+            self._canvas.status_message.disconnect()
             self.ui.label_grid_layout.removeWidget(self._canvas)
             self._canvas.deleteLater()
 
         self._canvas = AnnotationCanvas(self.ui.Canvas_container)
         self._canvas.setObjectName("annotation_canvas")
-        self._canvas.Next_Image_Signal.connect(self.next_image_requested)
-        self._canvas.Last_Image_Signal.connect(self.last_image_requested)
-        self._canvas.Show_Status_Signal.connect(self.status_message)
+        self._canvas.next_requested.connect(self.next_image_requested)
+        self._canvas.last_requested.connect(self.last_image_requested)
+        self._canvas.status_message.connect(self.status_message)
         self.ui.label_grid_layout.addWidget(self._canvas, 0, 0, 1, 1)
 
     def load_image(self, image_path: str) -> None:
-        """加载图像到画布。instances 由外部单独加载。"""
+        """加载图像到画布。instances 由外部单独加载。
+
+        Args:
+            image_path: 图像文件路径。
+        """
         if self._canvas is not None:
             self._canvas.load_image(image_path)
 
     def reset_tool(self) -> None:
         """重置当前 Tool 状态，不清空图像。"""
-        if self._tool is not None:
-            self._tool.on_init()
-            if self._canvas:
-                self._canvas.update()
+        self.vm.reset_tool()
+        if self._canvas:
+            self._canvas.update()
 
     def clear(self) -> None:
+        """清空画布。"""
         if self._canvas:
             self._canvas.init()
 
     def update(self) -> None:
+        """刷新面板和画布。"""
         super().update()
         if self._canvas:
             self._canvas.update()
@@ -303,44 +320,47 @@ class AnnotationPanel(QWidget):
     # ═══════════════════════════════════════════════════════
 
     def _show_fastselect_dialog(self) -> None:
-        if not isinstance(self._tool, FastSelectMixin):
+        """显示快速选择对话框。"""
+        if not self.vm.is_fast_select_tool:
             from openly.ui.framework.dialogs import MessageDialog
             MessageDialog.warning(self, "提示", "当前工具不支持快速选择功能")
             return
         if self._fastselect_view is None:
             from openly.modules.annotation.views.fastselect_view import FastSelectDialog
-            self._fastselect_view = FastSelectDialog(self)
-        self._fastselect_view.set_mixin(self._tool)
+            self._fastselect_view = FastSelectDialog(self.vm.fastselect_vm, self)
+        self._fastselect_view.set_mixin(self.vm.tool)
         self._fastselect_view.show()
 
     def _show_levels_dialog(self) -> None:
-        if self._tool is None:
+        """显示色阶增强对话框。"""
+        if self.vm.tool is None:
             from openly.ui.framework.dialogs import MessageDialog
             MessageDialog.warning(self, "提示", "请先加载图像和标注工具")
             return
         if self._levels_view is None:
             from openly.modules.annotation.views.levels_view import LevelsAugmentDialog
-            self._levels_view = LevelsAugmentDialog(self)
-        self._levels_view.set_mixin(self._tool)
+            self._levels_view = LevelsAugmentDialog(self.vm.levels_vm, self)
+        self._levels_view.set_mixin(self.vm.tool)
         self._levels_view.show()
 
     def _show_pencilset_dialog(self) -> None:
-        if not isinstance(self._tool, PencilMixin):
+        """显示铅笔设置对话框。"""
+        if not self.vm.is_pencil_tool:
             from openly.ui.framework.dialogs import MessageDialog
             MessageDialog.warning(self, "提示", "当前工具不支持铅笔设置功能")
             return
         if self._pencilset_view is None:
             from openly.modules.annotation.views.pencilset_view import PencilSetDialog
-            self._pencilset_view = PencilSetDialog(self)
-        self._pencilset_view.set_mixin(self._tool)
+            self._pencilset_view = PencilSetDialog(self.vm.pencilset_vm, self)
+        self._pencilset_view.set_mixin(self.vm.tool)
         self._pencilset_view.show()
-
 
     # ═══════════════════════════════════════════════════════
     # 生命周期
     # ═══════════════════════════════════════════════════════
 
     def closeEvent(self, event) -> None:
+        """关闭时清理子对话框。"""
         for dlg in (self._fastselect_view, self._levels_view, self._pencilset_view):
             if dlg is not None:
                 dlg.close()

@@ -307,3 +307,273 @@ from openly.modules.xxx.views import ...
 import warnings
 warnings.warn("Xxx is deprecated, use Yyy instead.", DeprecationWarning, stacklevel=2)
 ```
+
+---
+
+## 日志记录规范
+
+### 统一 Logger
+
+项目使用 `openly.share` 模块中预配置的 `LOGGER` 作为唯一日志入口：
+
+```python
+from openly.share import LOGGER
+```
+
+**禁止** 在项目代码中使用以下来源的 logger：
+
+- ~~`from ultralytics_old.utils import LOGGER`~~（已废弃，仅 `ultralytics_old/` 库内部使用）
+- ~~`logging.getLogger(__name__)`~~（分散的 logger 无法接入 SignalLogHandler）
+- ~~`print()`~~（调试输出不应提交）
+
+### LOGGER 配置
+
+`import openly.share` 时自动完成以下配置（参见 [share/__init__.py](openly/share/__init__.py)）：
+
+| 组件 | 说明 |
+|---|---|
+| `LOGGER` | `logging.getLogger("openly.share")`，级别 `INFO` |
+| `FileHandler` | 按日期写入 `ROOT/logs/app_YYYY-MM-DD.log` |
+| `SignalLogHandler` | 将日志转换为 Qt 信号 `log_emitted(level, message, timestamp)`，桥接到 UI |
+| `ultralytics` 桥接 | `ultralytics` logger 的消息也路由到同一个 `SignalLogHandler` |
+
+如需自定义日志路径或级别，调用：
+
+```python
+from openly.share import setup_logging
+setup_logging("/custom/path.log", level=logging.DEBUG)
+```
+
+### 日志级别使用
+
+| 级别 | 使用场景 |
+|---|---|
+| `LOGGER.debug()` | 开发调试信息（默认不输出到文件） |
+| `LOGGER.info()` | 关键流程节点（服务启动、数据加载完成、训练开始/结束） |
+| `LOGGER.warning()` | 可恢复的异常（文件缺失但可跳过、配置回退到默认值） |
+| `LOGGER.error()` | 操作失败但程序可继续（数据库写入失败、文件解析错误） |
+| `LOGGER.exception()` | 在 `except` 块中使用，自动附带 traceback |
+
+### 日志消息格式
+
+- 使用 **中文** 编写日志消息
+- 消息必须包含关键上下文，做到**可追溯**：出问题时能从日志直接定位到具体对象
+- 必须携带的上下文（根据场景选择）：
+
+| 场景 | 必须携带 |
+|---|---|
+| 文件/数据库操作 | `path=` / `filename=` |
+| 批量操作 | `count=` （受影响数量） |
+| 类别/实验操作 | `name=` / `idx=` / `experiment=` |
+| 异常捕获 | 操作描述 + 关键参数 + 异常信息 `{e}` |
+
+- 示例对比：
+
+```python
+# ❌ 不可追溯
+LOGGER.exception("删除种类失败")
+
+# ✅ 可追溯
+LOGGER.exception(f"删除种类失败 idx={idx} name={self.class_names[idx]}")
+```
+
+- 避免在循环中打 `INFO` 级别日志（大量刷屏），改用 `DEBUG` 或带计数器的定期输出
+- 异常处理中优先使用 `LOGGER.exception()` 以记录完整堆栈
+
+### 日志格式约定
+
+为便于日志检索和过滤，使用 `key=value` 格式嵌入上下文：
+
+```python
+LOGGER.error(f"保存标签失败 file={filename} task={self.task}: {e}")
+LOGGER.warning(f"批量操作失败 ops={ops} count={len(infos)}")
+LOGGER.info(f"数据集导入完成 count={len(files)} train_val={train_val}")
+```
+
+### 分层记录规则
+
+| 层 | 是否记录 | 说明 |
+|---|---|---|
+| **Model** | ✅ 记录 | 纯数据/IO 层，记录外部操作失败（文件读写、数据库错误、格式解析异常） |
+| **ViewModel** | ✅ 记录 | 业务逻辑层，记录关键流程节点（操作开始/结束、状态变更、数据校验失败） |
+| **View** | ❌ 不记录 | UI 交互由 ViewModel 信号承载，View 仅做控件读写和信号桥接，异常通过 ViewModel 信号向上传递 |
+| **Service** | ✅ 记录 | 跨模块协调层，记录服务启动、停止及跨模块调用失败 |
+
+### 记录时机
+
+**必须记录** 的场景：
+
+| 场景 | 级别 | 示例 |
+|---|---|---|
+| 外部 I/O 失败（文件读写、网络请求、数据库操作） | `ERROR` | `LOGGER.error(f"写入标签文件失败 file={filename}: {e}")` |
+| 数据格式/内容不符合预期 | `WARNING` | `LOGGER.warning(f"标注为空 file={filename}，跳过")` |
+| 用户触发的关键操作（创建项目、开始训练、导出数据） | `INFO` | `LOGGER.info(f"开始训练 task={task_name}")` |
+| 长耗时任务的开始与结束 | `INFO` | `LOGGER.info(f"数据集导入完成 count={count}")` |
+| 配置回退到默认值 | `WARNING` | `LOGGER.warning(f"yaml 无效 path={path}，使用默认值")` |
+| 资源清理失败（关闭文件、释放显存） | `WARNING` | `LOGGER.warning(f"释放 GPU 内存失败: {e}")` |
+
+**不需要记录** 的场景：
+
+| 场景 | 原因 |
+|---|---|
+| 正常的控制流分支（if/else 选择路径） | 不是异常，不需要追踪 |
+| getter/setter 的读写 | 太频繁，无诊断价值 |
+| UI 按钮点击、页面切换 | View 层不记录，由 VM 信号承载 |
+| 参数校验通过的情况 | 只记录失败 |
+| 纯内存操作（列表排序、字典查找） | 不会失败，无副作用 |
+
+**判断原则**：问自己"如果这段代码静默失败，能从日志中定位到原因吗？"如果答案是"不能"，就需要加日志。
+
+### ViewModel 错误处理模式
+
+ViewModel 层的错误必须同时做到 **日志 + 信号 + 弹窗** 三层防护：
+
+```python
+except Exception:
+    LOGGER.error/exception(...)          # 1. 持久化日志（可追溯）
+    self.error_occurred.emit(msg)        # 2. 发射信号（View 可监听）
+    MessageDialog.critical/warning(...)  # 3. 弹窗提示（用户即时感知）
+```
+
+**弹窗选择**：
+
+| 场景 | 弹窗方法 | 图标 |
+|---|---|---|
+| 用户操作失败（删除、保存、导出等） | `MessageDialog.critical(parent, title, message)` | 红色 X |
+| 可恢复的警告（名冲突、路径不存在） | `MessageDialog.warning(parent, title, message)` | 黄色 ! |
+| 异步任务中断（训练/验证/预测） | `MessageDialog.critical(parent, title, message)` | 红色 X |
+
+**示例**：
+
+```python
+from openly.ui.framework.dialogs import MessageDialog
+
+# 用户操作失败 —— critical
+except Exception:
+    LOGGER.exception(f"保存标签失败 file={Path(instances.im_file).name}")
+    MessageDialog.critical(self.parent(), "保存标签失败",
+                           f"无法保存 {Path(instances.im_file).name} 的标签")
+
+# 业务校验失败 —— warning
+if name == current_name:
+    LOGGER.warning(f"不能删除当前打开的实验 name={name}")
+    MessageDialog.warning(self.parent(), "删除实验失败",
+                          f"无法删除 {name}，该实验正在使用中")
+```
+
+### 禁止静默空操作
+
+**严禁** 方法在无法完成操作时静默返回（`if not condition: return`）。所有被跳过的操作必须告知用户失败原因。
+
+**三层反馈规则**：
+
+1. **用户触发的操作**（按钮点击、菜单选择）：必须 `LOGGER.warning()` + `MessageDialog.warning()`
+2. **程序内部调用**（信号链、自动流程）：至少 `LOGGER.warning()`
+3. **参数校验不通过**：弹窗中说明具体原因，日志中附带上下文参数
+
+**示例对比**：
+
+```python
+# ❌ 静默空操作 —— 用户点了按钮但什么都没发生
+def toggle_paint(self) -> None:
+    if self._tool is None:
+        return
+    ...
+
+# ✅ 告知失败原因 —— 用户知道为什么按钮不生效
+def toggle_paint(self) -> None:
+    if self._tool is None:
+        LOGGER.warning("toggle_paint 调用时 tool 未创建")
+        MessageDialog.warning(self.parent(), "操作失败", "请先打开项目或数据集")
+        return
+    ...
+```
+
+**常见需要反馈的场景**：
+
+| 场景 | 日志信息 | 弹窗信息 |
+|---|---|---|
+| Tool/资源未初始化 | `xxx 调用时 tool 未创建` | "请先打开项目或数据集" |
+| 数据为空 | `xxx 调用时 class_names 为空` | "当前项目没有类别" |
+| 功能不支持 | `xxx 调用失败，当前任务类型不支持 task=xxx` | "当前任务类型不支持此模式" |
+| 依赖数据缺失 | `xxx 调用时 pred_instances 为空，无需转换` | "没有可用的预测数据" |
+
+
+### UI 框架弹窗
+
+项目使用 `openly.ui.framework` 中统一风格的 **无边框对话框**，**禁止** 直接使用 PySide6 自带的 ``QMessageBox`` / ``QInputDialog``：
+
+| 禁止 | 替代 |
+|---|---|
+| `QMessageBox.information(...)` | `MessageDialog.information(parent, title, message)` |
+| `QMessageBox.warning(...)` | `MessageDialog.warning(parent, title, message)` |
+| `QMessageBox.critical(...)` | `MessageDialog.critical(parent, title, message)` |
+| `QMessageBox.question(...)` | `MessageDialog.question(parent, title, message)` |
+| `QInputDialog.getText(...)` | `InputDialog.get_text(parent, title, label)` |
+| `QInputDialog.getInt(...)` | `InputDialog.get_int(parent, title, label, value=0)` |
+| `QInputDialog.getDouble(...)` | `InputDialog.get_double(parent, title, label, value=0.0)` |
+| `QInputDialog.getItem(...)` | `InputDialog.get_item(parent, title, label, items=[])` |
+| `QInputDialog.getMultiLineText(...)` | `InputDialog.get_multiline_text(parent, title, label)` |
+
+**``MessageDialog``**（[dialogs.py](openly/ui/framework/dialogs.py)）—— 替代 ``QMessageBox``：
+
+```python
+from openly.ui.framework.dialogs import MessageDialog
+
+# 信息提示
+MessageDialog.information(parent, "标题", "消息内容")
+
+# 警告
+MessageDialog.warning(parent, "标题", "消息内容")
+
+# 错误（用户操作失败、异步任务中断）
+MessageDialog.critical(parent, "标题", "消息内容")
+
+# 询问（返回用户点击的按钮）
+result = MessageDialog.question(
+    parent, "确认删除", "确定要删除吗？",
+    buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
+)
+if result == QDialogButtonBox.Yes:
+    ...
+```
+
+**``InputDialog``**（[dialogs.py](openly/ui/framework/dialogs.py)）—— 替代 ``QInputDialog``：
+
+```python
+from openly.ui.framework.dialogs import InputDialog
+
+# 文本输入 → (text, accepted)
+text, ok = InputDialog.get_text(parent, "标题", "标签", default_text="")
+
+# 密码输入
+password, ok = InputDialog.get_password(parent, "标题", "标签")
+
+# 整数输入
+value, ok = InputDialog.get_int(parent, "标题", "标签", value=0, min_val=0, max_val=100)
+
+# 浮点数输入
+value, ok = InputDialog.get_double(parent, "标题", "标签", value=1.0, decimals=2)
+
+# 下拉选择
+text, ok = InputDialog.get_item(parent, "标题", "标签", items=["A", "B", "C"], current=0)
+
+# 多行文本
+text, ok = InputDialog.get_multiline_text(parent, "标题", "标签", text="")
+```
+
+> **注意**: ``MessageDialog`` 和 ``InputDialog`` 基于 ``FramelessDialog``，使用项目统一的无边框风格，与 ``MainWindow`` 视觉一致。
+
+### try/except 保护要求
+
+所有文件 I/O 操作必须包裹在 try/except 中：
+
+| 操作 | 最低保护要求 |
+|---|---|
+| `read_yaml` / `write_yaml` / `read_json` / `write_json` / `read_csv` / `write_csv` | ✅ 必须 try/except |
+| `shutil.copy` / `shutil.move` / `shutil.rmtree` / `shutil.copytree` | ✅ 必须 try/except |
+| `Path.mkdir` / `Path.rename` | ✅ 必须 try/except |
+| `open(path, "w")` 裸调用 | ✅ 必须改为 try/except 或用 `write_txt` 替代 |
+| `cv2.fillPoly` / `cv2.findContours` | ✅ 必须 try/except |
+
+**禁止** 使用裸 `except Exception:` 或 `except Exception: pass` 静默吞异常 —— 至少记录 `LOGGER.error()`。

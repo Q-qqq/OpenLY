@@ -104,8 +104,7 @@ class ClassManagerView(QDialog):
         )
         if reply != QMessageBox.StandardButton.Yes:
             return
-        self.vm.delete_class(idx)
-        self._load_classes()
+        self.vm.delete_class(idx, on_completed=self._load_classes)
 
     def _on_rename(self) -> None:
         """重命名选中种类。"""

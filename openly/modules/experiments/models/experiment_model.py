@@ -13,6 +13,7 @@ import shutil
 import time
 from pathlib import Path
 
+from openly.share import LOGGER
 from openly.share.file_io import read_yaml, write_yaml
 from openly.share.Pathes import PATHES
 from ultralytics_old.utils.files import increment_path
@@ -91,6 +92,7 @@ class ExperimentModel:
             if d.is_dir() and (d / "SETTINGS.json").exists()
         ])
         if not self._experiment_names:
+            LOGGER.info(f"实验列表为空，自动创建默认实验 project={PATHES.project_dir}")
             self.add_experiment()
 
     def _exp_path(self, name: str) -> Path:
@@ -106,10 +108,13 @@ class ExperimentModel:
         new_settings = ExperimentSettings(name=name)
 
         if file_path.exists():
-            data = read_yaml(str(file_path))
-            for k in new_settings.keys():
-                if k in data:
-                    setattr(new_settings, k, data[k])
+            try:
+                data = read_yaml(str(file_path))
+                for k in new_settings.keys():
+                    if k in data:
+                        setattr(new_settings, k, data[k])
+            except Exception as e:
+                LOGGER.error(f"加载实验设置失败 name={name} path={file_path}: {e}")
 
         for field_name in new_settings.keys():
             if hasattr(self._exp_settings, field_name):
@@ -123,7 +128,10 @@ class ExperimentModel:
         file_path = PATHES.get_experiment_settings_path(self._exp_settings.name)
         data = {k: v for k, v in asdict(self._exp_settings).items()
                 if not k.startswith("_")}
-        write_yaml(str(file_path), data)
+        try:
+            write_yaml(str(file_path), data)
+        except Exception as e:
+            LOGGER.error(f"保存实验设置失败 name={self._exp_settings.name} path={file_path}: {e}")
 
     # ═══════════════════════════════════════════════════════
     # CRUD
@@ -139,10 +147,15 @@ class ExperimentModel:
             base = PATHES.get_experiments_root() / "experiment"
             name = Path(increment_path(base, sep="_")).name
         elif self._exp_path(name).exists():
+            LOGGER.warning(f"实验名冲突，创建失败 name={name}")
             return ""
 
         exp_path = self._exp_path(name)
-        exp_path.mkdir(parents=True, exist_ok=True)
+        try:
+            exp_path.mkdir(parents=True, exist_ok=True)
+        except Exception as e:
+            LOGGER.error(f"创建实验目录失败 name={name} path={exp_path}: {e}")
+            return ""
 
         self._exp_settings.name = name
         self._exp_settings.description = "新建实验"
@@ -150,19 +163,26 @@ class ExperimentModel:
 
         self._experiment_names.append(name)
         self._experiment_names.sort()
+        LOGGER.info(f"创建实验成功 name={name}")
         return name
 
     def remove_experiment(self, name: str) -> bool:
         """删除实验。不能删除当前打开的实验。"""
         if name == self._exp_settings.name:
+            LOGGER.warning(f"不能删除当前打开的实验 name={name}")
             return False
 
         exp_path = self._exp_path(name)
         if exp_path.exists():
-            shutil.rmtree(str(exp_path))
+            try:
+                shutil.rmtree(str(exp_path))
+            except Exception as e:
+                LOGGER.error(f"删除实验目录失败 name={name} path={exp_path}: {e}")
+                return False
 
         if name in self._experiment_names:
             self._experiment_names.remove(name)
+        LOGGER.info(f"删除实验成功 name={name}")
         return True
 
     def rename_experiment(self, old_name: str, new_name: str) -> bool:
@@ -174,10 +194,15 @@ class ExperimentModel:
         new_path = self._exp_path(new_name)
 
         if new_path.exists():
+            LOGGER.warning(f"重命名实验失败，目标已存在 old={old_name} new={new_name}")
             return False
 
         if old_path.exists():
-            old_path.rename(new_path)
+            try:
+                old_path.rename(new_path)
+            except Exception as e:
+                LOGGER.error(f"重命名实验目录失败 old={old_name} new={new_name}: {e}")
+                return False
 
         if self._exp_settings.name == old_name:
             self._exp_settings.name = new_name
@@ -186,35 +211,47 @@ class ExperimentModel:
             idx = self._experiment_names.index(old_name)
             self._experiment_names[idx] = new_name
             self._experiment_names.sort()
+        LOGGER.info(f"重命名实验成功 old={old_name} new={new_name}")
         return True
 
     def switch_experiment(self, name: str) -> bool:
         """切换到指定实验，加载其设置。"""
         exp_path = self._exp_path(name)
         if not exp_path.exists():
+            LOGGER.warning(f"切换实验失败，目录不存在 name={name} path={exp_path}")
             return False
 
         self._load_settings(name)
+        LOGGER.info(f"切换实验成功 name={name}")
         return True
 
     def copy_experiment(self, source_name: str) -> str:
         """复制实验，自动生成目标名称。"""
         source_path = self._exp_path(source_name)
         if not source_path.exists():
+            LOGGER.warning(f"复制实验失败，源目录不存在 name={source_name} path={source_path}")
             return ""
 
         base = PATHES.get_experiments_root() / f"copy_{source_name}"
         target_path = increment_path(base, sep="_")
         target_name = Path(target_path).name
 
-        shutil.copytree(str(source_path), str(target_path))
+        try:
+            shutil.copytree(str(source_path), str(target_path))
+        except Exception as e:
+            LOGGER.error(f"复制实验目录失败 src={source_name} tgt={target_name}: {e}")
+            return ""
 
         settings_path = PATHES.get_experiment_settings_path(target_name)
         if settings_path.exists():
-            data = read_yaml(str(settings_path))
-            data["description"] = f"{source_name}的复制实验"
-            write_yaml(str(settings_path), data)
+            try:
+                data = read_yaml(str(settings_path))
+                data["description"] = f"{source_name}的复制实验"
+                write_yaml(str(settings_path), data)
+            except Exception as e:
+                LOGGER.error(f"更新复制实验设置失败 src={source_name} tgt={target_name}: {e}")
 
         self._experiment_names.append(target_name)
         self._experiment_names.sort()
+        LOGGER.info(f"复制实验成功 src={source_name} tgt={target_name}")
         return target_name

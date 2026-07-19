@@ -12,6 +12,7 @@ import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QMouseEvent, QPainter, QPen, QColor, QBrush, QPixmap, QImage
 
+from openly.share import LOGGER
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 
@@ -102,15 +103,18 @@ class PencilMixin:
         mask = np.zeros((h, w, 3), dtype=np.uint8)
         if instances.segments is None:
             return mask
-        for i, seg in enumerate(instances.segments):
-            if i < len(instances.segments):
-                cls_idx = seg.cls if seg.cls >= 0 else 0
-            else:
-                cls_idx = 0
-            if cls_idx < len(colors):
-                color = copy.copy(colors[cls_idx])
-                color.reverse()  # RGB → BGR
-                cv2.fillPoly(mask, [seg.points.astype(np.int32)], color)
+        try:
+            for i, seg in enumerate(instances.segments):
+                if i < len(instances.segments):
+                    cls_idx = seg.cls if seg.cls >= 0 else 0
+                else:
+                    cls_idx = 0
+                if cls_idx < len(colors):
+                    color = copy.copy(colors[cls_idx])
+                    color.reverse()  # RGB → BGR
+                    cv2.fillPoly(mask, [seg.points.astype(np.int32)], color)
+        except Exception as e:
+            LOGGER.error(f"多边形转掩膜失败 count={len(instances.segments)}: {e}")
         return mask
 
     def mask_to_polygons(
@@ -127,19 +131,22 @@ class PencilMixin:
         """
         classes = []
         segments = []
-        for cls_idx, color in enumerate(colors):
-            c = copy.copy(color)
-            c.reverse()  # RGB → BGR
-            cls_mask = cv2.inRange(
-                mask[:, :, 0:3], np.array(c, dtype=np.uint8), np.array(c, dtype=np.uint8)
-            )
-            contours = cv2.findContours(
-                cls_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
-            )[0]
-            for cnt in contours:
-                if len(cnt) > 2:
-                    segments.append(cnt.squeeze(1).astype(np.float32))
-                    classes.append(cls_idx)
+        try:
+            for cls_idx, color in enumerate(colors):
+                c = copy.copy(color)
+                c.reverse()  # RGB → BGR
+                cls_mask = cv2.inRange(
+                    mask[:, :, 0:3], np.array(c, dtype=np.uint8), np.array(c, dtype=np.uint8)
+                )
+                contours = cv2.findContours(
+                    cls_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+                )[0]
+                for cnt in contours:
+                    if len(cnt) > 2:
+                        segments.append(cnt.squeeze(1).astype(np.float32))
+                        classes.append(cls_idx)
+        except Exception as e:
+            LOGGER.error(f"掩膜转多边形失败 shape={mask.shape}: {e}")
         return classes, segments
 
     def get_pencil_color(self, cls: int, colors: list) -> list:

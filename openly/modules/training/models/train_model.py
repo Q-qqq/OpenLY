@@ -9,6 +9,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject, Signal
 
+from openly.share import LOGGER
 from openly.share.Pathes import PATHES
 
 
@@ -185,8 +186,11 @@ class TrainModel(QObject):
         from openly.share.file_io.json_io import write_json
 
         self._on_before_params_save()
-        PATHES.get_cfgs_dir().mkdir(parents=True, exist_ok=True)
-        write_json(PATHES.get_params_path(), self._params.get_values())
+        try:
+            PATHES.get_cfgs_dir().mkdir(parents=True, exist_ok=True)
+            write_json(PATHES.get_params_path(), self._params.get_values())
+        except Exception as e:
+            LOGGER.error(f"保存训练参数失败 path={PATHES.get_params_path()}: {e}")
 
     def _on_before_params_save(self) -> None:
         """子类重写：保存参数前的回调。"""
@@ -268,12 +272,15 @@ class TrainModel(QObject):
         """从 JSON 文件加载混淆矩阵（含类别名称和矩阵数据）。"""
         from openly.share.file_io.json_io import read_json
 
-        raw = read_json(PATHES.get_confusion_matrix_path())
-        if raw:
-            self._confusion = {
-                "names": raw.get("names", []),
-                "matrix": raw.get("matrix", []),
-            }
+        try:
+            raw = read_json(PATHES.get_confusion_matrix_path())
+            if raw:
+                self._confusion = {
+                    "names": raw.get("names", []),
+                    "matrix": raw.get("matrix", []),
+                }
+        except Exception as e:
+            LOGGER.error(f"加载混淆矩阵失败 path={PATHES.get_confusion_matrix_path()}: {e}")
 
     @staticmethod
     def _load_csv_to_dict(path: Path) -> dict[int, dict[str, float]]:
@@ -287,7 +294,11 @@ class TrainModel(QObject):
         """
         from openly.share.file_io.csv_io import read_csv
 
-        raw = read_csv(path)
+        try:
+            raw = read_csv(path)
+        except Exception as e:
+            LOGGER.error(f"读取 CSV 失败 path={path}: {e}")
+            return {}
         if not raw or "epoch" not in raw:
             return {}
 
@@ -364,12 +375,18 @@ class TrainModel(QObject):
             path: CSV 文件路径。
         """
         from openly.share.file_io.csv_io import write_csv
-        write_csv(path, {"epoch": epoch, **data})
+        try:
+            write_csv(path, {"epoch": epoch, **data})
+        except Exception as e:
+            LOGGER.error(f"保存 CSV 失败 epoch={epoch} path={path}: {e}")
 
     def _save_confusion(self) -> None:
         """将混淆矩阵（含类别名称和矩阵数据）写入 JSON 文件。"""
         from openly.share.file_io.json_io import write_json
-        write_json(PATHES.get_confusion_matrix_path(), self._confusion)
+        try:
+            write_json(PATHES.get_confusion_matrix_path(), self._confusion)
+        except Exception as e:
+            LOGGER.error(f"保存混淆矩阵失败 path={PATHES.get_confusion_matrix_path()}: {e}")
 
     # ═══════════════════════════════════════════════════════
     # 抽象接口（子类必须实现）

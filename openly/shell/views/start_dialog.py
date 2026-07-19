@@ -10,8 +10,8 @@ import glob
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialogButtonBox, QFileDialog, QMenu, QWidget
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtWidgets import QDialogButtonBox, QFileDialog, QListWidgetItem, QMenu, QWidget
 
 from openly.shell.contracts.project_settings import ProjectSettings
 from openly.shell.views import startQT_ui
@@ -38,6 +38,15 @@ class StartDialog(FramelessDialog):
         self.ui = startQT_ui.Ui_Dialog()
         self.ui.setupUi(self)
         self.init_ui()
+
+        # 设置项目列表与右侧内容区的初始比例（左 40% / 右 60%）
+        self.ui.Proj_splitter.setSizes([370, 570])
+
+        # 项目列表项间距（原 QSS margin: 8px 0）
+        self.ui.Projs_lw.setSpacing(8)
+        # 启用 hover 支持（QSS :hover 伪状态需要）
+        self.ui.Projs_lw.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.ui.Projs_lw.setMouseTracking(True)
 
         self._populate_projects()
         self._connect()
@@ -97,7 +106,10 @@ class StartDialog(FramelessDialog):
         self.ui.Projs_lw.clear()
         for p in self._vm.valid_project_paths:
             if Path(p).exists():
-                self.ui.Projs_lw.addItem(p)
+                item = QListWidgetItem(p)
+                # 原 QSS height:30px + padding:15px*2 + margin:8px → 总高约 68px
+                item.setSizeHint(QSize(0, 68))
+                self.ui.Projs_lw.addItem(item)
 
     def _connect(self) -> None:
         self.ui.Projs_lw.doubleClicked.connect(self._on_open_project)

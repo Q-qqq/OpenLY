@@ -30,6 +30,10 @@ class Ui_Experiment(object):
         self.root_layout.setContentsMargins(0, 0, 0, 0)
         self.experiments_lv = QListView(Experiment)
         self.experiments_lv.setObjectName(u"experiments_lv")
+        font = QFont()
+        font.setFamilies([u"Arial"])
+        font.setPointSize(10)
+        self.experiments_lv.setFont(font)
         self.experiments_lv.setSpacing(5)
         self.experiments_lv.setEditTriggers(QAbstractItemView.DoubleClicked)
         self.experiments_lv.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -38,6 +42,7 @@ class Ui_Experiment(object):
 
         self.desc_l = QLabel(Experiment)
         self.desc_l.setObjectName(u"desc_l")
+        self.desc_l.setFont(font)
         self.desc_l.setWordWrap(True)
         self.desc_l.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         self.desc_l.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -48,6 +53,7 @@ class Ui_Experiment(object):
         self.btn_layout.setObjectName(u"btn_layout")
         self.add_pb = QPushButton(Experiment)
         self.add_pb.setObjectName(u"add_pb")
+        self.add_pb.setFont(font)
 
         self.btn_layout.addWidget(self.add_pb)
 

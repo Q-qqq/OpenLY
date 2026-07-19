@@ -8,6 +8,8 @@ from __future__ import annotations
 from PySide6.QtCore import QObject, Signal
 
 from openly.core.observable import Observable
+from openly.share import LOGGER
+from openly.ui.framework.dialogs import MessageDialog
 from openly.modules.experiments.models.experiment_model import ExperimentModel
 from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
 from openly.share.Pathes import PATHES
@@ -64,18 +66,27 @@ class ExperimentViewModel(Observable):
         result = self._model.add_experiment(name)
         if result:
             self.experiment_added.emit(result)
+        else:
+            LOGGER.warning(f"添加实验失败 name={name}")
+            MessageDialog.warning(self.parent(), "添加实验失败", f"无法创建实验 {name}，可能已存在同名实验")
         return result
 
     def remove_experiment(self, name: str) -> bool:
         result = self._model.remove_experiment(name)
         if result:
             self.experiment_removed.emit(name)
+        else:
+            LOGGER.warning(f"删除实验失败 name={name}")
+            MessageDialog.warning(self.parent(), "删除实验失败", f"无法删除实验 {name}，可能是当前打开的实验")
         return result
 
     def rename_experiment(self, old_name: str, new_name: str) -> bool:
         result = self._model.rename_experiment(old_name, new_name)
         if result:
             self.experiment_renamed.emit(old_name, new_name)
+        else:
+            LOGGER.warning(f"重命名实验失败 old={old_name} new={new_name}")
+            MessageDialog.warning(self.parent(), "重命名实验失败", f"无法将 {old_name} 重命名为 {new_name}")
         return result
 
     def switch_experiment(self, name: str) -> bool:
@@ -84,6 +95,8 @@ class ExperimentViewModel(Observable):
             PATHES.set_experiment_dir(name)
             self.experiment_selected.emit(self._model.exp_settings)
             return True
+        LOGGER.warning(f"切换实验失败 name={name}")
+        MessageDialog.warning(self.parent(), "切换实验失败", f"无法切换到实验 {name}，目录不存在")
         return False
 
 
@@ -91,6 +104,9 @@ class ExperimentViewModel(Observable):
         result = self._model.copy_experiment(source_name)
         if result:
             self.experiment_copied.emit(result)
+        else:
+            LOGGER.warning(f"复制实验失败 src={source_name}")
+            MessageDialog.warning(self.parent(), "复制实验失败", f"无法复制实验 {source_name}")
         return result
 
     # ═══════════════════════════════════════════════════════

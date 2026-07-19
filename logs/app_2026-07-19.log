@@ -1,0 +1,370 @@
+2026-07-19 00:05:13 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 00:05:22 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 00:05:44 [openly.share] ERROR: 添加图像失败 count=1 train_val=no_label: _run_in_thread() got an unexpected keyword argument 'filename'
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\viewmodels\dataset_vm.py", line 483, in add_images
+    await self._model.addImage(new_files, train_val)
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 394, in addImage
+    await asyncio.gather(*[_insert(info) for info in img_infos])
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 392, in _insert
+    return await _run_in_thread(self.db.addImage, **info.to_dict())
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: _run_in_thread() got an unexpected keyword argument 'filename'
+2026-07-19 00:10:47 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 00:10:50 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 00:11:52 [openly.share] ERROR: 添加图像失败 count=1025 train_val=no_label: database is locked
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\viewmodels\dataset_vm.py", line 483, in add_images
+    await self._model.addImage(new_files, train_val)
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 395, in addImage
+    await asyncio.gather(*[_insert(info) for info in img_infos])
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 393, in _insert
+    return await _run_in_thread(lambda d=data: self.db.addImage(**d))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 393, in <lambda>
+    return await _run_in_thread(lambda d=data: self.db.addImage(**d))
+                                               ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\image_db.py", line 235, in add_image
+    c.execute(f"INSERT INTO IMAGES ({', '.join(cols)}) VALUES ({placeholders})", vals)
+sqlite3.OperationalError: database is locked
+2026-07-19 00:18:46 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 00:18:48 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 00:19:08 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-19 01:03:32 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 01:04:15 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 01:04:18 [openly.share] INFO: 批量删除图像记录完成 deleted=100
+2026-07-19 01:04:39 [openly.share] INFO: 批量删除图像记录完成 deleted=927
+2026-07-19 01:04:57 [openly.share] INFO: 批量添加图像记录完成 count=1027
+2026-07-19 02:19:13 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 02:19:16 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 02:38:36 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 02:38:56 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 02:43:33 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 02:43:44 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 02:45:10 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 02:47:03 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 02:50:58 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 02:54:48 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 02:58:48 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 02:59:02 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 03:01:08 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 03:05:25 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 03:05:32 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 12:26:35 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 12:26:37 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 12:26:46 [openly.share] ERROR: 批量操作失败 ops=转验证集 count=1: [WinError 2] 系统找不到指定的文件。
+Traceback (most recent call last):
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 847, in move
+    os.rename(src, real_dst)
+FileNotFoundError: [WinError 2] 系统找不到指定的文件。: 'images\\val\\RBB_ok2 (34).bmp' -> 'images\\val\\RBB_ok2 (34).bmp'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\viewmodels\dataset_vm.py", line 415, in batch_operation
+    await self._model.change_image(img_infos, target)
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 411, in change_image
+    new_paths = await asyncio.gather(*[_move(info) for info in img_infos])
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 408, in _move
+    return await _run_in_thread(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\site-packages\qasync\__init__.py", line 142, in run
+    r = callback(*args, **kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\share\__init__.py", line 151, in <lambda>
+    target = lambda: func(*args)  # noqa: E731
+                     ^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\task_models\yolo_detect_task_model.py", line 222, in change_image
+    shutil.move(str(old_im_file), str(target_dir))
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 867, in move
+    copy_function(src, real_dst)
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 460, in copy2
+    _winapi.CopyFile2(src_, dst_, flags)
+FileNotFoundError: [WinError 2] 系统找不到指定的文件。
+2026-07-19 12:26:54 [openly.share] ERROR: 批量操作失败 ops=转训练集 count=1: [WinError 2] 系统找不到指定的文件。
+Traceback (most recent call last):
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 847, in move
+    os.rename(src, real_dst)
+FileNotFoundError: [WinError 2] 系统找不到指定的文件。: 'images\\val\\RBB_ok2 (34).bmp' -> 'images\\train\\RBB_ok2 (34).bmp'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\viewmodels\dataset_vm.py", line 415, in batch_operation
+    await self._model.change_image(img_infos, target)
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 411, in change_image
+    new_paths = await asyncio.gather(*[_move(info) for info in img_infos])
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 408, in _move
+    return await _run_in_thread(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\site-packages\qasync\__init__.py", line 142, in run
+    r = callback(*args, **kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\share\__init__.py", line 151, in <lambda>
+    target = lambda: func(*args)  # noqa: E731
+                     ^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\task_models\yolo_detect_task_model.py", line 222, in change_image
+    shutil.move(str(old_im_file), str(target_dir))
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 867, in move
+    copy_function(src, real_dst)
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 460, in copy2
+    _winapi.CopyFile2(src_, dst_, flags)
+FileNotFoundError: [WinError 2] 系统找不到指定的文件。
+2026-07-19 12:29:55 [openly.share] ERROR: 批量操作失败 ops=转训练集 count=1: [WinError 2] 系统找不到指定的文件。
+Traceback (most recent call last):
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 847, in move
+    os.rename(src, real_dst)
+FileNotFoundError: [WinError 2] 系统找不到指定的文件。: 'images\\val\\RBB_ok2 (34).bmp' -> 'images\\train\\RBB_ok2 (34).bmp'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\viewmodels\dataset_vm.py", line 415, in batch_operation
+    await self._model.change_image(img_infos, target)
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 411, in change_image
+    new_paths = await asyncio.gather(*[_move(info) for info in img_infos])
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 408, in _move
+    return await _run_in_thread(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\site-packages\qasync\__init__.py", line 142, in run
+    r = callback(*args, **kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\share\__init__.py", line 151, in <lambda>
+    target = lambda: func(*args)  # noqa: E731
+                     ^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\task_models\yolo_detect_task_model.py", line 222, in change_image
+    shutil.move(str(old_im_file), str(target_dir))
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 867, in move
+    copy_function(src, real_dst)
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 460, in copy2
+    _winapi.CopyFile2(src_, dst_, flags)
+FileNotFoundError: [WinError 2] 系统找不到指定的文件。
+2026-07-19 12:41:21 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 12:41:44 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 12:41:52 [openly.share] ERROR: 批量操作失败 ops=转训练集 count=1: [WinError 2] 系统找不到指定的文件。
+Traceback (most recent call last):
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 847, in move
+    os.rename(src, real_dst)
+FileNotFoundError: [WinError 2] 系统找不到指定的文件。: 'D:\\Code\\Project\\yolo_qt\\test1\\data\\dataset\\images\\val\\RBB_ok2 (34).bmp' -> 'D:\\Code\\Project\\yolo_qt\\test1\\data\\dataset\\images\\train\\RBB_ok2 (34).bmp'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\viewmodels\dataset_vm.py", line 415, in batch_operation
+    await self._model.change_image(img_infos, target)
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 411, in change_image
+    new_paths = await asyncio.gather(*[_move(info) for info in img_infos])
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 408, in _move
+    return await _run_in_thread(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\site-packages\qasync\__init__.py", line 142, in run
+    r = callback(*args, **kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\share\__init__.py", line 151, in <lambda>
+    target = lambda: func(*args)  # noqa: E731
+                     ^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\task_models\yolo_detect_task_model.py", line 222, in change_image
+    shutil.move(str(old_im_file), str(target_dir))
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 867, in move
+    copy_function(src, real_dst)
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 460, in copy2
+    _winapi.CopyFile2(src_, dst_, flags)
+FileNotFoundError: [WinError 2] 系统找不到指定的文件。
+2026-07-19 12:48:14 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 12:57:51 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 12:58:04 [openly.share] INFO: 批量删除图像记录完成 deleted=800
+2026-07-19 12:58:10 [openly.share] INFO: 批量删除图像记录完成 deleted=200
+2026-07-19 12:58:13 [openly.share] INFO: 批量删除图像记录完成 deleted=27
+2026-07-19 14:51:14 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 14:51:33 [openly.share] INFO: 实验列表为空，自动创建默认实验 project=D:\Code\Project\yolo_qt\test_classify
+2026-07-19 14:51:33 [openly.share] INFO: 创建实验成功 name=experiment
+2026-07-19 14:52:04 [openly.share] INFO: 批量添加图像记录完成 count=1
+2026-07-19 15:16:33 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 15:17:40 [openly.share] INFO: 批量删除图像记录完成 deleted=1
+2026-07-19 15:18:06 [openly.share] INFO: 批量添加图像记录完成 count=1
+2026-07-19 15:18:20 [openly.share] INFO: 批量删除图像记录完成 deleted=1
+2026-07-19 15:18:27 [openly.share] INFO: 批量添加图像记录完成 count=1
+2026-07-19 15:25:35 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 15:30:10 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 15:30:54 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-19 15:33:18 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 15:33:22 [openly.share] INFO: 批量删除图像记录完成 deleted=1
+2026-07-19 15:33:49 [openly.share] INFO: 批量添加图像记录完成 count=1026
+2026-07-19 15:39:43 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 15:45:44 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 15:48:22 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 15:58:02 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 16:03:10 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 16:05:57 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 16:06:00 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 16:06:00 [openly.share] INFO: 开始项目数据迁移 no_label → not_train
+2026-07-19 16:06:00 [openly.share] INFO: 项目数据迁移完成 moved_files=0 db_updated=0
+2026-07-19 16:06:13 [openly.share] INFO: 批量添加图像记录完成 count=1026
+2026-07-19 16:15:31 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 16:15:52 [openly.share] INFO: 批量删除图像记录完成 deleted=1026
+2026-07-19 16:16:09 [openly.share] INFO: 批量添加图像记录完成 count=1026
+2026-07-19 16:16:21 [openly.share] INFO: 批量更新图像记录完成 count=1026
+2026-07-19 16:16:21 [openly.share] ERROR: 批量操作失败 ops=转训练集 count=1026: DataMutation.__init__() got an unexpected keyword argument 'field'
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\viewmodels\dataset_vm.py", line 421, in batch_operation
+    mutation = DataMutation(
+               ^^^^^^^^^^^^^
+TypeError: DataMutation.__init__() got an unexpected keyword argument 'field'
+2026-07-19 16:18:17 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 16:18:29 [openly.share] ERROR: 批量操作失败 ops=转训练集 count=1026: Destination path 'D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (34).bmp' already exists
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\viewmodels\dataset_vm.py", line 420, in batch_operation
+    await self._model.change_image(img_infos, target)
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 424, in change_image
+    new_paths = await asyncio.gather(*[_move(info) for info in img_infos])
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\dataset_model.py", line 421, in _move
+    return await _run_in_thread(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\site-packages\qasync\__init__.py", line 142, in run
+    r = callback(*args, **kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\share\__init__.py", line 151, in <lambda>
+    target = lambda: func(*args)  # noqa: E731
+                     ^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\datasets\models\task_models\classify_task_model.py", line 216, in change_image
+    shutil.move(str(old_im_file), str(target_dir))
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 845, in move
+    raise Error("Destination path '%s' already exists" % real_dst)
+shutil.Error: Destination path 'D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (34).bmp' already exists
+2026-07-19 16:20:15 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 16:23:48 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 16:28:02 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 16:29:48 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 16:30:38 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (32).bmp
+ Failed to load image
+2026-07-19 16:30:38 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (32).bmp
+ Failed to load image
+2026-07-19 16:30:38 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (32).bmp
+ Failed to load image
+2026-07-19 16:30:38 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (31).bmp
+ Failed to load image
+2026-07-19 16:30:38 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (32).bmp
+ Failed to load image
+2026-07-19 16:30:38 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (31).bmp
+ Failed to load image
+2026-07-19 16:30:38 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (32).bmp
+ Failed to load image
+2026-07-19 16:30:38 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (31).bmp
+ Failed to load image
+2026-07-19 16:30:38 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (30).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (32).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (31).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (30).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (31).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (30).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (29).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (30).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (29).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (28).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (30).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (29).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (28).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (29).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (28).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (28).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (27).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (26).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (27).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (26).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (25).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (27).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (26).bmp
+ Failed to load image
+2026-07-19 16:30:39 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (25).bmp
+ Failed to load image
+2026-07-19 16:30:40 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (27).bmp
+ Failed to load image
+2026-07-19 16:30:40 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (26).bmp
+ Failed to load image
+2026-07-19 16:30:40 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (25).bmp
+ Failed to load image
+2026-07-19 16:30:40 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (26).bmp
+ Failed to load image
+2026-07-19 16:30:41 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (27).bmp
+ Failed to load image
+2026-07-19 16:30:41 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (26).bmp
+ Failed to load image
+2026-07-19 16:30:41 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (25).bmp
+ Failed to load image
+2026-07-19 16:30:41 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (28).bmp
+ Failed to load image
+2026-07-19 16:30:41 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (27).bmp
+ Failed to load image
+2026-07-19 16:30:41 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (26).bmp
+ Failed to load image
+2026-07-19 16:30:41 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (29).bmp
+ Failed to load image
+2026-07-19 16:30:41 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (28).bmp
+ Failed to load image
+2026-07-19 16:30:41 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (27).bmp
+ Failed to load image
+2026-07-19 16:30:41 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (29).bmp
+ Failed to load image
+2026-07-19 16:30:41 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (28).bmp
+ Failed to load image
+2026-07-19 16:30:41 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1\RBB_ok2 (27).bmp
+ Failed to load image
+2026-07-19 16:30:42 [openly.share] INFO: 批量更新图像记录完成 count=1026
+2026-07-19 16:31:50 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 16:32:02 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\val\1\RBB_ok2 (32).bmp
+ Failed to load image
+2026-07-19 16:32:02 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\val\1\RBB_ok2 (32).bmp
+ Failed to load image
+2026-07-19 16:32:02 [openly.share] WARNING: 加载缩略图失败 path=D:\Code\Project\yolo_qt\test_classify\data\dataset\val\1\RBB_ok2 (32).bmp
+ Failed to load image
+2026-07-19 16:32:03 [openly.share] INFO: 批量更新图像记录完成 count=1026
+2026-07-19 16:34:55 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 16:36:41 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 16:37:39 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 16:49:05 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 21:32:35 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 21:35:41 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 22:02:51 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 22:06:20 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 22:11:30 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 22:11:32 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 22:12:58 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 22:13:00 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 22:14:55 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 22:15:31 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-19 23:01:35 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 23:01:53 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 23:31:51 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 23:32:03 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
+2026-07-19 23:44:41 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-19 23:44:49 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test1\data\dataset.yaml，使用默认值
