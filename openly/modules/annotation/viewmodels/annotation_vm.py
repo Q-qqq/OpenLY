@@ -20,6 +20,7 @@ from openly.modules.annotation.viewmodels.fast_select_vm import FastSelectViewMo
 from openly.modules.annotation.viewmodels.levels_augment_vm import LevelsAugmentViewModel
 from openly.modules.annotation.viewmodels.pencil_set_vm import PencilSetViewModel
 
+from openly.modules.annotation.contracts.enums import AnnotationMode
 from openly.modules.annotation.views.annotationtools import (
     AnnotationTool,
     DetectTool,
@@ -51,7 +52,7 @@ class AnnotationViewModel(Observable):
     """标注会话 ViewModel —— 管理 tool 生命周期与 UI 状态。
 
     继承 ``Observable``，通过 ``set_prop`` 管理以下属性：
-    - paint_active: 标注模式开关
+    - annotation_mode: 当前标注操作模式 (AnnotationMode 枚举)
     - show_pred: 预测标签显示
     - show_true: 真实标签显示
     - class_names: 当前类别列表
@@ -212,19 +213,23 @@ class AnnotationViewModel(Observable):
 
     # ── 状态切换 ──────────────────────────────────────────
 
-    def toggle_paint(self) -> None:
-        """切换画笔模式。"""
+    def set_annotation_mode(self, mode: AnnotationMode) -> None:
+        """设置标注操作模式。
+
+        Args:
+            mode: 目标标注模式 (DISABLED / EDIT / CREATE)。
+        """
         if self._tool is None:
-            LOGGER.warning("toggle_paint 调用时 tool 未创建")
+            LOGGER.warning("set_annotation_mode 调用时 tool 未创建")
             MessageDialog.warning(self.parent(), "操作失败", "请先打开项目或数据集")
             return
         class_names = self._tool.class_names
         if not class_names:
-            LOGGER.warning("toggle_paint 调用时 class_names 为空，无法进入标注模式")
+            LOGGER.warning("set_annotation_mode 调用时 class_names 为空")
             MessageDialog.warning(self.parent(), "操作失败", "当前项目没有类别，无法进入标注模式")
             return
-        self._tool.paint_enabled = not self._tool.paint_enabled
-        self.set_prop("paint_active", self._tool.paint_enabled)
+        self._tool.mode = mode
+        self.set_prop("annotation_mode", self._tool.mode)
 
     def toggle_show_pred(self) -> None:
         """切换预测显示。"""
@@ -274,8 +279,8 @@ class AnnotationViewModel(Observable):
 
     # ── 种类选择 ──────────────────────────────────────────
 
-    def set_cls(self, cls: int) -> None:
-        """设置当前选中的种类 ID。
+    def on_class_selected(self, cls: int) -> None:
+        """响应种类选中，同步到当前 Tool。
 
         Args:
             cls: 种类索引。
@@ -283,7 +288,7 @@ class AnnotationViewModel(Observable):
         if self._tool is not None:
             self._tool.cls = cls
         else:
-            LOGGER.warning(f"set_cls 调用时 tool 未创建 cls={cls}，种类未设置")
+            LOGGER.warning(f"on_class_selected 调用时 tool 未创建 cls={cls}，种类未设置")
 
     # ═══════════════════════════════════════════════════════
     # 数据转换
@@ -358,12 +363,11 @@ class AnnotationViewModel(Observable):
         self._levels_vm.reset_levels()
         self._levels_vm._mixin_tool = None
 
-        # 重置属性
+        # 重置属性（class_names 是项目级数据，不随 tool 重置清除）
         self.set_prop("has_tool", False)
-        self.set_prop("paint_active", False)
+        self.set_prop("annotation_mode", AnnotationMode.DISABLED)
         self.set_prop("show_pred", False)
         self.set_prop("show_true", True)
-        self.set_prop("class_names", [])
 
     # ═══════════════════════════════════════════════════════
     # 种类变更处理

@@ -30,9 +30,6 @@
     <property name="spacing">
      <number>0</number>
     </property>
-    <!-- ══════════════════════════════════════════════ -->
-    <!-- row 0: 标题栏 (固定 42px) -->
-    <!-- ══════════════════════════════════════════════ -->
     <item row="0" column="0">
      <widget class="QFrame" name="Head_f">
       <property name="minimumSize">
@@ -109,13 +106,6 @@
        </item>
        <item>
         <widget class="QLabel" name="Title_l">
-         <property name="font">
-          <font>
-           <family>Arial</family>
-           <pointsize>10</pointsize>
-           <bold>true</bold>
-          </font>
-         </property>
          <property name="minimumSize">
           <size>
            <width>200</width>
@@ -127,6 +117,13 @@
            <width>200</width>
            <height>30</height>
           </size>
+         </property>
+         <property name="font">
+          <font>
+           <family>Arial</family>
+           <pointsize>10</pointsize>
+           <bold>true</bold>
+          </font>
          </property>
          <property name="mouseTracking">
           <bool>true</bool>
@@ -247,9 +244,6 @@
       </layout>
      </widget>
     </item>
-    <!-- ══════════════════════════════════════════════ -->
-    <!-- row 1: 主工作区 (stretch=1, 自动伸缩) -->
-    <!-- ══════════════════════════════════════════════ -->
     <item row="1" column="0">
      <widget class="QFrame" name="Content_f">
       <property name="frameShape">
@@ -279,7 +273,6 @@
          <property name="orientation">
           <enum>Qt::Orientation::Vertical</enum>
          </property>
-         <!-- ── 上半区：3-pane 水平分割 ── -->
          <widget class="QFrame" name="Work_area_f">
           <property name="frameShape">
            <enum>QFrame::Shape::StyledPanel</enum>
@@ -308,7 +301,6 @@
              <property name="orientation">
               <enum>Qt::Orientation::Horizontal</enum>
              </property>
-             <!-- Pane 1: 实验面板 -->
              <widget class="QFrame" name="Panel_expriments_f">
               <property name="frameShape">
                <enum>QFrame::Shape::Box</enum>
@@ -420,7 +412,6 @@
                </item>
               </layout>
              </widget>
-             <!-- Pane 2: 标注画布 -->
              <widget class="QFrame" name="Annotation_f">
               <property name="minimumSize">
                <size>
@@ -452,7 +443,6 @@
                </property>
               </layout>
              </widget>
-             <!-- Pane 3: 训练指标 -->
              <widget class="QFrame" name="train_container_f">
               <property name="minimumSize">
                <size>
@@ -574,10 +564,9 @@
            </item>
           </layout>
          </widget>
-         <!-- ── 下半区：Tab 页 ── -->
          <widget class="QTabWidget" name="Output_tw">
           <property name="currentIndex">
-           <number>0</number>
+           <number>1</number>
           </property>
           <property name="movable">
            <bool>false</bool>
@@ -655,8 +644,8 @@
              <widget class="QTextEdit" name="Tip_te">
               <property name="font">
                <font>
-                <family>Arial</family>
-                <pointsize>9</pointsize>
+                <family>Microsoft YaHei UI</family>
+                <pointsize>7</pointsize>
                </font>
               </property>
               <property name="styleSheet">
@@ -675,9 +664,6 @@
       </layout>
      </widget>
     </item>
-    <!-- ══════════════════════════════════════════════ -->
-    <!-- row 2: 进度条 -->
-    <!-- ══════════════════════════════════════════════ -->
     <item row="2" column="0">
      <widget class="QProgressBar" name="Train_progressbar">
       <property name="styleSheet">

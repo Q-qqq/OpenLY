@@ -9,7 +9,7 @@ from __future__ import annotations
 from PySide6.QtCore import QDate, QEvent, QObject, Qt, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
-    QWidget, QListView, QAbstractItemView, QMenu, QDialogButtonBox,
+    QWidget, QListView, QAbstractItemView, QMenu, QDialogButtonBox, QStyle,
 )
 
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
@@ -139,21 +139,27 @@ class DatasetView(QObject):
         return super().eventFilter(watched, event)
 
     def _sync_item_height(self) -> None:
-        """将列表项高度同步为 images_lv 视口高度（扣除水平滚动条）。"""
+        """将列表项高度同步为 images_lv 视口高度（扣除水平滚动条）。
+
+        由于 images_lv 策略为 ScrollBarAlwaysOn，滚动条始终占据空间，
+        不依赖 isVisible() 判断，直接用系统 style 获取滚动条标准高度，
+        避免初次加载时 viewport 布局尚未完成导致 isVisible() 为 False。
+        """
         lv = self.ui.images_lv
         vp = lv.viewport()
         if not vp:
             return
         h = vp.height()
         hbar = lv.horizontalScrollBar()
-        if hbar and hbar.isVisible():
-            h -= hbar.height()  # 留出滚动条空间，避免文件名被遮挡
+        if hbar:
+            bar_h = lv.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent)
+            h -= bar_h
         self._delegate.set_item_height(h)
 
     def _on_project_loaded(self) -> None:
         """VM 项目初始化完成 → 加载图像列表。"""
-        self._sync_item_height()  # 初次加载时自适应缩略图高度
         self._lv_model.refresh_data()
+        self._sync_item_height()
 
     def _on_experiment_loaded(self) -> None:
         """VM 实验设置完成 → 刷新混淆矩阵下拉选项。"""

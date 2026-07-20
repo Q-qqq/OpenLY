@@ -104,13 +104,13 @@ class Ui_MainWindow(object):
 
         self.Title_l = QLabel(self.Head_f)
         self.Title_l.setObjectName(u"Title_l")
+        self.Title_l.setMinimumSize(QSize(200, 30))
+        self.Title_l.setMaximumSize(QSize(200, 30))
         font = QFont()
         font.setFamilies([u"Arial"])
         font.setPointSize(10)
         font.setBold(True)
         self.Title_l.setFont(font)
-        self.Title_l.setMinimumSize(QSize(200, 30))
-        self.Title_l.setMaximumSize(QSize(200, 30))
         self.Title_l.setMouseTracking(True)
 
         self.Head_layout.addWidget(self.Title_l)
@@ -318,8 +318,8 @@ class Ui_MainWindow(object):
         self.Tip_te = QTextEdit(self.Output_t)
         self.Tip_te.setObjectName(u"Tip_te")
         font2 = QFont()
-        font2.setFamilies([u"Arial"])
-        font2.setPointSize(9)
+        font2.setFamilies([u"Microsoft YaHei UI"])
+        font2.setPointSize(7)
         self.Tip_te.setFont(font2)
         self.Tip_te.setStyleSheet(u"")
         self.Tip_te.setReadOnly(True)
@@ -350,7 +350,7 @@ class Ui_MainWindow(object):
 
         self.retranslateUi(MainWindow)
 
-        self.Output_tw.setCurrentIndex(0)
+        self.Output_tw.setCurrentIndex(1)
 
 
         QMetaObject.connectSlotsByName(MainWindow)

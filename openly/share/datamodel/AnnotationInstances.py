@@ -625,7 +625,6 @@ class AnnotationInstances:
 
     def __len__(self) -> int:
         """返回实例数量。"""
-        self.getBoundingRect()
         return len(self._bboxes) if self._bboxes is not None else 0
 
     def fliplr(self, w: int) -> None:

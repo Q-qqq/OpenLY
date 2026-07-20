@@ -18,6 +18,7 @@ from openly.share.datamodel.LYBox import Box, Bboxes
 from openly.share.datamodel.LYSegment import Segment
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.geometry import judgePointInCircle, judgePointUpLine
+from openly.modules.annotation.contracts.enums import AnnotationMode
 from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
 from openly.modules.annotation.views.annotationtools.fast_select import FastSelectMixin
 from openly.ui.widgets.canvas.transform import CoordinateTransform
@@ -252,7 +253,7 @@ class DetectTool(FastSelectMixin, AnnotationTool):
         """
         if not super().on_key_press(event, transform):
             return False
-        if event.text() == "\r" and self.paint_enabled and not self.drawing:
+        if event.text() == "\r" and self.mode == AnnotationMode.CREATE:
             bbox_len = len(self.true_instances.bboxes) if self.true_instances.bboxes else 0
             self.begin_draw(bbox_len)
             return True
@@ -283,20 +284,26 @@ class DetectTool(FastSelectMixin, AnnotationTool):
         if event.button() != Qt.MouseButton.LeftButton:
             return False
         inst = self.true_instances
-        if inst.bboxes is None:
-            return False
 
-        if self.drawing:
+        # CREATE 模式：左键点击自动开始新标注
+        if self.mode == AnnotationMode.CREATE and not self._drawing:
+            bbox_len = len(inst.bboxes) if inst.bboxes else 0
+            self.begin_draw(bbox_len)
+
+        if self._drawing:
             px, py = transform.point_screen2pix(event.x(), event.y())
             bboxes = inst.bboxes
-            if bboxes is None:
+            if not bboxes:
                 # 首个 bbox —— 创建 Bboxes 容器并放置初始框
                 inst.bboxes = Bboxes(bboxes=[Box(px, py, px, py, cls=self.cls)])
                 self._active_index = 0
                 self._drag_anchor = (px, py)
             elif len(bboxes) - 1 == self.active_index:
-                # 当前索引已是最后一个框 —— 完成绘制
-                self.finish_draw()
+                # 两点绘制模式：第二次点击，用锚点（第一点）和当前点击位置形成矩形框
+                box = two_points_to_box(self._drag_anchor, (px, py))
+                if (box.x2 - box.x1) * (box.y2 - box.y1) > 10:
+                    bboxes.setItemData(self.active_index, box.x1, box.y1, box.x2, box.y2)
+                    self.finish_draw()
             elif len(bboxes) == self.active_index:
                 # 索引超出范围 —— 追加新框
                 bboxes.addBox(Box(px, py, px, py, cls=self.cls))
@@ -305,7 +312,7 @@ class DetectTool(FastSelectMixin, AnnotationTool):
             return True
 
         # 编辑模式：记录拖拽锚点
-        if self.paint_enabled and self.active_index >= 0 and inst.bboxes:
+        if self.mode == AnnotationMode.EDIT and self.active_index >= 0 and inst.bboxes:
             if self.active_index < len(inst.bboxes):
                 li = transform.instance_pix2screen(copy.deepcopy(inst))
                 if li.bboxes and self.active_index < len(li.bboxes):
@@ -340,7 +347,7 @@ class DetectTool(FastSelectMixin, AnnotationTool):
             return False
 
         # 绘制模式：实时更新矩形框
-        if self.drawing and event.buttons() == Qt.MouseButton.LeftButton and self.active_index < len(inst.bboxes):
+        if self._drawing and event.buttons() == Qt.MouseButton.LeftButton and self.active_index < len(inst.bboxes):
             if len(inst.bboxes) == self.active_index:
                 # 超出索引 —— 追加新框
                 px, py = transform.point_screen2pix(event.x(), event.y())
@@ -356,7 +363,7 @@ class DetectTool(FastSelectMixin, AnnotationTool):
             return True
 
         # 编辑模式：拖拽已有框（不含 Ctrl 修饰键）
-        if (self.paint_enabled and not self.drawing
+        if (self.mode == AnnotationMode.EDIT
                 and event.buttons() == Qt.MouseButton.LeftButton
                 and event.modifiers() != Qt.KeyboardModifier.ControlModifier
                 and self.active_index >= 0):
@@ -432,7 +439,7 @@ class DetectTool(FastSelectMixin, AnnotationTool):
         inst = self.true_instances
         if inst.bboxes is None:
             return False
-        if self.drawing and self.active_index < len(inst.bboxes):
+        if self._drawing and self.active_index < len(inst.bboxes):
             box = inst.bboxes[self.active_index]
             # 面积过小视为无效绘制
             if (box.x2 - box.x1) * (box.y2 - box.y1) > 10:
@@ -456,23 +463,27 @@ class DetectTool(FastSelectMixin, AnnotationTool):
             return
         delete_a = QAction(text="删除", parent=menu)
         menu.addAction(delete_a)
-
-        def _del() -> None:
-            """删除当前选中的矩形框。"""
-            if 0 <= self.active_index < len(inst.bboxes):
-                n = len(inst.bboxes)
-                # 保留除当前选中框外的所有框
-                inst.bboxes = (
-                    Bboxes(bboxes=[inst.bboxes[i] for i in range(n) if i != self.active_index])
-                    if n > 1 else None
-                )
-                self.deselect()
-
-        delete_a.triggered.connect(_del)
+        delete_a.triggered.connect(lambda: self._delete_instance(self.active_index))
 
     # ═══════════════════════════════════════════════════════
     # 通用操作
     # ═══════════════════════════════════════════════════════
+
+    def _delete_instance(self, index: int) -> None:
+        """删除指定索引的矩形框。
+
+        Args:
+            index: 要删除的框索引。
+        """
+        inst = self.true_instances
+        if not inst.bboxes or not (0 <= index < len(inst.bboxes)):
+            return
+        n = len(inst.bboxes)
+        inst.bboxes = (
+            Bboxes(bboxes=[inst.bboxes[i] for i in range(n) if i != index])
+            if n > 1 else None
+        )
+        self.deselect()
 
     def cancel(self) -> None:
         """撤销最近一次绘制的矩形框。

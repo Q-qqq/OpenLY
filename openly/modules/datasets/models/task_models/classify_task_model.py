@@ -75,12 +75,12 @@ class ClassifyTaskModel(YoloTaskModel):
         return val_set
 
     def get_not_train_images_dir(self) -> Path:
-        """非训练集根目录：``<project>/data/not_train/``。
+        """非训练集根目录：``<project>/dataset/not_train/``。
 
         分类任务按种类分子目录，无需 images/ 子层。
         """
         from openly.share.Pathes import PATHES
-        p = PATHES.get_data_dir() / "not_train"
+        p = PATHES.get_dataset_dir() / "not_train"
         p.mkdir(parents=True, exist_ok=True)
         return p
 
@@ -100,6 +100,7 @@ class ClassifyTaskModel(YoloTaskModel):
         """
         if category is None or category == "":
             raise ValueError("分类任务需要指定类别名称")
+        category = category.rstrip(",")  # 去除 categories 字段末尾逗号（SQL LIKE 匹配用）
         if train_val == "not_train":
             return self.get_not_train_images_dir() / category / fileName
         base = self.get_train_dir() if train_val == "train" else self.get_val_dir()
@@ -117,7 +118,7 @@ class ClassifyTaskModel(YoloTaskModel):
 
         类别由图像父目录名决定。
         """
-        category = img_info.categories or ""
+        category = (img_info.categories or "").rstrip(",")
         if not category:
             raise ValueError("分类任务需要指定类别名称")
         im_file = str(self.get_image_full_path(img_info.filename, img_info.train_val, category))
@@ -154,8 +155,29 @@ class ClassifyTaskModel(YoloTaskModel):
         img_info: ImageInfo,
         instances: AnnotationInstances,
     ) -> None:
-        """分类任务不写标签文件（类别由目录结构管理）。"""
-        return
+        """分类任务：将图像移动到新类别对应的子目录中。
+
+        类别由目录结构管理，无独立标签文件。
+        当标注类别变更时，委托 ``change_image`` 将图像从旧类别目录移动到新类别目录。
+        """
+        old_category = (img_info.categories or "").rstrip(",")
+
+        cls_id = instances.classify_cls
+        if cls_id < 0:
+            return  # 未设置分类
+
+        if cls_id >= len(instances.class_names):
+            LOGGER.warning(
+                f"分类任务 save_label: cls_id={cls_id} 超出 class_names 范围 "
+                f"len={len(instances.class_names)}"
+            )
+            return
+
+        new_category = instances.class_names[cls_id]
+        if not new_category or new_category == old_category:
+            return  # 类别未变，无需移动
+
+        self.change_image(img_info, img_info.train_val, category=new_category)
 
     # ═══════════════════════════════════════════════════════
     # 数据增删改（文件级 I/O）
@@ -192,22 +214,31 @@ class ClassifyTaskModel(YoloTaskModel):
         self,
         image_info: ImageInfo,
         train_val: str,
+        category: str | None = None,
     ) -> str:
         """移动图像到新划分目录（分类任务按类别分子目录）。
 
-        处理 train / val / not_train 之间的移动。必须指定类别名称。
+        处理 train / val / not_train 之间的移动。
+
+        Args:
+            image_info: 图像元数据，其 ``categories`` 用作源路径类别。
+            train_val: 目标训练/验证集标识。
+            category: 目标类别名称，为 None 时沿用 ``image_info.categories``。
+
+        Returns:
+            新图像路径。
         """
         import shutil
 
-        cat = image_info.categories
-        if cat is None or cat == "":
+        target_cat = category if category is not None else image_info.categories
+        if target_cat is None or target_cat == "":
             raise ValueError("分类任务需要指定类别名称")
 
         if train_val == "not_train":
-            target_dir = self.get_not_train_images_dir() / cat
+            target_dir = self.get_not_train_images_dir() / target_cat
         else:
             target_dir = self.get_train_dir() if train_val == "train" else self.get_val_dir()
-            target_dir = target_dir / cat
+            target_dir = target_dir / target_cat
 
         target_dir.mkdir(parents=True, exist_ok=True)
 

@@ -221,6 +221,7 @@ class ImageListModel(QAbstractListModel):
                 f"id: {item.id}\n"
                 f"时间：{added.strftime('%Y-%m-%d')}\n"
                 f"图像: {item.filename}\n"
+                f"路径: {item.full_path}\n"
                 f"数据集：{item.train_val}\n"
                 f"种类：{item.categories}\n"
                 f"尺寸：{item.width}x{item.height}\n"
@@ -298,9 +299,10 @@ class ImageListModel(QAbstractListModel):
     def _update_rows(self, mutation: DataMutation) -> None:
         """就地更新匹配行的指定字段，emit dataChanged。
 
-        支持两种修改类型：
+        支持三种修改类型：
         - train_val：更新 ``ImageInfo.train_val`` 字段。
         - tags：更新 ``ImageInfo.tags`` 字段。
+        - categories：更新 ``ImageInfo.categories`` 字段。
 
         Args:
             mutation: 携带 field + value / tags_map 的 DataMutation。
@@ -318,6 +320,12 @@ class ImageListModel(QAbstractListModel):
             for i, item in enumerate(self.images):
                 if item.filename in mutation.tags_map:
                     item.tags = mutation.tags_map[item.filename]
+                    changed_indices.append(i)
+        elif mutation.field_name == "categories":
+            new_val = mutation.value
+            for i, item in enumerate(self.images):
+                if item.filename in target_set:
+                    item.categories = new_val
                     changed_indices.append(i)
 
         for idx in changed_indices:

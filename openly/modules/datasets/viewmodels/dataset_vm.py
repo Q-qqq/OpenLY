@@ -13,7 +13,7 @@ import shutil
 
 import qasync
 from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QDialogButtonBox, QFileDialog, QMessageBox
+from PySide6.QtWidgets import QDialogButtonBox, QFileDialog
 
 from openly.core.observable import Observable
 from openly.data.validation import format_im_files
@@ -247,9 +247,15 @@ class DatasetViewModel(Observable):
 
     @qasync.asyncSlot()
     async def save_label(self, instances: AnnotationInstances) -> None:
-        """保存标注标签。委托给 Model。"""
+        """保存标注标签。委托给 Model，保存后发射 data_mutated 更新列表。"""
         try:
-            await self._model.Save_label(instances)
+            new_categories = await self._model.Save_label(instances)
+            filename = Path(instances.im_file).name
+            mutation = DataMutation(
+                action="modified", filenames=[filename],
+                field_name="categories", value=new_categories,
+            )
+            self.data_mutated.emit(mutation)
         except Exception as e:
             LOGGER.exception(f"保存标签失败 file={Path(instances.im_file).name}: {e}")
             MessageDialog.critical(self.parent(), "保存标签失败", f"无法保存 {Path(instances.im_file).name} 的标签\n{e}")
@@ -586,10 +592,10 @@ class DatasetViewModel(Observable):
             msg_parts.append(f"文件不存在: {invalid_count}")
         if dup_count:
             msg_parts.append(f"已存在(跳过): {dup_count}")
-        reply = QMessageBox.question(
+        reply = MessageDialog.question(
             self.parent(), "确认添加图像",
             "\n".join(msg_parts) + "\n\n确认添加？",
-            QDialogButtonBox.Yes | QMessageBox.StandardButton.No,
+            buttons=QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
         )
         if reply != QDialogButtonBox.Yes:
             return

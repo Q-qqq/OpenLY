@@ -117,6 +117,43 @@ def draw_class_label(
     painter.drawText(QPoint(int(box.x1), int(box.y1)), text)
 
 
+def draw_delete_button(
+    painter: QPainter,
+    box: Box,
+    size: int = 15,
+) -> QRect:
+    """在 Box 右上角绘制垃圾桶删除按钮。
+
+    绘制一个红色圆角矩形，内含白色 × 标记。
+    返回按钮的 QRect，供 hit_test 进行命中检测。
+
+    Args:
+        painter: Qt 绘制器。
+        box: 目标矩形框（屏幕坐标）。
+        size: 按钮边长（像素）。
+
+    Returns:
+        按钮占据的矩形区域。
+    """
+    btn_rect = QRect(int(box.x2) - size, int(box.y1), size, size)
+
+    # 半透明红色背景
+    bg = QColor(200, 50, 50, 180)
+    painter.setBrush(QBrush(bg, Qt.BrushStyle.SolidPattern))
+    painter.setPen(QPen(QColor(255, 120, 120), 1))
+    painter.drawRoundedRect(btn_rect, 3, 3)
+
+    # 白色 × 标记
+    painter.setPen(QPen(Qt.GlobalColor.white, 2))
+    margin = 4
+    cx, cy = btn_rect.center().x(), btn_rect.center().y()
+    half = size // 2 - margin
+    painter.drawLine(cx - half, cy - half, cx + half, cy + half)
+    painter.drawLine(cx + half, cy - half, cx - half, cy + half)
+
+    return btn_rect
+
+
 def draw_text_with_background(
     painter: QPainter,
     point: QPoint,

@@ -427,6 +427,15 @@ QPushButton:pressed {
     border-bottom: 1px solid #CD7F32;
 }
 
+QPushButton:checked {
+    background-color: #6B3FA0;
+    border: 2px solid #FFD700;
+    border-radius: 8px;
+    padding: 3px;
+    min-width: 20px;
+    border-bottom: 3px solid #FFD700;
+}
+
 QPushButton#Tool_fast_welect_pb {
     background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,
                                       stop:0 #C8A2C8, stop:1 #B19CD9);

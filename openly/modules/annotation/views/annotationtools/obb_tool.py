@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QMenu
 from openly.share.datamodel.LYOBB import OBB, OBBS
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.geometry import judgePointInCircle, LineTool, P2P_rot_angle
+from openly.modules.annotation.contracts.enums import AnnotationMode
 from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 
@@ -233,7 +234,7 @@ class ObbTool(AnnotationTool):
         """
         if not super().on_key_press(event, transform):
             return False
-        if event.text() != "\r" or self.drawing:
+        if event.text() != "\r" or self.mode != AnnotationMode.CREATE or self._drawing:
             return False
         inst = self.true_instances
         obb = OBB(np.zeros((4, 2), dtype=np.float32), cls=self.cls)
@@ -264,7 +265,18 @@ class ObbTool(AnnotationTool):
         """
         if not super().on_mouse_press(event, transform):
             return False
-        if event.button() != Qt.MouseButton.LeftButton or not self.drawing:
+        # CREATE 模式：左键点击自动创建新定向框并开始绘制
+        if self.mode == AnnotationMode.CREATE and not self._drawing:
+            inst = self.true_instances
+            obb = OBB(np.zeros((4, 2), dtype=np.float32), cls=self.cls)
+            if inst.obbs is None:
+                inst.obbs = OBBS([obb])
+            else:
+                inst.obbs = OBBS([inst.obbs[i] for i in range(len(inst.obbs))] + [obb])
+            self.begin_draw(len(inst.obbs) - 1)
+            self.emit_change()
+
+        if event.button() != Qt.MouseButton.LeftButton or not self._drawing:
             return False
         inst = self.true_instances
         if inst.obbs is None:
@@ -334,7 +346,7 @@ class ObbTool(AnnotationTool):
         if inst.obbs is None:
             return False
         # 绘制模式：实时更新当前角点
-        if self.drawing:
+        if self._drawing:
             idx = self.active_index
             if idx < 0 or idx >= len(inst.obbs):
                 return False
@@ -347,7 +359,7 @@ class ObbTool(AnnotationTool):
             self.emit_change()
             return True
         # 编辑模式：拖拽已有定向框（不含 Ctrl 修饰键）
-        if (self.paint_enabled and not self.drawing
+        if (self.mode == AnnotationMode.EDIT
                 and event.buttons() == Qt.MouseButton.LeftButton
                 and event.modifiers() != Qt.KeyboardModifier.ControlModifier
                 and self.active_index >= 0):
@@ -438,22 +450,26 @@ class ObbTool(AnnotationTool):
         if inst.obbs is None or self.active_index < 0:
             return
         da = QAction(text="删除标签", parent=menu)
-
-        def _del() -> None:
-            """删除当前选中的定向框。"""
-            idx = self.active_index
-            if 0 <= idx < len(inst.obbs):
-                n = len(inst.obbs)
-                keep = [inst.obbs[i] for i in range(n) if i != idx]
-                inst.obbs = OBBS(keep) if keep else None
-                self.deselect()
-
-        da.triggered.connect(_del)
+        da.triggered.connect(lambda: self._delete_instance(self.active_index))
         menu.addAction(da)
 
     # ═══════════════════════════════════════════════════════
     # 通用操作
     # ═══════════════════════════════════════════════════════
+
+    def _delete_instance(self, index: int) -> None:
+        """删除指定索引的定向框。
+
+        Args:
+            index: 要删除的定向框索引。
+        """
+        inst = self.true_instances
+        if not inst.obbs or not (0 <= index < len(inst.obbs)):
+            return
+        n = len(inst.obbs)
+        keep = [inst.obbs[i] for i in range(n) if i != index]
+        inst.obbs = OBBS(keep) if keep else None
+        self.deselect()
 
     def cancel(self) -> None:
         """撤销最近一次添加的定向框。

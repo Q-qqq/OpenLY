@@ -90,34 +90,35 @@ class YoloTaskModel(BaseTaskModel):
         return (PATHES.get_dataset_dir() / raw).resolve()
 
     def get_train_dir(self) -> Path:
-        """训练集图像目录：``<dataset>/images/train/``。"""
-        p = self._resolve_data_path() / "images" / "train"
+        """训练集图像目录：``<dataset>/train/images/``。"""
+        p = self._resolve_data_path() / "train" / "images"
         p.mkdir(parents=True, exist_ok=True)
         return p
 
     def get_val_dir(self) -> Path:
-        """验证集图像目录：``<dataset>/images/val/``。
+        """验证集图像目录：``<dataset>/val/images/``。
 
         优先 ``val/``，其次 ``validation/``，最后回退到 ``val/``。
         """
-        base = self._resolve_data_path() / "images"
+        base = self._resolve_data_path()
         val_set = (
             base / "val" if (base / "val").exists() else
             base / "validation" if (base / "validation").exists() else
             base / "val"
         )
+        val_set = val_set / "images"
         val_set.mkdir(parents=True, exist_ok=True)
         return val_set
 
     def get_not_train_images_dir(self) -> Path:
         """非训练集图像目录：``<project>/data/not_train/images/``。"""
-        p = PATHES.project_dir / "data" / "not_train" / "images"
+        p = PATHES.get_dataset_dir() / "not_train" / "images"
         p.mkdir(parents=True, exist_ok=True)
         return p
 
     def get_not_train_labels_dir(self) -> Path:
         """非训练集标签目录：``<project>/data/not_train/labels/``。"""
-        p = PATHES.project_dir / "data" / "not_train" / "labels"
+        p = PATHES.get_dataset_dir() / "not_train" / "labels"
         p.mkdir(parents=True, exist_ok=True)
         return p
 

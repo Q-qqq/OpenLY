@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QMenu
 from openly.share.datamodel.LYKeyPoint import KeyPoint, KeyPoints
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.geometry import judgePointInCircle
+from openly.modules.annotation.contracts.enums import AnnotationMode
 from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 
@@ -176,7 +177,7 @@ class KeypointTool(AnnotationTool):
         """
         if not super().on_key_press(event, transform):
             return False
-        if event.text() != "\r" or not self.paint_enabled or self.drawing:
+        if event.text() != "\r" or self.mode != AnnotationMode.CREATE or self._drawing:
             return False
         inst = self.true_instances
         # 创建新的关键点实例
@@ -209,7 +210,21 @@ class KeypointTool(AnnotationTool):
         """
         if not super().on_mouse_press(event, transform):
             return False
-        if event.button() != Qt.MouseButton.LeftButton or not self.drawing:
+        # CREATE 模式：左键点击自动创建新关键点实例并开始绘制
+        if self.mode == AnnotationMode.CREATE and not self._drawing:
+            inst = self.true_instances
+            nkpt = inst.keypoints.nkpt if inst.keypoints and inst.keypoints.nkpt else 1
+            ndim = inst.keypoints.ndim if inst.keypoints and inst.keypoints.ndim else 2
+            kp = KeyPoint(np.zeros((nkpt, ndim), dtype=np.float32), cls=self.cls)
+            if inst.keypoints is None:
+                inst.keypoints = KeyPoints([kp], nkpt=nkpt, ndim=ndim)
+            else:
+                kps = [inst.keypoints[i] for i in range(len(inst.keypoints))] + [kp]
+                inst.keypoints = KeyPoints(kps, nkpt=inst.keypoints.nkpt, ndim=inst.keypoints.ndim)
+            self.begin_draw(len(inst.keypoints) - 1)
+            self.emit_change()
+
+        if event.button() != Qt.MouseButton.LeftButton or not self._drawing:
             return False
         inst = self.true_instances
         if inst.keypoints is None:
@@ -250,7 +265,7 @@ class KeypointTool(AnnotationTool):
         if inst.keypoints is None:
             return False
         # 绘制模式：更新当前关键点位置
-        if self.drawing:
+        if self._drawing:
             idx = self.active_index
             if 0 <= idx < len(inst.keypoints):
                 kp = inst.keypoints[idx]
@@ -261,7 +276,7 @@ class KeypointTool(AnnotationTool):
                     self.emit_change()
                     return True
         # 编辑模式：拖拽已有关键点（不含 Ctrl 修饰键）
-        if (self.paint_enabled and not self.drawing
+        if (self.mode == AnnotationMode.EDIT
                 and event.buttons() == Qt.MouseButton.LeftButton
                 and event.modifiers() != Qt.KeyboardModifier.ControlModifier
                 and self.active_index >= 0 and self._kp_point_idx >= 0):
@@ -311,22 +326,26 @@ class KeypointTool(AnnotationTool):
                     menu.addAction(va)
         # 删除标签
         da = QAction(text="删除标签", parent=menu)
-
-        def _del() -> None:
-            """删除当前选中的关键点实例。"""
-            idx = self.active_index
-            if 0 <= idx < len(inst.keypoints):
-                n = len(inst.keypoints)
-                keep = [inst.keypoints[i] for i in range(n) if i != idx]
-                inst.keypoints = KeyPoints(keep) if keep else None
-                self.deselect()
-
-        da.triggered.connect(_del)
+        da.triggered.connect(lambda: self._delete_instance(self.active_index))
         menu.addAction(da)
 
     # ═══════════════════════════════════════════════════════
     # 通用操作
     # ═══════════════════════════════════════════════════════
+
+    def _delete_instance(self, index: int) -> None:
+        """删除指定索引的关键点实例。
+
+        Args:
+            index: 要删除的关键点实例索引。
+        """
+        inst = self.true_instances
+        if not inst.keypoints or not (0 <= index < len(inst.keypoints)):
+            return
+        n = len(inst.keypoints)
+        keep = [inst.keypoints[i] for i in range(n) if i != index]
+        inst.keypoints = KeyPoints(keep) if keep else None
+        self.deselect()
 
     def cancel(self) -> None:
         """撤销最近一次添加的关键点实例。

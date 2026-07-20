@@ -12,6 +12,7 @@ from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 from ultralytics_old.data.utils import IMG_FORMATS
 
+from openly.share import LOGGER
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 
 if TYPE_CHECKING:
@@ -190,14 +191,17 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
             painter.drawPixmap(self.viewport, self.pix)
         # Tool 绘制（含 LevelsMixin.draw_levels 色阶 + 标注叠加）
         if self._tool and self.pix:
-            self._tool.draw(
-                painter, self._transform,
-                pix_w=self.pix.width(), pix_h=self.pix.height(),
-                show_true=self._tool.show_true,
-                show_pred=self._tool.show_pred,
-                bounding_rect=self._tool.bounding_rect,
-                show_cls=self._tool.show_cls,
-            )
+            try:
+                self._tool.draw(
+                    painter, self._transform,
+                    pix_w=self.pix.width(), pix_h=self.pix.height(),
+                    show_true=self._tool.show_true,
+                    show_pred=self._tool.show_pred,
+                    bounding_rect=self._tool.bounding_rect,
+                    show_cls=self._tool.show_cls,
+                )
+            except Exception as e:
+                LOGGER.exception(f"tool.draw 渲染异常 task={self._tool.task}: {e}")
         # 缩放框选（上层）
         if not self.zoom_finish and self.zoom_zone:
             z = self.zoom_zone
@@ -334,6 +338,6 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
         elif req == a_cross: self.cross_cursor = a_cross.isChecked()
         elif req == a_ct: self.clearTips()
         # Tool instances 项目
-        if self._tool:
+        if self._tool and req is not None:
             self._tool.handle_context_action(req)
         self.update()

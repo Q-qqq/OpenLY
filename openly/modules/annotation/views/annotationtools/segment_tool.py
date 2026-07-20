@@ -22,6 +22,7 @@ from openly.ui.widgets.geometry import (
     judgePointInCircle, judgePointUpLine,
     get_segment_diagnol_point, points2qpolygon,
 )
+from openly.modules.annotation.contracts.enums import AnnotationMode
 from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 from openly.modules.annotation.contracts.draw_utils import draw_text_with_background
@@ -272,7 +273,7 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         if not super().on_key_press(event, transform):
             return False
         if self.use_pen:
-            if event.text() == "\r" and self.paint_enabled and not self.drawing:
+            if event.text() == "\r" and self.mode == AnnotationMode.CREATE:
                 inst = self.true_instances
                 seg = Segment(np.empty((0, 2), dtype=np.float32), cls=self.cls)
                 if inst.segments is None:
@@ -282,7 +283,7 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
                 self.begin_draw(len(inst.segments) - 1)
                 self.emit_change()
                 return True
-            if event.text() == "\x1b" and self.drawing:
+            if event.text() == "\x1b" and self._drawing:
                 self.finish_draw()
                 self.cancel()
                 self.emit_change()
@@ -312,17 +313,32 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         # 快速选区模式 —— 委托 Mixin
         if self.fast_create:
             return self.fast_mouse_press(event, transform)
-        # 铅笔模式 —— 委托 Mixin
-        if self.use_pencil:
+        # 铅笔模式 —— 委托 Mixin（仅编辑模式）
+        if self.use_pencil and self.mode == AnnotationMode.EDIT:
             return self.pencil_mouse_press(event, transform)
-        if event.button() != Qt.MouseButton.LeftButton or not self.paint_enabled:
+        if event.button() != Qt.MouseButton.LeftButton or self.mode == AnnotationMode.DISABLED:
             return False
         inst = self.true_instances
-        if inst.segments is None:
-            return False
         px, py = transform.point_screen2pix(event.x(), event.y())
         point = np.array([px, py], dtype=np.float32)
-        if self.drawing:
+
+        # CREATE 模式（钢笔）：左键点击自动创建新多边形并开始绘制
+        if self.use_pen and self.mode == AnnotationMode.CREATE and not self._drawing:
+            seg = Segment(np.empty((0, 2), dtype=np.float32), cls=self.cls)
+            if inst.segments is None:
+                inst.segments = Segments([seg])
+            else:
+                inst.segments.addSegment(seg)
+            self.begin_draw(len(inst.segments) - 1)
+            # 直接在此次点击中添加第一个顶点
+            inst.segments[self.active_index].points = point.reshape(1, 2)
+            self.emit_change()
+            return True
+
+        if inst.segments is None:
+            return False
+
+        if self._drawing:
             # 绘制模式：添加顶点到当前多边形
             idx = self.active_index
             if 0 <= idx < len(inst.segments):
@@ -365,13 +381,13 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         # 快速选区 / 铅笔模式 —— 委托 Mixin
         if self.fast_create:
             return self.fast_mouse_move(event, transform)
-        if self.use_pencil:
+        if self.use_pencil and self.mode == AnnotationMode.EDIT:
             return self.pencil_mouse_move(event, transform)
         inst = self.true_instances
         if inst.segments is None:
             return False
         # 钢笔绘制模式：更新最后一个顶点（鼠标未按下也跟踪）
-        if self.drawing and event.buttons() != Qt.MouseButton.LeftButton:
+        if self._drawing and event.buttons() != Qt.MouseButton.LeftButton:
             idx = self.active_index
             if 0 <= idx < len(inst.segments) and len(inst.segments[idx].points) > 0:
                 px, py = transform.point_screen2pix(event.x(), event.y())
@@ -379,7 +395,7 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
                 self.emit_change()
                 return True
         # 钢笔编辑模式：拖拽顶点（不含 Ctrl 修饰键）
-        if (self.paint_enabled and not self.drawing
+        if (self.mode == AnnotationMode.EDIT
                 and event.buttons() == Qt.MouseButton.LeftButton
                 and event.modifiers() != Qt.KeyboardModifier.ControlModifier
                 and self.active_index >= 0 and self._seg_a1 == self._seg_a2 >= 0):
@@ -409,7 +425,7 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
             return False
         if self.fast_create:
             return self.fast_mouse_release(event, transform)
-        if self.use_pencil:
+        if self.use_pencil and self.mode == AnnotationMode.EDIT:
             return self.pencil_mouse_release(event, transform)
         return False
 
@@ -456,12 +472,7 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
             menu.addAction(del_pt)
         # 删除整个标签
         del_seg = QAction(text="删除标签", parent=menu)
-
-        def _del_seg() -> None:
-            """删除当前选中的多边形。"""
-            self._remove_segment(inst, self.active_index)
-
-        del_seg.triggered.connect(_del_seg)
+        del_seg.triggered.connect(lambda: self._delete_instance(self.active_index))
         menu.addAction(del_seg)
 
     def _remove_segment(self, inst: AnnotationInstances, idx: int) -> None:
@@ -489,6 +500,14 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
     # ═══════════════════════════════════════════════════════
     # 通用操作
     # ═══════════════════════════════════════════════════════
+
+    def _delete_instance(self, index: int) -> None:
+        """删除指定索引的分割多边形。
+
+        Args:
+            index: 要删除的多边形索引。
+        """
+        self._remove_segment(self.true_instances, index)
 
     def cancel(self) -> None:
         """撤销最近一次钢笔绘制操作。

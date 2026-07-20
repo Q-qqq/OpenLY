@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget
 
+from openly.modules.annotation.contracts.enums import AnnotationMode
 from openly.modules.annotation.views import annotation_panelQT_ui
 from openly.ui.widgets.canvas.canvas import AnnotationCanvas
 from openly.ui.widgets.editable_list import EditableListWidget
@@ -67,6 +68,11 @@ class AnnotationPanel(QWidget):
         self._class_widget = EditableListWidget(self)
         self.ui.main_area_layout.addWidget(self._class_widget)
 
+        # ── Canvas 网格伸缩：画布填满容器，切换按钮贴右边缘 ──
+        self.ui.label_grid_layout.setColumnStretch(0, 1)
+        self.ui.label_grid_layout.setColumnStretch(1, 0)
+        self.ui.label_grid_layout.setRowStretch(0, 1)
+
         # ── 按钮连接 ──
         self._connect_buttons()
         self._connect_vm()
@@ -114,6 +120,9 @@ class AnnotationPanel(QWidget):
         # 按 Tool 的 Mixin 能力控制按钮可见性
         self.ui.Tool_fast_select_pb.setVisible(self.vm.is_fast_select_tool)
         self.ui.Tool_pencil_pb.setVisible(self.vm.is_pencil_tool)
+
+        # Classify 任务没有 CREATE 模式，隐藏新增 radio button
+        self.ui.Mode_create_rb.setVisible(tool.task != "classify")
 
     def create_tool(self, task: str, parent=None):
         """根据 task 创建对应的 Tool 并更新 UI。
@@ -176,11 +185,19 @@ class AnnotationPanel(QWidget):
         self.ui.Tool_fast_select_pb.clicked.connect(self._show_fastselect_dialog)
         self.ui.Tool_levels_augment_pb.clicked.connect(self._show_levels_dialog)
         self.ui.Tool_pred_to_true_pb.clicked.connect(self._on_pred_to_true_clicked)
-        self.ui.Tool_paint_pb.clicked.connect(self._on_paint_toggled)
         self.ui.Tool_pen_pb.clicked.connect(self._on_pen_clicked)
         self.ui.Tool_pencil_pb.clicked.connect(self._on_pencil_clicked)
         self.ui.Tool_show_pred_pb.clicked.connect(self._on_show_pred_toggled)
         self.ui.Tool_show_true_pb.clicked.connect(self._on_show_true_toggled)
+        self.ui.Classes_toggle_pb.clicked.connect(self._toggle_classes_panel)
+
+        # ── 标注模式 radio button → VM ──
+        self.ui.Mode_disable_rb.toggled.connect(self._on_mode_disable)
+        self.ui.Mode_edit_rb.toggled.connect(self._on_mode_edit)
+        self.ui.Mode_create_rb.toggled.connect(self._on_mode_create)
+
+        # ── 类别列表选中 → VM ──
+        self._class_widget.item_selected.connect(self.vm.on_class_selected)
 
     # ═══════════════════════════════════════════════════════
     # VM 信号 → View 更新
@@ -203,8 +220,17 @@ class AnnotationPanel(QWidget):
             name: 属性名。
             value: 新值。
         """
-        if name == "paint_active":
-            self.ui.Tool_paint_pb.setChecked(value)
+        if name == "annotation_mode":
+            mode = value  # AnnotationMode 枚举
+            self.ui.Mode_disable_rb.blockSignals(True)
+            self.ui.Mode_edit_rb.blockSignals(True)
+            self.ui.Mode_create_rb.blockSignals(True)
+            self.ui.Mode_disable_rb.setChecked(mode == AnnotationMode.DISABLED)
+            self.ui.Mode_edit_rb.setChecked(mode == AnnotationMode.EDIT)
+            self.ui.Mode_create_rb.setChecked(mode == AnnotationMode.CREATE)
+            self.ui.Mode_disable_rb.blockSignals(False)
+            self.ui.Mode_edit_rb.blockSignals(False)
+            self.ui.Mode_create_rb.blockSignals(False)
         elif name == "show_pred":
             self.ui.Tool_show_pred_pb.setChecked(value)
             if self._canvas:
@@ -224,9 +250,20 @@ class AnnotationPanel(QWidget):
     # 按钮槽函数（委托给 VM + UI 操作）
     # ═══════════════════════════════════════════════════════
 
-    def _on_paint_toggled(self) -> None:
-        """标注模式切换。"""
-        self.vm.toggle_paint()
+    def _on_mode_disable(self, checked: bool) -> None:
+        """标注模式 → 禁止。"""
+        if checked:
+            self.vm.set_annotation_mode(AnnotationMode.DISABLED)
+
+    def _on_mode_edit(self, checked: bool) -> None:
+        """标注模式 → 编辑。"""
+        if checked:
+            self.vm.set_annotation_mode(AnnotationMode.EDIT)
+
+    def _on_mode_create(self, checked: bool) -> None:
+        """标注模式 → 新增。"""
+        if checked:
+            self.vm.set_annotation_mode(AnnotationMode.CREATE)
 
     def _on_pen_clicked(self) -> None:
         """钢笔模式：委托给 VM 并关闭铅笔对话框。"""
@@ -248,6 +285,19 @@ class AnnotationPanel(QWidget):
     def _on_show_true_toggled(self) -> None:
         """真实标签显示切换。"""
         self.vm.toggle_show_true()
+
+    def _toggle_classes_panel(self) -> None:
+        """切换类别面板的显示/隐藏（带动画）。"""
+        if self._class_widget.fixed:
+            # 当前展开 → 收起
+            self._class_widget.toggle_panel(False)
+            self.ui.Classes_toggle_pb.setText("◀")
+            self.ui.Classes_toggle_pb.setToolTip("显示类别面板")
+        else:
+            # 当前收起 → 展开
+            self._class_widget.toggle_panel(True)
+            self.ui.Classes_toggle_pb.setText("▶")
+            self.ui.Classes_toggle_pb.setToolTip("隐藏类别面板")
 
     def _on_pred_to_true_clicked(self) -> None:
         """预测转真实标签 —— 将预测实例设为真实实例。"""

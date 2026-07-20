@@ -3,7 +3,7 @@
 继承 BaseTool（接口）和 QObject（信号），提供完整的 Instances 管理、
 绘制管线、命中检测、事件处理、右键菜单等通用逻辑。
 
-active_index / drawing / paint_enabled 由基类统一管理；
+active_index / mode / _drawing 由基类统一管理；
 锚点相关的命中细节含义因任务而异，由子类自行定义。
 
 子类约定:
@@ -18,16 +18,21 @@ from abc import abstractmethod
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QObject, Signal, Qt
+from PySide6.QtCore import QObject, QPoint, QRect, Signal, Qt
 from PySide6.QtGui import QMouseEvent, QKeyEvent, QPainter, QColor, QAction
 from PySide6.QtWidgets import QMenu
 
 from openly.share import LOGGER
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
+from openly.share.datamodel.LYBox import Box
 from openly.ui.widgets.geometry import generate_distinct_colors
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 from openly.ui.widgets.canvas.tool_base import BaseTool
-from openly.modules.annotation.contracts.draw_utils import draw_box, draw_corner_points, draw_class_label
+from openly.modules.annotation.contracts.draw_utils import (
+    draw_box, draw_corner_points, draw_class_label,
+    draw_delete_button,
+)
+from openly.modules.annotation.contracts.enums import AnnotationMode
 from openly.modules.annotation.views.annotationtools.levels import LevelsMixin
 
 
@@ -42,8 +47,8 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
     - 右键菜单（build_context_menu → handle_context_action）
 
     === 基类统一管理的状态 ===
-    - paint_enabled: 是否处于标注模式
-    - drawing: 是否正在绘制新标注
+    - mode: AnnotationMode 枚举，控制标注操作模式（DISABLED/EDIT/CREATE）
+    - _drawing: 内部标志，是否正在绘制新标注
     - active_index: 当前选中/悬停的实例索引，-1 = 无
 
     === 子类自行管理的状态 ===
@@ -89,9 +94,11 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         self._train_val: str = "not_train"
 
         # 交互状态（基类统一管理）
-        self._paint_enabled: bool = False
+        self._mode: AnnotationMode = AnnotationMode.DISABLED
         self._drawing: bool = False
         self._active_index: int = -1
+        self._hit_delete: bool = False     # 鼠标是否命中垃圾桶删除按钮
+        self._last_mouse_pos: tuple[float, float] | None = None  # 绘制模式光标指示点位置
 
         # 显示开关
         self.bounding_rect: bool = False  # 是否显示包围盒（矩形框）
@@ -104,18 +111,20 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
     # ═══════════════════════════════════════════════════════
 
     @property
-    def paint_enabled(self) -> bool:
-        """是否处于标注模式。"""
-        return self._paint_enabled
+    def mode(self) -> AnnotationMode:
+        """当前标注操作模式。"""
+        return self._mode
 
-    @paint_enabled.setter
-    def paint_enabled(self, v: bool) -> None:
-        self._paint_enabled = v
+    @mode.setter
+    def mode(self, v: AnnotationMode) -> None:
+        """设置标注操作模式。
 
-    @property
-    def drawing(self) -> bool:
-        """是否正在绘制新标注。"""
-        return self._drawing
+        切换到非 CREATING 状态时重置选中和删除标志。
+        """
+        if v in (AnnotationMode.DISABLED, AnnotationMode.EDIT, AnnotationMode.CREATE):
+            self._active_index = -1
+            self._hit_delete = False
+        self._mode = v
 
     @property
     def active_index(self) -> int:
@@ -155,11 +164,13 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         子类可覆写以重置任务相关的锚点状态。
         """
         self._active_index = -1
+        self._hit_delete = False
 
     def reset_state(self) -> None:
         """重置交互状态（取消当前绘制或编辑）。"""
         self._drawing = False
         self._active_index = -1
+        self._hit_delete = False
 
     # ═══════════════════════════════════════════════════════
     # 公共属性
@@ -200,8 +211,8 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
 
     @property
     def has_instances(self) -> bool:
-        """是否有有效的真实标注实例。"""
-        return self._true_instances is not None and len(self._true_instances) > 0
+        """真实标注实例是否已加载（可能为空）。"""
+        return self._true_instances is not None
 
     @property
     def class_names(self) -> list[str]:
@@ -241,18 +252,23 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         self._train_val = train_val
 
         # 非分类任务：反归一化坐标
-        if (self._true_instances is not None and self.has_instances
-                and self.task != "classify"):
+        if self._true_instances is not None and self.task != "classify":
             ori_shape = self._true_instances.ori_shape
             if ori_shape:
-                self._true_instances.denormalize(ori_shape[1], ori_shape[0])
+                if len(self._true_instances) > 0:
+                    self._true_instances.denormalize(ori_shape[1], ori_shape[0])
+                elif self._true_instances.normalized:
+                    # 空实例：无数据可反归一化，但必须标记为像素坐标，
+                    # 否则后续绘制的像素坐标会被 get_yolo_data 当成 [0,1] 归一化值裁剪
+                    self._true_instances.normalized = False
 
-        if (self._pred_instances is not None
-                and len(self._pred_instances) > 0
-                and self.task != "classify"):
+        if self._pred_instances is not None and self.task != "classify":
             ori_shape = self._pred_instances.ori_shape
             if ori_shape:
-                self._pred_instances.denormalize(ori_shape[1], ori_shape[0])
+                if len(self._pred_instances) > 0:
+                    self._pred_instances.denormalize(ori_shape[1], ori_shape[0])
+                elif self._pred_instances.normalized:
+                    self._pred_instances.normalized = False
 
         # 修正 cls 索引（防止越界）
         if self.has_instances and self._cls >= len(self._true_instances.class_names):
@@ -292,7 +308,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         """
         if self._true_instances is None:
             return
-        self.label_changed.emit(self._true_instances)
+        self.label_changed.emit(copy.deepcopy(self._true_instances))
 
     # ═══════════════════════════════════════════════════════
     # Instances 通用处理
@@ -337,6 +353,46 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
             inst.clip(pix_w, pix_h)
         return inst
 
+    # ── 垃圾桶删除按钮 ──────────────────────────────────────
+
+    def _get_instance_bbox(self, instance: AnnotationInstances) -> Box | None:
+        """返回单个实例（屏幕坐标）的包围盒。
+
+        调用 getBoundingRect() 自动从 segments/keypoints/obbs 转为 bboxes，
+        detect_tool 本身就用 bboxes，不受影响。所有 tool 通用，无需覆写。
+
+        Args:
+            instance: 单个标注实例（屏幕坐标）。
+
+        Returns:
+            包围盒 Box，无数据时返回 None。
+        """
+        instance.getBoundingRect()
+        if instance.bboxes and len(instance.bboxes) > 0:
+            return instance.bboxes[0]
+        return None
+
+    @abstractmethod
+    def _delete_instance(self, index: int) -> None:
+        """删除指定索引的实例。子类必须覆写。
+
+        Args:
+            index: 要删除的实例索引。
+        """
+        ...
+
+    @staticmethod
+    def _delete_button_size(transform: CoordinateTransform) -> int:
+        """计算垃圾桶按钮边长，随视口缩放。
+
+        Args:
+            transform: 坐标变换器。
+
+        Returns:
+            按钮边长（像素），最小 14。
+        """
+        return max(14, int(min(transform.viewport.width(), transform.viewport.height()) / 50))
+
     # ═══════════════════════════════════════════════════════
     # 绘制管线
     # ═══════════════════════════════════════════════════════
@@ -373,6 +429,19 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         # 色阶图像（LevelsMixin）
         self.draw_levels(painter, transform)
 
+        # 绘制模式光标指示点
+        if self._drawing and self._last_mouse_pos is not None:
+            if self._cls < len(self._colors):
+                r, g, b = self._colors[self._cls]
+                cls_color = QColor(r, g, b)
+            else:
+                cls_color = QColor(255, 0, 0)
+            painter.save()
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(cls_color)
+            painter.drawEllipse(QPoint(int(self._last_mouse_pos[0]), int(self._last_mouse_pos[1])), 10, 10)
+            painter.restore()
+
         # 分类任务：直接绘制，不走坐标转换
         if self.task == "classify":
             if show_true and self._true_instances is not None:
@@ -395,6 +464,14 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
                 self._draw_task(painter, inst, transform, self._colors, is_pred)
                 if bounding_rect:
                     self._draw_bboxes(painter, inst, show_cls, is_pred)
+                # 非预测模式：统一绘制每个实例的垃圾桶删除按钮
+                if not is_pred:
+                    btn_size = self._delete_button_size(transform)
+                    for i in range(len(inst)):
+                        single = inst[i]
+                        bbox = self._get_instance_bbox(single)
+                        if bbox:
+                            draw_delete_button(painter, bbox, btn_size)
 
     @abstractmethod
     def _draw_task(
@@ -484,6 +561,9 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
     ) -> Qt.CursorShape:
         """遍历 true_instances 做命中检测，更新 active_index。
 
+        仅在 EDIT 模式下检测：垃圾桶按钮 > 工具专属锚点（由 hit_test 处理）。
+        DISABLED / CREATE / CREATING 模式直接返回 CrossCursor。
+
         Args:
             mouse_pos: 鼠标位置 (x, y)。
             transform: 坐标变换器。
@@ -491,11 +571,30 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         Returns:
             对应的光标形状，未命中时返回 CrossCursor。
         """
+        # 绘制模式下不改变 active_index，避免拖拽中误触 deselect
+        if self._drawing:
+            return Qt.CursorShape.CrossCursor
+        # 非 EDIT 模式下不做命中检测
+        if self._mode != AnnotationMode.EDIT:
+            self.deselect()
+            return Qt.CursorShape.CrossCursor
+        self._hit_delete = False
         if not self._true_instances or len(self._true_instances) == 0:
             self.deselect()
             return Qt.CursorShape.CrossCursor
+        qpos = QPoint(int(mouse_pos[0]), int(mouse_pos[1]))
         for i, inst in enumerate(self._true_instances):
             di = transform.instance_pix2screen(copy.deepcopy(inst))
+            # 1) 垃圾桶按钮命中检测（优先级最高）
+            bbox = self._get_instance_bbox(di)
+            if bbox:
+                btn_size = self._delete_button_size(transform)
+                btn_rect = QRect(int(bbox.x2) - btn_size, int(bbox.y1), btn_size, btn_size)
+                if btn_rect.contains(qpos):
+                    self._active_index = i
+                    self._hit_delete = True
+                    return Qt.CursorShape.PointingHandCursor
+            # 2) 工具专属锚点命中检测
             a1, a2, cur = self.hit_test(di, mouse_pos, transform)
             if cur != Qt.CursorShape.CrossCursor:
                 self._active_index = i
@@ -530,6 +629,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
     ) -> bool:
         """鼠标按下事件。
 
+        垃圾桶按钮命中时跳过拖拽锚点记录。
         子类必须覆写以实现任务专属的鼠标交互。
 
         Args:
@@ -541,6 +641,8 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         """
         if not self.has_instances:
             return False
+        if self._hit_delete:
+            return True  # 垃圾桶按钮不记录拖拽锚点
         return True
 
     def on_mouse_move(
@@ -548,6 +650,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
     ) -> bool:
         """鼠标移动事件。
 
+        垃圾桶按钮命中时跳过拖拽。
         子类必须覆写以实现任务专属的鼠标交互。
 
         Args:
@@ -559,6 +662,9 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         """
         if not self.has_instances:
             return False
+        self._last_mouse_pos = (event.x(), event.y())
+        if self._hit_delete:
+            return False  # 跳过拖拽，让 canvas 调用 _hit_test
         return True
 
     def on_mouse_release(
@@ -566,6 +672,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
     ) -> bool:
         """鼠标释放事件。
 
+        垃圾桶按钮命中时执行删除。
         子类必须覆写以实现任务专属的鼠标交互。
 
         Args:
@@ -577,6 +684,12 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         """
         if not self.has_instances:
             return False
+        # 垃圾桶按钮：释放时删除选中实例
+        if self._hit_delete and not self._drawing and self.active_index >= 0:
+            self._delete_instance(self.active_index)
+            self.emit_change()
+            self._hit_delete = False
+            return True
         return True
 
     # ═══════════════════════════════════════════════════════

@@ -16,8 +16,8 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
 from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout,
-    QPushButton, QSizePolicy, QSpacerItem, QVBoxLayout,
-    QWidget)
+    QPushButton, QRadioButton, QSizePolicy, QSpacerItem,
+    QVBoxLayout, QWidget)
 
 class Ui_AnnotationPanel(object):
     def setupUi(self, AnnotationPanel):
@@ -36,20 +36,12 @@ class Ui_AnnotationPanel(object):
         self.toolbar_layout.setSpacing(4)
         self.toolbar_layout.setObjectName(u"toolbar_layout")
         self.toolbar_layout.setContentsMargins(6, 2, 6, 2)
-        self.Tool_paint_pb = QPushButton(self.annotation_toolbar)
-        self.Tool_paint_pb.setObjectName(u"Tool_paint_pb")
-        self.Tool_paint_pb.setMinimumSize(QSize(50, 0))
-        font = QFont()
-        font.setFamilies([u"Arial"])
-        font.setPointSize(9)
-        self.Tool_paint_pb.setFont(font)
-        self.Tool_paint_pb.setCheckable(True)
-
-        self.toolbar_layout.addWidget(self.Tool_paint_pb)
-
         self.Tool_pencil_pb = QPushButton(self.annotation_toolbar)
         self.Tool_pencil_pb.setObjectName(u"Tool_pencil_pb")
         self.Tool_pencil_pb.setMinimumSize(QSize(50, 0))
+        font = QFont()
+        font.setFamilies([u"Arial"])
+        font.setPointSize(9)
         self.Tool_pencil_pb.setFont(font)
         self.Tool_pencil_pb.setCheckable(True)
 
@@ -125,6 +117,25 @@ class Ui_AnnotationPanel(object):
 
         self.toolbar_layout.addItem(self.toolbar_spacer)
 
+        self.Mode_disable_rb = QRadioButton(self.annotation_toolbar)
+        self.Mode_disable_rb.setObjectName(u"Mode_disable_rb")
+        self.Mode_disable_rb.setFont(font)
+        self.Mode_disable_rb.setChecked(True)
+
+        self.toolbar_layout.addWidget(self.Mode_disable_rb)
+
+        self.Mode_edit_rb = QRadioButton(self.annotation_toolbar)
+        self.Mode_edit_rb.setObjectName(u"Mode_edit_rb")
+        self.Mode_edit_rb.setFont(font)
+
+        self.toolbar_layout.addWidget(self.Mode_edit_rb)
+
+        self.Mode_create_rb = QRadioButton(self.annotation_toolbar)
+        self.Mode_create_rb.setObjectName(u"Mode_create_rb")
+        self.Mode_create_rb.setFont(font)
+
+        self.toolbar_layout.addWidget(self.Mode_create_rb)
+
 
         self.panel_root_layout.addWidget(self.annotation_toolbar)
 
@@ -139,6 +150,15 @@ class Ui_AnnotationPanel(object):
         self.label_grid_layout = QGridLayout(self.Canvas_container)
         self.label_grid_layout.setObjectName(u"label_grid_layout")
         self.label_grid_layout.setContentsMargins(2, 2, 2, 2)
+        self.Classes_toggle_pb = QPushButton(self.Canvas_container)
+        self.Classes_toggle_pb.setObjectName(u"Classes_toggle_pb")
+        self.Classes_toggle_pb.setMinimumSize(QSize(20, 50))
+        self.Classes_toggle_pb.setMaximumSize(QSize(20, 50))
+        self.Classes_toggle_pb.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.Classes_toggle_pb.setFlat(True)
+
+        self.label_grid_layout.addWidget(self.Classes_toggle_pb, 0, 1, 1, 1, Qt.AlignRight|Qt.AlignVCenter)
+
 
         self.main_area_layout.addWidget(self.Canvas_container)
 
@@ -153,10 +173,6 @@ class Ui_AnnotationPanel(object):
 
     def retranslateUi(self, AnnotationPanel):
         AnnotationPanel.setWindowTitle(QCoreApplication.translate("AnnotationPanel", u"Annotation Panel", None))
-#if QT_CONFIG(tooltip)
-        self.Tool_paint_pb.setToolTip(QCoreApplication.translate("AnnotationPanel", u"\u6807\u6ce8\u6a21\u5f0f (\u7ed8\u5236\u68c0\u6d4b\u6846)", None))
-#endif // QT_CONFIG(tooltip)
-        self.Tool_paint_pb.setText(QCoreApplication.translate("AnnotationPanel", u"\u6807\u6ce8", None))
 #if QT_CONFIG(tooltip)
         self.Tool_pencil_pb.setToolTip(QCoreApplication.translate("AnnotationPanel", u"\u94c5\u7b14\u6a21\u5f0f (\u5206\u5272\u4efb\u52a1)", None))
 #endif // QT_CONFIG(tooltip)
@@ -185,5 +201,12 @@ class Ui_AnnotationPanel(object):
         self.Tool_pred_to_true_pb.setToolTip(QCoreApplication.translate("AnnotationPanel", u"\u5c06\u9884\u6d4b\u7ed3\u679c\u8f6c\u4e3a\u771f\u5b9e\u6807\u7b7e", None))
 #endif // QT_CONFIG(tooltip)
         self.Tool_pred_to_true_pb.setText(QCoreApplication.translate("AnnotationPanel", u"P\u2192T", None))
+        self.Mode_disable_rb.setText(QCoreApplication.translate("AnnotationPanel", u"\u7981\u6b62", None))
+        self.Mode_edit_rb.setText(QCoreApplication.translate("AnnotationPanel", u"\u7f16\u8f91", None))
+        self.Mode_create_rb.setText(QCoreApplication.translate("AnnotationPanel", u"\u65b0\u589e", None))
+#if QT_CONFIG(tooltip)
+        self.Classes_toggle_pb.setToolTip(QCoreApplication.translate("AnnotationPanel", u"\u663e\u793a\u7c7b\u522b\u9762\u677f", None))
+#endif // QT_CONFIG(tooltip)
+        self.Classes_toggle_pb.setText(QCoreApplication.translate("AnnotationPanel", u"\u25c0", None))
     # retranslateUi
 

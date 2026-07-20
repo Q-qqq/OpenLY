@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainter, QColor, QPen, QFont
 
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
+from openly.modules.annotation.contracts.enums import AnnotationMode
 from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 
@@ -39,15 +40,11 @@ class ClassifyTool(AnnotationTool):
     def on_key_press(self, event, transform):
         if not super().on_key_press(event, transform):
             return False
-        if not self.paint_enabled:
+        if self.mode != AnnotationMode.EDIT:
             return False
         inst = self.true_instances
         if event.text() == "\r":
             inst.classify.cls = self.cls
-            self.emit_change()
-            return True
-        elif event.key() == Qt.Key.Key_Escape:
-            inst.classify.cls = -1
             self.emit_change()
             return True
         return False

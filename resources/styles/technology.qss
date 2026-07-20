@@ -453,6 +453,12 @@ QPushButton:hover {
     border-color: #00ff9d; /* 悬停霓虹色 */
 }
 
+QPushButton:checked {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #0077b6, stop:1 #00b4d8); /* 选中态：亮蓝 */
+    border: 2px solid #00ff9d; /* 选中霓虹绿边框 */
+}
+
 QPushButton[objectName^="Close_"],
 QPushButton[objectName^="Min_"],
 QPushButton[objectName^="Max_"],

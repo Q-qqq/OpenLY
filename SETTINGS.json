@@ -1,10 +1,9 @@
 {
   "version": "洛业LY:2.2.3",
   "projects": [
-    "D:\\Code\\Project\\yolo_qt\\test1",
-    "D:\\Code\\Project\\yolo_qt\\test_classify"
+    "E:\\project\\test_detect"
   ],
-  "current_project": "D:\\Code\\Project\\yolo_qt\\test1",
+  "current_project": "E:\\project\\test_detect",
   "default_dir": "C://",
   "default_file": "C://",
   "style": "technology"

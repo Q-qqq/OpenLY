@@ -65,7 +65,7 @@ class _EditableListDelegate(QStyledItemDelegate):
         self.hover_row = -1
 
     def paint(self, painter: QPainter, option, index) -> None:
-        if not option.rect.intersects(self.parent().viewport().rect()):
+        if option.widget is not None and not option.rect.intersects(option.widget.viewport().rect()):
             return
         if not index.isValid():
             return
@@ -174,6 +174,15 @@ class EditableListWidget(QWidget):
     def count(self) -> int:
         return len(self._names)
 
+    @property
+    def fixed(self) -> bool:
+        """面板是否固定展开（鼠标离开不自动收起）。"""
+        return self._fixed
+
+    @fixed.setter
+    def fixed(self, value: bool) -> None:
+        self._fixed = value
+
     # ── 公共方法 ──
 
     def set_items(
@@ -211,6 +220,19 @@ class EditableListWidget(QWidget):
             return
         else:
             self._open()
+
+    def toggle_panel(self, expand: bool) -> None:
+        """展开或收起面板。
+
+        Args:
+            expand: True 展开面板（固定显示），False 收起面板。
+        """
+        if expand:
+            self._fixed = True
+            self._open()
+        else:
+            self._fixed = False
+            self._close()
 
     def set_animated(self, enabled: bool, expanded_width: int = 170) -> None:
         """启用/禁用滑动动画。"""

@@ -397,6 +397,7 @@ LOGGER.info(f"数据集导入完成 count={len(files)} train_val={train_val}")
 | **Model** | ✅ 记录 | 纯数据/IO 层，记录外部操作失败（文件读写、数据库错误、格式解析异常） |
 | **ViewModel** | ✅ 记录 | 业务逻辑层，记录关键流程节点（操作开始/结束、状态变更、数据校验失败） |
 | **View** | ❌ 不记录 | UI 交互由 ViewModel 信号承载，View 仅做控件读写和信号桥接，异常通过 ViewModel 信号向上传递 |
+| **View（paintEvent 渲染）** | ✅ 记录 | `paintEvent` → `draw()` 调用链中的异常会被 Qt 事件循环静默吞掉，必须用 try/except + `LOGGER.exception()` 兜底，否则无从排查 |
 | **Service** | ✅ 记录 | 跨模块协调层，记录服务启动、停止及跨模块调用失败 |
 
 ### 记录时机

@@ -470,22 +470,60 @@ class DatasetModel:
     # 标签保存
     # ═══════════════════════════════════════════════════════
 
-    async def Save_label(self, instances: AnnotationInstances) -> None:
+    async def Save_label(self, instances: AnnotationInstances) -> str:
         """保存标注标签。委托给 ``_task_model.save_label()``。
 
         保存后更新 img_info 的 categories 字段并持久化到数据库。
 
         Args:
             instances: 标注实例数据（需设置 ``im_file``）。
+
+        Returns:
+            更新后的 categories 字符串（末尾带逗号），供 ViewModel 发射 DataMutation。
         """
         img_info = self.get_img_info(Path(instances.im_file).name)
 
         await _run_in_thread(self._task_model.save_label, img_info, instances)
 
         # ── 更新 categories 字段到数据库 ──
-        new_categories = self._task_model.get_categories(img_info)
+        # 注意：不能从 img_info 读取 categories，因为它是 save_label 之前的旧状态。
+        # classify 任务 save_label 会移动文件到新类别目录，
+        # YOLO 任务 save_label 会写入新标签文件，
+        # 统一从 instances（本次保存的新数据）中提取类别名称。
+        new_categories = self._extract_categories(instances)
         img_info.categories = new_categories
         self.db.update_categories(img_info.filename, new_categories)
+        return new_categories
+
+    @staticmethod
+    def _extract_categories(instances: AnnotationInstances) -> str:
+        """从 instances 提取类别名称字符串。
+
+        末尾逗号用于 SQL LIKE '%name,%' 精确匹配。
+
+        Args:
+            instances: 标注实例数据。
+
+        Returns:
+            逗号分隔的类别名称字符串，无类别时返回空字符串。
+        """
+        cls_list = instances.get_cls_list()
+        if not cls_list:
+            return ""
+        names = instances.class_names
+        if not names:
+            return ""
+        # 保持首次出现顺序，去重
+        seen: set[str] = set()
+        unique_names: list[str] = []
+        for c in cls_list:
+            if c < 0 or c >= len(names):
+                continue
+            name = names[c]
+            if name not in seen:
+                seen.add(name)
+                unique_names.append(name)
+        return ",".join(unique_names) + "," if unique_names else ""
 
     # ═══════════════════════════════════════════════════════
     # 数据集管理（划分、导入、标签索引）
