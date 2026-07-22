@@ -193,20 +193,22 @@ class DatasetModel:
     def get_img_info(self, filename: str) -> ImageInfo:
         """获取单张图像的完整信息。
 
-        从数据库查询已有记录。
+        从数据库查询已有记录，并自动填充 full_path。
 
         Args:
             filename: 图像文件名。
 
         Returns:
-            ImageInfo 实例。
+            已填充 full_path 的 ImageInfo 实例。
 
         Raises:
             FileNotFoundError: 数据库中无该文件名记录。
         """
         old = self.db.query_images(f"WHERE filename='{filename}'")
         if old:
-            return ImageInfo.from_dict(old[0])
+            info = ImageInfo.from_dict(old[0])
+            info.full_path = str(self.get_image_full_path(info))
+            return info
         raise FileNotFoundError(f"图像文件不存在: {filename}")
 
     def create_img_info(self, im_file: str, h: int, w: int, train_val: str = "not_train") -> ImageInfo:

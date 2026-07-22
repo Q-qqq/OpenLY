@@ -418,6 +418,41 @@ class AnnotationInstances:
         if self.obbs is not None and len(self.obbs) > 0:
             self.obbs.add(offset=(padw, padh))
 
+    def transform_coords(
+        self,
+        rect_w: float,
+        rect_h: float,
+        offset_x: float = 0,
+        offset_y: float = 0,
+        src_w: float = 0,
+        src_h: float = 0,
+    ) -> None:
+        """将坐标统一变换到目标矩形区域。
+
+        自动识别当前坐标系：
+        - 归一化 [0,1]：``scale(rect_w, rect_h)`` 后 ``add_padding``
+        - 绝对像素：``scale(rect_w/src_w, rect_h/src_h)`` 后 ``add_padding``
+
+        Args:
+            rect_w: 目标矩形宽度。
+            rect_h: 目标矩形高度。
+            offset_x: x 方向偏移（像素）。
+            offset_y: y 方向偏移（像素）。
+            src_w: 源图像宽度（仅非归一化时需要）。
+            src_h: 源图像高度（仅非归一化时需要）。
+        """
+        if self.normalized:
+            self.scale(rect_w, rect_h, bbox_only=False)
+            self.normalized = False
+        elif src_w > 0 and src_h > 0:
+            self.scale(rect_w / src_w, rect_h / src_h, bbox_only=False)
+        else:
+            raise ValueError(
+                f"transform_coords: 非归一化坐标需要 src_w/src_h，"
+                f"当前 src_w={src_w} src_h={src_h}"
+            )
+        self.add_padding(offset_x, offset_y)
+
     def setItem(self, i: int, instance: "AnnotationInstances") -> None:
         """设置指定索引的实例。"""
         if instance._bboxes is not None and len(instance._bboxes) > 0:

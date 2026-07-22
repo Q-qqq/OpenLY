@@ -468,9 +468,11 @@ if name == current_name:
 
 **三层反馈规则**：
 
-1. **用户触发的操作**（按钮点击、菜单选择）：必须 `LOGGER.warning()` + `MessageDialog.warning()`
+1. **用户触发的操作**（按钮点击、菜单选择）：必须 `MessageDialog.warning()`
+   - ViewModel / Service 层额外加 `LOGGER.warning()`
+   - View 层 **仅弹窗，不记录日志**（遵循分层记录规则）
 2. **程序内部调用**（信号链、自动流程）：至少 `LOGGER.warning()`
-3. **参数校验不通过**：弹窗中说明具体原因，日志中附带上下文参数
+3. **参数校验不通过**：弹窗中说明具体原因，ViewModel 层日志中附带上下文参数
 
 **示例对比**：
 
@@ -481,23 +483,31 @@ def toggle_paint(self) -> None:
         return
     ...
 
-# ✅ 告知失败原因 —— 用户知道为什么按钮不生效
+# ✅ ViewModel 层 —— 日志 + 弹窗
 def toggle_paint(self) -> None:
     if self._tool is None:
         LOGGER.warning("toggle_paint 调用时 tool 未创建")
         MessageDialog.warning(self.parent(), "操作失败", "请先打开项目或数据集")
         return
     ...
+
+# ✅ View 层 —— 仅弹窗，不记录日志
+def _toggle_classes_panel(self) -> None:
+    if self.ui.Mode_disable_rb.isChecked():
+        from openly.ui.framework.dialogs import MessageDialog
+        MessageDialog.warning(self, "操作失败", "禁止模式下无法展开类别面板，请先切换到编辑或新增模式")
+        return
+    ...
 ```
 
 **常见需要反馈的场景**：
 
-| 场景 | 日志信息 | 弹窗信息 |
+| 场景 | ViewModel / Service 层 | View 层 |
 |---|---|---|
-| Tool/资源未初始化 | `xxx 调用时 tool 未创建` | "请先打开项目或数据集" |
-| 数据为空 | `xxx 调用时 class_names 为空` | "当前项目没有类别" |
-| 功能不支持 | `xxx 调用失败，当前任务类型不支持 task=xxx` | "当前任务类型不支持此模式" |
-| 依赖数据缺失 | `xxx 调用时 pred_instances 为空，无需转换` | "没有可用的预测数据" |
+| Tool/资源未初始化 | `LOGGER.warning` + `MessageDialog.warning` ← "请先打开项目或数据集" | `MessageDialog.warning` ← "请先打开项目或数据集" |
+| 数据为空 | `LOGGER.warning` + `MessageDialog.warning` ← "当前项目没有类别" | `MessageDialog.warning` ← "当前项目没有类别" |
+| 功能不支持 | `LOGGER.warning` + `MessageDialog.warning` ← "当前任务类型不支持此模式" | `MessageDialog.warning` ← "当前任务类型不支持此模式" |
+| 模式/状态限制 | — | `MessageDialog.warning` ← "当前模式下无法执行此操作" |
 
 
 ### UI 框架弹窗

@@ -2,15 +2,23 @@
 
 所有函数只接受/返回 Box 或基本 Python 类型，绝不使用 tensor/array。
 旧的 geometry.py（tensor + format 参数）不直接在 canvas 中使用。
+
+包含从各 AnnotationTool._draw_task 提取的独立绘制函数，
+供 tool 和 ImageListDelegate 共用。
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QPoint, QRect
+from typing import TYPE_CHECKING
+
+from PySide6.QtCore import Qt, QPoint, QPointF, QRect, QRectF
 from PySide6.QtGui import QPainter, QPen, QBrush, QColor, QFont, QFontMetrics
 
 from openly.share.datamodel.LYBox import Box
 from openly.share.datamodel.LYSegment import Segment
+
+if TYPE_CHECKING:
+    from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 
 
 # ── Box ↔ QRect 转换 ────────────────────────────────────────
@@ -177,3 +185,277 @@ def draw_text_with_background(
     painter.setPen(QPen(color))
     painter.setFont(font)
     painter.drawText(point, text)
+
+
+# ═══════════════════════════════════════════════════════
+# 独立标注绘制函数（提取自各 AnnotationTool._draw_task）
+# ═══════════════════════════════════════════════════════
+# 供 tool 和 ImageListDelegate 共用。
+# 所有函数假设 instances 的坐标为屏幕/画布像素坐标（非归一化）。
+# 调用方负责在调用前完成坐标变换。
+
+
+def draw_bboxes(
+    painter: QPainter,
+    instances: "AnnotationInstances",
+    colors: list,
+    pred: bool = False,
+    line_width: int = 3,
+    corner_size: int = 5,
+    show_labels: bool = True,
+    font_size: int = 12,
+) -> None:
+    """绘制所有边界框 —— 提取自 DetectTool._draw_task。
+
+    Args:
+        painter: Qt 绘制器。
+        instances: 标注实例（屏幕/画布像素坐标）。
+        colors: 每个类别的 RGB 颜色列表 ``[[R,G,B], ...]``。
+        pred: True 表示预测模式（全部使用红色）。
+        line_width: 矩形边框线宽（缩略图建议 1px）。
+        corner_size: 四角点大小，0 表示不绘制（缩略图建议 0）。
+        show_labels: 是否绘制类别标签（缩略图建议 False）。
+        font_size: 标签字体大小。
+    """
+    if instances.bboxes is None:
+        return
+    red = QColor(Qt.GlobalColor.red)
+    red.setAlpha(150)
+    for i in range(len(instances.bboxes)):
+        box = instances.bboxes[i]
+        c = box.cls if box.cls >= 0 else 0
+        color = QColor(colors[c][0], colors[c][1], colors[c][2])
+        pen_color = red if pred else color
+        draw_box(painter, box, pen_color, width=line_width)
+        if corner_size > 0:
+            draw_corner_points(
+                painter, box,
+                Qt.GlobalColor.green if not pred else red,
+                size=corner_size,
+            )
+        if show_labels:
+            if not pred:
+                draw_class_label(painter, box, instances.class_name(box.cls),
+                                 font_size=font_size)
+            elif box.conf > 0:
+                draw_class_label(
+                    painter, box,
+                    f"{instances.class_name(box.cls)} {box.conf:3.2f}",
+                    color=Qt.GlobalColor.white, font_size=font_size,
+                )
+
+
+def draw_segments(
+    painter: QPainter,
+    instances: "AnnotationInstances",
+    colors: list,
+    pred: bool = False,
+    line_width: int = 1,
+    show_labels: bool = True,
+    font_size: int = 12,
+) -> None:
+    """绘制所有分割多边形 —— 提取自 SegmentTool._draw_polygons。
+
+    绘制内容：填充多边形 + 绿色/红色边线 + 可选类别标签。
+
+    Args:
+        painter: Qt 绘制器。
+        instances: 标注实例（屏幕/画布像素坐标）。
+        colors: 每个类别的 RGB 颜色列表 ``[[R,G,B], ...]``。
+        pred: True 表示预测模式（全部使用红色）。
+        line_width: 多边形边线宽。
+        show_labels: 是否绘制类别标签和面积（缩略图建议 False）。
+        font_size: 标签字体大小。
+    """
+    if instances.segments is None:
+        return
+    red = QColor(Qt.GlobalColor.red)
+    red.setAlpha(150)
+    n = len(instances.segments)
+    brush = QBrush(Qt.BrushStyle.SolidPattern)
+    for i in range(n):
+        seg = instances.segments[i]
+        c = seg.cls if seg.cls >= 0 else 0
+        pts = seg.points
+        color = QColor(colors[int(c)][0], colors[int(c)][1], colors[int(c)][2])
+        color.setAlpha(100)
+        brush.setColor(color if not pred else red)
+        painter.setBrush(brush)
+        qpoints = [QPoint(int(p[0]), int(p[1])) for p in pts]
+        if len(pts) < 3:
+            painter.setPen(QPen(
+                Qt.GlobalColor.green if not pred else red,
+                line_width, Qt.PenStyle.SolidLine,
+            ))
+            painter.drawPoints(qpoints)
+            continue
+        painter.setPen(QPen(
+            Qt.GlobalColor.green if not pred else red,
+            line_width, Qt.PenStyle.SolidLine,
+        ))
+        painter.drawPolygon(qpoints, Qt.FillRule.WindingFill)
+        if show_labels:
+            from openly.ui.widgets.geometry import get_segment_diagnol_point
+            lu, rd = get_segment_diagnol_point(pts)
+            mes = instances.class_name(seg.cls)
+            pt = QPoint(int(rd[0]), int(rd[1])) if pred else QPoint(int(lu[0]), int(lu[1]))
+            if pred and seg.conf > 0:
+                mes += f" {seg.conf:3.2f}"
+            draw_text_with_background(
+                painter, pt, mes, font_size,
+                Qt.GlobalColor.white if pred else Qt.GlobalColor.green,
+            )
+
+
+def draw_keypoints(
+    painter: QPainter,
+    instances: "AnnotationInstances",
+    colors: list,
+    pred: bool = False,
+    point_size: int = 10,
+    show_labels: bool = True,
+    font_size: int = 15,
+) -> None:
+    """绘制所有关键点 —— 提取自 KeypointTool._draw_task。
+
+    每个关键点按其类别着色，同一类别的连续实例使用不同饱和度区分。
+    ndim=3 时标签包含可见性标记。
+
+    Args:
+        painter: Qt 绘制器。
+        instances: 标注实例（屏幕/画布像素坐标）。
+        colors: 每个类别的 RGB 颜色列表 ``[[R,G,B], ...]``。
+        pred: True 表示预测模式（全部使用红色）。
+        point_size: 关键点绘制大小（缩略图建议 2）。
+        show_labels: 是否绘制索引标签（缩略图建议 False）。
+        font_size: 标签字体大小。
+    """
+    if instances.keypoints is None:
+        return
+    n = len(instances.keypoints)
+    red = QColor(Qt.GlobalColor.red)
+    red.setAlpha(150)
+    # 每个类别的饱和度计数，用于同类别连续实例的颜色区分
+    s = [1] * (max((instances.keypoints[i].cls for i in range(n)), default=0) + 1) if n else [1]
+
+    for i in range(n):
+        kp = instances.keypoints[i]
+        c = kp.cls if kp.cls >= 0 else 0
+        pts = kp.points
+        points = []
+        if show_labels:
+            painter.setFont(QFont("宋体", font_size))
+        for pi in range(pts.shape[0]):
+            px, py = pts[pi, 0], pts[pi, 1]
+            if show_labels:
+                vis = int(pts[pi, 2]) if pts.shape[1] >= 3 else 1
+                ndim = instances.keypoints.ndim or 2
+                text = f"{pi}:{vis}" if ndim == 3 else f"{pi}"
+                painter.drawText(int(px - 8), int(py - 5), text)
+            points.append(QPoint(int(px), int(py)))
+        # 同类别连续实例使用渐增的饱和度以区分
+        color = QColor(colors[c][0], colors[c][1], colors[c][2])
+        color.setHsv(
+            color.hue(),
+            min(color.saturation() * s[c] // 4 + 40, 250),
+            color.value(), 255,
+        )
+        s[c] += 1
+        painter.setPen(QPen(
+            color if not pred else red,
+            point_size, Qt.PenStyle.SolidLine,
+        ))
+        painter.drawPoints(points)
+
+
+def draw_obbs(
+    painter: QPainter,
+    instances: "AnnotationInstances",
+    colors: list,
+    pred: bool = False,
+    line_width: int = 2,
+    show_controls: bool = True,
+    point_size: int = 10,
+) -> None:
+    """绘制所有定向框 —— 提取自 ObbTool._draw_task。
+
+    绘制顺序：
+    1. 填充多边形
+    2. 可选控制点（四角 + 中心 + 旋转点）
+
+    Args:
+        painter: Qt 绘制器。
+        instances: 标注实例（屏幕/画布像素坐标）。
+        colors: 每个类别的 RGB 颜色列表 ``[[R,G,B], ...]``。
+        pred: True 表示预测模式（全部使用红色）。
+        line_width: 多边形边线宽（缩略图建议 1）。
+        show_controls: 是否绘制控制点（四角 + 中心 + 旋转点，缩略图建议 False）。
+        point_size: 控制点大小。
+    """
+    if instances.obbs is None:
+        return
+    red = QColor(Qt.GlobalColor.red)
+    red.setAlpha(150)
+    for i in range(len(instances.obbs)):
+        obb = instances.obbs[i]
+        c = obb.cls if obb.cls >= 0 else 0
+        pts = obb.points
+        poly = [QPoint(int(pts[j, 0]), int(pts[j, 1])) for j in range(4)]
+        if len(poly) == 4:
+            color = QColor(colors[int(c)][0], colors[int(c)][1], colors[int(c)][2])
+            painter.setPen(QPen(
+                Qt.GlobalColor.green if not pred else red,
+                line_width, Qt.PenStyle.SolidLine,
+            ))
+            painter.setBrush(QBrush(
+                color if not pred else red,
+                Qt.BrushStyle.SolidPattern,
+            ))
+            painter.drawPolygon(poly, Qt.FillRule.WindingFill)
+            if show_controls:
+                # 中心点和旋转点
+                ctr_x = (pts[0, 0] + pts[2, 0]) / 2
+                ctr_y = (pts[0, 1] + pts[2, 1]) / 2
+                rot_x = (pts[2, 0] + pts[3, 0]) / 2
+                rot_y = (pts[2, 1] + pts[3, 1]) / 2
+                poly.append(QPoint(int(ctr_x), int(ctr_y)))
+                poly.append(QPoint(int(rot_x), int(rot_y)))
+                painter.setPen(QPen(
+                    Qt.GlobalColor.green if not pred else red,
+                    point_size, Qt.PenStyle.SolidLine,
+                ))
+                painter.drawPoints(poly)
+
+
+def draw_classify(
+    painter: QPainter,
+    instances: "AnnotationInstances",
+    pred: bool = False,
+    x: int = 0,
+    y: int = 0,
+    font_size: int = 12,
+) -> None:
+    """绘制分类标签 —— 提取自 ClassifyTool._draw_task。
+
+    在指定位置绘制分类文本 "cls_id:class_name"，
+    预测模式时附加置信度。
+
+    Args:
+        painter: Qt 绘制器。
+        instances: 标注实例（坐标任意，分类不依赖坐标）。
+        pred: True 表示预测模式（红色文字）。
+        x: 文本绘制 x 坐标。
+        y: 文本绘制 y 坐标（基线）。
+        font_size: 字体大小（缩略图建议 8）。
+    """
+    cls_val = instances.classify.cls
+    if cls_val < 0:
+        return
+    name = instances.class_name(cls_val)
+    color = QColor(Qt.GlobalColor.red if pred else Qt.GlobalColor.green)
+    painter.setPen(QPen(color, 2, Qt.PenStyle.SolidLine))
+    painter.setFont(QFont("宋体", font_size))
+    text = f"{cls_val}:{name}"
+    if pred and instances.classify.conf > 0:
+        text += f" {instances.classify.conf:3.2f}"
+    painter.drawText(x, y, text)

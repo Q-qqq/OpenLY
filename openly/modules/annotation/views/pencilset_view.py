@@ -48,6 +48,7 @@ class PencilSetDialog(FramelessDialog):
         # ── UI 加载 ──
         self.ui = pencil_setQT_ui.Ui_Dialog()
         self.ui.setupUi(self)
+        self.init_ui()
         self._connect()
 
     # ═══════════════════════════════════════════════════════

@@ -16,6 +16,17 @@ class ClassifyTool(AnnotationTool):
 
     task: str = "classify"
 
+    def set_cls(self, cls: int) -> None:
+        """设置分类类别，同步更新当前实例的分类标签并发射变更信号。
+
+        Args:
+            cls: 类别索引。
+        """
+        self._cls = cls
+        if self._true_instances is not None:
+            self._true_instances.classify.cls = cls
+            self.emit_change()
+
     def _draw_task(
         self, painter: QPainter, instances: AnnotationInstances,
         transform: CoordinateTransform, colors: list, pred: bool = False,

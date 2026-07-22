@@ -46,6 +46,7 @@ class LevelsAugmentDialog(FramelessDialog):
         # ── UI 加载 ──
         self.ui = levels_augmentQT_ui.Ui_Dialog()
         self.ui.setupUi(self)
+        self.init_ui()
         self._setup_hist()
         self._connect()
 

@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 from pathlib import Path
 import shutil
 
@@ -217,43 +218,84 @@ class DatasetViewModel(Observable):
         return self._model.get_image_full_path(info)
 
     def enrich_image_infos(self, infos: list[ImageInfo]) -> list[ImageInfo]:
-        """填充 ImageInfo 的 full_path 字段。
+        """填充 ImageInfo 的 full_path 和标注数据字段。
 
         在从数据库查询后、传递给 ImageListModel 之前调用，
         使 ``ImageInfo.full_path`` 携带原图绝对路径，
         供 Delegate 通过 ``FilePathRole`` 获取。
 
+        同步读取 YOLO 标签文件，将真实标签和预测标签分别挂载到
+        ``info.annotations`` 和 ``info.pred_annotations`` 字段，
+        供 Delegate 在缩略图上绘制以及 on_image_selected 直接使用。
+
         Args:
             infos: 从 DB 字典转换后的 ImageInfo 列表（full_path 为空）。
 
         Returns:
-            已填充 full_path 的同一批 ImageInfo 列表（原地修改）。
+            已填充 full_path 和标注数据的同一批 ImageInfo 列表（原地修改）。
         """
         for info in infos:
             info.full_path = str(self._model.get_image_full_path(info))
+            self._enrich_single_annotation(info)
         return infos
 
-    def on_image_selected(self, info: ImageInfo) -> None:
-        """图像列表选中项变更 → 加载标注数据并 emit selection_changed。
+    def _enrich_single_annotation(self, info: ImageInfo) -> None:
+        """为单个 ImageInfo 加载标注数据。
 
-        View 在 ``_on_selection_changed`` 中调用此方法，
-        VM 负责加载标签和预测数据，完成后通知 AnnotationPanel。
+        调用 Model 的 getLabel 读取标签文件，将结果挂载到
+        info.annotations 和 info.pred_annotations。
+        空的 AnnotationInstances 也保留（包含 class_names、ori_shape 等信息）。
+        失败时两字段保持 None（标签文件缺失是正常情况）。
 
         Args:
-            info: 选中的 ImageInfo 实例。
+            info: 已填充 full_path 的 ImageInfo（原地修改）。
         """
-        true_inst, pred_inst = self._model.getLabel(info)
+        try:
+            true_inst, pred_inst = self._model.getLabel(info)
+            info.annotations = true_inst  # 即使为空也保留（含 class_names 等元信息）
+            info.pred_annotations = pred_inst
+        except Exception:
+            LOGGER.debug(f"加载标注失败（可能无标签文件） filename={info.filename}")
+            info.annotations = None
+            info.pred_annotations = None
+
+    def on_image_selected(self, info: ImageInfo) -> None:
+        """图像列表选中项变更 → 发送 ImageInfo 中已缓存的标注数据。
+
+        使用 deepcopy 避免标注工具直接修改 info.annotations 引用，
+        导致缩略图数据被破坏。
+
+        View 在 ``_on_selection_changed`` 中调用此方法，
+        VM 直接使用 enrich_image_infos 已加载的 annotations，
+        避免重复读盘。
+
+        Args:
+            info: 选中的 ImageInfo 实例（annotations / pred_annotations 已预加载）。
+        """
+        true_inst = copy.deepcopy(info.annotations) if info.annotations is not None else AnnotationInstances()
+        pred_inst = copy.deepcopy(info.pred_annotations) if info.pred_annotations is not None else None
         self.selection_changed.emit(true_inst, pred_inst)
 
     @qasync.asyncSlot()
     async def save_label(self, instances: AnnotationInstances) -> None:
-        """保存标注标签。委托给 Model，保存后发射 data_mutated 更新列表。"""
+        """保存标注标签。委托给 Model，保存后发射 data_mutated 更新列表。
+
+        将已保存的 AnnotationInstances 直接挂载到 mutation 的 ImageInfo 上，
+        避免 Delegate 重新从磁盘加载标注。
+        ``instances`` 由调用方深拷贝，此处直接使用引用。
+
+        Args:
+            instances: 已保存的标注数据（调用方已做深拷贝）。
+        """
         try:
             new_categories = await self._model.Save_label(instances)
             filename = Path(instances.im_file).name
+            img_info = self._model.get_img_info(filename)
+            self.enrich_image_infos([img_info])
+            img_info.annotations = instances
             mutation = DataMutation(
                 action="modified", filenames=[filename],
-                field_name="categories", value=new_categories,
+                new_infos=[img_info],
             )
             self.data_mutated.emit(mutation)
         except Exception as e:
@@ -473,9 +515,12 @@ class DatasetViewModel(Observable):
             filenames = [info.filename for info in to_convert]
             try:
                 await self._model.change_image(to_convert, target)
+                infos = [self._model.get_img_info(fn) for fn in filenames]
+                # 填充 full_path 和标注（train_val 变更不影响标注内容）
+                self.enrich_image_infos(infos)
                 mutation = DataMutation(
                     action="modified", filenames=filenames,
-                    field_name="train_val", value=target,
+                    new_infos=infos,
                 )
             except Exception as e:
                 LOGGER.exception(f"批量转换失败 ops={ops} count={len(to_convert)}: {e}")
@@ -498,10 +543,12 @@ class DatasetViewModel(Observable):
             filenames = [info.filename for info in img_infos]
             try:
                 self._model.setTags(img_infos)
-                tags_map = {info.filename: info.tags for info in img_infos}
+                infos = [self._model.get_img_info(fn) for fn in filenames]
+                # 填充 full_path 和标注（tags 变更不影响标注内容）
+                self.enrich_image_infos(infos)
                 mutation = DataMutation(
                     action="modified", filenames=filenames,
-                    field_name="tags", tags_map=tags_map,
+                    new_infos=infos,
                 )
                 self.data_mutated.emit(mutation)
                 self._apply_filters()
@@ -608,7 +655,8 @@ class DatasetViewModel(Observable):
             placeholders = ", ".join([f"'{fn}'" for fn in new_filenames])
             rows = self._model.db.query_images(
                 f"WHERE filename IN ({placeholders})")
-            new_infos = [ImageInfo.from_dict(r).to_dict() for r in rows]
+            new_infos = [ImageInfo.from_dict(r) for r in rows]
+            self.enrich_image_infos(new_infos)
             mutation = DataMutation(action="added", new_infos=new_infos)
             self.data_mutated.emit(mutation)
             self._apply_filters()

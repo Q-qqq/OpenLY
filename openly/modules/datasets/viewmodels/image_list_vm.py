@@ -297,52 +297,36 @@ class ImageListModel(QAbstractListModel):
     # ── 精准更新 ──────────────────────────────────────────
 
     def _update_rows(self, mutation: DataMutation) -> None:
-        """就地更新匹配行的指定字段，emit dataChanged。
+        """就地更新匹配行，emit dataChanged。
 
-        支持三种修改类型：
-        - train_val：更新 ``ImageInfo.train_val`` 字段。
-        - tags：更新 ``ImageInfo.tags`` 字段。
-        - categories：更新 ``ImageInfo.categories`` 字段。
+        使用 ``new_infos`` 中的完整 ImageInfo 做全字段更新（含 full_path）。
 
         Args:
-            mutation: 携带 field + value / tags_map 的 DataMutation。
+            mutation: 携带 new_infos (ImageInfo 列表) 的 DataMutation。
         """
-        target_set = set(mutation.filenames)
+        name_map = {info.filename: info for info in mutation.new_infos}
         changed_indices: list[int] = []
-
-        if mutation.field_name == "train_val":
-            new_val = mutation.value
-            for i, item in enumerate(self.images):
-                if item.filename in target_set:
-                    item.train_val = new_val
-                    changed_indices.append(i)
-        elif mutation.field_name == "tags":
-            for i, item in enumerate(self.images):
-                if item.filename in mutation.tags_map:
-                    item.tags = mutation.tags_map[item.filename]
-                    changed_indices.append(i)
-        elif mutation.field_name == "categories":
-            new_val = mutation.value
-            for i, item in enumerate(self.images):
-                if item.filename in target_set:
-                    item.categories = new_val
-                    changed_indices.append(i)
+        for i, item in enumerate(self.images):
+            new_info = name_map.get(item.filename)
+            if new_info is not None:
+                item.update(new_info)
+                changed_indices.append(i)
 
         for idx in changed_indices:
             model_idx = self.index(idx, 0)
-            self.dataChanged.emit(model_idx, model_idx, [Qt.ItemDataRole.UserRole])
+            self.dataChanged.emit(model_idx, model_idx, [])  # 空 roles = 全部变更，强制 Delegate 重绘
 
     # ── 精准插入 ──────────────────────────────────────────
 
-    def _insert_rows(self, new_infos: list[dict]) -> None:
+    def _insert_rows(self, new_infos: list[ImageInfo]) -> None:
         """追加新行到列表末尾。
 
         Args:
-            new_infos: ImageInfo 字典列表。
+            new_infos: ImageInfo 列表。
         """
         if not new_infos:
             return
-        new_items = [ImageInfo.from_dict(d) for d in new_infos]
+        new_items = list(new_infos)
         start = len(self.images)
         self.beginInsertRows(QModelIndex(), start, start + len(new_items) - 1)
         self.images.extend(new_items)

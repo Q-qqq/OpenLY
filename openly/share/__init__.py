@@ -63,7 +63,7 @@ signal_log_handler = SignalLogHandler()
 signal_log_handler.setLevel(logging.NOTSET)  # 不设级别限制，由 logger 级别控制
 signal_log_handler.setFormatter(_DEFAULT_FMT)
 LOGGER.addHandler(signal_log_handler)
-LOGGER.setLevel(logging.INFO)
+LOGGER.setLevel(logging.DEBUG)
 
 
 # ═══════════════════════════════════════════════════════
@@ -73,7 +73,7 @@ LOGGER.setLevel(logging.INFO)
 def setup_logging(
     log_path: str | Path | None = None,
     *,
-    level: int = logging.INFO,
+    level: int = logging.DEBUG,
 ) -> None:
     """重新配置文件日志路径或级别。
 

@@ -23,7 +23,7 @@
     tool = SegmentTool()
     canvas.set_tool(tool)
     canvas.load_image("image.jpg")
-    tool.load_instances(true_instances, pred_instances, im_file="image.jpg")
+    tool.load_instances(true_instances, pred_instances)
     tool.label_changed.connect(on_label_changed)
 """
 

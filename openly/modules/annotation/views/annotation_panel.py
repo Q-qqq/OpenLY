@@ -136,27 +136,6 @@ class AnnotationPanel(QWidget):
         return tool
 
     # ═══════════════════════════════════════════════════════
-    # 数据操作（委托给 VM）
-    # ═══════════════════════════════════════════════════════
-
-    def load_instances(
-        self,
-        true_instances=None,
-        pred_instances=None,
-        im_file: str = "",
-        img=None,
-        train_val: str = "not_train",
-    ) -> None:
-        """加载标注实例（委托给 VM）。"""
-        self.vm.load_instances(
-            true_instances, pred_instances, im_file, img, train_val,
-        )
-
-    def emit_change(self) -> None:
-        """触发 Tool 标注变更信号（委托给 VM）。"""
-        self.vm.emit_change()
-
-    # ═══════════════════════════════════════════════════════
     # 类别列表显示
     # ═══════════════════════════════════════════════════════
 
@@ -212,6 +191,15 @@ class AnnotationPanel(QWidget):
         self.vm.clear_requested.connect(self.clear)
         # VM 请求更新 tool UI（canvas.set_tool + 按钮可见性）
         self.vm.tool_changed.connect(self.set_tool_ui)
+        # VM 请求刷新画布（如种类切换后）
+        self.vm.canvas_update_requested.connect(self._on_canvas_update_requested)
+        # 图像选中 → 加载图像到画布，重置类别选中状态
+        self.vm.image_selected.connect(self._on_image_selected)
+
+    def _on_canvas_update_requested(self) -> None:
+        """响应 VM 的画布刷新请求。"""
+        if self._canvas:
+            self._canvas.update()
 
     def _on_vm_property_changed(self, name: str, value: object) -> None:
         """响应 VM 属性变更，更新 UI 控件状态。
@@ -231,6 +219,16 @@ class AnnotationPanel(QWidget):
             self.ui.Mode_disable_rb.blockSignals(False)
             self.ui.Mode_edit_rb.blockSignals(False)
             self.ui.Mode_create_rb.blockSignals(False)
+
+            # 禁止模式：收回类别面板并禁止弹出
+            if mode == AnnotationMode.DISABLED:
+                if self._class_widget.fixed:
+                    self._class_widget.toggle_panel(False)
+                    self.ui.Classes_toggle_pb.setText("◀")
+                    self.ui.Classes_toggle_pb.setToolTip("显示类别面板")
+                self.ui.Classes_toggle_pb.setEnabled(False)
+            else:
+                self.ui.Classes_toggle_pb.setEnabled(True)
         elif name == "show_pred":
             self.ui.Tool_show_pred_pb.setChecked(value)
             if self._canvas:
@@ -287,7 +285,14 @@ class AnnotationPanel(QWidget):
         self.vm.toggle_show_true()
 
     def _toggle_classes_panel(self) -> None:
-        """切换类别面板的显示/隐藏（带动画）。"""
+        """切换类别面板的显示/隐藏（带动画）。
+
+        禁止模式下不允许弹出类别面板。
+        """
+        if self.ui.Mode_disable_rb.isChecked():
+            from openly.ui.framework.dialogs import MessageDialog
+            MessageDialog.warning(self, "操作失败", "禁止模式下无法展开类别面板，请先切换到编辑或新增模式")
+            return
         if self._class_widget.fixed:
             # 当前展开 → 收起
             self._class_widget.toggle_panel(False)
@@ -311,11 +316,7 @@ class AnnotationPanel(QWidget):
             (self._canvas.img.shape[0], self._canvas.img.shape[1])
             if self._canvas and self._canvas.img is not None else (0, 0)
         )
-        self.vm.pred_to_true(
-            img_shape=img_shape,
-            im_file=self._canvas.im_file if self._canvas else "",
-            img=self._canvas.img if self._canvas else None,
-        )
+        self.vm.pred_to_true(img_shape=img_shape)
         if self._canvas:
             self._canvas.update()
 
@@ -347,6 +348,17 @@ class AnnotationPanel(QWidget):
         """
         if self._canvas is not None:
             self._canvas.load_image(image_path)
+
+    def _on_image_selected(self, image_path: str, cls_index: int) -> None:
+        """图像选中时加载图像并同步类别选中状态。
+
+        Args:
+            image_path: 图像文件路径。
+            cls_index: 分类类别索引，-1 表示无分类（取消选中）。
+        """
+        self.load_image(image_path)
+        if cls_index >= 0:
+            self._class_widget.select_item(cls_index)
 
     def reset_tool(self) -> None:
         """重置当前 Tool 状态，不清空图像。"""

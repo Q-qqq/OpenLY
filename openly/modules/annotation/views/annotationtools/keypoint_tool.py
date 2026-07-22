@@ -101,12 +101,14 @@ class KeypointTool(AnnotationTool):
         # 每个类别的饱和度计数，用于同类别连续实例的颜色区分
         s = [1] * (max((instances.keypoints[i].cls for i in range(n)), default=0) + 1) if n else [1]
 
+        font = QFont("宋体", 15)  # 复用字体对象
+        qcolors = self._qcolors
         for i in range(n):
             kp = instances.keypoints[i]
             c = kp.cls if kp.cls >= 0 else 0
             pts = kp.points
             points = []
-            painter.setFont(QFont("宋体", 15))
+            painter.setFont(font)
             for pi in range(pts.shape[0]):
                 px, py = pts[pi, 0], pts[pi, 1]
                 vis = int(pts[pi, 2]) if pts.shape[1] >= 3 else 1
@@ -116,7 +118,7 @@ class KeypointTool(AnnotationTool):
                 painter.drawText(int(px - 8), int(py - 5), text)
                 points.append(QPoint(int(px), int(py)))
             # 同类别连续实例使用渐增的饱和度以区分
-            color = QColor(colors[c][0], colors[c][1], colors[c][2])
+            color = QColor(qcolors[c]) if c < len(qcolors) else QColor(0, 255, 0)
             color.setHsv(color.hue(), min(color.saturation() * s[c] // 4 + 40, 250), color.value(), 255)
             s[c] += 1
             painter.setPen(QPen(color if not pred else red, 10, Qt.PenStyle.SolidLine))
@@ -177,21 +179,7 @@ class KeypointTool(AnnotationTool):
         """
         if not super().on_key_press(event, transform):
             return False
-        if event.text() != "\r" or self.mode != AnnotationMode.CREATE or self._drawing:
-            return False
-        inst = self.true_instances
-        # 创建新的关键点实例
-        nkpt = inst.keypoints.nkpt if inst.keypoints and inst.keypoints.nkpt else 1
-        ndim = inst.keypoints.ndim if inst.keypoints and inst.keypoints.ndim else 2
-        kp = KeyPoint(np.zeros((nkpt, ndim), dtype=np.float32), cls=self.cls)
-        if inst.keypoints is None:
-            inst.keypoints = KeyPoints([kp], nkpt=nkpt, ndim=ndim)
-        else:
-            kps = [inst.keypoints[i] for i in range(len(inst.keypoints))] + [kp]
-            inst.keypoints = KeyPoints(kps, nkpt=inst.keypoints.nkpt, ndim=inst.keypoints.ndim)
-        self.begin_draw(len(inst.keypoints) - 1)
-        self.emit_change()
-        return True
+        return False
 
     def on_mouse_press(
         self, event: QMouseEvent, transform: CoordinateTransform,

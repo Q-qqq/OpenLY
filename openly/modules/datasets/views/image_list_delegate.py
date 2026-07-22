@@ -12,15 +12,21 @@
 
 from __future__ import annotations
 
+import copy
+
 from PySide6.QtCore import (
-    Qt, QSize, QModelIndex, QPersistentModelIndex,
+    Qt, QRect, QSize, QModelIndex, QPersistentModelIndex,
 )
 from PySide6.QtGui import QPainter, QPixmap, QImage, QColor
 from PySide6.QtWidgets import QStyledItemDelegate, QStyle
 
+from openly.modules.annotation.contracts.draw_utils import (
+    draw_bboxes, draw_classify, draw_keypoints, draw_obbs, draw_segments,
+)
 from openly.modules.datasets.models.lru_cache import LRUCache
 from openly.modules.datasets.viewmodels.image_list_vm import ImageListModel
 from openly.share import LOGGER
+from openly.ui.widgets.geometry import generate_distinct_colors
 
 # ═══════════════════════════════════════════════════════════
 # 常量
@@ -70,6 +76,10 @@ class ImageListDelegate(QStyledItemDelegate):
         self._image_error = QPixmap(_RESOURCE_ERROR_PNG)
         self.background = QPixmap(_RESOURCE_BG_PNG)
 
+        # ── 标注绘制 ──
+        self._annotation_colors: dict[int, list[list[int]]] = {}  # n_classes → [[R,G,B], ...]
+        self._show_annotations: bool = True
+
     # ═══════════════════════════════════════════════════════
     # 图像加载（从原图缩放）
     # ═══════════════════════════════════════════════════════
@@ -116,6 +126,99 @@ class ImageListDelegate(QStyledItemDelegate):
             return self._image_error
 
     # ═══════════════════════════════════════════════════════
+    # 标注绘制
+    # ═══════════════════════════════════════════════════════
+
+    def _get_class_colors(self, n_classes: int) -> list[list[int]]:
+        """获取缓存的类颜色列表。
+
+        Args:
+            n_classes: 类别数量。
+
+        Returns:
+            ``[[R,G,B], ...]`` 颜色列表，每种颜色对应一个类别。
+        """
+        if n_classes not in self._annotation_colors:
+            self._annotation_colors[n_classes] = generate_distinct_colors(n_classes)
+        return self._annotation_colors[n_classes]
+
+    def _draw_annotations(
+        self,
+        painter: QPainter,
+        image_info,
+        img_rect: QRect,
+    ) -> None:
+        """在缩略图区域绘制标注叠加层。
+
+        先绘制预测标签（红色，底层），再绘制真实标签（类颜色，上层）。
+        坐标从归一化 [0,1] 通过 ``scale`` + ``add_padding`` 变换到
+        缩略图像素坐标。使用与画布一致的 ``draw_utils`` 绘制函数。
+
+        Args:
+            painter: Qt 绘制器。
+            image_info: ImageInfo 实例（携带 annotations / pred_annotations）。
+            img_rect: 缩略图在列表项中的实际显示矩形区域。
+        """
+        # 收集需要绘制的标注
+        draw_list: list[tuple] = []
+        pred_annotations = getattr(image_info, "pred_annotations", None)
+        annotations = getattr(image_info, "annotations", None)
+        if pred_annotations is not None:
+            draw_list.append((pred_annotations, True))
+        if annotations is not None:
+            draw_list.append((annotations, False))
+
+        if not draw_list:
+            return
+
+        w, h = image_info.width, image_info.height
+        if w <= 0 or h <= 0:
+            return
+
+        # 从真实标注获取类别数量（用于颜色生成）
+        ref = annotations if annotations is not None else pred_annotations
+        n_cls = len(ref.class_names) if ref is not None else 1
+        n_cls = max(n_cls, 1)
+        colors = self._get_class_colors(n_cls)
+
+        painter.save()
+
+        for instances, is_pred in draw_list:
+            # 深拷贝后变换坐标 → 缩略图像素坐标
+            inst = copy.deepcopy(instances)
+            inst.transform_coords(
+                img_rect.width(), img_rect.height(),
+                img_rect.x(), img_rect.y(),
+                image_info.width, image_info.height,
+            )
+            # 确保 bboxes 可用（从 segments/keypoints/obbs 推导）
+            inst.getBoundingRect()
+
+            # 缩略图参数：细线、小点、无标签
+            draw_bboxes(painter, inst, colors, pred=is_pred,
+                         line_width=1, corner_size=0, show_labels=False)
+            draw_segments(painter, inst, colors, pred=is_pred,
+                           line_width=1, show_labels=False)
+            draw_keypoints(painter, inst, colors, pred=is_pred,
+                            point_size=2, show_labels=False)
+            draw_obbs(painter, inst, colors, pred=is_pred,
+                       line_width=1, show_controls=False)
+            # 分类标签（左上角，无需坐标变换）
+            draw_classify(painter, inst, pred=is_pred,
+                           x=img_rect.x(), y=img_rect.y() + 12,
+                           font_size=12)
+
+        painter.restore()
+
+    def set_show_annotations(self, show: bool) -> None:
+        """控制是否在缩略图上绘制标注叠加层。
+
+        Args:
+            show: True 表示绘制，False 表示隐藏。
+        """
+        self._show_annotations = show
+
+    # ═══════════════════════════════════════════════════════
     # 绘制
     # ═══════════════════════════════════════════════════════
 
@@ -134,7 +237,8 @@ class ImageListDelegate(QStyledItemDelegate):
         2. 状态蒙层（选中/悬停）。
         3. 数据集名称（顶部半透明条 + 文字）。
         4. 原图缩放（居中、等比缩放）—— 从 FilePathRole 获取全路径后按需加载。
-        5. 文件名叠加层（底部半透明条 + 文字）。
+        5. 标注叠加层（预测标签 + 真实标签）—— 使用 draw_utils 绘制函数。
+        6. 文件名叠加层（底部半透明条 + 文字）。
 
         使用视口裁剪优化：完全在视口外的项跳过绘制。
 
@@ -189,6 +293,7 @@ class ImageListDelegate(QStyledItemDelegate):
 
             # 4. 数据集名称（图像右上角覆盖文字）
             image_info = index.data(Qt.ItemDataRole.UserRole)
+            
             if image_info is not None:
                 train_val = getattr(image_info, "train_val", "")
                 dataset_label = self._DATASET_LABELS.get(train_val, train_val)
@@ -209,7 +314,11 @@ class ImageListDelegate(QStyledItemDelegate):
                     painter.drawText(label_rect,
                                      Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, dataset_label)
 
-            # 5. 文件名叠加层（底部）
+                # 5. 标注叠加层（预测标签 → 真实标签）
+                if self._show_annotations:
+                    self._draw_annotations(painter, image_info, img_rect)
+
+            # 6. 文件名叠加层（底部）
             filename = index.data(Qt.ItemDataRole.DisplayRole)
             if filename:
                 font = painter.font()

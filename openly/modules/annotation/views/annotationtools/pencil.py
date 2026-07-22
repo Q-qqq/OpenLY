@@ -222,7 +222,8 @@ class PencilMixin:
         )
         _, self.mask_pixmap = self.mask_to_pixmap(self.mask)
         self.line_sp = self.line_ep.copy()
-        self._sync_mask_to_instances()
+        # 注意: _sync_mask_to_instances 在 mouseRelease 和 open_pen 时执行，
+        # 不再每帧调用，避免 cv2.findContours 成为瓶颈。
 
     # ── 绘制叠加层 ────────────────────────────────────────────
 
@@ -298,4 +299,5 @@ class PencilMixin:
         if not self.use_pencil:
             return False
         self.line_sp = None
+        self._sync_mask_to_instances()  # 笔刷结束一次性同步多边形
         return True

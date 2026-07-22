@@ -96,13 +96,11 @@ class CoordinateTransform:
             screen 坐标下的新 AnnotationInstances。
         """
         inst = copy.deepcopy(inst)
-        if inst.normalized:
-            inst.denormalize(self.pix_width, self.pix_height)
-        inst.scale(
-            self.viewport.width() / self.pix_width,
-            self.viewport.height() / self.pix_height,
+        inst.transform_coords(
+            self.viewport.width(), self.viewport.height(),
+            self.viewport.x(), self.viewport.y(),
+            self.pix_width, self.pix_height,
         )
-        inst.add_padding(self.viewport.x(), self.viewport.y())
         return inst
 
     def instance_screen2pix(self, inst: AnnotationInstances) -> AnnotationInstances:

@@ -1,0 +1,629 @@
+2026-07-22 13:02:44 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 13:55:51 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 14:05:26 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 14:34:30 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 14:35:41 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 14:37:58 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 14:40:58 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 14:42:50 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 14:43:24 [openly.share] WARNING: 数据集 yaml 不存在: E:\project\test_segment\data\dataset.yaml，使用默认值
+2026-07-22 14:43:24 [openly.share] INFO: 实验列表为空，自动创建默认实验 project=E:\project\test_segment
+2026-07-22 14:43:24 [openly.share] INFO: 创建实验成功 name=experiment
+2026-07-22 14:43:49 [openly.share] INFO: 批量添加图像记录完成 count=1204
+2026-07-22 14:44:06 [openly.share] WARNING: set_annotation_mode 调用时 class_names 为空
+2026-07-22 14:44:10 [openly.share] WARNING: set_annotation_mode 调用时 class_names 为空
+2026-07-22 14:46:24 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 14:55:05 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 15:00:34 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 15:09:25 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 15:11:45 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 15:45:30 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 15:51:41 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 16:22:04 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x0000015BD6264050>
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=0
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=0
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=0
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=0 new_info.annotations.bboxes=0
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=0
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x0000015BD62394F0>
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x0000015BD6265340>
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x0000015BD6265A90>
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x0000015BD6265A00>
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=0 new_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x0000015BD6266090>
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x0000015BD6265FA0>
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x0000015BD6266570>
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x0000015BD62658B0>
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x0000015BD6266B10>
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x0000015BD62653A0>
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x0000015BD62660F0>
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x0000015BD6266BA0>
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x0000015BD6264EF0>
+2026-07-22 16:22:17 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:22:18 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:22:18 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:22:18 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:22:18 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:29:19 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_47.jpg pred=False norm=True bboxes=18 segs=0 img_rect=(20,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(81.2,27.7,95.8,40.8)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_46.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(166,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_45.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(312,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(339.3,30.6,358.7,50.3)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_43.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(458,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(482.2,32.8,517.5,38.1)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_33.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(604,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(627.1,28.9,648.0,42.8)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_34.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(750,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(777.3,42.8,798.4,65.4)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(896,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(924.4,31.1,944.7,48.1)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_47.jpg pred=False norm=True bboxes=18 segs=0 img_rect=(20,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(81.2,27.7,95.8,40.8)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_46.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(166,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_45.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(312,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(339.3,30.6,358.7,50.3)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_43.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(458,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(482.2,32.8,517.5,38.1)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_33.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(604,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(627.1,28.9,648.0,42.8)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_34.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(750,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(777.3,42.8,798.4,65.4)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(896,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(924.4,31.1,944.7,48.1)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_47.jpg pred=False norm=True bboxes=18 segs=0 img_rect=(20,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(81.2,27.7,95.8,40.8)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_46.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(166,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_45.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(312,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(339.3,30.6,358.7,50.3)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_43.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(458,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(482.2,32.8,517.5,38.1)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_33.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(604,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(627.1,28.9,648.0,42.8)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_34.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(750,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(777.3,42.8,798.4,65.4)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(896,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(924.4,31.1,944.7,48.1)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_47.jpg pred=False norm=True bboxes=18 segs=0 img_rect=(20,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(81.2,27.7,95.8,40.8)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_46.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(166,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_45.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(312,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(339.3,30.6,358.7,50.3)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_43.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(458,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(482.2,32.8,517.5,38.1)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_33.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(604,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(627.1,28.9,648.0,42.8)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_34.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(750,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(777.3,42.8,798.4,65.4)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(896,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(924.4,31.1,944.7,48.1)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_47.jpg pred=False norm=True bboxes=18 segs=0 img_rect=(20,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(81.2,27.7,95.8,40.8)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_46.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(166,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_45.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(312,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(339.3,30.6,358.7,50.3)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_43.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(458,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(482.2,32.8,517.5,38.1)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_33.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(604,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(627.1,28.9,648.0,42.8)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_34.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(750,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(777.3,42.8,798.4,65.4)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(896,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(924.4,31.1,944.7,48.1)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_45.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(312,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(339.3,30.6,358.7,50.3)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_45.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(312,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(339.3,30.6,358.7,50.3)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_43.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(458,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(482.2,32.8,517.5,38.1)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_43.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(458,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(482.2,32.8,517.5,38.1)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_33.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(604,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(627.1,28.9,648.0,42.8)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_33.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(604,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(627.1,28.9,648.0,42.8)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: fn=scratches_34.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(750,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:24 [openly.share] INFO: _draw: 变换后 box0=(777.3,42.8,798.4,65.4)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_47.jpg pred=False norm=True bboxes=18 segs=0 img_rect=(-100,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(-38.8,27.7,-24.2,40.8)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_46.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(46,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_45.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(192,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(219.3,30.6,238.7,50.3)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_43.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(338,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(362.2,32.8,397.5,38.1)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_33.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(484,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(507.1,28.9,528.0,42.8)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_34.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(630,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(657.3,42.8,678.4,65.4)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(776,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(804.4,31.1,824.7,48.1)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(922,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(946.2,39.8,963.7,57.8)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_46.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(-74,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_45.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(72,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(99.3,30.6,118.7,50.3)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_43.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(218,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(242.2,32.8,277.5,38.1)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_33.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(364,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(387.1,28.9,408.0,42.8)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_34.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(510,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(537.3,42.8,558.4,65.4)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(656,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(684.4,31.1,704.7,48.1)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(802,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(826.2,39.8,843.7,57.8)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(948,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_45.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(-48,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(-20.7,30.6,-1.3,50.3)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_43.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(98,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(122.2,32.8,157.5,38.1)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_33.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(244,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(267.1,28.9,288.0,42.8)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_34.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(390,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(417.3,42.8,438.4,65.4)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(536,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(564.4,31.1,584.7,48.1)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(682,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(706.2,39.8,723.7,57.8)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(828,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_43.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(-22,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(2.2,32.8,37.5,38.1)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_33.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(124,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(147.1,28.9,168.0,42.8)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_34.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(270,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(297.3,42.8,318.4,65.4)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(416,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(444.4,31.1,464.7,48.1)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(562,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(586.2,39.8,603.7,57.8)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(708,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(854,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(886.5,37.0,911.3,61.2)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_33.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(4,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(27.1,28.9,48.0,42.8)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_34.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(150,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(177.3,42.8,198.4,65.4)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(296,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(324.4,31.1,344.7,48.1)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(442,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(466.2,39.8,483.7,57.8)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(588,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(734,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(766.5,37.0,791.3,61.2)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(880,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(914.5,39.5,938.1,60.6)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_33.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-116,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(-92.9,28.9,-72.0,42.8)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_34.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(30,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(57.3,42.8,78.4,65.4)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(176,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(204.4,31.1,224.7,48.1)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(322,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(346.2,39.8,363.7,57.8)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(468,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(614,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(646.5,37.0,671.3,61.2)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(760,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(794.5,39.5,818.1,60.6)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(906,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_34.jpg pred=False norm=True bboxes=6 segs=0 img_rect=(-90,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(-62.7,42.8,-41.6,65.4)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(56,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(84.4,31.1,104.7,48.1)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(202,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(226.2,39.8,243.7,57.8)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(348,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(494,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(526.5,37.0,551.3,61.2)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(640,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(674.5,39.5,698.1,60.6)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(786,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(932,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:25 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:26 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:27 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:28 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:28 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:29:28 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:28 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:29:28 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:28 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:28 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:29:28 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:28 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:29:28 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:28 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:28 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x00000225534B9A90>
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=0
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=0
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=0
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=0 new_info.annotations.bboxes=0
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=0
+2026-07-22 16:29:29 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=0 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x00000225534B9CA0>
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x00000225534BADB0>
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x00000225534BB500>
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x00000225534BB380>
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=0 new_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x00000225534BA8D0>
+2026-07-22 16:29:29 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:29 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,7509.2,2741.1)
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x00000225534BB650>
+2026-07-22 16:29:29 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:29 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,7564.8,2796.8)
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x00000225534BB740>
+2026-07-22 16:29:29 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:29 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,7676.1,2852.4)
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x00000225534BAFC0>
+2026-07-22 16:29:29 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:29 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,8176.8,3297.5)
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x00000225534BAF30>
+2026-07-22 16:29:29 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:29 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,8455.0,3520.0)
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x00000225534AB740>
+2026-07-22 16:29:29 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:29 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,9512.0,4410.2)
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x00000225534B9D90>
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x00000225534642C0>
+2026-07-22 16:29:29 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:29 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,11125.5,5801.1)
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:29 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,12015.6,6524.4)
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:29 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,12349.5,6691.3)
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 开始 instances.bboxes=1 instances=<openly.share.datamodel.AnnotationInstances.AnnotationInstances object at 0x00000225534BB830>
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: Save_label 后 instances.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: enrich 后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: save_label: 覆盖后 img_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新前 item.annotations.bboxes=1 new_info.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] DEBUG: _update_rows: 更新后 item.annotations.bboxes=1
+2026-07-22 16:29:29 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:29 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,12349.5,6691.3)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,12349.5,6691.3)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,12349.5,6691.3)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:31 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:34 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:34 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:29:34 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:34 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:29:34 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:34 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:34 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:29:34 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:34 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:29:34 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:34 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,12349.5,6691.3)
+2026-07-22 16:29:34 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:29:34 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,12349.5,6691.3)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,12349.5,6691.3)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,12349.5,6691.3)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,12349.5,6691.3)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,12349.5,6691.3)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:44 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,12349.5,6691.3)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,12349.5,6691.3)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,12349.5,6691.3)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:45 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:47 [openly.share] INFO: _draw: fn=scratches_30.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(-64,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:47 [openly.share] INFO: _draw: 变换后 box0=(-35.6,31.1,-15.3,48.1)
+2026-07-22 16:36:47 [openly.share] INFO: _draw: fn=scratches_29.jpg pred=False norm=True bboxes=3 segs=0 img_rect=(82,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:47 [openly.share] INFO: _draw: 变换后 box0=(106.2,39.8,123.7,57.8)
+2026-07-22 16:36:47 [openly.share] INFO: _draw: fn=scratches_26.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(228,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:47 [openly.share] INFO: _draw: fn=scratches_24.jpg pred=False norm=True bboxes=1 segs=0 img_rect=(374,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:47 [openly.share] INFO: _draw: 变换后 box0=(406.5,37.0,431.3,61.2)
+2026-07-22 16:36:47 [openly.share] INFO: _draw: fn=scratches_23.jpg pred=False norm=True bboxes=2 segs=0 img_rect=(520,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:47 [openly.share] INFO: _draw: 变换后 box0=(554.5,39.5,578.1,60.6)
+2026-07-22 16:36:47 [openly.share] INFO: _draw: fn=scratches_22.jpg pred=False norm=False bboxes=1 segs=0 img_rect=(666,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:47 [openly.share] INFO: _draw: 变换后 box0=(7231.0,2629.9,12349.5,6691.3)
+2026-07-22 16:36:47 [openly.share] INFO: _draw: fn=scratches_21.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(812,15,116,116) img_wh=(200,200)
+2026-07-22 16:36:47 [openly.share] INFO: _draw: fn=scratches_20.jpg pred=False norm=True bboxes=0 segs=0 img_rect=(958,15,116,116) img_wh=(200,200)
+2026-07-22 16:37:55 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 16:46:34 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 16:51:31 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 17:28:29 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 17:49:59 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-22 17:50:26 [openly.share] INFO: 批量删除图像记录完成 deleted=1
+2026-07-22 17:52:00 [openly.share] INFO: OpenLY 洛业LY 启动

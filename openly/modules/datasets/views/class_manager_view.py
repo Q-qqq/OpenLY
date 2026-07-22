@@ -7,15 +7,16 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (
-    QDialog, QInputDialog, QListWidgetItem, QMessageBox, QWidget,
-)
+from PySide6.QtWidgets import QDialogButtonBox, QListWidgetItem, QWidget
 
 from openly.modules.datasets.viewmodels.dataset_vm import DatasetViewModel
 from openly.modules.datasets.views import class_managerQT_ui
+from openly.share import LOGGER
+from openly.ui.framework.base_dialog import FramelessDialog
+from openly.ui.framework.dialogs import InputDialog, MessageDialog
 
 
-class ClassManagerView(QDialog):
+class ClassManagerView(FramelessDialog):
     """种类管理对话框。
 
     支持：
@@ -37,6 +38,7 @@ class ClassManagerView(QDialog):
         # ── 加载 Designer UI ──
         self.ui = class_managerQT_ui.Ui_ClassManager()
         self.ui.setupUi(self)
+        self.init_ui()
 
         # ── 加载当前种类列表 ──
         self._original_names: list[str] = list(self.vm.class_names)
@@ -80,12 +82,12 @@ class ClassManagerView(QDialog):
 
     def _on_add(self) -> None:
         """添加新种类。"""
-        name, ok = QInputDialog.getText(self, "添加种类", "请输入种类名称：")
+        name, ok = InputDialog.get_text(self, "添加种类", "请输入种类名称：")
         if not ok or not name.strip():
             return
         name = name.strip()
         if name in self._current_names():
-            QMessageBox.warning(self, "添加失败", f"种类 \"{name}\" 已存在。")
+            MessageDialog.warning(self, "添加失败", f"种类 \"{name}\" 已存在。")
             return
         self.vm.add_class(name)
         self._load_classes()
@@ -96,15 +98,19 @@ class ClassManagerView(QDialog):
         if idx < 0:
             return
         name = self.vm.class_names[idx]
-        reply = QMessageBox.question(
+        result = MessageDialog.question(
             self, "确认删除",
             f"确定要删除种类 \"{name}\" 吗？\n\n"
             f"这将同时清理所有标签文件中对该种类的引用。",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            buttons=QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
         )
-        if reply != QMessageBox.StandardButton.Yes:
+        if result != QDialogButtonBox.StandardButton.Yes:
             return
-        self.vm.delete_class(idx, on_completed=self._load_classes)
+        try:
+            self.vm.delete_class(idx, on_completed=self._load_classes)
+        except Exception:
+            LOGGER.exception(f"删除种类失败 idx={idx} name={name}")
+            MessageDialog.critical(self, "删除失败", f"无法删除种类 \"{name}\"。")
 
     def _on_rename(self) -> None:
         """重命名选中种类。"""
@@ -112,8 +118,8 @@ class ClassManagerView(QDialog):
         if idx < 0:
             return
         old_name = self.vm.class_names[idx]
-        new_name, ok = QInputDialog.getText(
-            self, "重命名种类", "请输入新名称：", text=old_name,
+        new_name, ok = InputDialog.get_text(
+            self, "重命名种类", "请输入新名称：", default_text=old_name,
         )
         if not ok or not new_name.strip():
             return
@@ -121,7 +127,7 @@ class ClassManagerView(QDialog):
         if new_name == old_name:
             return
         if new_name in self._current_names():
-            QMessageBox.warning(self, "重命名失败", f"种类 \"{new_name}\" 已存在。")
+            MessageDialog.warning(self, "重命名失败", f"种类 \"{new_name}\" 已存在。")
             return
         self.vm.rename_class(idx, new_name)
         self._load_classes()

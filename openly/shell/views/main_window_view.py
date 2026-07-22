@@ -174,12 +174,7 @@ class MainWindowView(MainWindow):
         dvm.classes_changed.connect(avm.on_classes_changed)
 
         # ── 图像选中 → 标注面板加载 ──
-        dvm.selection_changed.connect(
-            lambda true_inst, pred_inst: (
-                ap.load_image(true_inst.im_file),
-                avm.load_instances(true_inst, pred_inst, true_inst.im_file),
-            )
-        )
+        dvm.selection_changed.connect(avm.on_image_selected)
 
         # ── 标注变更 → 保存标签 ──
         avm.label_changed.connect(dvm.save_label)

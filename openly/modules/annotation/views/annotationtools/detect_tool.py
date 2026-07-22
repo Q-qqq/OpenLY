@@ -123,13 +123,14 @@ class DetectTool(FastSelectMixin, AnnotationTool):
             return
         red = QColor(Qt.GlobalColor.red)
         red.setAlpha(150)
+        green = QColor(Qt.GlobalColor.green)
         for i in range(len(instances.bboxes)):
             box = instances.bboxes[i]
             c = box.cls if box.cls >= 0 else 0
-            color = QColor(colors[c][0], colors[c][1], colors[c][2])
+            color = self._qcolors[c] if c < len(self._qcolors) else QColor(0, 255, 0)
             pen_color = red if pred else color
             draw_box(painter, box, pen_color)
-            draw_corner_points(painter, box, Qt.GlobalColor.green if not pred else red)
+            draw_corner_points(painter, box, green if not pred else red)
             if not pred:
                 draw_class_label(painter, box, instances.class_name(box.cls))
             elif box.conf > 0:
@@ -253,10 +254,6 @@ class DetectTool(FastSelectMixin, AnnotationTool):
         """
         if not super().on_key_press(event, transform):
             return False
-        if event.text() == "\r" and self.mode == AnnotationMode.CREATE:
-            bbox_len = len(self.true_instances.bboxes) if self.true_instances.bboxes else 0
-            self.begin_draw(bbox_len)
-            return True
         return False
 
     def on_mouse_press(
@@ -442,7 +439,7 @@ class DetectTool(FastSelectMixin, AnnotationTool):
         if self._drawing and self.active_index < len(inst.bboxes):
             box = inst.bboxes[self.active_index]
             # 面积过小视为无效绘制
-            if (box.x2 - box.x1) * (box.y2 - box.y1) > 10:
+            if (box.x2 - box.x1) * (box.y2 - box.y1) > 1:
                 self.finish_draw()
                 self.emit_change()
                 return True
@@ -502,7 +499,7 @@ class DetectTool(FastSelectMixin, AnnotationTool):
 
     def clear(self) -> None:
         """清空当前实例的所有矩形框。"""
-        LOGGER.info(f"清空检测标注 file={Path(self._im_file).name if self._im_file else '?'}")
+        LOGGER.info(f"清空检测标注 file={Path(self._true_instances.im_file).name if self._true_instances and self._true_instances.im_file else '?'}")
         self.true_instances.bboxes = None
 
     # ── 快速选区回调 ──────────────────────────────────────

@@ -117,22 +117,24 @@ class ObbTool(AnnotationTool):
             return
         red = QColor(Qt.GlobalColor.red)
         red.setAlpha(150)
+        green = QColor(Qt.GlobalColor.green)
+        qcolors = self._qcolors
         for i in range(len(instances.obbs)):
             obb = instances.obbs[i]
             c = obb.cls if obb.cls >= 0 else 0
             pts = obb.points
             poly = [QPoint(int(pts[j, 0]), int(pts[j, 1])) for j in range(4)]
             if len(poly) == 4:
-                color = QColor(colors[int(c)][0], colors[int(c)][1], colors[int(c)][2])
-                painter.setPen(QPen(Qt.GlobalColor.green if not pred else red, 2, Qt.PenStyle.SolidLine))
+                color = qcolors[int(c)] if int(c) < len(qcolors) else QColor(0, 255, 0)
+                painter.setPen(QPen(green if not pred else red, 2, Qt.PenStyle.SolidLine))
                 painter.setBrush(QBrush(color if not pred else red, Qt.BrushStyle.SolidPattern))
                 painter.drawPolygon(poly, Qt.FillRule.WindingFill)
                 # 中心点和旋转点追加到 poly 末尾，随后统一绘制
                 ctr, rot = self._obb_center(pts), self._obb_rotate_point(pts)
                 poly.append(QPoint(int(ctr[0]), int(ctr[1])))
                 poly.append(QPoint(int(rot[0]), int(rot[1])))
-            painter.setPen(QPen(Qt.GlobalColor.green if not pred else red, 10, Qt.PenStyle.SolidLine))
-            painter.drawPoints(poly)
+                painter.setPen(QPen(green if not pred else red, 10, Qt.PenStyle.SolidLine))
+                painter.drawPoints(poly)
 
     # ── 几何辅助 ──────────────────────────────────────────
 
@@ -234,17 +236,7 @@ class ObbTool(AnnotationTool):
         """
         if not super().on_key_press(event, transform):
             return False
-        if event.text() != "\r" or self.mode != AnnotationMode.CREATE or self._drawing:
-            return False
-        inst = self.true_instances
-        obb = OBB(np.zeros((4, 2), dtype=np.float32), cls=self.cls)
-        if inst.obbs is None:
-            inst.obbs = OBBS([obb])
-        else:
-            inst.obbs = OBBS([inst.obbs[i] for i in range(len(inst.obbs))] + [obb])
-        self.begin_draw(len(inst.obbs) - 1)
-        self.emit_change()
-        return True
+        return False
 
     def on_mouse_press(
         self, event: QMouseEvent, transform: CoordinateTransform,

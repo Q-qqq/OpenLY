@@ -65,8 +65,10 @@ class AnnotationViewModel(Observable):
     # ── 信号 ──
     label_changed = Signal(AnnotationInstances)
     classes_changed = Signal(list)
-    tool_changed = Signal()      # Tool 创建/切换后发射，View 连接以更新 UI（set_tool_ui）
-    clear_requested = Signal()   # 请求 View 清空画布
+    tool_changed = Signal()         # Tool 创建/切换后发射，View 连接以更新 UI（set_tool_ui）
+    clear_requested = Signal()      # 请求 View 清空画布
+    canvas_update_requested = Signal()  # 请求 View 刷新画布（如种类切换后）
+    image_selected = Signal(str, int)    # 图像选中 → (image_path, classify_cls)，View 加载图像并选种类
 
     def __init__(self, parent: QObject | None = None) -> None:
         """初始化标注会话 ViewModel。
@@ -184,25 +186,35 @@ class AnnotationViewModel(Observable):
         self,
         true_instances: AnnotationInstances | None = None,
         pred_instances: AnnotationInstances | None = None,
-        im_file: str = "",
-        img=None,
-        train_val: str = "not_train",
     ) -> None:
         """加载标注实例到 Tool。
 
         Args:
             true_instances: 真实标注实例。
             pred_instances: 预测标注实例。
-            im_file: 图像文件路径。
-            img: 图像数组。
-            train_val: 数据集划分。
         """
         if self._tool is not None:
-            self._tool.load_instances(
-                true_instances, pred_instances, im_file, img, train_val,
-            )
+            self._tool.load_instances(true_instances, pred_instances)
         else:
             LOGGER.warning("load_instances 调用时 tool 未创建，标注实例未加载")
+
+    def on_image_selected(
+        self,
+        true_instances: AnnotationInstances | None = None,
+        pred_instances: AnnotationInstances | None = None,
+    ) -> None:
+        """图像选中回调 —— 加载标注实例并通知 View 加载图像。
+
+        由 DatasetViewModel.selection_changed 信号直接连接，
+        替代之前在 MainWindowView._wire_all 中的 lambda。
+
+        Args:
+            true_instances: 真实标注实例。
+            pred_instances: 预测标注实例。
+        """
+        if true_instances is not None:
+            self.load_instances(true_instances, pred_instances)
+            self.image_selected.emit(true_instances.im_file, true_instances.classify_cls)
 
     def emit_change(self) -> None:
         """触发 Tool 标注变更信号。"""
@@ -280,13 +292,14 @@ class AnnotationViewModel(Observable):
     # ── 种类选择 ──────────────────────────────────────────
 
     def on_class_selected(self, cls: int) -> None:
-        """响应种类选中，同步到当前 Tool。
+        """响应种类选中，同步到当前 Tool 并刷新画布。
 
         Args:
             cls: 种类索引。
         """
         if self._tool is not None:
-            self._tool.cls = cls
+            self._tool.set_cls(cls)
+            self.canvas_update_requested.emit()
         else:
             LOGGER.warning(f"on_class_selected 调用时 tool 未创建 cls={cls}，种类未设置")
 
@@ -297,15 +310,11 @@ class AnnotationViewModel(Observable):
     def pred_to_true(
         self,
         img_shape: tuple[int, int] | None = None,
-        im_file: str = "",
-        img=None,
     ) -> None:
         """将预测实例转为真实实例。
 
         Args:
             img_shape: 图像尺寸 (height, width)。
-            im_file: 图像文件路径。
-            img: 图像数组。
         """
         if self._tool is None:
             LOGGER.warning("pred_to_true 调用时 tool 未创建")
@@ -317,12 +326,7 @@ class AnnotationViewModel(Observable):
             return
         if img_shape and img_shape[0] > 0:
             pred_instances.ori_shape = img_shape
-        self.load_instances(
-            true_instances=pred_instances,
-            pred_instances=None,
-            im_file=im_file,
-            img=img,
-        )
+        self.load_instances(true_instances=pred_instances, pred_instances=None)
 
     # ═══════════════════════════════════════════════════════
     # 初始化 / 重置

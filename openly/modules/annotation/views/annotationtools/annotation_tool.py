@@ -18,7 +18,7 @@ from abc import abstractmethod
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QObject, QPoint, QRect, Signal, Qt
+from PySide6.QtCore import QObject, QPoint, QRect, QTimer, Signal, Qt
 from PySide6.QtGui import QMouseEvent, QKeyEvent, QPainter, QColor, QAction
 from PySide6.QtWidgets import QMenu
 
@@ -87,11 +87,10 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         # 实例数据
         self._true_instances: AnnotationInstances | None = None
         self._pred_instances: AnnotationInstances | None = None
-        self._im_file: str = ""
         self._img: np.ndarray | None = None
         self._cls: int = 0
         self._colors: list = []
-        self._train_val: str = "not_train"
+        self._qcolors: list[QColor] = []  # 预缓存的 QColor 列表，避免每帧重复创建
 
         # 交互状态（基类统一管理）
         self._mode: AnnotationMode = AnnotationMode.DISABLED
@@ -105,6 +104,15 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         self.show_cls: bool = True        # 是否显示类别标签
         self.show_pred: bool = False      # 是否显示预测结果
         self.show_true: bool = True       # 是否显示真实标注
+
+        # ── 屏幕坐标缓存（find_hit 优化）──
+        self._screen_cache: AnnotationInstances | None = None
+        self._screen_cache_vp: tuple[int, int, int, int] = (0, 0, 0, 0)
+
+        # ── emit 防抖 ──
+        self._emit_timer = QTimer(self)
+        self._emit_timer.setSingleShot(True)
+        self._emit_timer.timeout.connect(self._do_emit_change)
 
     # ═══════════════════════════════════════════════════════
     # 状态属性
@@ -181,9 +189,13 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         """当前类别 ID。"""
         return self._cls
 
-    @cls.setter
-    def cls(self, value: int) -> None:
-        self._cls = value
+    def set_cls(self, cls: int) -> None:
+        """设置当前类别。
+
+        Args:
+            cls: 类别索引。
+        """
+        self._cls = cls
 
     @property
     def colors(self) -> list:
@@ -229,11 +241,8 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         self,
         true_instances: AnnotationInstances | None = None,
         pred_instances: AnnotationInstances | None = None,
-        im_file: str = "",
-        img: np.ndarray | None = None,
-        train_val: str = "not_train",
     ) -> None:
-        """加载标注实例和图像数据。
+        """加载标注实例。
 
         对非分类任务自动调用 denormalize 将归一化坐标转为像素坐标。
         加载完成后生成颜色表并调用 _on_instances_loaded 钩子。
@@ -241,34 +250,27 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         Args:
             true_instances: 真实标注实例。
             pred_instances: 预测标注实例。
-            im_file: 图像文件路径。
-            img: 图像数组。
-            train_val: 数据集划分（"train" | "val" | "not_train"）。
         """
+        # 切换图像前先 flush 旧图像的积压修改（防止防抖延迟导致丢失）
+        self._flush_emit()
+
         self._true_instances = true_instances
         self._pred_instances = pred_instances
-        self._im_file = im_file
-        self._img = img
-        self._train_val = train_val
 
-        # 非分类任务：反归一化坐标
+        # 非分类任务：反归一化坐标 → 绝对像素坐标
         if self._true_instances is not None and self.task != "classify":
             ori_shape = self._true_instances.ori_shape
             if ori_shape:
-                if len(self._true_instances) > 0:
-                    self._true_instances.denormalize(ori_shape[1], ori_shape[0])
-                elif self._true_instances.normalized:
-                    # 空实例：无数据可反归一化，但必须标记为像素坐标，
-                    # 否则后续绘制的像素坐标会被 get_yolo_data 当成 [0,1] 归一化值裁剪
-                    self._true_instances.normalized = False
+                self._true_instances.transform_coords(
+                    ori_shape[1], ori_shape[0], 0, 0,
+                    ori_shape[1], ori_shape[0])
 
         if self._pred_instances is not None and self.task != "classify":
             ori_shape = self._pred_instances.ori_shape
             if ori_shape:
-                if len(self._pred_instances) > 0:
-                    self._pred_instances.denormalize(ori_shape[1], ori_shape[0])
-                elif self._pred_instances.normalized:
-                    self._pred_instances.normalized = False
+                self._pred_instances.transform_coords(
+                    ori_shape[1], ori_shape[0], 0, 0,
+                    ori_shape[1], ori_shape[0])
 
         # 修正 cls 索引（防止越界）
         if self.has_instances and self._cls >= len(self._true_instances.class_names):
@@ -278,6 +280,9 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         # 生成类别颜色表
         self._colors = (generate_distinct_colors(len(self._true_instances.class_names))
                         if self._true_instances is not None else [])
+        # 预缓存 QColor 对象，避免每帧重复构造
+        self._qcolors = [QColor(r, g, b) for r, g, b in self._colors]
+        self._screen_cache = None  # 实例变更后失效屏幕坐标缓存
         self._on_instances_loaded()
 
     def _on_instances_loaded(self) -> None:
@@ -302,13 +307,31 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         self.reset_state()
 
     def emit_change(self) -> None:
-        """发射 label_changed，直接携带 true_instances。
+        """通知标注数据变更，防抖发射 label_changed 信号。
+
+        33ms QTimer 防抖：拖拽/绘制期间快速连续调用只触发一次
+        deepcopy + 信号发射。屏幕坐标缓存立即失效。
+
+        load_instances 会在切换图像前调用 _flush_emit 确保旧图像
+        修改不丢失。
 
         接收方（AnnotationViewModel）转发至 DatasetViewModel.save_label 写入标签文件。
         """
         if self._true_instances is None:
             return
-        self.label_changed.emit(copy.deepcopy(self._true_instances))
+        self._screen_cache = None  # 立即失效屏幕坐标缓存
+        self._emit_timer.start(33)
+
+    def _do_emit_change(self) -> None:
+        """QTimer 回调：实际执行 deepcopy + 信号发射。"""
+        if self._true_instances is not None:
+            self.label_changed.emit(copy.deepcopy(self._true_instances))
+
+    def _flush_emit(self) -> None:
+        """强制发射积压的变更（图像切换前调用）。"""
+        if self._emit_timer.isActive():
+            self._emit_timer.stop()
+            self._do_emit_change()
 
     # ═══════════════════════════════════════════════════════
     # Instances 通用处理
@@ -431,11 +454,9 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
 
         # 绘制模式光标指示点
         if self._drawing and self._last_mouse_pos is not None:
-            if self._cls < len(self._colors):
-                r, g, b = self._colors[self._cls]
-                cls_color = QColor(r, g, b)
-            else:
-                cls_color = QColor(255, 0, 0)
+            cls_color = (self._qcolors[self._cls]
+                         if self._cls < len(self._qcolors)
+                         else QColor(255, 0, 0))
             painter.save()
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(cls_color)
@@ -458,20 +479,22 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
             items.append((self._pred_instances, True))
 
         for src, is_pred in items:
-            inst = self.prepare_for_display(src, pix_w, pix_h)
-            if self.has_data(inst):
-                inst = transform.instance_pix2screen(inst)
-                self._draw_task(painter, inst, transform, self._colors, is_pred)
-                if bounding_rect:
-                    self._draw_bboxes(painter, inst, show_cls, is_pred)
-                # 非预测模式：统一绘制每个实例的垃圾桶删除按钮
-                if not is_pred:
-                    btn_size = self._delete_button_size(transform)
-                    for i in range(len(inst)):
-                        single = inst[i]
-                        bbox = self._get_instance_bbox(single)
-                        if bbox:
-                            draw_delete_button(painter, bbox, btn_size)
+            if not self.has_data(src):
+                continue
+            # 直接坐标转换（跳过 prepare_for_display 的深拷贝）
+            inst = transform.instance_pix2screen(src)
+            self._draw_task(painter, inst, transform, self._colors, is_pred)
+            if bounding_rect:
+                inst.getBoundingRect()
+                self._draw_bboxes(painter, inst, show_cls, is_pred)
+            # 仅在编辑模式下绘制删除按钮（非编辑模式无意义）
+            if not is_pred and self._mode == AnnotationMode.EDIT:
+                btn_size = self._delete_button_size(transform)
+                for i in range(len(inst)):
+                    single = inst[i]
+                    bbox = self._get_instance_bbox(single)
+                    if bbox:
+                        draw_delete_button(painter, bbox, btn_size)
 
     @abstractmethod
     def _draw_task(
@@ -515,15 +538,16 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
             return
         red = QColor(Qt.GlobalColor.red)
         red.setAlpha(150)
+        green = QColor(Qt.GlobalColor.green)
         for i in range(len(inst.bboxes)):
             box = inst.bboxes[i]
             c = box.cls if box.cls >= 0 else 0
-            if c < len(self._colors):
-                color = QColor(self._colors[c][0], self._colors[c][1], self._colors[c][2])
+            if c < len(self._qcolors):
+                color = self._qcolors[c]
             else:
                 color = QColor(0, 255, 0)
             draw_box(painter, box, color if not pred else red)
-            draw_corner_points(painter, box, Qt.GlobalColor.green if not pred else red)
+            draw_corner_points(painter, box, green if not pred else red)
             if show_cls and self.task == "detect":
                 draw_class_label(painter, box,
                     inst.class_name(box.cls) if not pred else
@@ -582,9 +606,18 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         if not self._true_instances or len(self._true_instances) == 0:
             self.deselect()
             return Qt.CursorShape.CrossCursor
+
+        # 屏幕坐标缓存：仅在 viewport 变化或缓存失效时重建
+        vp = (transform.viewport.x(), transform.viewport.y(),
+              transform.viewport.width(), transform.viewport.height())
+        if self._screen_cache is None or self._screen_cache_vp != vp:
+            self._screen_cache = transform.instance_pix2screen(
+                copy.deepcopy(self._true_instances))
+            self._screen_cache_vp = vp
+
         qpos = QPoint(int(mouse_pos[0]), int(mouse_pos[1]))
-        for i, inst in enumerate(self._true_instances):
-            di = transform.instance_pix2screen(copy.deepcopy(inst))
+        for i in range(len(self._screen_cache)):
+            di = self._screen_cache[i]
             # 1) 垃圾桶按钮命中检测（优先级最高）
             bbox = self._get_instance_bbox(di)
             if bbox:
@@ -767,7 +800,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         if action.text() == "清空":
             self.clear()
             self.emit_change()
-            LOGGER.info(f"清空标注 task={self.task} file={Path(self._im_file).name if self._im_file else '?'}")
+            LOGGER.info(f"清空标注 task={self.task} file={Path(self._true_instances.im_file).name if self._true_instances and self._true_instances.im_file else '?'}")
             return True
         if action.text() == "显示种类":
             self.show_cls = action.isChecked()
@@ -777,7 +810,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         if cls_menu:
             for i, a in enumerate(cls_menu.actions()):
                 if action == a:
-                    self.cls = i
+                    self.set_cls(i)
                     return True
         return False
 

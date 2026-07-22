@@ -6,6 +6,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, fields
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 
 
 @dataclass
@@ -39,6 +43,12 @@ class ImageInfo:
     # 原图全路径（不参与数据库序列化，由 DatasetModel 查询后填充）
     full_path: str = field(default="", repr=False)
 
+    # 真实标注数据（由 DatasetViewModel.enrich_image_infos 批量加载，不参与 DB 序列化）
+    annotations: AnnotationInstances | None = field(default=None, repr=False)
+
+    # 预测标注数据（仅在实验激活时加载，不参与 DB 序列化）
+    pred_annotations: AnnotationInstances | None = field(default=None, repr=False)
+
     # 动态列（confusion_matrix_* 等，不在预定义字段中）
     _extra: dict = field(default_factory=dict, repr=False)
 
@@ -56,7 +66,7 @@ class ImageInfo:
         """
         if isinstance(data, ImageInfo):
             return data
-        known = {f.name for f in fields(cls) if f.name != '_extra'}
+        known = {f.name for f in fields(cls) if f.name not in ('_extra', 'annotations', 'pred_annotations')}
         base = {k: data[k] for k in known if k in data}
         extra = {k: v for k, v in data.items() if k not in known}
         return cls(**base, _extra=extra)
@@ -65,7 +75,7 @@ class ImageInfo:
         """转换为 dict（兼容需要 dict 的旧接口）。"""
         result = {}
         for f in fields(self):
-            if f.name in ('_extra', 'id', 'full_path'):
+            if f.name in ('_extra', 'id', 'full_path', 'annotations', 'pred_annotations'):
                 continue
             result[f.name] = getattr(self, f.name)
         result.update(self._extra)
@@ -92,7 +102,9 @@ class ImageInfo:
         Args:
             data: 源 ImageInfo 实例。
         """
-        known = {f.name for f in fields(self) if f.name != '_extra'}
+        known = {f.name for f in fields(self) if f.name not in ('_extra',)}
         for name in known:
             setattr(self, name, getattr(data, name))
         self._extra = dict(data._extra)
+        self.annotations = data.annotations
+        self.pred_annotations = data.pred_annotations

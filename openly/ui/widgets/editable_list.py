@@ -213,14 +213,6 @@ class EditableListWidget(QWidget):
             self._list_view.setCurrentIndex(index)
             self._list_view.scrollTo(index, QListView.ScrollHint.PositionAtCenter)
 
-        # 动画
-        if self._list_view.width() == 170:
-            self._close()
-        elif 0 < self._list_view.width() < 150:
-            return
-        else:
-            self._open()
-
     def toggle_panel(self, expand: bool) -> None:
         """展开或收起面板。
 

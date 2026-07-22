@@ -174,24 +174,26 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
             return
         red = QColor(Qt.GlobalColor.red)
         red.setAlpha(150)
+        green = QColor(Qt.GlobalColor.green)
         n = len(instances.segments)
         areas = instances.segments_area(transform.pix_width, transform.pix_height) if self.show_area else []
         brush = QBrush(Qt.BrushStyle.SolidPattern)
+        qcolors = self._qcolors  # 本地引用，略快
         for i in range(n):
             seg = instances.segments[i]
             c = seg.cls if seg.cls >= 0 else 0
             pts = seg.points
-            color = QColor(colors[int(c)][0], colors[int(c)][1], colors[int(c)][2])
+            color = QColor(qcolors[int(c)])  # copy 构造（需 setAlpha，不能共享原对象）
             color.setAlpha(100)
             brush.setColor(color if not pred else red)
             painter.setBrush(brush)
             qpoints = [QPoint(int(p[0]), int(p[1])) for p in pts]
             if len(pts) < 3:
                 # 顶点不足 —— 绘制为独立点
-                painter.setPen(QPen(Qt.GlobalColor.green if not pred else red, 1, Qt.PenStyle.SolidLine))
+                painter.setPen(QPen(green if not pred else red, 1, Qt.PenStyle.SolidLine))
                 painter.drawPoints(qpoints)
                 continue
-            painter.setPen(QPen(Qt.GlobalColor.green if not pred else red, 1, Qt.PenStyle.SolidLine))
+            painter.setPen(QPen(green if not pred else red, 1, Qt.PenStyle.SolidLine))
             painter.drawPolygon(qpoints, Qt.FillRule.WindingFill)
             # 类别标签 + 面积
             if self.show_area or self.show_cls:
@@ -273,16 +275,6 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         if not super().on_key_press(event, transform):
             return False
         if self.use_pen:
-            if event.text() == "\r" and self.mode == AnnotationMode.CREATE:
-                inst = self.true_instances
-                seg = Segment(np.empty((0, 2), dtype=np.float32), cls=self.cls)
-                if inst.segments is None:
-                    inst.segments = Segments([seg])
-                else:
-                    inst.segments.addSegment(seg)
-                self.begin_draw(len(inst.segments) - 1)
-                self.emit_change()
-                return True
             if event.text() == "\x1b" and self._drawing:
                 self.finish_draw()
                 self.cancel()
@@ -532,7 +524,7 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
 
     def clear(self) -> None:
         """清空当前实例的所有分割多边形。"""
-        LOGGER.info(f"清空分割标注 file={Path(self._im_file).name if self._im_file else '?'}")
+        LOGGER.info(f"清空分割标注 file={Path(self._true_instances.im_file).name if self._true_instances and self._true_instances.im_file else '?'}")
         self.true_instances.segments = None
         self.true_instances.getBoundingRect()
 

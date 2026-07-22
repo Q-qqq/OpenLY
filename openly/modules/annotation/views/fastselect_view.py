@@ -50,6 +50,7 @@ class FastSelectDialog(FramelessDialog):
         # ── UI 加载 ──
         self.ui = fast_selectQT_ui.Ui_Dialog()
         self.ui.setupUi(self)
+        self.init_ui()
         self.ui.Finish_pb.setVisible(False)
         self.ui.Cancel_pb.setVisible(False)
         self._connect()
@@ -108,7 +109,8 @@ class FastSelectDialog(FramelessDialog):
         self.ui.Fast_sel_methods_tw.currentChanged.connect(self._method_changed)
         self.ui.FF_lo_diff_hs.valueChanged.connect(self._ff_changed)
         self.ui.FF_up_diff_hs.valueChanged.connect(self._ff_changed)
-        self.ui.Dialog_close_pb.clicked.connect(self._on_cancel)
+        # Dialog_close_pb 由 init_ui() → _init_menu() 连接到 on_exit()，
+        # closeEvent() 中已调用 _on_cancel()，无需重复连接。
 
         # 阈值滑块 → 重新计算
         self.ui.Thre_lo_th_hs.valueChanged.connect(lambda: self._recompute())
