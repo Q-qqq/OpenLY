@@ -11,7 +11,7 @@ from PySide6.QtCore import QObject, Qt, QPoint
 from PySide6.QtGui import QPainter, QColor, QPen, QFont, QMouseEvent, QKeyEvent, QAction
 from PySide6.QtWidgets import QMenu
 
-from openly.share.datamodel.LYKeyPoint import KeyPoint, KeyPoints
+from openly.share.datamodel.LYKeyPoint import KeyPoint
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.geometry import judgePointInCircle
 from openly.modules.annotation.contracts.enums import AnnotationMode
@@ -204,11 +204,7 @@ class KeypointTool(AnnotationTool):
             nkpt = inst.keypoints.nkpt if inst.keypoints and inst.keypoints.nkpt else 1
             ndim = inst.keypoints.ndim if inst.keypoints and inst.keypoints.ndim else 2
             kp = KeyPoint(np.zeros((nkpt, ndim), dtype=np.float32), cls=self.cls)
-            if inst.keypoints is None:
-                inst.keypoints = KeyPoints([kp], nkpt=nkpt, ndim=ndim)
-            else:
-                kps = [inst.keypoints[i] for i in range(len(inst.keypoints))] + [kp]
-                inst.keypoints = KeyPoints(kps, nkpt=inst.keypoints.nkpt, ndim=inst.keypoints.ndim)
+            inst.add_instance(kp)  # 自动同步 bboxes
             self.begin_draw(len(inst.keypoints) - 1)
             self.emit_change()
 
@@ -330,24 +326,18 @@ class KeypointTool(AnnotationTool):
         inst = self.true_instances
         if not inst.keypoints or not (0 <= index < len(inst.keypoints)):
             return
-        n = len(inst.keypoints)
-        keep = [inst.keypoints[i] for i in range(n) if i != index]
-        inst.keypoints = KeyPoints(keep) if keep else None
+        inst.remove_instance(index)
         self.deselect()
 
     def cancel(self) -> None:
         """撤销最近一次添加的关键点实例。
 
-        移除 true_instances.keypoints 中最后一个实例；
-        若移除后为空则设为 None。
+        移除 true_instances.keypoints 中最后一个实例。
         """
         inst = self.true_instances
         if inst.keypoints and len(inst.keypoints) > 0:
-            idx = len(inst.keypoints) - 1  # 最后一个关键点实例
-            n = len(inst.keypoints)
-            keep = [inst.keypoints[i] for i in range(n) if i != idx]
-            inst.keypoints = KeyPoints(keep) if keep else None
+            inst.remove_instance(len(inst.keypoints) - 1)
 
     def clear(self) -> None:
         """清空当前实例的所有关键点。"""
-        self.true_instances.keypoints = None
+        self.true_instances.clear_instances()

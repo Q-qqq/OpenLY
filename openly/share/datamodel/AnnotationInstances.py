@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import math
 from typing import List, Optional, Union
 
@@ -657,6 +659,79 @@ class AnnotationInstances:
         elif self.obbs is not None and len(self.obbs) > 0:
             # 从定向框计算边界框
             self._bboxes = self.obbs.to_bboxes()  # Bboxes 对象 (xyxy 格式)
+
+    # ── 实例增删 ──────────────────────────────────────────────
+
+    def add_instance(self, instance: Box | Segment | KeyPoint | OBB) -> None:
+        """添加一个标注实例，自动识别类型并同步 bboxes。
+
+        一个 AnnotationInstances 同时只存在一种主类型
+        （segments / keypoints / obbs / bboxes），此方法根据类型自动分发。
+
+        Args:
+            instance: Box、Segment、KeyPoint 或 OBB 对象。
+        """
+        if isinstance(instance, Box):
+            if self._bboxes is None or len(self._bboxes) == 0:
+                self._bboxes = Bboxes([instance])
+            else:
+                self._bboxes.addBox(instance)
+        elif isinstance(instance, Segment):
+            if self._segments is None:
+                self._segments = Segments([instance])
+            else:
+                self._segments.addSegment(instance)
+            self.getBoundingRect()
+        elif isinstance(instance, KeyPoint):
+            nkpt = len(instance)
+            ndim = instance.points.shape[1]
+            if self._keypoints is None:
+                self._keypoints = KeyPoints([instance], nkpt=nkpt, ndim=ndim)
+            else:
+                self._keypoints.addKeyPoint(instance)
+            self.getBoundingRect()
+        elif isinstance(instance, OBB):
+            if self._obbs is None:
+                self._obbs = OBBS([instance])
+            else:
+                self._obbs.addOBB(instance)
+            self.getBoundingRect()
+        else:
+            raise TypeError(f"不支持的类型: {type(instance)}")
+
+    def remove_instance(self, index: int) -> None:
+        """移除指定索引的标注实例，自动识别类型并同步 bboxes。
+
+        按 segments > keypoints > obbs > bboxes 顺序查找。
+
+        Args:
+            index: 实例索引。
+        """
+        for attr, cls in [
+            ('_segments', Segments),
+            ('_keypoints', KeyPoints),
+            ('_obbs', OBBS),
+            ('_bboxes', Bboxes),
+        ]:
+            data = getattr(self, attr)
+            if data is not None and 0 <= index < len(data):
+                n = len(data)
+                keep = [data[i] for i in range(n) if i != index]
+                if attr == '_bboxes':
+                    setattr(self, attr, cls(keep) if keep else cls(None))
+                else:
+                    setattr(self, attr, cls(keep) if keep else None)
+                    self.getBoundingRect()
+                    if self._segments is None and self._keypoints is None and self._obbs is None:
+                        self._bboxes = Bboxes(None)
+                return
+
+    def clear_instances(self) -> None:
+        """清空所有标注实例。"""
+        self._segments = None
+        self._keypoints = None
+        self._obbs = None
+        self._bboxes = Bboxes(None)
 
     def __len__(self) -> int:
         """返回实例数量。"""

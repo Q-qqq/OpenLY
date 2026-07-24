@@ -83,7 +83,10 @@ class ClassManagerView(FramelessDialog):
     def _on_add(self) -> None:
         """添加新种类。"""
         name, ok = InputDialog.get_text(self, "添加种类", "请输入种类名称：")
-        if not ok or not name.strip():
+        if not ok:
+            return
+        if not name.strip():
+            MessageDialog.warning(self, "添加失败", "种类名称不能为空。")
             return
         name = name.strip()
         if name in self._current_names():
@@ -121,7 +124,10 @@ class ClassManagerView(FramelessDialog):
         new_name, ok = InputDialog.get_text(
             self, "重命名种类", "请输入新名称：", default_text=old_name,
         )
-        if not ok or not new_name.strip():
+        if not ok:
+            return
+        if not new_name.strip():
+            MessageDialog.warning(self, "重命名失败", "种类名称不能为空。")
             return
         new_name = new_name.strip()
         if new_name == old_name:
@@ -170,8 +176,7 @@ class ClassManagerView(FramelessDialog):
             self._load_classes()
 
     def _on_ok(self) -> None:
-        """确定 —— 发射 classes_changed 信号并关闭。"""
-        self.vm.classes_changed.emit(list(self.vm.class_names))
+        """确定 —— 关闭对话框。"""
         self.accept()
 
     # ═══════════════════════════════════════════════════════

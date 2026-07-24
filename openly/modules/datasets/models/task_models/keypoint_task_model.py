@@ -59,12 +59,15 @@ class KeypointTaskModel(YoloDetectTaskModel):
             # xywh → xyxy
             x1, y1 = cx - w / 2, cy - h / 2
             x2, y2 = cx + w / 2, cy + h / 2
-            conf = float(row[-1]) if pred else 0.0
+            conf = float(row[-1]) if pred else -1.0
 
             boxes.append(Box(x1, y1, x2, y2, cls=cls_id, conf=conf))
 
             # 关键点数据：bbox 前导之后（跳过前 5 列 cls+cx+cy+w+h）
             kp_data = row[5:-1] if pred else row[5:]
+            # 兜底：兼容旧版保存时误写入 conf 导致点数非 3 的倍数的标签文件
+            if not pred and len(kp_data) % 3 != 0:
+                kp_data = kp_data[:-1]
             # 重塑为 [K, 3]（x, y, v）
             kp_points = kp_data.reshape(-1, 3)
             keypoints_list.append(KeyPoint(kp_points, cls=cls_id, conf=conf))

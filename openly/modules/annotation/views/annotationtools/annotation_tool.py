@@ -98,6 +98,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         self._active_index: int = -1
         self._hit_delete: bool = False     # 鼠标是否命中垃圾桶删除按钮
         self._last_mouse_pos: tuple[float, float] | None = None  # 绘制模式光标指示点位置
+        self._suppress_context_menu = False  # 右键完成绘制后临时禁止菜单弹出
 
         # 显示开关
         self.bounding_rect: bool = False  # 是否显示包围盒（矩形框）
@@ -452,8 +453,8 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         # 色阶图像（LevelsMixin）
         self.draw_levels(painter, transform)
 
-        # 绘制模式光标指示点
-        if self._drawing and self._last_mouse_pos is not None:
+        # 新增模式光标指示点
+        if self._mode == AnnotationMode.CREATE and self._last_mouse_pos is not None:
             cls_color = (self._qcolors[self._cls]
                          if self._cls < len(self._qcolors)
                          else QColor(255, 0, 0))
@@ -728,6 +729,13 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
     # ═══════════════════════════════════════════════════════
     # 右键菜单
     # ═══════════════════════════════════════════════════════
+
+    def is_context_menu_enabled(self) -> bool:
+        """绘制中或刚由右键完成绘制时禁止显示右键菜单。"""
+        if self._suppress_context_menu:
+            self._suppress_context_menu = False
+            return False
+        return not self._drawing
 
     def build_context_menu(self) -> QMenu | None:
         """构建右键菜单。

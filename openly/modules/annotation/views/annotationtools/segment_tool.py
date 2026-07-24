@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import time
 
 import numpy as np
 from PySide6.QtCore import QObject, Qt, QPoint
@@ -74,6 +75,8 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         self.colors: list = []             # 当前类别颜色表（绘制时填充）
         self._seg_a1: int = -1             # 锚点 A（-1 = 无效）
         self._seg_a2: int = -1             # 锚点 B（-1 = 无效）
+        self._committed_count: int = 0     # 已提交顶点数（用于区分固定顶点和浮点顶点）
+        self._last_commit_time: float = 0.0 # 上次提交顶点的时间戳（ms），用于双击检测
         # 快速选择提交回调 —— 将选区多边形写入 true_instances
         self.on_fast_select_commit = self._on_fast_select_commit
         # 铅笔掩膜回调 —— 注入数据访问与回写
@@ -83,6 +86,24 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
     # ═══════════════════════════════════════════════════════
     # 状态方法（覆写基类）
     # ═══════════════════════════════════════════════════════
+
+    def finish_draw(self) -> None:
+        """完成绘制。
+
+        删除浮点顶点，点数不足 3 时删除整个多边形。
+        """
+        inst = self.true_instances
+        idx = self.active_index
+        if inst is not None and inst.segments is not None and 0 <= idx < len(inst.segments):
+            seg = inst.segments[idx]
+            if len(seg.points) > self._committed_count:
+                seg.delete_point(-1)  # 删除浮点顶点
+            if len(seg.points) < 3:
+                self._remove_segment(inst, idx)
+            else:
+                inst.getBoundingRect()  # 多边形完成时同步 bboxes
+        self._committed_count = 0
+        super().finish_draw()
 
     def begin_draw(self, index: int) -> None:
         """开始绘制新多边形。
@@ -94,6 +115,8 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         """
         super().begin_draw(index)
         self._seg_a1 = self._seg_a2 = 0
+        self._committed_count = 0
+        self._last_commit_time = 0.0
 
     def deselect(self) -> None:
         """取消选中并重置锚点。"""
@@ -195,10 +218,19 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
                 continue
             painter.setPen(QPen(green if not pred else red, 1, Qt.PenStyle.SolidLine))
             painter.drawPolygon(qpoints, Qt.FillRule.WindingFill)
+            # 绘制顶点
+            pt_color = QColor(qcolors[int(c)])
+            pt_color.setAlpha(200)
+            painter.setPen(QPen(pt_color.darker(120), 1))
+            painter.setBrush(pt_color)
+            for pt in qpoints:
+                painter.drawEllipse(pt, 3, 3)
             # 类别标签 + 面积
             if self.show_area or self.show_cls:
                 lu, rd = get_segment_diagnol_point(pts)
-                mes = f"{instances.class_name(seg.cls)}  " * self.show_cls + f"{areas[i]:3.2f}px" * self.show_area
+                cls_text = f"{instances.class_name(seg.cls)}  " if self.show_cls else ""
+                area_text = f"{areas[i]:3.2f}px" if self.show_area else ""
+                mes = cls_text + area_text
                 pt = QPoint(int(rd[0]), int(rd[1])) if pred else QPoint(int(lu[0]), int(lu[1]))
                 if pred and seg.conf > 0:
                     mes += f" {seg.conf:3.2f}"
@@ -262,8 +294,8 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         """键盘按下事件。
 
         钢笔模式下：
-        - Enter：开始绘制新多边形
-        - Escape：取消当前绘制
+        - Esc / Delete：取消并删除当前多边形
+        - Backspace / Ctrl+Z：撤回一个顶点
 
         Args:
             event: 键盘事件。
@@ -274,10 +306,23 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         """
         if not super().on_key_press(event, transform):
             return False
-        if self.use_pen:
-            if event.text() == "\x1b" and self._drawing:
+        if self.use_pen and self._drawing:
+            key = event.key()
+            if key in (Qt.Key.Key_Escape, Qt.Key.Key_Delete):
+                # 取消并删除整个多边形
                 self.finish_draw()
-                self.cancel()
+                idx = self.active_index
+                inst = self.true_instances
+                if inst is not None and inst.segments is not None and 0 <= idx < len(inst.segments):
+                    self._remove_segment(inst, idx)
+                self.emit_change()
+                return True
+            if key == Qt.Key.Key_Backspace or (
+                key == Qt.Key.Key_Z
+                and event.modifiers() == Qt.KeyboardModifier.ControlModifier
+            ):
+                # 撤回一个顶点
+                self._undo_last_point()
                 self.emit_change()
                 return True
         return False
@@ -302,6 +347,12 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         """
         if not super().on_mouse_press(event, transform):
             return False
+        # 绘制中右键 → 完成绘制，禁止后续弹出右键菜单
+        if self._drawing and event.button() == Qt.MouseButton.RightButton:
+            self.finish_draw()
+            self._suppress_context_menu = True
+            self.emit_change()
+            return True
         # 快速选区模式 —— 委托 Mixin
         if self.fast_create:
             return self.fast_mouse_press(event, transform)
@@ -317,13 +368,13 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         # CREATE 模式（钢笔）：左键点击自动创建新多边形并开始绘制
         if self.use_pen and self.mode == AnnotationMode.CREATE and not self._drawing:
             seg = Segment(np.empty((0, 2), dtype=np.float32), cls=self.cls)
-            if inst.segments is None:
-                inst.segments = Segments([seg])
-            else:
-                inst.segments.addSegment(seg)
+            inst.add_instance(seg)  # 自动同步 bboxes
             self.begin_draw(len(inst.segments) - 1)
             # 直接在此次点击中添加第一个顶点
-            inst.segments[self.active_index].points = point.reshape(1, 2)
+            inst.segments[self.active_index].add_point(float(point[0]), float(point[1]))
+            inst.getBoundingRect()  # 顶点更新后重新计算 bboxes
+            self._committed_count = 1  # 首个顶点即为已提交顶点
+            self._last_commit_time = time.perf_counter()
             self.emit_change()
             return True
 
@@ -331,11 +382,18 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
             return False
 
         if self._drawing:
-            # 绘制模式：添加顶点到当前多边形
+            # 绘制模式：提交浮点顶点；双击则完成绘制
             idx = self.active_index
             if 0 <= idx < len(inst.segments):
-                inst.segments[idx].points = np.concatenate(
-                    [inst.segments[idx].points, point.reshape(1, 2)], axis=0)
+                now = time.perf_counter()
+                if now - self._last_commit_time < 0.2:
+                    # 双击左键 → 完成绘制（与右键一致）
+                    self.finish_draw()
+                    self.emit_change()
+                    return True
+                # 单击 → 提交浮点
+                self._committed_count = len(inst.segments[idx].points)
+                self._last_commit_time = now
                 self.emit_change()
                 return True
         # 编辑模式：在边上插入顶点
@@ -343,9 +401,7 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
             idx = self.active_index
             if idx < len(inst.segments):
                 seg = inst.segments[idx]
-                pts = seg.points.tolist()
-                pts.insert(self._seg_a2, [px, py])
-                seg.points = np.array(pts, dtype=np.float32)
+                seg.insert_point(self._seg_a2, px, py)
                 self.emit_change()
                 return True
         return False
@@ -378,12 +434,19 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         inst = self.true_instances
         if inst.segments is None:
             return False
-        # 钢笔绘制模式：更新最后一个顶点（鼠标未按下也跟踪）
+        # 钢笔绘制模式：鼠标移动时追踪浮点顶点
         if self._drawing and event.buttons() != Qt.MouseButton.LeftButton:
             idx = self.active_index
-            if 0 <= idx < len(inst.segments) and len(inst.segments[idx].points) > 0:
+            if 0 <= idx < len(inst.segments):
                 px, py = transform.point_screen2pix(event.x(), event.y())
-                inst.segments[idx].points[-1] = [px, py]
+                n = len(inst.segments[idx].points)
+                seg = inst.segments[idx]
+                if n > self._committed_count:
+                    # 浮点顶点已存在 —— 移动它
+                    seg.change_point(-1, px, py)
+                else:
+                    # 尚无浮点顶点 —— 以鼠标位置创建浮点顶点
+                    seg.add_point(px, py)
                 self.emit_change()
                 return True
         # 钢笔编辑模式：拖拽顶点（不含 Ctrl 修饰键）
@@ -394,7 +457,7 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
             idx = self.active_index
             if idx < len(inst.segments) and self._seg_a1 < len(inst.segments[idx].points):
                 px, py = transform.point_screen2pix(event.x(), event.y())
-                inst.segments[idx].points[self._seg_a1] = [px, py]
+                inst.segments[idx].change_point(self._seg_a1, px, py)
                 self.emit_change()
                 return True
         return False
@@ -447,15 +510,8 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
                 if 0 <= idx < len(inst.segments):
                     seg = inst.segments[idx]
                     if self._seg_a1 < len(seg.points):
-                        # 删除顶点，少于 2 点时清空
-                        seg.points = (
-                            np.concatenate([
-                                seg.points[:self._seg_a1],
-                                seg.points[self._seg_a1 + 1:]
-                            ], axis=0)
-                            if len(seg.points) > 1
-                            else np.empty((0, 2), dtype=np.float32)
-                        )
+                        # 删除顶点
+                        seg.delete_point(self._seg_a1)
                         if len(seg.points) < 3:
                             self._remove_segment(inst, idx)
                         self._cleanup(inst)
@@ -474,10 +530,7 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
             inst: 标注实例。
             idx: 要移除的索引。
         """
-        n = len(inst.segments)
-        keep = [inst.segments[i] for i in range(n) if i != idx]
-        inst.segments = Segments(keep) if keep else None
-        inst.getBoundingRect()
+        inst.remove_instance(idx)
         self.deselect()
 
     def _cleanup(self, inst: AnnotationInstances) -> None:
@@ -501,6 +554,33 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         """
         self._remove_segment(self.true_instances, index)
 
+    def _undo_last_point(self) -> None:
+        """撤回当前绘制多边形的最后一个顶点。
+
+        优先删除浮点顶点（鼠标跟踪中的），
+        其次删除最后一个已提交的固定顶点。
+        若无顶点剩余则删除整个多边形并停止绘制。
+        """
+        inst = self.true_instances
+        if not inst or not inst.segments:
+            return
+        idx = self.active_index
+        if not (0 <= idx < len(inst.segments)):
+            return
+        seg = inst.segments[idx]
+        n = len(seg.points)
+        if n > self._committed_count:
+            # 有浮点顶点 —— 删掉它
+            seg.delete_point(-1)
+        elif self._committed_count > 0:
+            # 删除最后一个已提交顶点
+            seg.delete_point(-1)
+            self._committed_count -= 1
+            if self._committed_count == 0:
+                # 无顶点剩余 —— 删除多边形，停止绘制
+                self._remove_segment(inst, idx)
+                self.finish_draw()
+
     def cancel(self) -> None:
         """撤销最近一次钢笔绘制操作。
 
@@ -513,20 +593,18 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         idx = len(inst.segments) - 1  # 最后一个多边形
         seg = inst.segments[idx]
         if len(seg.points) > 0:
-            seg.points = seg.points[:-1]  # 移除最后一个顶点
+            seg.delete_point(-1)  # 移除最后一个顶点
         # 顶点不足 3 个 —— 删除整个多边形
         if len(seg.points) < 3:
-            n = len(inst.segments)
-            keep = [inst.segments[i] for i in range(n) if i != idx]
-            inst.segments = Segments(keep) if keep else None
+            inst.remove_instance(idx)
         inst.remove_same_point_segments()
         inst.getBoundingRect()
+        self._committed_count = 0
 
     def clear(self) -> None:
         """清空当前实例的所有分割多边形。"""
         LOGGER.info(f"清空分割标注 file={Path(self._true_instances.im_file).name if self._true_instances and self._true_instances.im_file else '?'}")
-        self.true_instances.segments = None
-        self.true_instances.getBoundingRect()
+        self.true_instances.clear_instances()
 
     # ═══════════════════════════════════════════════════════
     # 快速选区回调
@@ -543,11 +621,7 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
             return
         seg.cls = self.cls
         inst = self.true_instances
-        if inst.segments is None:
-            inst.segments = Segments([seg])
-        else:
-            inst.segments.addSegment(seg)
-        inst.getBoundingRect()
+        inst.add_instance(seg)  # 自动同步 bboxes
         self.FastSelectSegment = Segment()  # 重置选区
         self.emit_change()
 

@@ -103,3 +103,9 @@ class BaseTool:
     @abstractmethod
     def clear(self) -> None:
         ...
+
+    # ── 右键菜单开关 ──────────────────────────────────────────
+
+    def is_context_menu_enabled(self) -> bool:
+        """是否允许显示右键菜单。子类可覆写以在特定状态下禁用。"""
+        return True

@@ -49,7 +49,7 @@ class DetectTaskModel(YoloDetectTaskModel):
             # xywh → xyxy
             x1, y1 = cx - w / 2, cy - h / 2
             x2, y2 = cx + w / 2, cy + h / 2
-            conf = float(row[5]) if pred else 0.0
+            conf = float(row[5]) if pred else -1.0
             boxes.append(Box(x1, y1, x2, y2, cls=cls_id, conf=conf))
 
         return AnnotationInstances(

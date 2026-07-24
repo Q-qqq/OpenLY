@@ -69,17 +69,21 @@ class CoordinateTransform:
         return (sx, sy)
 
     def point_screen2pix(self, x: float, y: float) -> tuple[float, float]:
-        """screen 点 → pix 点。
+        """screen 点 → pix 点，自动限制在图像边界内。
 
         Args:
             x: 控件 x（鼠标事件位置）。
             y: 控件 y。
 
         Returns:
-            (pix_x, pix_y) —— 图像上的像素坐标。
+            (pix_x, pix_y) —— 图像上的像素坐标，范围 [0, pix_width] × [0, pix_height]。
         """
         px = (x - self.viewport.x()) * (self.pix_width / self.viewport.width())
         py = (y - self.viewport.y()) * (self.pix_height / self.viewport.height())
+        if self.pix_width > 0:
+            px = max(0.0, min(px, self.pix_width - 1))
+        if self.pix_height > 0:
+            py = max(0.0, min(py, self.pix_height - 1))
         return (px, py)
 
     # ── 实例 ────────────────────────────────────────────────

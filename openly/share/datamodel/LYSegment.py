@@ -128,6 +128,51 @@ class Segment:
         self._points[:, 0] += dx
         self._points[:, 1] += dy
 
+    def add_point(self, x: float, y: float) -> None:
+        """添加一个点到分割点集末尾。
+
+        Args:
+            x: 点的 x 坐标。
+            y: 点的 y 坐标。
+        """
+        pt = np.array([[x, y]], dtype=np.float32)
+        self._points = np.concatenate([self._points, pt], axis=0)
+
+    def insert_point(self, idx: int, x: float, y: float) -> None:
+        """在指定位置插入一个点。
+
+        Args:
+            idx: 插入位置索引。
+            x: 点的 x 坐标。
+            y: 点的 y 坐标。
+        """
+        pt = np.array([[x, y]], dtype=np.float32)
+        self._points = np.concatenate(
+            [self._points[:idx], pt, self._points[idx:]], axis=0)
+
+    def change_point(self, idx: int, x: float, y: float) -> None:
+        """修改指定位置的点的坐标。
+
+        Args:
+            idx: 点的索引（支持负数索引）。
+            x: 新的 x 坐标。
+            y: 新的 y 坐标。
+        """
+        self._points[idx] = [x, y]
+
+    def delete_point(self, idx: int) -> None:
+        """删除指定位置的点。
+
+        Args:
+            idx: 要删除的点的索引（支持负数索引）。
+        """
+        if idx < 0:
+            idx = len(self._points) + idx
+        if idx < 0 or idx >= len(self._points):
+            return
+        self._points = np.concatenate(
+            [self._points[:idx], self._points[idx + 1:]], axis=0)
+
     def remove_duplicate_points(self) -> None:
         """移除坐标相同的重复点。"""
         if len(self._points) == 0:

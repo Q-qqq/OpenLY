@@ -241,11 +241,15 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
 
     def wheelEvent(self, event):
         if not self.pix: return
-        if (self.pix_half_height > 24 and self.pix_half_width > 24) or event.angleDelta().y() > 0:
-            hw = self.pix_half_width + event.angleDelta().y()/5*self.pix_scale_x
-            hh = self.pix_half_height + event.angleDelta().y()/5*self.pix_scale_y
-            x = event.position().x() if event.angleDelta().y() > 0 else self.width()/2
-            y = event.position().y() if event.angleDelta().y() > 0 else self.height()/2
+        delta = event.angleDelta().y()
+        if (self.pix_half_height > 24 and self.pix_half_width > 24) or delta > 0:
+            # 指数缩放：每次滚轮乘以固定因子，放大/缩小幅度始终与当前尺寸成正比
+            factor = 1.1 if delta > 0 else 1 / 1.1
+            hw = self.pix_half_width * factor
+            hh = self.pix_half_height * factor
+            # 放大时以鼠标位置为中心，缩小时以控件中心为基准
+            x = event.position().x() if delta > 0 else self.width() / 2
+            y = event.position().y() if delta > 0 else self.height() / 2
             self.scalePix(hw, hh, x, y)
 
     def mousePressEvent(self, event):
@@ -319,6 +323,7 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
 
     def contextMenuEvent(self, ev):
         if not self.pix: return
+        if self._tool and not self._tool.is_context_menu_enabled(): return
         menu = QMenu(self); menu.setObjectName("right_menu")
         # Canvas 自有项目
         a_fit = QAction(text="自适应", parent=menu)

@@ -46,8 +46,11 @@ class SegmentTaskModel(YoloDetectTaskModel):
         for row in lb:
             c = int(row[0])
             coords = row[1:-1] if pred else row[1:]  # 预测标签最后一列为置信度
+            # 兜底：兼容旧版保存时误写入 conf 导致坐标数奇数的标签文件
+            if not pred and len(coords) % 2 != 0:
+                coords = coords[:-1]
             points = coords.reshape(-1, 2)  # [M, 2]
-            conf = float(row[-1]) if pred else 0.0
+            conf = float(row[-1]) if pred else -1.0
 
             x_min, y_min = points.min(axis=0)
             x_max, y_max = points.max(axis=0)

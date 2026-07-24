@@ -97,7 +97,7 @@ class ObbTaskModel(YoloDetectTaskModel):
         for row in lb_array:
             cls_id = int(row[0])
             cx, cy, w, h, angle = row[1:6]  # xywhr
-            conf = float(row[-1]) if pred else 0.0
+            conf = float(row[-1]) if pred else -1.0
             # xywhr → 4 角点
             corners = self._xywhr_to_corners(cx, cy, w, h, angle)
             obb_list.append(OBB(corners, cls=cls_id, conf=conf))

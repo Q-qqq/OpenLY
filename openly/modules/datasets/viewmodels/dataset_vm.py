@@ -181,6 +181,7 @@ class DatasetViewModel(Observable):
     def add_class(self, name: str) -> None:
         """添加新种类。"""
         self._model.addClass(name)
+        self.classes_changed.emit(list(self._model.class_names))
 
     @qasync.asyncSlot()
     async def delete_class(self, idx: int, on_completed=None) -> None:
@@ -195,16 +196,19 @@ class DatasetViewModel(Observable):
             MessageDialog.critical(self.parent(), "删除种类失败", f"无法删除种类 {self.class_names[idx] if idx < len(self.class_names) else '?'}\n{e}")
         finally:
             self._busy = False
+            self.classes_changed.emit(list(self._model.class_names))
             if on_completed:
                 on_completed()
 
     def rename_class(self, idx: int, new_name: str) -> None:
         """重命名指定索引的种类。"""
         self._model.renameClass(idx, new_name)
+        self.classes_changed.emit(list(self._model.class_names))
 
     def reorder_class(self, from_idx: int, to_idx: int) -> None:
         """调整种类排序。"""
         self._model.changeClass(from_idx, to_idx)
+        self.classes_changed.emit(list(self._model.class_names))
 
     def img_infos(self) -> list[ImageInfo]:
         return self._model.img_infos()
@@ -254,8 +258,8 @@ class DatasetViewModel(Observable):
             true_inst, pred_inst = self._model.getLabel(info)
             info.annotations = true_inst  # 即使为空也保留（含 class_names 等元信息）
             info.pred_annotations = pred_inst
-        except Exception:
-            LOGGER.debug(f"加载标注失败（可能无标签文件） filename={info.filename}")
+        except Exception as exception:
+            LOGGER.warning(f"加载标注失败（可能无标签文件） filename={info.filename} \n {exception}")
             info.annotations = None
             info.pred_annotations = None
 
@@ -615,18 +619,19 @@ class DatasetViewModel(Observable):
             return
 
         # ── 分类任务：让用户指定种类 ──
-        if self._model.task == "classify" and not category:
+        if self._model.task == "classify":
             names = self._model.class_names
-            if names:
+            if not names:
+                LOGGER.warning("classify 任务无可用种类，无法添加图像")
+                MessageDialog.warning(
+                    self.parent(), "无法添加图像",
+                    "当前没有可用种类，请先在类别管理中创建种类后再添加图像。",
+                )
+                return
+            if not category:
                 category, ok = InputDialog.get_item(
                     self.parent(), "选择种类", "请选择图像所属种类:",
                     items=names, current=0,
-                )
-                if not ok or not category:
-                    return
-            else:
-                category, ok = InputDialog.get_text(
-                    self.parent(), "输入种类", "请输入种类名称:",
                 )
                 if not ok or not category:
                     return

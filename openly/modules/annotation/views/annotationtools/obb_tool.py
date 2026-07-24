@@ -13,7 +13,7 @@ from PySide6.QtCore import QObject, Qt, QPoint
 from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QMouseEvent, QKeyEvent, QAction
 from PySide6.QtWidgets import QMenu
 
-from openly.share.datamodel.LYOBB import OBB, OBBS
+from openly.share.datamodel.LYOBB import OBB
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.geometry import judgePointInCircle, LineTool, P2P_rot_angle
 from openly.modules.annotation.contracts.enums import AnnotationMode
@@ -261,10 +261,7 @@ class ObbTool(AnnotationTool):
         if self.mode == AnnotationMode.CREATE and not self._drawing:
             inst = self.true_instances
             obb = OBB(np.zeros((4, 2), dtype=np.float32), cls=self.cls)
-            if inst.obbs is None:
-                inst.obbs = OBBS([obb])
-            else:
-                inst.obbs = OBBS([inst.obbs[i] for i in range(len(inst.obbs))] + [obb])
+            inst.add_instance(obb)  # 自动同步 bboxes
             self.begin_draw(len(inst.obbs) - 1)
             self.emit_change()
 
@@ -458,24 +455,18 @@ class ObbTool(AnnotationTool):
         inst = self.true_instances
         if not inst.obbs or not (0 <= index < len(inst.obbs)):
             return
-        n = len(inst.obbs)
-        keep = [inst.obbs[i] for i in range(n) if i != index]
-        inst.obbs = OBBS(keep) if keep else None
+        inst.remove_instance(index)
         self.deselect()
 
     def cancel(self) -> None:
         """撤销最近一次添加的定向框。
 
-        移除 true_instances.obbs 中最后一个实例；
-        若移除后为空则设为 None。
+        移除 true_instances.obbs 中最后一个实例。
         """
         inst = self.true_instances
         if inst.obbs and len(inst.obbs) > 0:
-            idx = len(inst.obbs) - 1  # 最后一个定向框
-            n = len(inst.obbs)
-            keep = [inst.obbs[i] for i in range(n) if i != idx]
-            inst.obbs = OBBS(keep) if keep else None
+            inst.remove_instance(len(inst.obbs) - 1)
 
     def clear(self) -> None:
         """清空当前实例的所有定向框。"""
-        self.true_instances.obbs = None
+        self.true_instances.clear_instances()

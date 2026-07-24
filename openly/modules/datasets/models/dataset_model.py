@@ -335,7 +335,7 @@ class DatasetModel:
 
         async def _add_one(f: str) -> dict:
             async with sem:
-                cats_final = cats if cats else Path(f).parent.name
+                cats_final = cats
                 # 1. 读尺寸 + 复制到目标目录（YOLO 任务同步复制标签文件）
                 w, h = await _run_in_thread(self._get_image_size_pil, f)
                 new_path = await _run_in_thread(
