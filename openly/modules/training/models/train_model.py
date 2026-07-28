@@ -153,9 +153,8 @@ class TrainModel(QObject):
         if not data:
             data = self._make_default_params()
         for k, v in data.get("values", {}).items():
-            param_def = self._params.get(k)
-            if param_def is not None:
-                param_def.current_value = v
+            if self._params.get(k) is not None:
+                self._params.set_value(k, v)
         self._on_params_loaded()
 
     def _make_default_params(self) -> dict:

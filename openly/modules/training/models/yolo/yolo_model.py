@@ -436,7 +436,7 @@ class YoloModel(TrainModel):
             **kwargs: 要更新的参数键值对，未知键会被忽略。
         """
         for k, v in kwargs.items():
-            task = self._params.get("task").current_value or "detect"
+            task = self._params._values.get("task") or "detect"
             self._params.on_value_changed(k, v, "train", task)
 
     # ═══════════════════════════════════════════════════════

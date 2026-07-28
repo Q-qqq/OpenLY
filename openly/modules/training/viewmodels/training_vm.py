@@ -110,20 +110,40 @@ class TrainingViewModel(Observable):
     # 训练/验证/预测/导出操作
     # ═══════════════════════════════════════════════════════
 
+    # ── 参数配置对话框辅助方法 ──
+
+    def _show_param_dialog(self, param_group: str) -> bool:
+        """弹出参数配置对话框，确认后保存参数。
+
+        Args:
+            param_group: 参数分组（train/val/predict/export）。
+
+        Returns:
+            True 表示用户确认，False 表示取消。
+        """
+        from openly.modules.training.viewmodels.param_schema_vm import ParamSchemaViewModel
+        from openly.modules.training.views.ParameSchemaDialog import ParamSchemaDialog
+
+        vm = ParamSchemaViewModel(
+            self._model.param_schema,
+            param_group=param_group,
+            task=self._task,
+            level=self._level,
+        )
+        dialog = ParamSchemaDialog(vm)
+        if dialog.exec():
+            if vm.level != self._level:
+                self._level = vm.level
+                self.level_changed.emit(self._level)
+            self._model.save_params()
+            return True
+        return False
+
     def train(self) -> None:
         """弹出参数配置对话框，确认后保存参数并执行训练。"""
         if self._model is None:
             return
-        from openly.modules.training.views.ParameSchemaDialog import ParamSchemaDialog
-        dialog = ParamSchemaDialog(
-            self._model.param_schema, "train", self._task,
-            level=self._level,
-        )
-        if dialog.exec():
-            if dialog.level != self._level:
-                self._level = dialog.level
-                self.level_changed.emit(self._level)
-            self._model.save_params()
+        if self._show_param_dialog("train"):
             LOGGER.info(f"开始训练 task={self._task} level={self._level}")
             self._model.train()
 
@@ -131,16 +151,7 @@ class TrainingViewModel(Observable):
         """弹出参数配置对话框，确认后保存参数并执行验证。"""
         if self._model is None:
             return
-        from openly.modules.training.views.ParameSchemaDialog import ParamSchemaDialog
-        dialog = ParamSchemaDialog(
-            self._model.param_schema, "val", self._task,
-            level=self._level,
-        )
-        if dialog.exec():
-            if dialog.level != self._level:
-                self._level = dialog.level
-                self.level_changed.emit(self._level)
-            self._model.save_params()
+        if self._show_param_dialog("val"):
             LOGGER.info(f"开始验证 task={self._task}")
             self._model.val()
 
@@ -148,16 +159,7 @@ class TrainingViewModel(Observable):
         """弹出参数配置对话框，确认后保存参数并执行预测。"""
         if self._model is None:
             return
-        from openly.modules.training.views.ParameSchemaDialog import ParamSchemaDialog
-        dialog = ParamSchemaDialog(
-            self._model.param_schema, "predict", self._task,
-            level=self._level,
-        )
-        if dialog.exec():
-            if dialog.level != self._level:
-                self._level = dialog.level
-                self.level_changed.emit(self._level)
-            self._model.save_params()
+        if self._show_param_dialog("predict"):
             LOGGER.info(f"开始预测 task={self._task}")
             self._model.predict()
 
@@ -165,16 +167,7 @@ class TrainingViewModel(Observable):
         """弹出参数配置对话框，确认后保存参数并执行导出。"""
         if self._model is None:
             return
-        from openly.modules.training.views.ParameSchemaDialog import ParamSchemaDialog
-        dialog = ParamSchemaDialog(
-            self._model.param_schema, "export", self._task,
-            level=self._level,
-        )
-        if dialog.exec():
-            if dialog.level != self._level:
-                self._level = dialog.level
-                self.level_changed.emit(self._level)
-            self._model.save_params()
+        if self._show_param_dialog("export"):
             LOGGER.info(f"开始导出 task={self._task}")
             self._model.export()
 

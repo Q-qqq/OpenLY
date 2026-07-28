@@ -17,7 +17,7 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QPalette, QPixmap, QRadialGradient, QTransform)
 from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame,
     QGridLayout, QHBoxLayout, QLabel, QPushButton,
-    QSizePolicy, QSpacerItem, QWidget)
+    QSizePolicy, QSpacerItem, QVBoxLayout, QWidget)
 
 class Ui_Dialog(object):
     def setupUi(self, Dialog):
@@ -37,6 +37,10 @@ class Ui_Dialog(object):
         self.Args_f.setObjectName(u"Args_f")
         self.Args_f.setFrameShape(QFrame.Shape.StyledPanel)
         self.Args_f.setFrameShadow(QFrame.Shadow.Raised)
+        self.Args_layout = QVBoxLayout(self.Args_f)
+        self.Args_layout.setSpacing(6)
+        self.Args_layout.setObjectName(u"Args_layout")
+        self.Args_layout.setContentsMargins(9, 9, 9, 9)
 
         self.gridLayout_2.addWidget(self.Args_f, 1, 0, 1, 4)
 

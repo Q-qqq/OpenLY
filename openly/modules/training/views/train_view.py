@@ -11,6 +11,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QGridLayout, QWidget
 
 from openly.modules.training.views import trainQT_ui
+from openly.modules.training.viewmodels.training_vm import TrainingViewModel
 from openly.ui.charts.plot_widget import PgPlotWidget
 from openly.ui.widgets.labels import ConfusionMatrixLabel
 
@@ -24,9 +25,9 @@ class TrainView(QWidget):
     - ViewModel 不持有任何 widget 引用
     """
 
-    def __init__(self, view_model, parent: QWidget | None = None) -> None:
+    def __init__(self, view_model: TrainingViewModel, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.vm = view_model
+        self.vm: TrainingViewModel = view_model
 
         # 1. 加载 Designer UI
         self.ui = trainQT_ui.Ui_TrainPanel()
