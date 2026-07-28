@@ -125,7 +125,13 @@ class ParamDef:
     """QComboBox 是否可编辑（允许用户输入自定义值）。"""
 
     browsable: bool = False
-    """是否显示文件浏览按钮。"""
+    """是否显示文件浏览按钮（是否需要本地获取文件）。"""
+
+    file_filter: str = ""
+    """文件选择对话框的过滤器字符串，如 ``"模型文件 (*.pt *.pth)"``。
+
+    仅在 ``browsable=True`` 时生效。为空时使用默认值 ``"所有文件 (*)"``。
+    """
 
     items: list | None = None
     """ComboBox 的选项列表。动态选项留空，由 Schema._resolve_items() 提供。"""
@@ -141,6 +147,12 @@ class ParamDef:
 
     step: float | None = None
     """数值控件的步长。"""
+
+    width: int | None = None
+    """控件的最小宽度（像素）。"""
+
+    height: int | None = None
+    """控件的最小高度（像素）。"""
 
     hidden: bool = False
     """是否隐藏（True 时不出现在任何等级或分组中，自动聚合时被排除）。"""

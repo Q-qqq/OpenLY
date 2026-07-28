@@ -66,6 +66,14 @@ class ParamSchemaViewModel(Observable):
     error_occurred = Signal(str)
     """错误消息。参数: 错误描述。"""
 
+    # ── param_group → section 名称映射 ──
+    _GROUP_SECTION_MAP: dict[str, str] = {
+        "train": "训练参数",
+        "val": "验证参数",
+        "predict": "预测参数",
+        "export": "导出参数",
+    }
+
     def __init__(
         self,
         schema: ParamSchema,
@@ -149,16 +157,20 @@ class ParamSchemaViewModel(Observable):
     def get_sections(self) -> dict[str, dict[str, list[ParamDef]]]:
         """获取按 section → subsection 分组的参数结构。
 
-        仅包含当前等级可见的参数。
+        仅包含当前等级可见且属于当前 param_group 的参数。
 
         Returns:
             {section: {subsection: [ParamDef, ...]}} 的嵌套字典。
         """
         all_sections = self._schema.section_params
         level_keys = set(self._schema.level_params.get(self._level, []))
+        # 只取当前 param_group 对应的 section
+        target_section = self._GROUP_SECTION_MAP.get(self._param_group, "")
         result: dict[str, dict[str, list[ParamDef]]] = {}
 
         for section, subs in all_sections.items():
+            if target_section and section != target_section:
+                continue
             section_result: dict[str, list[ParamDef]] = {}
             for sub, keys in subs.items():
                 params: list[ParamDef] = []

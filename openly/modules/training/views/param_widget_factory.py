@@ -126,6 +126,33 @@ class ParamWidgetFactory:
             raise ValueError(f"不支持的控件类型: {param.widget_type!r}")
         return creator(param, on_change)
 
+    # ── 控件尺寸 ──
+
+    @staticmethod
+    def _apply_size(widget: QWidget, param: ParamDef) -> None:
+        """根据 ParamDef 和控件类型设置默认尺寸。
+
+        ``param.width`` / ``param.height`` 显式设置时优先使用，
+        否则按控件类型使用内置默认值。
+        """
+        # ── 宽度 ──
+        if param.width is not None:
+            widget.setMinimumWidth(param.width)
+        elif param.widget_type == "QCheckBox":
+            widget.setFixedWidth(28)
+        elif param.widget_type in ("QSpinBox", "QDoubleSpinBox"):
+            widget.setMinimumWidth(120)
+        elif param.widget_type == "QComboBox":
+            widget.setMinimumWidth(200 if param.browsable else 120)
+        else:  # QLineEdit / FileBrowser
+            widget.setMinimumWidth(200)
+
+        # ── 高度 ──
+        if param.height is not None:
+            widget.setFixedHeight(param.height)
+        elif param.widget_type == "QCheckBox":
+            widget.setFixedHeight(28)
+
     # ── 内置 creator ──
 
     def _create_checkbox(
@@ -137,6 +164,7 @@ class ParamWidgetFactory:
         widget.stateChanged.connect(
             lambda state, k=param.key: on_change(k, bool(state), param.param_type)
         )
+        self._apply_size(widget, param)
         return widget
 
     def _create_combobox(
@@ -152,6 +180,7 @@ class ParamWidgetFactory:
         widget.currentTextChanged.connect(
             lambda text, k=param.key: on_change(k, text, param.param_type)
         )
+        self._apply_size(widget, param)
         return widget
 
     def _create_spinbox(
@@ -170,6 +199,7 @@ class ParamWidgetFactory:
         widget.valueChanged.connect(
             lambda val, k=param.key: on_change(k, val, param.param_type)
         )
+        self._apply_size(widget, param)
         return widget
 
     def _create_double_spinbox(
@@ -190,6 +220,7 @@ class ParamWidgetFactory:
         widget.valueChanged.connect(
             lambda val, k=param.key: on_change(k, val, param.param_type)
         )
+        self._apply_size(widget, param)
         return widget
 
     def _create_line_edit(
@@ -200,6 +231,7 @@ class ParamWidgetFactory:
         widget.editingFinished.connect(
             lambda k=param.key, w=widget, t=param.param_type: on_change(k, w.text(), t)
         )
+        self._apply_size(widget, param)
         return widget
 
     def _create_file_browser(
@@ -207,8 +239,6 @@ class ParamWidgetFactory:
     ) -> QWidget:
         """创建 QLineEdit + QPushButton 组合的文件浏览控件。"""
         from PySide6.QtWidgets import QHBoxLayout, QPushButton
-        from PySide6.QtCore import QUrl
-        from PySide6.QtGui import QDesktopServices
 
         container = QWidget()
         layout = QHBoxLayout(container)
@@ -229,6 +259,7 @@ class ParamWidgetFactory:
 
         layout.addWidget(line_edit)
         layout.addWidget(browse_btn)
+        self._apply_size(container, param)
         return container
 
     @staticmethod

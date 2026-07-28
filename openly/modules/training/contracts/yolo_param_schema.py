@@ -67,7 +67,7 @@ _TRAIN_MODEL_ITEMS: dict[str, list[str]] = {
     "world": [
         "yolov8-worldv2.yaml", "yolov8-world.yaml",
     ],
-    "resume_check": ["last.pt"],
+    "resume_check": ["last.pt", "best.pt"],
 }
 
 _VAL_PREDICT_EXPORT_MODEL_ITEMS: list[str] = ["last.pt", "best.pt"]
@@ -126,6 +126,7 @@ class YOLOParamSchema(ParamSchema):
         description="模型文件路径，支持预训练权重(.pt)或模型结构定义(.yaml)文件",
         widget_type="QComboBox", param_type="string", default="",
         edit=True, task="All", browsable=True,
+        file_filter="模型文件 (*.pt *.pth *.yaml *.yml)",
         min_level=Level.BEGINNER, section="训练参数", subsection="基础参数",
     )
 
@@ -136,6 +137,7 @@ class YOLOParamSchema(ParamSchema):
         description="数据集配置文件(.yaml)，包含训练集、验证集路径及类别信息",
         widget_type="QLineEdit", param_type="string", default="",
         task="All", browsable=True,
+        file_filter="数据配置文件 (*.yaml *.yml)",
         min_level=Level.BEGINNER, section="训练参数", subsection="基础参数",
     )
 
@@ -294,6 +296,7 @@ class YOLOParamSchema(ParamSchema):
         description="预训练模型设置，可选择是否使用预训练权重或指定预训练模型路径",
         widget_type="QComboBox", param_type="bool | string", default=False,
         edit=True, task="All", browsable=True,
+        file_filter="预训练模型 (*.pt *.pth)",
         items=[False],
         min_level=Level.BEGINNER, section="训练参数", subsection="基础参数",
     )
@@ -537,6 +540,7 @@ class YOLOParamSchema(ParamSchema):
         description="预测数据源，支持图像、视频路径、USB摄像头索引或网络URL",
         widget_type="QComboBox", param_type="string", default="选中图像",
         edit=True, task="All", browsable=True,
+        file_filter="图像/视频文件 (*)",
         items=["选中图像"],
         min_level=Level.BEGINNER, section="预测参数", subsection="预测参数",
     )
@@ -1093,7 +1097,11 @@ class YOLOParamSchema(ParamSchema):
         if key == "task":
             items = _TASK_ITEMS.get(task)
         elif key == "model":
-            items = _MODEL_ITEMS.get(param_group, {}).get(task)
+            # resume 选中时只显示可恢复的 PT 模型
+            if param_group == "train" and self._values.get("resume"):
+                items = _TRAIN_MODEL_ITEMS.get("resume_check", [])
+            else:
+                items = _MODEL_ITEMS.get(param_group, {}).get(self._values.get("task", task), [])
         else:
             return param
 
@@ -1109,7 +1117,8 @@ class YOLOParamSchema(ParamSchema):
         if key == "task":
             updates.refresh_items.add("model")
         elif key == "resume":
-            updates.set_editable["model"] = not new_value
+            # resume 切换时刷新 model 选项（只显示 PT / 全部模型）
+            updates.refresh_items.add("model")
         return updates
 
 

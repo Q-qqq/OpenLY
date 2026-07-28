@@ -2,3 +2,25 @@
 2026-07-28 16:48:54 [openly.share] INFO: OpenLY 洛业LY 启动
 2026-07-28 16:56:20 [openly.share] INFO: OpenLY 洛业LY 启动
 2026-07-28 17:03:39 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-28 20:41:27 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-28 20:41:55 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test_detect\data\dataset.yaml，使用默认值
+2026-07-28 20:41:55 [openly.share] INFO: 实验列表为空，自动创建默认实验 project=D:\Code\Project\yolo_qt\test_detect
+2026-07-28 20:41:55 [openly.share] INFO: 创建实验成功 name=experiment
+2026-07-28 22:08:10 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-28 22:08:12 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test_detect\data\dataset.yaml，使用默认值
+2026-07-28 22:27:00 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-28 22:27:02 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test_detect\data\dataset.yaml，使用默认值
+2026-07-28 22:35:10 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-28 22:35:11 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test_detect\data\dataset.yaml，使用默认值
+2026-07-28 22:39:35 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-28 22:39:37 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test_detect\data\dataset.yaml，使用默认值
+2026-07-28 22:43:03 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-28 22:43:28 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test_detect\data\dataset.yaml，使用默认值
+2026-07-28 22:47:15 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-28 22:47:17 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test_detect\data\dataset.yaml，使用默认值
+2026-07-28 22:54:23 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-28 22:54:57 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test_detect\data\dataset.yaml，使用默认值
+2026-07-28 23:02:08 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-28 23:02:13 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test_detect\data\dataset.yaml，使用默认值
+2026-07-28 23:06:03 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-28 23:06:32 [openly.share] WARNING: 数据集 yaml 不存在: D:\Code\Project\yolo_qt\test_detect\data\dataset.yaml，使用默认值

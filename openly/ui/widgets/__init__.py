@@ -44,6 +44,7 @@ except ImportError:
     ClassifyTransformerLabel = None  # type: ignore
     ConfusionMatrixLabel = None  # type: ignore
 
+from openly.ui.widgets.collapsible_box import CollapsibleBox, WheelEventFilter
 from openly.ui.widgets.editable_list import EditableListWidget
 
 from openly.ui.widgets.geometry import (
@@ -61,6 +62,9 @@ __all__ = [
     # Canvas
     "AnnotationCanvas",
     "CoordinateTransform",
+    # Collapsible box & utilities
+    "CollapsibleBox",
+    "WheelEventFilter",
     # Editable list
     "EditableListWidget",
     # Legacy labels

@@ -274,6 +274,18 @@ QGroupBox::title {
     margin-left: 10px;
 }
 
+/* 可折叠分组框标题栏 */
+QPushButton#CollapsibleTitle {
+    text-align: left;
+    font-weight: bold;
+    padding: 4px 8px;
+}
+
+/* 参数配置对话框控件字体 */
+QWidget#ParamsContainer QWidget {
+    font-size: 12px;
+}
+
 QTextEdit {
     border: 2px solid #CD7F32;
     border-radius: 10px;

@@ -370,6 +370,18 @@ QGroupBox::indicator:checked {
     image: none;
 }
 
+/* 可折叠分组框标题栏 */
+QPushButton#CollapsibleTitle {
+    text-align: left;
+    font-weight: bold;
+    padding: 4px 8px;
+}
+
+/* 参数配置对话框控件字体 */
+QWidget#ParamsContainer QWidget {
+    font-size: 12px;
+}
+
 
 /*===== 基础时空容器 =====*/
 QWidget, QFrame {
