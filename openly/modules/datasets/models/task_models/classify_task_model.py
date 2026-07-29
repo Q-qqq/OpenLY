@@ -18,6 +18,7 @@ from ultralytics_old.nn.autobackend import check_class_names
 from openly.share import LOGGER
 
 from openly.share.file_io import read_yaml
+from openly.share.Pathes import PATHES
 from openly.modules.datasets.contracts import ImageInfo
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.modules.datasets.models.task_models.yolo_task_model import YoloTaskModel
@@ -31,24 +32,23 @@ class ClassifyTaskModel(YoloTaskModel):
 
     task: str = "classify"
 
-    # ── 覆写识别属性 ──
-    data_yaml_name: str = "dataset.yaml"
-
     # ═══════════════════════════════════════════════════════
     # 数据加载（覆写基类：从目录结构推断类别名）
     # ═══════════════════════════════════════════════════════
 
-    def load_data(self, root: Path) -> None:
+    def load_data(self) -> None:
         """从目录结构与 YAML 文件加载分类数据集元数据。
 
         类别名由 train/ 子目录名动态推断。
+        加载后自动清理：移除 ``path`` 字段（ultralytics 自动以 yaml 父目录为根）。
         """
-        self.root = root
-        yaml_path = root / self.data_yaml_name
+        yaml_path = PATHES.get_dataset_yaml_path()
         if yaml_path.exists():
             self.data = read_yaml(yaml_path)
+            # ── 清理：移除 path 字段 ──
+            self.data.pop("path", None)
         else:
-            self.data = {"path": "./", "train":"train", "val":"val", "names":[]}
+            self.data = {"train": "train", "val": "val", "names": []}
 
     # ═══════════════════════════════════════════════════════
     # 路径解析

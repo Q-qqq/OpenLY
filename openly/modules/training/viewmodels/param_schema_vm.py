@@ -66,12 +66,12 @@ class ParamSchemaViewModel(Observable):
     error_occurred = Signal(str)
     """错误消息。参数: 错误描述。"""
 
-    # ── param_group → section 名称映射 ──
-    _GROUP_SECTION_MAP: dict[str, str] = {
-        "train": "训练参数",
-        "val": "验证参数",
-        "predict": "预测参数",
-        "export": "导出参数",
+    # ── param_group → 对应的 section 列表（支持多 section 组合显示）──
+    _GROUP_SECTION_MAP: dict[str, list[str]] = {
+        "train": ["训练参数", "验证参数"],
+        "val": ["验证参数"],
+        "predict": ["预测参数"],
+        "export": ["导出参数"],
     }
 
     def __init__(
@@ -158,21 +158,40 @@ class ParamSchemaViewModel(Observable):
         """获取按 section → subsection 分组的参数结构。
 
         仅包含当前等级可见且属于当前 param_group 的参数。
+        一个 param_group 可对应多个 section（如 train 同时显示训练参数和验证参数）。
 
         Returns:
-            {section: {subsection: [ParamDef, ...]}} 的嵌套字典。
+            {section: {subsection: [ParamDef, ...]}} 的嵌套字典，
+            按 ``schema.section_order`` 排序。
         """
         all_sections = self._schema.section_params
         level_keys = set(self._schema.level_params.get(self._level, []))
-        # 只取当前 param_group 对应的 section
-        target_section = self._GROUP_SECTION_MAP.get(self._param_group, "")
-        result: dict[str, dict[str, list[ParamDef]]] = {}
+        target_sections = self._GROUP_SECTION_MAP.get(self._param_group, [])
+        target_set = set(target_sections)
 
-        for section, subs in all_sections.items():
-            if target_section and section != target_section:
+        # 按 section_order 排列目标 section
+        section_order = self._schema.section_order
+        if section_order:
+            ordered_targets = [s for s in section_order if s in target_set]
+        else:
+            ordered_targets = target_sections
+
+        result: dict[str, dict[str, list[ParamDef]]] = {}
+        for section in ordered_targets:
+            subs = all_sections.get(section, {})
+            if not subs:
                 continue
+            # 按 schema.subsection_order 排序子分组
+            sub_order = self._schema.subsection_order.get(section, [])
+            if sub_order:
+                sorted_subs = sorted(
+                    subs.items(),
+                    key=lambda x: sub_order.index(x[0]) if x[0] in sub_order else 999,
+                )
+            else:
+                sorted_subs = list(subs.items())
             section_result: dict[str, list[ParamDef]] = {}
-            for sub, keys in subs.items():
+            for sub, keys in sorted_subs:
                 params: list[ParamDef] = []
                 for key in keys:
                     if key not in level_keys:

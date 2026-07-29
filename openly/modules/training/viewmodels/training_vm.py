@@ -12,7 +12,7 @@ import time
 import numpy as np
 from PySide6.QtCore import QObject, Signal
 from openly.modules.training.models.train_model import TrainModel
-from ultralytics_old.utils import threaded
+from openly.modules.training.models.yolo.ultralytics.utils import threaded
 
 from openly.core.observable import Observable
 from openly.share import LOGGER
@@ -142,6 +142,10 @@ class TrainingViewModel(Observable):
     def train(self) -> None:
         """弹出参数配置对话框，确认后保存参数并执行训练。"""
         if self._model is None:
+            return
+        if self._is_training:
+            LOGGER.warning("训练已在运行中，忽略重复点击")
+            MessageDialog.warning(self.parent(), "操作失败", "训练已在运行中，请等待当前训练完成")
             return
         if self._show_param_dialog("train"):
             LOGGER.info(f"开始训练 task={self._task} level={self._level}")

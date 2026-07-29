@@ -185,11 +185,23 @@ class ParamSchema:
 
     - ``get(key, param_group, task)`` —— 返回 items 已解析、current_value 已注入的 ParamDef
     - ``on_value_changed(key, new_value, param_group, task)`` —— 处理值变化，返回 ParamUpdates
+
+    子类可重写以下类变量以定义分组显示顺序：
+    - ``section_order``：section 的显示顺序列表
+    - ``subsection_order``：{section: [subsection 顺序列表]}
     """
 
+    # ── 分组显示顺序（子类重写）──
+    section_order: list[str] = []
+    """Section 的显示顺序，按列表先后排列。"""
+
+    subsection_order: dict[str, list[str]] = {}
+    """每个 section 下 subsection 的显示顺序，按列表先后排列。"""
+
     def __init__(self) -> None:
-        """初始化 Schema 实例，创建独立的 _values 字典。"""
+        """初始化 Schema 实例，将各参数默认值加载到 _values 字典。"""
         self._values: dict[str, Any] = {}
+        self.reset_values()
 
     # ── 等级 / 分组（从 ParamDef 元数据自动聚合） ──
 
@@ -428,27 +440,27 @@ if __name__ == "__main__":
     assert len(all_defs) == 4
     print(f"  all_paramDefs: {len(all_defs)}")
 
-    # current_value 来自实例 _values
-    assert s.get("device").current_value is None  # 未设置过
+    # current_value 来自实例 _values（初始化时已加载默认值）
+    assert s.get("device").current_value == "CUDA:0"
     # get 返回的是副本，类变量不受影响
     assert _TestSchema.device.current_value is None
     print(f"  device.current_value (class var): {_TestSchema.device.current_value}")
     print(f"  device.current_value (instance via get()): {s.get('device').current_value}")
 
-    # get_values 使用 _values + default 回退
+    # get_values 使用 _values（已预填充默认值，on_value_changed 覆盖了部分值）
     vals = s.get_values()
     assert vals["task"] == "segment"
     assert vals["epochs"] == 200
-    assert vals["device"] == "CUDA:0"  # default
+    assert vals["device"] == "CUDA:0"  # default（未被覆盖）
     assert vals["model"] == ""          # default
     print(f"  get_values: {vals}")
 
-    # 多实例隔离
+    # 多实例隔离：s2 的 _values 预填充默认值，与 s 互不干扰
     s2 = _TestSchema()
-    assert s2._values == {}
+    assert s2._values == {"device": "CUDA:0", "model": "", "epochs": 100, "task": "detect"}
     s2.on_value_changed("device", "CPU", "train", "detect")
     assert s2._values["device"] == "CPU"
-    assert s._values.get("device") is None  # s 不受影响
+    assert s._values.get("device") == "CUDA:0"  # s 不受影响
     print(f"  多实例隔离: s1.device={s._values.get('device')}, s2.device={s2._values['device']}")
 
     # set_value

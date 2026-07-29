@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from openly.modules.training.models.yolo.yolo_model import YoloModel
-from ultralytics_old.models.rtdetr.model import RTDETR
+from openly.modules.training.models.yolo.ultralytics.models.rtdetr.model import RTDETR
 
 
 class YoloDetect(YoloModel):

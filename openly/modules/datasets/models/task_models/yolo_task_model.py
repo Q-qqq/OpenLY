@@ -18,13 +18,6 @@ class YoloTaskModel(BaseTaskModel):
     # 识别属性（子类可覆写）
     # ═══════════════════════════════════════════════════════
 
-    data_yaml_name: str = "dataset.yaml"
-    """数据集配置文件名（相对于 root 的子路径）。
-
-    YOLO 为空字符串（``self.root`` 直接指向 yaml 文件路径），
-    Classify 为 ``"dataset.yaml"``（yaml 在 root 目录下）。
-    """
-
     uses_keypoints: bool = False
     """标签解析是否启用关键点维度。仅 KeypointTaskModel 覆写为 True。"""
 
@@ -36,28 +29,37 @@ class YoloTaskModel(BaseTaskModel):
         super().__init__(project_path)
         self.data: dict = {}    # data.yaml 解析结果（names, nc, path 等）
         self.root: Path = PATHES.get_data_dir()  # 数据集根路径，统一从 PATHES 获取
-        self.load_data(self.root / self.data_yaml_name)  # 加载 data.yaml 或 dataset.yaml
+        self.load_data()
 
     # ── 数据加载 & 持久化 ──────────────────────────────────
 
-    def load_data(self, yaml_path: Path) -> None:
+    def load_data(self) -> None:
         """从 YAML 文件加载数据集元数据。
 
-        Args:
-            yaml_path: YAML 文件路径。
+        加载后自动清理：移除 ``path`` 字段（ultralytics 自动以 yaml 父目录为根），
+        并将旧格式 ``images/train`` / ``images/val`` 修正为 ``train/images`` / ``val/images``。
         """
+        yaml_path = PATHES.get_dataset_yaml_path()
         if yaml_path.exists():
             self.data = read_yaml(yaml_path)
+            # ── 清理：移除 path 字段 ──
+            self.data.pop("path", None)
+            # ── 修正旧格式 train/val ──
+            if self.data.get("train") == "images/train":
+                self.data["train"] = "train/images"
+            if self.data.get("val") == "images/val":
+                self.data["val"] = "val/images"
         else:
             LOGGER.warning(f"数据集 yaml 不存在: {yaml_path}，使用默认值")
-            self.data = {"path": "./", "train": "images/train", "val": "images/val", "names": []}
+            self.data = {"train": "train/images", "val": "val/images", "names": []}
 
     def save_data(self) -> None:
         """将 data 持久化到 YAML 文件。"""
+        yaml_path = PATHES.get_dataset_yaml_path()
         try:
-            write_yaml(Path(self.root) / self.data_yaml_name, self.data)
+            write_yaml(yaml_path, self.data)
         except Exception as e:
-            LOGGER.error(f"保存数据集 yaml 失败 path={Path(self.root) / self.data_yaml_name}: {e}")
+            LOGGER.error(f"保存数据集 yaml 失败 path={yaml_path}: {e}")
 
 
     # ── data 字段访问器（DatasetModel 不直接访问 self.data） ──
@@ -76,13 +78,14 @@ class YoloTaskModel(BaseTaskModel):
     # ═══════════════════════════════════════════════════════
 
     def _resolve_data_path(self) -> Path:
-        """将 data.yaml 中的 ``path`` 字段解析为绝对路径。
+        """解析数据集根目录的绝对路径。
 
-        YOLO data.yaml 的 ``path`` 常为相对路径（如 ``"."``），
-        以数据集根目录 ``PATHES.get_dataset_dir()`` 为基准解析。
+        优先使用 data 中的 ``path`` 字段（绝对路径直接使用），
+        否则以 ``PATHES.get_dataset_dir()`` 为基准解析相对路径。
+        若无 ``path`` 字段则默认为 ``"."``（即数据集根目录本身）。
 
         Returns:
-            data.yaml ``path`` 字段对应的绝对路径。
+            数据集根目录的绝对路径。
         """
         raw = Path(self.data.get("path", "."))
         if raw.is_absolute():

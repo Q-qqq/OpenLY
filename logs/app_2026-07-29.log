@@ -1,0 +1,207 @@
+2026-07-29 09:19:19 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-29 09:22:10 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-29 09:40:30 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-29 09:46:20 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-29 09:48:32 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-29 09:56:06 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-29 10:11:50 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-29 13:45:19 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-29 13:46:06 [openly.share] INFO: 开始训练 task=detect level=初学者
+2026-07-29 13:46:06 [openly.share] ERROR: 训练异常: 数据集中不存在验证样本，请至少添加一个验证集样本再开始训练
+2026-07-29 13:49:24 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-29 13:50:52 [openly.share] INFO: 批量删除图像记录完成 deleted=100
+2026-07-29 13:51:09 [openly.share] INFO: 批量删除图像记录完成 deleted=1103
+2026-07-29 13:51:22 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-29 13:51:41 [openly.share] INFO: 批量添加图像记录完成 count=97
+2026-07-29 13:52:37 [openly.share] ERROR: 删除种类失败 idx=2 name=3: [Errno 2] No such file or directory: 'E:\\project\\test_segment\\data\\dataset\\not_train\\labels\\Image_20260630141730919.txt'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\modules\datasets\viewmodels\dataset_vm.py", line 193, in delete_class
+    await self._model.deleteClass(idx)
+  File "E:\pyfile\OpenLY-pro1\openly\modules\datasets\models\dataset_model.py", line 611, in deleteClass
+    await _run_in_thread(self._task_model.on_delete_class, cls, img_infos)
+  File "e:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\qasync\__init__.py", line 142, in run
+    r = callback(*args, **kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\share\__init__.py", line 151, in <lambda>
+    target = lambda: func(*args)  # noqa: E731
+                     ^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\datasets\models\task_models\yolo_detect_task_model.py", line 351, in on_delete_class
+    for label_file, lb in zip(label_files, results):
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\python312\Lib\multiprocessing\pool.py", line 873, in next
+    raise value
+  File "D:\python312\Lib\multiprocessing\pool.py", line 125, in worker
+    result = (True, func(*args, **kwds))
+                    ^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\datasets\models\task_models\yolo_detect_task_model.py", line 143, in read_label_file
+    with open(label_file) as f:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'E:\\project\\test_segment\\data\\dataset\\not_train\\labels\\Image_20260630141730919.txt'
+2026-07-29 13:52:56 [openly.share] INFO: 批量更新图像记录完成 count=1
+2026-07-29 13:53:01 [openly.share] ERROR: 删除种类失败 idx=1 name=2: [Errno 2] No such file or directory: 'E:\\project\\test_segment\\data\\dataset\\not_train\\labels\\Image_20260630141730919.txt'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\modules\datasets\viewmodels\dataset_vm.py", line 193, in delete_class
+    await self._model.deleteClass(idx)
+  File "E:\pyfile\OpenLY-pro1\openly\modules\datasets\models\dataset_model.py", line 611, in deleteClass
+    await _run_in_thread(self._task_model.on_delete_class, cls, img_infos)
+  File "e:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\qasync\__init__.py", line 142, in run
+    r = callback(*args, **kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\share\__init__.py", line 151, in <lambda>
+    target = lambda: func(*args)  # noqa: E731
+                     ^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\datasets\models\task_models\yolo_detect_task_model.py", line 351, in on_delete_class
+    for label_file, lb in zip(label_files, results):
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\python312\Lib\multiprocessing\pool.py", line 873, in next
+    raise value
+  File "D:\python312\Lib\multiprocessing\pool.py", line 125, in worker
+    result = (True, func(*args, **kwds))
+                    ^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\datasets\models\task_models\yolo_detect_task_model.py", line 143, in read_label_file
+    with open(label_file) as f:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'E:\\project\\test_segment\\data\\dataset\\not_train\\labels\\Image_20260630141730919.txt'
+2026-07-29 14:04:26 [openly.share] INFO: 批量更新图像记录完成 count=1
+2026-07-29 14:05:02 [openly.share] INFO: 批量更新图像记录完成 count=1
+2026-07-29 14:07:19 [openly.share] INFO: 批量删除图像记录完成 deleted=1
+2026-07-29 14:08:51 [openly.share] INFO: 批量删除图像记录完成 deleted=1
+2026-07-29 14:11:17 [openly.share] INFO: 批量更新图像记录完成 count=34
+2026-07-29 14:11:26 [openly.share] INFO: 批量更新图像记录完成 count=4
+2026-07-29 14:15:32 [openly.share] ERROR: 删除种类失败 idx=1 name=2: [Errno 2] No such file or directory: 'E:\\project\\test_segment\\data\\dataset\\not_train\\labels\\Image_20260630140318663.txt'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\modules\datasets\viewmodels\dataset_vm.py", line 193, in delete_class
+    await self._model.deleteClass(idx)
+  File "E:\pyfile\OpenLY-pro1\openly\modules\datasets\models\dataset_model.py", line 611, in deleteClass
+    await _run_in_thread(self._task_model.on_delete_class, cls, img_infos)
+  File "e:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\qasync\__init__.py", line 142, in run
+    r = callback(*args, **kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\share\__init__.py", line 151, in <lambda>
+    target = lambda: func(*args)  # noqa: E731
+                     ^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\datasets\models\task_models\yolo_detect_task_model.py", line 351, in on_delete_class
+    for label_file, lb in zip(label_files, results):
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\python312\Lib\multiprocessing\pool.py", line 873, in next
+    raise value
+  File "D:\python312\Lib\multiprocessing\pool.py", line 125, in worker
+    result = (True, func(*args, **kwds))
+                    ^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\datasets\models\task_models\yolo_detect_task_model.py", line 143, in read_label_file
+    with open(label_file) as f:
+         ^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'E:\\project\\test_segment\\data\\dataset\\not_train\\labels\\Image_20260630140318663.txt'
+2026-07-29 14:18:28 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-29 14:20:34 [openly.share] INFO: 开始训练 task=segment level=初学者
+2026-07-29 14:20:38 [openly.share] ERROR: 训练异常: Dataset 'E://project/test_segment/data/dataset/dataset.yaml' error  'E:\project\test_segment\data\dataset\dataset.yaml' does not exist
+2026-07-29 14:29:11 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-29 14:29:30 [openly.share] INFO: 开始训练 task=segment level=初学者
+2026-07-29 14:29:34 [openly.share] ERROR: 训练异常: Dataset 'E://project/test_segment/data/dataset/dataset.yaml' error  Dataset 'E://project/test_segment/data/dataset/dataset.yaml' images not found, missing path 'E:\pyfile\OpenLY-pro1\images\val'
+Note dataset download directory is 'E:\pyfile\datasets'. You can update this in 'C:\Users\xjguo\AppData\Roaming\Ultralytics\settings.json'
+2026-07-29 16:25:23 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-29 16:25:42 [openly.share] INFO: 开始训练 task=segment level=初学者
+2026-07-29 16:25:42 [openly.share] INFO: 已修正数据集 YAML 路径配置 path=E:\project\test_segment\data\dataset\dataset.yaml
+2026-07-29 16:26:47 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-29 16:29:44 [openly.share] ERROR: 训练异常: [Errno 13] Permission denied: '.'
+2026-07-29 16:38:30 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-29 17:16:39 [openly.share] INFO: 开始训练 task=segment level=初学者
+2026-07-29 17:16:50 [openly.share] ERROR: 训练异常 task=detect experiment= data=E:\project\test_segment\data\dataset\dataset.yaml: [Errno 13] Permission denied: '.'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\yolo_model.py", line 568, in train
+    model.train(**configs)
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\model.py", line 816, in train
+    self.trainer.train()
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 241, in train
+    self._do_train()
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 390, in _do_train
+    self._setup_train()
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 353, in _setup_train
+    self.model = DistillationModel(student_model=self.model, teacher_model=self.args.distill_model)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\nn\distill_model.py", line 72, in __init__
+    teacher_model = load_checkpoint(teacher_model)[0]
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\nn\tasks.py", line 1809, in load_checkpoint
+    ckpt, weight = torch_safe_load(weight)  # load ckpt
+                   ^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\nn\tasks.py", line 1721, in torch_safe_load
+    ckpt = _load()
+           ^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\nn\tasks.py", line 1718, in _load
+    return torch_load(file, map_location="cpu")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\utils\patches.py", line 181, in torch_load
+    return torch.load(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\ultralytics_old\utils\patches.py", line 86, in torch_load
+    return _torch_load(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "e:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\torch\serialization.py", line 1425, in load
+    with _open_file_like(f, "rb") as opened_file:
+         ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "e:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\torch\serialization.py", line 751, in _open_file_like
+    return _open_file(name_or_buffer, mode)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "e:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\torch\serialization.py", line 732, in __init__
+    super().__init__(open(name, mode))
+                     ^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: '.'
+2026-07-29 17:34:22 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-29 17:37:18 [openly.share] INFO: 开始训练 task=segment level=初学者
+2026-07-29 17:38:00 [openly.share] ERROR: 训练异常 task=detect experiment=unknown data=E:\project\test_segment\data\dataset\dataset.yaml: 'DetectionTrainer' object has no attribute 'batch_idx'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\yolo_model.py", line 568, in train
+    model.train(**configs)
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\model.py", line 816, in train
+    self.trainer.train()
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 241, in train
+    self._do_train()
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 432, in _do_train
+    self.run_callbacks("on_train_batch_start")
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 212, in run_callbacks
+    callback(self)
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\yolo_model.py", line 336, in _cb_train_batch_start
+    self.training_batch_started.emit(trainer.epoch, trainer.batch_idx)
+                                                    ^^^^^^^^^^^^^^^^^
+AttributeError: 'DetectionTrainer' object has no attribute 'batch_idx'. Did you mean: 'batch_size'?
+2026-07-29 17:53:19 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-29 17:53:57 [openly.share] INFO: 开始训练 task=segment level=初学者
+2026-07-29 17:54:21 [openly.share] ERROR: 训练异常 task=detect experiment=unknown data=E:\project\test_segment\data\dataset\dataset.yaml: No module named 'polars'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\yolo_model.py", line 571, in train
+    model.train(**configs)
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\model.py", line 816, in train
+    self.trainer.train()
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 241, in train
+    self._do_train()
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 565, in _do_train
+    if (self.args.save or final_epoch) and self.save_model():
+                                           ^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 697, in save_model
+    "train_results": self.read_results_csv(),
+                     ^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 647, in read_results_csv
+    import polars as pl  # scope for faster 'import ultralytics'
+    ^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'polars'
+2026-07-29 17:58:33 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-29 17:58:50 [openly.share] INFO: 开始训练 task=segment level=初学者
+2026-07-29 17:59:18 [openly.share] ERROR: 训练异常 task=detect experiment=unknown data=E:\project\test_segment\data\dataset\dataset.yaml: No module named 'polars'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\yolo_model.py", line 571, in train
+    model.train(**configs)
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\model.py", line 816, in train
+    self.trainer.train()
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 241, in train
+    self._do_train()
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 565, in _do_train
+    if (self.args.save or final_epoch) and self.save_model():
+                                           ^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 697, in save_model
+    "train_results": self.read_results_csv(),
+                     ^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 647, in read_results_csv
+    import polars as pl  # scope for faster 'import ultralytics'
+    ^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'polars'

@@ -7,21 +7,23 @@ keypoints/obb/rt_detr 等不同任务。
 from __future__ import annotations
 
 import glob as glob_module
+import threading
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import torch
-from ultralytics_old import YOLO, RTDETR
-from ultralytics_old.data.utils import cv2_readimg
-from ultralytics_old.engine.trainer import BaseTrainer
-from ultralytics_old.engine.validator import BaseValidator
-from ultralytics_old.engine.predictor import BasePredictor
-from ultralytics_old.engine.exporter import Exporter
-from ultralytics_old.nn.tasks import guess_model_scale, torch_safe_load
-from ultralytics_old.utils import threaded
+import cv2
+
+from openly.modules.training.models.yolo.ultralytics import YOLO, RTDETR
+from openly.modules.training.models.yolo.ultralytics.engine.trainer import BaseTrainer
+from openly.modules.training.models.yolo.ultralytics.engine.validator import BaseValidator
+from openly.modules.training.models.yolo.ultralytics.engine.predictor import BasePredictor
+from openly.modules.training.models.yolo.ultralytics.engine.exporter import Exporter
+from openly.modules.training.models.yolo.ultralytics.nn.tasks import guess_model_scale, torch_safe_load
+from openly.modules.training.models.yolo.ultralytics.utils import threaded
 from openly.share import LOGGER
-from ultralytics_old.utils.checks import check_yaml
+from openly.modules.training.models.yolo.ultralytics.utils.checks import check_yaml
 
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.share.datamodel.LYBox import Bboxes
@@ -46,6 +48,8 @@ class YoloModel(TrainModel):
         self._params: YOLOParamSchema = YOLOParamSchema()
         self.pred_labels: dict[str, dict] = {}
         self._stop_requested: bool = False  # 中断请求标志，由回调在安全时机写入 trainer.stop
+        self._batch_idx: int = -1  # 当前 batch 索引，由 epoch/batch 回调维护
+        self._train_lock = threading.Lock()  # 训练互斥锁，防止 @threaded 并发启动多个训练线程
 
     @property
     def param_schema(self):
@@ -115,15 +119,44 @@ class YoloModel(TrainModel):
         return YOLO(model_path, task)
 
     def _hook_resolve_data_path(self, data_parent: Path) -> str:
-        """解析训练时的数据集路径。
+        """解析训练时的数据集路径，并确保 YAML 中 train/val 符合 YOLO 格式。
+
+        自动修正 dataset.yaml：
+        - 移除 ``path`` 字段（ultralytics 自动以 yaml 所在目录为根目录）
+        - ``train`` 设为 ``train/images``
+        - ``val`` 设为 ``val/images``
 
         Args:
             data_parent: 数据集根目录。
 
         Returns:
-            传递给训练引擎的 data 参数值。
+            传递给训练引擎的 data 参数值（dataset.yaml 路径）。
         """
-        return str(data_parent / "dataset.yaml")
+        yaml_path = data_parent / "dataset.yaml"
+        if yaml_path.exists():
+            data = read_yaml(yaml_path)
+            corrected = False
+
+            # ── 移除 path 字段（ultralytics 回退到 yaml 父目录） ──
+            if "path" in data:
+                del data["path"]
+                corrected = True
+
+            # ── 修正 train ──
+            if data.get("train") != "train/images":
+                data["train"] = "train/images"
+                corrected = True
+
+            # ── 修正 val ──
+            if data.get("val") != "val/images":
+                data["val"] = "val/images"
+                corrected = True
+
+            if corrected:
+                write_yaml(yaml_path, data)
+                LOGGER.info(f"已修正数据集 YAML 路径配置 path={yaml_path}")
+
+        return str(yaml_path)
 
     def _hook_resolve_val_path(self, data_path: str) -> Path:
         """解析验证集路径。
@@ -289,6 +322,7 @@ class YoloModel(TrainModel):
         self.training_started.emit(trainer.epochs)
 
     def _cb_train_epoch_start(self, trainer: BaseTrainer) -> None:
+        self._batch_idx = -1  # 每个 epoch 开始时重置 batch 计数器
         self.training_epoch_started.emit(trainer.epoch)
 
     def _cb_train_epoch_end(self, trainer: BaseTrainer) -> None:
@@ -303,14 +337,15 @@ class YoloModel(TrainModel):
         self.training_epoch_finished.emit(trainer.epoch)
 
     def _cb_train_batch_start(self, trainer: BaseTrainer) -> None:
-        self.training_batch_started.emit(trainer.epoch, trainer.batch_idx)
+        self._batch_idx += 1
+        self.training_batch_started.emit(trainer.epoch, self._batch_idx)
 
     def _cb_train_batch_end(self, trainer: BaseTrainer) -> None:
         losses: dict[str, float] = {}
         loss_items = getattr(trainer, 'loss_items', None)
         if loss_items is not None:
             losses = dict(zip(trainer.loss_names, loss_items.tolist()))
-        self.training_batch_finished.emit(trainer.epoch, trainer.batch_idx, losses)
+        self.training_batch_finished.emit(trainer.epoch, self._batch_idx, losses)
 
     def _cb_train_end(self, trainer: BaseTrainer) -> None:
         self._trainer = None
@@ -394,9 +429,11 @@ class YoloModel(TrainModel):
                 scales = model_cfg.get("scales", {})
                 if s != "":
                     LOGGER.info(f"模型 {model} 已指定模型尺寸 {s}，无法更改")
+                    return model
                 if scales and scale not in scales:
                     LOGGER.info(f"模型 {model} 不存在尺寸 {scale}，请在 {list(scales.keys())} 中选择")
-
+                    return model
+                
                 new_model = Path(model)
                 if s == "" and scale in scales:
                     model_name = Path(model).stem
@@ -412,7 +449,7 @@ class YoloModel(TrainModel):
                 write_yaml(new_model_path, model_cfg)
                 return str(new_model_path)
             except Exception as e:
-                LOGGER.error(f"解析模型路径失败 model={model} scale={scale}: {e}")
+                LOGGER.error(f"解析scale模型路径失败 model={model} scale={scale}: {e}")
                 return model
         return model
 
@@ -450,9 +487,10 @@ class YoloModel(TrainModel):
         组装数据集路径、校验 resume、选择模型尺度、
         处理预训练权重、创建切片数据集。
         """
+        if not self._train_lock.acquire(blocking=False):
+            LOGGER.warning("训练已在运行中，忽略重复调用")
+            return
         try:
-            LOGGER.training = True
-            self._stop_requested = False  # 每次训练开始时重置中断标志
             configs = self._params.get_values()
             configs["exist_ok"] = True
             task = configs.get("task", "detect")
@@ -464,7 +502,7 @@ class YoloModel(TrainModel):
             # ── 恢复训练校验 ──
             if configs.get("resume"):
                 model_path = configs.get("model", "")
-                if model_path in ("last.pt", "best.pt"):
+                if model_path.endswith(".pt"):
                     model_path = str(PATHES.get_weights_dir() / model_path)
                     configs["model"] = model_path
                 assert Path(model_path).exists(), f"模型 {model_path} 不存在"
@@ -536,17 +574,16 @@ class YoloModel(TrainModel):
             model.overrides["data"] = configs["data"]
             model.train(**configs)
 
-            # ── 中断检测：trainer.stop 导致正常退出，需手动发信号 ──
-            if self._stop_requested:
-                self.training_interrupted.emit("训练已被用户中断")
-            LOGGER.training = False
-
         except ProcessLookupError:
             LOGGER.warning("训练进程查找失败，可能已被外部终止")
         except Exception as ex:
-            LOGGER.error(f"训练异常: {ex}")
-            self.training_interrupted.emit(str(ex))
-            LOGGER.training = False
+            LOGGER.exception(
+                f"训练异常 task={task} "
+                f"experiment={configs.get('name', 'unknown')} "
+                f"data={configs.get('data', 'unknown')}: {ex}"
+            )
+        finally:
+            self._train_lock.release()
     # ═══════════════════════════════════════════════════════
 
     @threaded
@@ -662,11 +699,9 @@ class YoloModel(TrainModel):
                 labels = self._results2labels(results, src)
 
             self.predict_finished.emit(labels)
-            LOGGER.predicting = False
 
         except Exception as ex:
             LOGGER.error(f"预测异常: {ex}")
-            self.predict_interrupted.emit(str(ex))
             LOGGER.predicting = False
 
     # ═══════════════════════════════════════════════════════
@@ -764,7 +799,7 @@ class YoloModel(TrainModel):
 
         for i, img_p in enumerate(source):
             self.predict_image_started.emit(i, str(img_p))
-            img = cv2_readimg(img_p)
+            img = cv2.imread(img_p)
             ori_h, ori_w = img.shape[:2]
             slices = get_sahi_slices(
                 ori_w, ori_h, slice_w, slice_h,

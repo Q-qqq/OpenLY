@@ -139,7 +139,10 @@ class YoloDetectTaskModel(YoloTaskModel):
 
         Returns:
             numpy 数组列表，每个数组代表一个标签行。
+            文件不存在时返回空列表。
         """
+        if not Path(label_file).exists():
+            return []
         with open(label_file) as f:
             lb = [x.split() for x in f.read().strip().splitlines() if len(x)]
             lb = [np.array(b, dtype=np.float32) for b in lb]
