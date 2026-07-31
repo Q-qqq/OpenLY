@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QWidget
 
 from openly.modules.annotation.contracts.enums import AnnotationMode
@@ -49,11 +49,6 @@ class AnnotationPanel(QWidget):
         """
         super().__init__(parent)
         self.vm = view_model
-
-        # ── 工具对话框（懒创建） ──
-        self._fastselect_view = None
-        self._levels_view = None
-        self._pencilset_view = None
 
         # ── 画布 ──
         self._canvas: AnnotationCanvas | None = None
@@ -109,7 +104,7 @@ class AnnotationPanel(QWidget):
     # ═══════════════════════════════════════════════════════
 
     def set_tool_ui(self) -> None:
-        """Tool 加载后更新 UI：按钮可见性和 Mixin 绑定。"""
+        """Tool 加载后更新 UI：按钮可见性和 Plugin 信号连接。"""
         tool = self.vm.tool
         if tool is None:
             return
@@ -117,12 +112,20 @@ class AnnotationPanel(QWidget):
         if self._canvas is not None:
             self._canvas.set_tool(tool)
 
-        # 按 Tool 的 Mixin 能力控制按钮可见性
+        # 插件叠加层变更 → 刷新画布
+        tool.overlay_changed.connect(self._on_overlay_changed)
+
+        # 按 Tool 的 Plugin 能力控制按钮可见性
         self.ui.Tool_fast_select_pb.setVisible(self.vm.is_fast_select_tool)
         self.ui.Tool_pencil_pb.setVisible(self.vm.is_pencil_tool)
 
         # Classify 任务没有 CREATE 模式，隐藏新增 radio button
         self.ui.Mode_create_rb.setVisible(tool.task != "classify")
+
+    def _on_overlay_changed(self) -> None:
+        """插件叠加层变更 → 刷新画布（如快速选区计算完成）。"""
+        if self._canvas is not None:
+            self._canvas.update()
 
     def create_tool(self, task: str, parent=None):
         """根据 task 创建对应的 Tool 并更新 UI。
@@ -266,8 +269,11 @@ class AnnotationPanel(QWidget):
     def _on_pen_clicked(self) -> None:
         """钢笔模式：委托给 VM 并关闭铅笔对话框。"""
         self.vm.activate_pen()
-        if self._pencilset_view is not None:
-            self._pencilset_view.close()
+        tool = self.vm.tool
+        if tool is not None:
+            pencil = tool.get_plugin("pencil")
+            if pencil is not None:
+                pencil.close()
 
     def _on_pencil_clicked(self) -> None:
         """铅笔模式：委托给 VM 并显示铅笔设置对话框。"""
@@ -382,48 +388,69 @@ class AnnotationPanel(QWidget):
     # ═══════════════════════════════════════════════════════
 
     def _show_fastselect_dialog(self) -> None:
-        """显示快速选择对话框。"""
-        if not self.vm.is_fast_select_tool:
+        """显示快速选择对话框（Plugin 即是弹窗）。"""
+        tool = self.vm.tool
+        if tool is None:
+            return
+        plugin = tool.get_plugin("fast_select")
+        if plugin is None:
             from openly.ui.framework.dialogs import MessageDialog
             MessageDialog.warning(self, "提示", "当前工具不支持快速选择功能")
             return
-        if self._fastselect_view is None:
-            from openly.modules.annotation.views.fastselect_view import FastSelectDialog
-            self._fastselect_view = FastSelectDialog(self.vm.fastselect_vm, self)
-        self._fastselect_view.set_mixin(self.vm.tool)
-        self._fastselect_view.show()
+        plugin.show()
 
     def _show_levels_dialog(self) -> None:
-        """显示色阶增强对话框。"""
-        if self.vm.tool is None:
+        """显示色阶增强对话框（Plugin 即是弹窗）。"""
+        tool = self.vm.tool
+        if tool is None:
             from openly.ui.framework.dialogs import MessageDialog
             MessageDialog.warning(self, "提示", "请先加载图像和标注工具")
             return
-        if self._levels_view is None:
-            from openly.modules.annotation.views.levels_view import LevelsAugmentDialog
-            self._levels_view = LevelsAugmentDialog(self.vm.levels_vm, self)
-        self._levels_view.set_mixin(self.vm.tool)
-        self._levels_view.show()
+        plugin = tool.get_plugin("levels")
+        if plugin is not None:
+            plugin.show()
 
     def _show_pencilset_dialog(self) -> None:
-        """显示铅笔设置对话框。"""
-        if not self.vm.is_pencil_tool:
+        """显示铅笔设置对话框（Plugin 即是弹窗）。"""
+        tool = self.vm.tool
+        if tool is None:
+            return
+        plugin = tool.get_plugin("pencil")
+        if plugin is None:
             from openly.ui.framework.dialogs import MessageDialog
             MessageDialog.warning(self, "提示", "当前工具不支持铅笔设置功能")
             return
-        if self._pencilset_view is None:
-            from openly.modules.annotation.views.pencilset_view import PencilSetDialog
-            self._pencilset_view = PencilSetDialog(self.vm.pencilset_vm, self)
-        self._pencilset_view.set_mixin(self.vm.tool)
-        self._pencilset_view.show()
+        plugin.show()
+
+    # ═══════════════════════════════════════════════════════
+    # 键盘事件
+    # ═══════════════════════════════════════════════════════
+
+    def keyPressEvent(self, event) -> None:
+        """捕获方向键，发射图像切换信号。
+
+        上下/左右箭头分别对应上一张/下一张图像。
+        Canvas 内也有相同的按键处理，此处覆盖面板级别的焦点场景
+        （如 toolbar 按钮、类别列表等控件获得焦点时）。
+        """
+        if event.key() in (Qt.Key.Key_Down, Qt.Key.Key_Right):
+            self.next_image_requested.emit()
+            return
+        if event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Left):
+            self.last_image_requested.emit()
+            return
+        super().keyPressEvent(event)
 
     # ═══════════════════════════════════════════════════════
     # 生命周期
     # ═══════════════════════════════════════════════════════
 
     def closeEvent(self, event) -> None:
-        """关闭时清理子对话框。"""
-        for dlg in (self._fastselect_view, self._levels_view, self._pencilset_view):
-            if dlg is not None:
-                dlg.close()
+        """关闭时清理插件弹窗。"""
+        tool = self.vm.tool
+        if tool is not None:
+            for plugin_id in ("fast_select", "levels", "pencil"):
+                p = tool.get_plugin(plugin_id)
+                if p is not None:
+                    p.close()
         super().closeEvent(event)

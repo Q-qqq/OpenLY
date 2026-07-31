@@ -111,8 +111,11 @@ def setup_logging(
 setup_logging()
 
 # 桥接 ultralytics LOGGER → 同一个 SignalLogHandler
+# 注意：signal_log_handler 是共享实例，不会导致重复输出。
+# "ultralytics" 与 "openly.share" 是平级 logger，各自独立处理日志。
 try:
     _ul_logger = logging.getLogger("ultralytics")
+    _ul_logger.propagate = False  # 阻止上传到 root，防止 root handler 导致重复
     _ul_logger.addHandler(signal_log_handler)
 except Exception:
     pass

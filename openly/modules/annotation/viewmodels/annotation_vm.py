@@ -1,9 +1,9 @@
-"""标注会话 ViewModel —— 管理 tool 生命周期、UI 状态和子 ViewModel。
+"""标注会话 ViewModel —— 管理 tool 生命周期和 UI 状态。
 
 遵循 MVVM 原则：
 - 持有 ``_tool`` 引用，管理 tool 创建/切换/信号连接
 - 通过 ``Observable.set_prop`` 暴露 UI 状态属性
-- 持有子 ViewModel（FastSelect / Levels / PencilSet）
+- Tool 能力通过 ``tool.has_plugin()`` 检测
 - 不持有任何 widget 引用
 """
 
@@ -16,10 +16,6 @@ from openly.share import LOGGER
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.framework.dialogs import MessageDialog
 
-from openly.modules.annotation.viewmodels.fast_select_vm import FastSelectViewModel
-from openly.modules.annotation.viewmodels.levels_augment_vm import LevelsAugmentViewModel
-from openly.modules.annotation.viewmodels.pencil_set_vm import PencilSetViewModel
-
 from openly.modules.annotation.contracts.enums import AnnotationMode
 from openly.modules.annotation.views.annotationtools import (
     AnnotationTool,
@@ -28,8 +24,6 @@ from openly.modules.annotation.views.annotationtools import (
     KeypointTool,
     ObbTool,
     ClassifyTool,
-    FastSelectMixin,
-    PencilMixin,
 )
 
 # ═══════════════════════════════════════════════════════
@@ -80,30 +74,6 @@ class AnnotationViewModel(Observable):
         self._tool: AnnotationTool | None = None
         self._class_names: list[str] = []
 
-        # ── 子 ViewModel（预创建，供 View 层使用） ──
-        self._fastselect_vm = FastSelectViewModel(self)
-        self._levels_vm = LevelsAugmentViewModel(self)
-        self._pencilset_vm = PencilSetViewModel(self)
-
-    # ═══════════════════════════════════════════════════════
-    # 子 ViewModel 访问
-    # ═══════════════════════════════════════════════════════
-
-    @property
-    def fastselect_vm(self) -> FastSelectViewModel:
-        """快速选区 ViewModel。"""
-        return self._fastselect_vm
-
-    @property
-    def levels_vm(self) -> LevelsAugmentViewModel:
-        """色阶增强 ViewModel。"""
-        return self._levels_vm
-
-    @property
-    def pencilset_vm(self) -> PencilSetViewModel:
-        """铅笔设置 ViewModel。"""
-        return self._pencilset_vm
-
     # ═══════════════════════════════════════════════════════
     # Tool 访问
     # ═══════════════════════════════════════════════════════
@@ -115,13 +85,13 @@ class AnnotationViewModel(Observable):
 
     @property
     def is_fast_select_tool(self) -> bool:
-        """当前 Tool 是否支持快速选区。"""
-        return isinstance(self._tool, FastSelectMixin)
+        """当前 Tool 是否支持快速选区（通过插件检测）。"""
+        return self._tool is not None and self._tool.has_plugin("fast_select")
 
     @property
     def is_pencil_tool(self) -> bool:
-        """当前 Tool 是否支持铅笔模式。"""
-        return isinstance(self._tool, PencilMixin)
+        """当前 Tool 是否支持铅笔模式（通过插件检测）。"""
+        return self._tool is not None and self._tool.has_plugin("pencil")
 
     @property
     def class_names(self) -> list[str]:
@@ -151,7 +121,7 @@ class AnnotationViewModel(Observable):
         """替换当前 Tool。
 
         断开旧 Tool 的 label_changed，连接新 Tool 的信号。
-        更新子 ViewModel 的 Mixin 引用。
+        插件已由 Tool.__init__ 自动创建和绑定，无需额外操作。
 
         Args:
             tool: 新的 Tool 实例。
@@ -164,14 +134,6 @@ class AnnotationViewModel(Observable):
 
         self._tool = tool
         tool.label_changed.connect(self.label_changed)
-
-        # 更新子 ViewModel 的 Mixin 引用
-        if isinstance(tool, FastSelectMixin):
-            self._fastselect_vm.set_mixin(tool)
-        if isinstance(tool, PencilMixin):
-            self._pencilset_vm.set_mixin(tool)
-        # LevelsMixin 是所有 tool 都有的（通过 AnnotationTool 继承）
-        self._levels_vm.set_mixin(tool)
 
         # 通知 View 更新状态
         self.set_prop("has_tool", True)
@@ -267,11 +229,12 @@ class AnnotationViewModel(Observable):
             LOGGER.warning("activate_pen 调用时 tool 未创建")
             MessageDialog.warning(self.parent(), "操作失败", "请先打开项目或数据集")
             return
-        if not hasattr(self._tool, 'openPen'):
+        pencil = self._tool.get_plugin("pencil")
+        if pencil is None:
             LOGGER.warning(f"activate_pen 调用失败，当前任务类型不支持钢笔模式 task={self._tool.task}")
             MessageDialog.warning(self.parent(), "操作失败", "当前任务类型不支持钢笔模式")
             return
-        self._tool.openPen()
+        pencil.open_pen()
         self.set_prop("pen_active", True)
         self.set_prop("pencil_active", False)
 
@@ -281,11 +244,12 @@ class AnnotationViewModel(Observable):
             LOGGER.warning("activate_pencil 调用时 tool 未创建")
             MessageDialog.warning(self.parent(), "操作失败", "请先打开项目或数据集")
             return
-        if not hasattr(self._tool, 'openPencil'):
+        pencil = self._tool.get_plugin("pencil")
+        if pencil is None:
             LOGGER.warning(f"activate_pencil 调用失败，当前任务类型不支持铅笔模式 task={self._tool.task}")
             MessageDialog.warning(self.parent(), "操作失败", "当前任务类型不支持铅笔模式")
             return
-        self._tool.openPencil()
+        pencil.open_pencil()
         self.set_prop("pen_active", False)
         self.set_prop("pencil_active", True)
 
@@ -354,18 +318,13 @@ class AnnotationViewModel(Observable):
             LOGGER.warning("reset_tool 调用时 tool 未创建，跳过重置")
 
     def clear(self) -> None:
-        """清空 VM 状态（tool、子 VM、属性）。"""
+        """清空 VM 状态（tool、属性）。"""
         if self._tool is not None:
             try:
                 self._tool.label_changed.disconnect(self.label_changed)
             except RuntimeError:
                 pass
         self._tool = None
-
-        # 重置子 ViewModel
-        self._fastselect_vm.cancel()
-        self._levels_vm.reset_levels()
-        self._levels_vm._mixin_tool = None
 
         # 重置属性（class_names 是项目级数据，不随 tool 重置清除）
         self.set_prop("has_tool", False)

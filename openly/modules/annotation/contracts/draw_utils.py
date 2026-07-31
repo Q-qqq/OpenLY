@@ -143,7 +143,7 @@ def draw_delete_button(
     Returns:
         按钮占据的矩形区域。
     """
-    btn_rect = QRect(int(box.x2) - size, int(box.y1), size, size)
+    btn_rect = QRect(int(box.x2), int(box.y1), size, size)
 
     # 半透明红色背景
     bg = QColor(200, 50, 50, 180)

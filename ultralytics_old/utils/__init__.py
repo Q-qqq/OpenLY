@@ -464,7 +464,7 @@ def set_logging(name="LOGGING_NAME", verbose=True):
     stream_handler.setLevel(level)
 
     # Set up the logger
-    logger = logging.getLogger(name)
+    logger = logging.getLogger("nnn")
     logger.setLevel(level)
     logger.addHandler(stream_handler)
     logger.propagate = False

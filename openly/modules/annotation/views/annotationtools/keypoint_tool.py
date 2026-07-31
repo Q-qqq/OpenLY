@@ -337,7 +337,3 @@ class KeypointTool(AnnotationTool):
         inst = self.true_instances
         if inst.keypoints and len(inst.keypoints) > 0:
             inst.remove_instance(len(inst.keypoints) - 1)
-
-    def clear(self) -> None:
-        """清空当前实例的所有关键点。"""
-        self.true_instances.clear_instances()

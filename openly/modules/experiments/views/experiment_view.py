@@ -82,7 +82,7 @@ class ExperimentView(QObject):
         self._list_model.rename_requested.connect(self._on_rename_requested)
 
         # ── VM 增删改信号 → View UI 更新 ──
-        self.vm.experiments_changed.connect(self._sync_list_model)
+        self.vm.experiments_refresh.connect(self._sync_list_model)
         self.vm.experiment_added.connect(self._on_vm_experiment_added)
         self.vm.experiment_removed.connect(self._on_vm_experiment_removed)
         self.vm.experiment_renamed.connect(self._on_vm_experiment_renamed)

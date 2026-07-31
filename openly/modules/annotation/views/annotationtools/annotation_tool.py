@@ -33,13 +33,15 @@ from openly.modules.annotation.contracts.draw_utils import (
     draw_delete_button,
 )
 from openly.modules.annotation.contracts.enums import AnnotationMode
-from openly.modules.annotation.views.annotationtools.levels import LevelsMixin
+from openly.modules.annotation.views.annotationtools.plugins.base import AnnotationPlugin
+from openly.modules.annotation.views.annotationtools.plugins.levels_plugin import LevelsPlugin
 
 
-class AnnotationTool(LevelsMixin, BaseTool, QObject):
+class AnnotationTool(BaseTool, QObject):
     """标注工具基类。
 
-    继承 LevelsMixin + BaseTool + QObject，提供：
+    继承 BaseTool + QObject，通过 ``plugins`` 类属性声明插件列表，
+    提供：
     - Instances 加载与管理
     - 绘制管线（draw → prepare → _draw_task → 叠加层）
     - 命中检测（hit_test → find_hit）
@@ -66,11 +68,15 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
 
     task: str = ""
 
+    # 插件列表（子类覆写以添加功能）
+    plugins: list[type] = [LevelsPlugin]
+
     # ═══════════════════════════════════════════════════════
     # 信号
     # ═══════════════════════════════════════════════════════
 
     label_changed = Signal(AnnotationInstances)  # 发射 AnnotationInstances，供 AnnotationViewModel 转发
+    overlay_changed = Signal()  # 插件叠加层变更（如选区计算完成），供 View 触发 canvas.update()
 
     # ═══════════════════════════════════════════════════════
     # 初始化
@@ -79,10 +85,11 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
     def __init__(self, parent: QObject | None = None) -> None:
         """初始化标注工具。
 
+        创建 plugin 实例并自动绑定。
+
         Args:
             parent: Qt 父对象，可为 None。
         """
-        LevelsMixin.__init__(self)
         QObject.__init__(self, parent)
         # 实例数据
         self._true_instances: AnnotationInstances | None = None
@@ -114,6 +121,79 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         self._emit_timer = QTimer(self)
         self._emit_timer.setSingleShot(True)
         self._emit_timer.timeout.connect(self._do_emit_change)
+
+        # ── 插件实例化 ──
+        self._plugin_map: dict[str, AnnotationPlugin] = {}
+        for plugin_cls in self.plugins:
+            plugin = plugin_cls(self, parent)
+            plugin.hide()  # 插件弹窗初始隐藏
+            self._plugin_map[plugin.plugin_id] = plugin
+            # 连接插件信号 → Tool 信号（供 View 层调用 canvas.update()）
+            if hasattr(plugin, 'refresh_requested'):
+                plugin.refresh_requested.connect(self.overlay_changed)
+
+    # ═══════════════════════════════════════════════════════
+    # 插件管理
+    # ═══════════════════════════════════════════════════════
+
+    def has_plugin(self, plugin_id: str) -> bool:
+        """检查是否注册了指定插件（替代 isinstance 检查）。
+
+        Args:
+            plugin_id: 插件标识符（如 ``"fast_select"`` / ``"pencil"``）。
+
+        Returns:
+            True 表示已注册该插件。
+        """
+        return plugin_id in self._plugin_map
+
+    def get_plugin(self, plugin_id: str) -> AnnotationPlugin | None:
+        """按标识符获取插件实例。
+
+        Args:
+            plugin_id: 插件标识符。
+
+        Returns:
+            插件实例，未注册时返回 None。
+        """
+        return self._plugin_map.get(plugin_id)
+
+    def _dispatch_plugin_event(
+        self, event, transform: CoordinateTransform, handler: str,
+    ) -> bool:
+        """按插件声明顺序遍历，第一个返回 True 的插件消费事件。
+
+        Args:
+            event: 鼠标/键盘事件。
+            transform: 坐标变换器。
+            handler: 事件处理方法名（如 ``"on_mouse_press"``）。
+
+        Returns:
+            True 表示事件已被某个插件消费。
+        """
+        for plugin in self._plugin_map.values():
+            if plugin.is_active:
+                handler_fn = getattr(plugin, handler, None)
+                if handler_fn is not None:
+                    if handler_fn(event, transform):
+                        return True
+        return False
+
+    # ═══════════════════════════════════════════════════════
+    # 向后兼容属性
+    # ═══════════════════════════════════════════════════════
+
+    @property
+    def levels_img(self) -> np.ndarray | None:
+        """色阶图像（向后兼容，委托给 LevelsPlugin）。"""
+        p = self.get_plugin("levels")
+        return p.levels_img if p is not None else None
+
+    @levels_img.setter
+    def levels_img(self, value: np.ndarray | None) -> None:
+        p = self.get_plugin("levels")
+        if p is not None:
+            p.levels_img = value
 
     # ═══════════════════════════════════════════════════════
     # 状态属性
@@ -294,9 +374,10 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         """
 
     def on_init(self) -> None:
-        """模块初始化时调用。重置状态并初始化色阶。"""
+        """模块初始化时调用。重置状态并初始化插件。"""
         self.reset_state()
-        self.init_levels()
+        for plugin in self._plugin_map.values():
+            plugin.on_init()
 
     def on_load_image(self, img: np.ndarray | None = None) -> None:
         """加载新图片时调用。更新内部图像引用并重置交互状态。
@@ -306,6 +387,8 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         """
         self._img = img
         self.reset_state()
+        for plugin in self._plugin_map.values():
+            plugin.on_load_image()
 
     def emit_change(self) -> None:
         """通知标注数据变更，防抖发射 label_changed 信号。
@@ -406,16 +489,22 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         ...
 
     @staticmethod
-    def _delete_button_size(transform: CoordinateTransform) -> int:
-        """计算垃圾桶按钮边长，随视口缩放。
+    def _delete_button_size(transform: CoordinateTransform, box: Box | None = None) -> int:
+        """计算垃圾桶按钮边长，取缩放比例与标签尺寸的较小值。
 
         Args:
             transform: 坐标变换器。
+            box: 标签包围盒（屏幕坐标），为 None 时仅按缩放计算。
 
         Returns:
-            按钮边长（像素），最小 14。
+            按钮边长（像素），范围 12～30。
         """
-        return max(14, int(min(transform.viewport.width(), transform.viewport.height()) / 50))
+        scale = transform.scale
+        viewport_btn = max(12, min(30, int(12 * scale)))
+        if box is not None:
+            box_min = int(min(box.x2 - box.x1, box.y2 - box.y1))
+            viewport_btn = min(viewport_btn, max(8, box_min))
+        return viewport_btn
 
     # ═══════════════════════════════════════════════════════
     # 绘制管线
@@ -450,8 +539,9 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
             bounding_rect: 是否额外绘制包围盒矩形框。
             show_cls: 是否显示类别标签。
         """
-        # 色阶图像（LevelsMixin）
-        self.draw_levels(painter, transform)
+        # 插件叠加层（LevelsPlugin 等）
+        for plugin in self._plugin_map.values():
+            plugin.draw_overlay(painter, None, transform, self._colors)
 
         # 新增模式光标指示点
         if self._mode == AnnotationMode.CREATE and self._last_mouse_pos is not None:
@@ -490,11 +580,11 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
                 self._draw_bboxes(painter, inst, show_cls, is_pred)
             # 仅在编辑模式下绘制删除按钮（非编辑模式无意义）
             if not is_pred and self._mode == AnnotationMode.EDIT:
-                btn_size = self._delete_button_size(transform)
                 for i in range(len(inst)):
                     single = inst[i]
                     bbox = self._get_instance_bbox(single)
                     if bbox:
+                        btn_size = self._delete_button_size(transform, bbox)
                         draw_delete_button(painter, bbox, btn_size)
 
     @abstractmethod
@@ -622,8 +712,8 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
             # 1) 垃圾桶按钮命中检测（优先级最高）
             bbox = self._get_instance_bbox(di)
             if bbox:
-                btn_size = self._delete_button_size(transform)
-                btn_rect = QRect(int(bbox.x2) - btn_size, int(bbox.y1), btn_size, btn_size)
+                btn_size = self._delete_button_size(transform, bbox)
+                btn_rect = QRect(int(bbox.x2), int(bbox.y1), btn_size, btn_size)
                 if btn_rect.contains(qpos):
                     self._active_index = i
                     self._hit_delete = True
@@ -806,7 +896,7 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
             self.bounding_rect = action.isChecked()
             return True
         if action.text() == "清空":
-            self.clear()
+            self.true_instances.clear_instances()
             self.emit_change()
             LOGGER.info(f"清空标注 task={self.task} file={Path(self._true_instances.im_file).name if self._true_instances and self._true_instances.im_file else '?'}")
             return True
@@ -830,10 +920,4 @@ class AnnotationTool(LevelsMixin, BaseTool, QObject):
         """撤销最近一次操作。
 
         子类必须覆写以实现任务专属的撤销逻辑。
-        """
-
-    def clear(self) -> None:
-        """清空当前实例的所有标注数据。
-
-        子类必须覆写以清空对应的数据类型（bboxes / segments / keypoints / obbs）。
         """

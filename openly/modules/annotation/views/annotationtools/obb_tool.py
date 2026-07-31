@@ -466,7 +466,3 @@ class ObbTool(AnnotationTool):
         inst = self.true_instances
         if inst.obbs and len(inst.obbs) > 0:
             inst.remove_instance(len(inst.obbs) - 1)
-
-    def clear(self) -> None:
-        """清空当前实例的所有定向框。"""
-        self.true_instances.clear_instances()

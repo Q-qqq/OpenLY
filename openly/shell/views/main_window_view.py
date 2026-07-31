@@ -137,6 +137,7 @@ class MainWindowView(MainWindow):
         """集中连接所有跨模块信号。VM 之间仅通过 Signal 交互。"""
         mvm = self._main_vm
         dvm = self._dataset_vm
+        dv = self._dataset_view
         evm = self._experiment_vm
         tvm = self._training_vm
         mnu = self._menu_vm
@@ -178,6 +179,10 @@ class MainWindowView(MainWindow):
 
         # ── 标注变更 → 保存标签 ──
         avm.label_changed.connect(dvm.save_label)
+
+        # ── 标注面板方向键 → 数据集图像切换 ──
+        ap.next_image_requested.connect(dv.select_next_image)
+        ap.last_image_requested.connect(dv.select_previous_image)
 
         # ── 训练进度 → 进度条 ──
         tvm.progress_updated.connect(self.on_progress_updated)

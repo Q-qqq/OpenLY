@@ -509,7 +509,7 @@ class YOLOParamSchema(ParamSchema):
 
     val = ParamDef(
         key="val", name="验证",
-        description="验证开关，是否在训练过程中使用验证集评估模型性能",
+        description="验证开关，是否在训练过程中使用验证集评估模型性能，如果为False，则跳过验证阶段，只在最后一个epoch进行验证",
         widget_type="QCheckBox", param_type="bool", default=True,
         task="All", browsable=False,
         min_level=Level.BEGINNER, section="训练参数", subsection="验证参数",
@@ -766,14 +766,6 @@ class YOLOParamSchema(ParamSchema):
     optimize = ParamDef(
         key="optimize", name="optimize",
         description="移动端优化开关，优化模型以适应移动设备部署",
-        widget_type="QCheckBox", param_type="bool", default=False,
-        task="All", browsable=False,
-        min_level=Level.ADVANCED, section="导出参数", subsection="导出参数",
-    )
-
-    int8 = ParamDef(
-        key="int8", name="int8",
-        description="INT8量化开关，减小模型大小并加速推理（Core ML/TensorFlow）",
         widget_type="QCheckBox", param_type="bool", default=False,
         task="All", browsable=False,
         min_level=Level.ADVANCED, section="导出参数", subsection="导出参数",
@@ -1154,23 +1146,6 @@ class YOLOParamSchema(ParamSchema):
         return param
 
     # ── 参数变化事件处理 ──────────────────────────
-
-    def get_values(self) -> dict[str, Any]:
-        """获取所有参数的当前值。
-
-        与基类的区别：默认值为空字符串的 string 类型参数，
-        若当前值也为空字符串（用户未设置），则从结果中移除，
-        让 YOLO trainer 使用内置默认值（如 distill_model 默认为 None）。
-        """
-        result = super().get_values()
-        for key, param_def in type(self)._iter_params():
-            if (
-                param_def.param_type == "string"
-                and param_def.default == ""
-                and result.get(key) == ""
-            ):
-                del result[key]
-        return result
 
     def on_value_changed(self, key: str, new_value: Any, param_group: str, task: str) -> ParamUpdates:  # noqa: ARG002
         """统一处理所有参数值变化，返回受影响的参数更新。"""

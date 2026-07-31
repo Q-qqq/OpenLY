@@ -20,7 +20,8 @@ from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.geometry import judgePointInCircle, judgePointUpLine
 from openly.modules.annotation.contracts.enums import AnnotationMode
 from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
-from openly.modules.annotation.views.annotationtools.fast_select import FastSelectMixin
+from openly.modules.annotation.views.annotationtools.plugins.levels_plugin import LevelsPlugin
+from openly.modules.annotation.views.annotationtools.plugins.fast_select_plugin import FastSelectPlugin
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 from openly.modules.annotation.contracts.draw_utils import (
     box_corners, box_center, two_points_to_box,
@@ -35,12 +36,12 @@ CORNER_LU, CORNER_RU, CORNER_LD, CORNER_RD = 0, 1, 2, 3
 CENTER = 4
 
 
-class DetectTool(FastSelectMixin, AnnotationTool):
+class DetectTool(AnnotationTool):
     """目标检测标注 Tool —— 矩形框 + 快速选区。
 
-    同时继承 FastSelectMixin 和 AnnotationTool，具备：
-    - 矩形框绘制与编辑（拖拽四角/四边/中心）
-    - 快速选区（阈值/泛洪填充）回调
+    插件:
+        LevelsPlugin: 色阶增强覆盖层
+        FastSelectPlugin: 快速选区（阈值/泛洪填充）→ bbox
 
     锚点常量:
         CORNER_LU/RU/LD/RD —— 四角
@@ -54,6 +55,7 @@ class DetectTool(FastSelectMixin, AnnotationTool):
     """
 
     task: str = "detect"
+    plugins = [LevelsPlugin, FastSelectPlugin]
 
     # ═══════════════════════════════════════════════════════
     # 初始化
@@ -62,19 +64,20 @@ class DetectTool(FastSelectMixin, AnnotationTool):
     def __init__(self, parent: QObject | None = None) -> None:
         """初始化检测工具。
 
-        依次调用 AnnotationTool 和 FastSelectMixin 的初始化，
-        设置拖拽锚点与角点状态。
+        父类自动创建 Levels + FastSelect 插件，
+        设置拖拽锚点与角点状态并连接快速选区回调。
 
         Args:
             parent: Qt 父对象，可为 None。
         """
-        AnnotationTool.__init__(self, parent)
-        FastSelectMixin.__init__(self)
-        self._drag_anchor: tuple[float, float] = (0, 0)  # 拖拽时记录的起始锚点（屏幕坐标）
-        self._corner_a: int = -1  # 命中角点 A（-1 = 无效）
-        self._corner_b: int = -1  # 命中角点 B（-1 = 无效）
-        # 快速选择提交回调 —— 将选区包围盒写入 true_instances
-        self.on_fast_select_commit = self._on_fast_select_commit
+        super().__init__(parent)
+        self._drag_anchor: tuple[float, float] = (0, 0)
+        self._corner_a: int = -1
+        self._corner_b: int = -1
+        # 快速选择提交信号
+        fast_sel = self.get_plugin("fast_select")
+        if fast_sel is not None:
+            fast_sel.commit_requested.connect(self._on_fast_select_commit)
 
     # ═══════════════════════════════════════════════════════
     # 状态方法（覆写基类）
@@ -138,8 +141,10 @@ class DetectTool(FastSelectMixin, AnnotationTool):
                     f"{instances.class_name(box.cls)} {box.conf:3.2f}",
                     color=Qt.GlobalColor.white)
         # 非预测模式：绘制快速选区叠加层
-        if not pred and self.fast_create:
-            self.draw_fast_overlay(painter, instances, transform, colors)
+        if not pred:
+            fast_sel = self.get_plugin("fast_select")
+            if fast_sel is not None and fast_sel.is_active:
+                fast_sel.draw_overlay(painter, instances, transform, colors)
 
     # ═══════════════════════════════════════════════════════
     # 命中检测
@@ -281,9 +286,10 @@ class DetectTool(FastSelectMixin, AnnotationTool):
         """
         if not super().on_mouse_press(event, transform):
             return False
-        # 快速选区模式 —— 委托 Mixin 处理
-        if self.fast_create:
-            return self.fast_mouse_press(event, transform)
+        # 快速选区模式 —— 委托 Plugin 处理
+        fast_sel = self.get_plugin("fast_select")
+        if fast_sel is not None and fast_sel.is_active:
+            return fast_sel.on_mouse_press(event, transform)
         inst = self.true_instances
 
         # ── CREATE 模式 ──────────────────────────────────────
@@ -352,9 +358,10 @@ class DetectTool(FastSelectMixin, AnnotationTool):
         """
         if not super().on_mouse_move(event, transform):
             return False
-        # 快速选区模式 —— 委托 Mixin 处理
-        if self.fast_create:
-            return self.fast_mouse_move(event, transform)
+        # 快速选区模式 —— 委托 Plugin 处理
+        fast_sel = self.get_plugin("fast_select")
+        if fast_sel is not None and fast_sel.is_active:
+            return fast_sel.on_mouse_move(event, transform)
         inst = self.true_instances
         if inst.bboxes is None:
             return False
@@ -436,9 +443,10 @@ class DetectTool(FastSelectMixin, AnnotationTool):
         """
         if not super().on_mouse_release(event, transform):
             return False
-        # 快速选区模式 —— 委托 Mixin 处理
-        if self.fast_create:
-            return self.fast_mouse_release(event, transform)
+        # 快速选区模式 —— 委托 Plugin 处理
+        fast_sel = self.get_plugin("fast_select")
+        if fast_sel is not None and fast_sel.is_active:
+            return fast_sel.on_mouse_release(event, transform)
         return False
 
     # ═══════════════════════════════════════════════════════
@@ -496,25 +504,19 @@ class DetectTool(FastSelectMixin, AnnotationTool):
         if inst.bboxes and len(inst.bboxes) > 0:
             inst.remove_instance(len(inst.bboxes) - 1)
 
-    def clear(self) -> None:
-        """清空当前实例的所有矩形框。"""
-        LOGGER.info(f"清空检测标注 file={Path(self._true_instances.im_file).name if self._true_instances and self._true_instances.im_file else '?'}")
-        self.true_instances.clear_instances()
 
     # ── 快速选区回调 ──────────────────────────────────────
 
-    def _on_fast_select_commit(self) -> None:
-        """快速选择提交回调：将 FastSelectSegment 的包围盒写入 true_instances。
+    def _on_fast_select_commit(self, seg: Segment) -> None:
+        """快速选择提交：将选区包围盒写入 true_instances。
 
-        用于将快速选区（阈值/泛洪填充）结果转换为检测框。
-        提交后清空 FastSelectSegment 并触发 change 信号。
+        Args:
+            seg: FastSelectPlugin 提交的 Segment。
         """
-        seg = self.FastSelectSegment
         if seg.points is None or len(seg.points) == 0:
             return
         box = seg.bounding_box()
         box.cls = self.cls
         inst = self.true_instances
         inst.add_instance(box)
-        self.FastSelectSegment = Segment()  # 重置选区
         self.emit_change()

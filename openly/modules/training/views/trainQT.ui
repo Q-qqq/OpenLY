@@ -69,7 +69,7 @@
           <widget class="QPushButton" name="Train_pb">
            <property name="minimumSize">
             <size>
-             <width>0</width>
+             <width>75</width>
              <height>30</height>
             </size>
            </property>
@@ -82,7 +82,7 @@
           <widget class="QPushButton" name="Val_pb">
            <property name="minimumSize">
             <size>
-             <width>0</width>
+             <width>75</width>
              <height>30</height>
             </size>
            </property>
@@ -95,7 +95,7 @@
           <widget class="QPushButton" name="Predict_pb">
            <property name="minimumSize">
             <size>
-             <width>0</width>
+             <width>75</width>
              <height>30</height>
             </size>
            </property>
@@ -108,7 +108,7 @@
           <widget class="QPushButton" name="Export_pb">
            <property name="minimumSize">
             <size>
-             <width>0</width>
+             <width>75</width>
              <height>30</height>
             </size>
            </property>

@@ -408,7 +408,7 @@ class YoloModel(TrainModel):
     # 模型加载 & 路径（续）
     # ═══════════════════════════════════════════════════════
 
-    def get_model_path(self, model: str, scale: str) -> str:
+    def _resolve_scale_model_path(self, model: str, scale: str) -> str:
         """解析模型路径，支持 yaml 配置复制和模型尺度选择 (n/s/m/l/x)。
 
         若 model 为 yaml 配置，复制到实验路径下并重命名。
@@ -477,6 +477,94 @@ class YoloModel(TrainModel):
             self._params.on_value_changed(k, v, "train", task)
 
     # ═══════════════════════════════════════════════════════
+    # 参数准备（train/val/predict/export 共用）
+    # ═══════════════════════════════════════════════════════
+
+    def _prepare_configs(self) -> dict[str, Any]:
+        """准备并清理参数字典（所有操作共用）。
+
+        自动解析 data 数据集路径和 model 模型路径。
+
+        Returns:
+            已清理且设置 exist_ok=True 的参数字典。
+        """
+        configs = self._clean_params(self._params.get_values())
+        configs["project"] = str(PATHES.get_experiments_root())
+        configs["name"] = PATHES.experiment_dir.name
+        configs["exist_ok"] = True
+        configs["data"] = self._hook_resolve_data_path(PATHES.get_dataset_dir())
+        self._resolve_model_path(configs)
+        return configs
+
+    def _clean_params(self, configs: dict[str, Any]) -> dict[str, Any]:
+        """清理参数：移除默认值为空字符串且当前值也为空的 string 参数。
+
+        YOLO trainer 对空字符串参数与不传该参数的处理不同
+        （如 ``distill_model=""`` 不等于未设置），
+        因此需要移除用户未主动设置的字符串参数，让 trainer 使用内置默认值。
+        """
+        for key, param_def in type(self._params)._iter_params():
+            if (
+                param_def.param_type == "string"
+                and param_def.default == ""
+                and configs.get(key) == ""
+            ):
+                del configs[key]
+        return configs
+
+    def _read_train_config(self) -> dict[str, Any] | None:
+        """读取训练配置文件。
+
+        val/predict/export 共用：若实验未进行过训练则记录警告并返回 None，
+        由调用方据此提前返回。
+
+        Returns:
+            训练配置字典；若配置文件不存在则返回 None。
+        """
+        if not self._train_cfg_path.exists():
+            LOGGER.warning("实验未进行过训练，无法获得必要参数")
+            return None
+        return read_yaml(self._train_cfg_path)
+
+    def _resolve_model_path(self, configs: dict[str, Any]) -> None:
+        """原地解析 configs 中的 model 路径为绝对路径。
+
+        .yaml/.yml/.yam → 解析模型尺度并写入 configs["model"]，
+        .pt/.pth 相对文件名 → weights 目录绝对路径。
+
+        Raises:
+            ValueError: 未选择模型路径。
+            FileNotFoundError: 模型文件不存在。
+        """
+        model_path = configs.get("model", "")
+        if not model_path:
+            raise ValueError("未选择模型路径")
+        if model_path.endswith((".yaml", ".yml", ".yam")):
+            configs["model"] = self._resolve_scale_model_path(
+                model_path, configs.pop("model_scale", "n"),
+            )
+            return
+        if model_path.endswith((".pt", ".pth")):
+            model_path = str(PATHES.get_weights_dir() / model_path)
+        if not Path(model_path).exists():
+            raise FileNotFoundError(f"模型文件 {model_path} 不存在")
+        configs["model"] = model_path
+
+    def _load_model_with_callbacks(self, model_path: str, task: str) -> YOLO | RTDETR:
+        """创建模型实例并连接回调（所有操作共用）。
+
+        Args:
+            model_path: 模型权重路径。
+            task: 任务类型。
+
+        Returns:
+            已连接回调的 YOLO/RTDETR 模型实例。
+        """
+        model = self._hook_create_model(model_path, task)
+        self._wire_callbacks(model)
+        return model
+
+    # ═══════════════════════════════════════════════════════
     # 训练
     # ═══════════════════════════════════════════════════════
 
@@ -491,24 +579,12 @@ class YoloModel(TrainModel):
             LOGGER.warning("训练已在运行中，忽略重复调用")
             return
         try:
-            configs = self._params.get_values()
-            configs["exist_ok"] = True
+            configs = self._prepare_configs()
             task = configs.get("task", "detect")
-
-            # ── 数据集路径 ──
-            data_parent = PATHES.get_dataset_dir()
-            configs["data"] = self._hook_resolve_data_path(data_parent)
 
             # ── 恢复训练校验 ──
             if configs.get("resume"):
                 model_path = configs.get("model", "")
-                if model_path.endswith(".pt"):
-                    model_path = str(PATHES.get_weights_dir() / model_path)
-                    configs["model"] = model_path
-                assert Path(model_path).exists(), f"模型 {model_path} 不存在"
-                assert Path(model_path).suffix in (".pt", ".pth"), (
-                    "恢复训练时必须选择一个恢复训练的 pt 模型"
-                )
                 ckpt = torch_safe_load(model_path)[0]
                 if "save_dir" in ckpt.get("train_args", {}):
                     save_dir = str(Path(configs["project"]) / configs["name"])
@@ -521,15 +597,9 @@ class YoloModel(TrainModel):
             val_path = self._hook_resolve_val_path(configs["data"])
             self._hook_validate_val_exists(val_path)
 
-            # ── 模型尺度 ──
-            scale = configs.pop("model_scale", "n")
-            model = configs.get("model", "")
-            configs["model"] = self.get_model_path(model, scale)
-
             # ── 加载模型 ──
             model_path = configs.pop("model")
-            model = self._hook_create_model(model_path, task)
-            self._wire_callbacks(model)
+            model = self._load_model_with_callbacks(model_path, task)
 
             # ── 预训练权重 ──
             pretrained = configs.pop("pretrained", "")
@@ -584,6 +654,9 @@ class YoloModel(TrainModel):
             )
         finally:
             self._train_lock.release()
+
+    # ═══════════════════════════════════════════════════════
+    # 验证
     # ═══════════════════════════════════════════════════════
 
     @threaded
@@ -592,38 +665,22 @@ class YoloModel(TrainModel):
         try:
             LOGGER.valing = True
 
-            train_cfg_path = self._train_cfg_path
-            if not train_cfg_path.exists():
-                LOGGER.warning("实验未进行过训练，无法获得必要参数")
+            train_configs = self._read_train_config()
+            if train_configs is None:
                 return
 
-            train_configs = read_yaml(train_cfg_path)
-            configs = self._params.get_values()
-            configs["exist_ok"] = True
-
-            # ── 模型路径 ──
-            model_path = configs.pop("model", "")
-            if model_path in ("last.pt", "best.pt"):
-                model_path = str(PATHES.get_weights_dir() / model_path)
-            if not Path(model_path).exists():
-                raise FileNotFoundError(f"模型文件 {model_path} 不存在")
-            if Path(model_path).suffix not in (".pt", ".pth"):
-                raise ValueError("验证时必须选择一个有效的 pt 模型文件")
-
-            # ── 加载模型 ──
-            model = self._hook_create_model(model_path, train_configs.pop("task", "detect"))
-            self._wire_callbacks(model)
-
-            # ── 数据集 ──
-            configs["data"] = str(PATHES.get_dataset_yaml_path())
+            configs = self._prepare_configs()
+            model_path = configs.pop("model")
+            model = self._load_model_with_callbacks(
+                model_path, train_configs.pop("task", "detect"),
+            )
 
             # ── 切片感知 ──
             if train_configs.get("slice", False):
-                slice_sz = max(
+                configs["imgsz"] = max(
                     train_configs.get("slice_w", 256),
                     train_configs.get("slice_h", 256),
                 )
-                configs["imgsz"] = slice_sz
                 configs["data"] = self._slice_dataset_path
 
             model.val(**configs)
@@ -633,6 +690,9 @@ class YoloModel(TrainModel):
             LOGGER.error(f"验证异常: {ex}")
             self.val_interrupted.emit(str(ex))
             LOGGER.valing = False
+
+    # ═══════════════════════════════════════════════════════
+    # 预测
     # ═══════════════════════════════════════════════════════
 
     @threaded
@@ -647,28 +707,14 @@ class YoloModel(TrainModel):
         try:
             LOGGER.predicting = True
 
-            train_cfg_path = self._train_cfg_path
-            if not train_cfg_path.exists():
-                LOGGER.warning("实验未进行过训练，无法获得必要参数")
+            train_configs = self._read_train_config()
+            if train_configs is None:
                 return
 
-            train_configs = read_yaml(train_cfg_path)
-            configs = self._params.get_values()
-            configs["exist_ok"] = True
-
-            # ── 模型路径 ──
-            model_path = configs.pop("model", "")
-            if model_path in ("last.pt", "best.pt"):
-                model_path = str(PATHES.get_weights_dir() / model_path)
-            if not Path(model_path).exists():
-                raise FileNotFoundError(f"模型文件 {model_path} 不存在")
-            if Path(model_path).suffix not in (".pt", ".pth"):
-                raise ValueError("预测时必须选择一个有效的 pt 模型文件")
-
-            # ── 加载模型 ──
+            configs = self._prepare_configs()
+            model_path = configs.pop("model")
             task = train_configs.get("task", "detect")
-            model = self._hook_create_model(model_path, task)
-            self._wire_callbacks(model)
+            model = self._load_model_with_callbacks(model_path, task)
 
             # ── 源数据 ──
             src = source
@@ -712,26 +758,14 @@ class YoloModel(TrainModel):
     def export(self) -> None:
         """导出模型（@threaded 后台线程）。"""
         try:
-            train_cfg_path = self._train_cfg_path
-            if not train_cfg_path.exists():
-                LOGGER.warning("实验未进行过训练，无法获得必要参数")
+            train_configs = self._read_train_config()
+            if train_configs is None:
                 return
 
-            train_configs = read_yaml(train_cfg_path)
-            configs = self._params.get_values()
-            configs["exist_ok"] = True
-
-            # ── 模型路径 ──
-            model_path = configs.pop("model", "")
-            if model_path in ("last.pt", "best.pt"):
-                model_path = str(PATHES.get_weights_dir() / model_path)
-            if not Path(model_path).exists():
-                raise FileNotFoundError(f"模型文件 {model_path} 不存在")
-
-            # ── 加载 ──
+            configs = self._prepare_configs()
+            model_path = configs.pop("model")
             task = train_configs.get("task", "detect")
-            model = self._hook_create_model(model_path, task)
-            self._wire_callbacks(model)
+            model = self._load_model_with_callbacks(model_path, task)
 
             # ── 设备 ──
             device = "cpu" if configs.get("device", "").lower() == "cpu" else "cuda"

@@ -234,10 +234,10 @@ class ImageListDelegate(QStyledItemDelegate):
 
         绘制顺序：
         1. 背景纹理。
-        2. 状态蒙层（选中/悬停）。
-        3. 数据集名称（顶部半透明条 + 文字）。
-        4. 原图缩放（居中、等比缩放）—— 从 FilePathRole 获取全路径后按需加载。
-        5. 标注叠加层（预测标签 + 真实标签）—— 使用 draw_utils 绘制函数。
+        2. 原图缩放（居中、等比缩放）—— 从 FilePathRole 获取全路径后按需加载。
+        3. 数据集名称（右下角覆盖文字）。
+        4. 标注叠加层（预测标签 + 真实标签）—— 使用 draw_utils 绘制函数。
+        5. 状态蒙层（选中/悬停）—— 图像之上，为整个区域叠加半透明色调。
         6. 文件名叠加层（底部半透明条 + 文字）。
 
         使用视口裁剪优化：完全在视口外的项跳过绘制。
@@ -258,16 +258,9 @@ class ImageListDelegate(QStyledItemDelegate):
         # 1. 绘制背景纹理
         painter.drawPixmap(option.rect, self.background)
 
-        # 2. 状态蒙层
-        if option.state & QStyle.StateFlag.State_Selected:
-            painter.fillRect(option.rect, QColor(26, 72, 95, 180))
-        elif option.state & QStyle.StateFlag.State_MouseOver:
-            painter.fillRect(option.rect, QColor(70, 130, 180, 100))
-            self.hover_row = index.row()
-
         bottom_bar_h = 20
 
-        # 3. 原图缩放绘制（从 FilePathRole 获取全路径，按需加载并缩放）
+        # 2. 原图缩放绘制（从 FilePathRole 获取全路径，按需加载并缩放）
         image_path = index.data(ImageListModel.FilePathRole)
         pixmap = self._get_scaled_image(image_path) if image_path else self._image_holder
 
@@ -291,9 +284,9 @@ class ImageListDelegate(QStyledItemDelegate):
             img_rect.setHeight(h)
             painter.drawPixmap(img_rect, pixmap)
 
-            # 4. 数据集名称（图像右上角覆盖文字）
+            # 3. 数据集名称（图像右下角覆盖文字）
             image_info = index.data(Qt.ItemDataRole.UserRole)
-            
+
             if image_info is not None:
                 train_val = getattr(image_info, "train_val", "")
                 dataset_label = self._DATASET_LABELS.get(train_val, train_val)
@@ -314,22 +307,29 @@ class ImageListDelegate(QStyledItemDelegate):
                     painter.drawText(label_rect,
                                      Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, dataset_label)
 
-                # 5. 标注叠加层（预测标签 → 真实标签）
+                # 4. 标注叠加层（预测标签 → 真实标签）
                 if self._show_annotations:
                     self._draw_annotations(painter, image_info, img_rect)
 
-            # 6. 文件名叠加层（底部）
-            filename = index.data(Qt.ItemDataRole.DisplayRole)
-            if filename:
-                font = painter.font()
-                font.setPointSize(10)
-                painter.setFont(font)
-                text_rect = option.rect.adjusted(0, option.rect.height() - bottom_bar_h, 0, 0)
-                text_rect.setHeight(bottom_bar_h)
-                painter.fillRect(text_rect, QColor(26, 72, 95, 150))
-                # 绿色文字（居中对齐）
-                painter.setPen(QColor(0, 255, 157))
-                painter.drawText(text_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter, filename)
+        # 5. 状态蒙层（图像之上，为整个缩略图区域叠加选中/悬停色调）
+        if option.state & QStyle.StateFlag.State_Selected:
+            painter.fillRect(option.rect, QColor(26, 72, 95, 180))
+        elif option.state & QStyle.StateFlag.State_MouseOver:
+            painter.fillRect(option.rect, QColor(70, 130, 180, 100))
+            self.hover_row = index.row()
+
+        # 6. 文件名叠加层（底部）
+        filename = index.data(Qt.ItemDataRole.DisplayRole)
+        if filename:
+            font = painter.font()
+            font.setPointSize(10)
+            painter.setFont(font)
+            text_rect = option.rect.adjusted(0, option.rect.height() - bottom_bar_h, 0, 0)
+            text_rect.setHeight(bottom_bar_h)
+            painter.fillRect(text_rect, QColor(26, 72, 95, 150))
+            # 绿色文字（居中对齐）
+            painter.setPen(QColor(0, 255, 157))
+            painter.drawText(text_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter, filename)
 
         painter.restore()
 

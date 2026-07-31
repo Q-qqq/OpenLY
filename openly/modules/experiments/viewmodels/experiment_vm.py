@@ -23,7 +23,7 @@ class ExperimentViewModel(Observable):
     """
 
     # ── 专用 CRUD 信号（带变更数据） ──
-    experiments_changed = Signal()              # on_project_loaded 全量刷新
+    experiments_refresh = Signal()              # on_project_loaded 全量刷新
     experiment_added = Signal(str)             # name
     experiment_removed = Signal(str)           # name
     experiment_renamed = Signal(str, str)      # old_name, new_name
@@ -40,7 +40,11 @@ class ExperimentViewModel(Observable):
 
     def on_project_loaded(self, project_path: str) -> None:
         self._model.on_project_loaded(project_path)
-        self.experiments_changed.emit()
+        self.experiments_refresh.emit()
+
+        # 项目加载后自动选中第一个实验
+        if self._model.experiment_names:
+            self.switch_experiment(self._model.experiment_names[0])
 
     # ═══════════════════════════════════════════════════════
     # 属性

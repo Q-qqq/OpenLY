@@ -1,0 +1,269 @@
+2026-07-30 08:33:11 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 08:33:26 [openly.share] INFO: 开始训练 task=segment level=初学者
+2026-07-30 08:34:10 [openly.share] ERROR: 训练异常 task=detect experiment=unknown data=E:\project\test_segment\data\dataset\dataset.yaml: No module named 'polars'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\yolo_model.py", line 575, in train
+    model.train(**configs)
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\model.py", line 816, in train
+    self.trainer.train()
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 241, in train
+    self._do_train()
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 565, in _do_train
+    if (self.args.save or final_epoch) and self.save_model():
+                                           ^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 697, in save_model
+    "train_results": self.read_results_csv(),
+                     ^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 647, in read_results_csv
+    import polars as pl  # scope for faster 'import ultralytics'
+    ^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'polars'
+2026-07-30 09:37:26 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 09:37:42 [openly.share] INFO: 开始训练 task=segment level=初学者
+2026-07-30 09:43:16 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 09:45:25 [openly.share] INFO: 开始训练 task=segment level=初学者
+2026-07-30 10:00:06 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 10:00:26 [openly.share] INFO: 开始训练 task=segment level=初学者
+2026-07-30 10:02:28 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 10:02:57 [openly.share] INFO: 开始训练 task=segment level=初学者
+2026-07-30 10:04:41 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 10:06:47 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 10:13:32 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 10:15:24 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 10:15:56 [openly.share] INFO: 开始训练 task=segment level=初学者
+2026-07-30 10:25:40 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 10:31:38 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 10:31:55 [openly.share] INFO: 开始训练 task=segment level=初学者
+2026-07-30 10:33:35 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 10:33:47 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 10:33:54 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 10:36:04 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 10:36:38 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 10:37:03 [openly.share] INFO: 开始训练 task=segment level=初学者
+2026-07-30 10:44:03 [openly.share] INFO: 训练完成 task=segment epochs=99
+2026-07-30 10:53:28 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 10:53:35 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 10:53:46 [openly.share] INFO: 批量删除图像记录完成 deleted=1
+2026-07-30 10:59:15 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 10:59:20 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 10:59:33 [openly.share] INFO: 批量删除图像记录完成 deleted=1
+2026-07-30 11:04:33 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 11:04:38 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 11:14:43 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 11:14:48 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 11:22:49 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 11:22:54 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 11:23:05 [openly.share] ERROR: tool.draw 渲染异常 task=segment: 'Box' object has no attribute 'width'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\ui\widgets\canvas\canvas.py", line 195, in draw
+    self._tool.draw(
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 502, in draw
+    btn_size = self._delete_button_size(transform, bbox)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 421, in _delete_button_size
+    box_min = int(min(box.width, box.height))
+                      ^^^^^^^^^
+AttributeError: 'Box' object has no attribute 'width'
+2026-07-30 11:23:05 [openly.share] ERROR: tool.draw 渲染异常 task=segment: 'Box' object has no attribute 'width'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\ui\widgets\canvas\canvas.py", line 195, in draw
+    self._tool.draw(
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 502, in draw
+    btn_size = self._delete_button_size(transform, bbox)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 421, in _delete_button_size
+    box_min = int(min(box.width, box.height))
+                      ^^^^^^^^^
+AttributeError: 'Box' object has no attribute 'width'
+2026-07-30 11:23:07 [openly.share] ERROR: tool.draw 渲染异常 task=segment: 'Box' object has no attribute 'width'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\ui\widgets\canvas\canvas.py", line 195, in draw
+    self._tool.draw(
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 502, in draw
+    btn_size = self._delete_button_size(transform, bbox)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 421, in _delete_button_size
+    box_min = int(min(box.width, box.height))
+                      ^^^^^^^^^
+AttributeError: 'Box' object has no attribute 'width'
+2026-07-30 11:23:07 [openly.share] ERROR: tool.draw 渲染异常 task=segment: 'Box' object has no attribute 'width'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\ui\widgets\canvas\canvas.py", line 195, in draw
+    self._tool.draw(
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 502, in draw
+    btn_size = self._delete_button_size(transform, bbox)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 421, in _delete_button_size
+    box_min = int(min(box.width, box.height))
+                      ^^^^^^^^^
+AttributeError: 'Box' object has no attribute 'width'
+2026-07-30 11:23:07 [openly.share] ERROR: tool.draw 渲染异常 task=segment: 'Box' object has no attribute 'width'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\ui\widgets\canvas\canvas.py", line 195, in draw
+    self._tool.draw(
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 502, in draw
+    btn_size = self._delete_button_size(transform, bbox)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 421, in _delete_button_size
+    box_min = int(min(box.width, box.height))
+                      ^^^^^^^^^
+AttributeError: 'Box' object has no attribute 'width'
+2026-07-30 11:23:07 [openly.share] ERROR: tool.draw 渲染异常 task=segment: 'Box' object has no attribute 'width'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\ui\widgets\canvas\canvas.py", line 195, in draw
+    self._tool.draw(
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 502, in draw
+    btn_size = self._delete_button_size(transform, bbox)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 421, in _delete_button_size
+    box_min = int(min(box.width, box.height))
+                      ^^^^^^^^^
+AttributeError: 'Box' object has no attribute 'width'
+2026-07-30 11:23:07 [openly.share] ERROR: tool.draw 渲染异常 task=segment: 'Box' object has no attribute 'width'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\ui\widgets\canvas\canvas.py", line 195, in draw
+    self._tool.draw(
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 502, in draw
+    btn_size = self._delete_button_size(transform, bbox)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 421, in _delete_button_size
+    box_min = int(min(box.width, box.height))
+                      ^^^^^^^^^
+AttributeError: 'Box' object has no attribute 'width'
+2026-07-30 11:23:08 [openly.share] ERROR: tool.draw 渲染异常 task=segment: 'Box' object has no attribute 'width'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\ui\widgets\canvas\canvas.py", line 195, in draw
+    self._tool.draw(
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 502, in draw
+    btn_size = self._delete_button_size(transform, bbox)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 421, in _delete_button_size
+    box_min = int(min(box.width, box.height))
+                      ^^^^^^^^^
+AttributeError: 'Box' object has no attribute 'width'
+2026-07-30 11:23:08 [openly.share] ERROR: tool.draw 渲染异常 task=segment: 'Box' object has no attribute 'width'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\ui\widgets\canvas\canvas.py", line 195, in draw
+    self._tool.draw(
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 502, in draw
+    btn_size = self._delete_button_size(transform, bbox)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 421, in _delete_button_size
+    box_min = int(min(box.width, box.height))
+                      ^^^^^^^^^
+AttributeError: 'Box' object has no attribute 'width'
+2026-07-30 11:23:08 [openly.share] ERROR: tool.draw 渲染异常 task=segment: 'Box' object has no attribute 'width'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\ui\widgets\canvas\canvas.py", line 195, in draw
+    self._tool.draw(
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 502, in draw
+    btn_size = self._delete_button_size(transform, bbox)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 421, in _delete_button_size
+    box_min = int(min(box.width, box.height))
+                      ^^^^^^^^^
+AttributeError: 'Box' object has no attribute 'width'
+2026-07-30 11:23:13 [openly.share] ERROR: tool.draw 渲染异常 task=segment: 'Box' object has no attribute 'width'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\ui\widgets\canvas\canvas.py", line 195, in draw
+    self._tool.draw(
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 502, in draw
+    btn_size = self._delete_button_size(transform, bbox)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 421, in _delete_button_size
+    box_min = int(min(box.width, box.height))
+                      ^^^^^^^^^
+AttributeError: 'Box' object has no attribute 'width'
+2026-07-30 11:23:13 [openly.share] ERROR: tool.draw 渲染异常 task=segment: 'Box' object has no attribute 'width'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\ui\widgets\canvas\canvas.py", line 195, in draw
+    self._tool.draw(
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 502, in draw
+    btn_size = self._delete_button_size(transform, bbox)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 421, in _delete_button_size
+    box_min = int(min(box.width, box.height))
+                      ^^^^^^^^^
+AttributeError: 'Box' object has no attribute 'width'
+2026-07-30 11:23:13 [openly.share] ERROR: tool.draw 渲染异常 task=segment: 'Box' object has no attribute 'width'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\ui\widgets\canvas\canvas.py", line 195, in draw
+    self._tool.draw(
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 502, in draw
+    btn_size = self._delete_button_size(transform, bbox)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 421, in _delete_button_size
+    box_min = int(min(box.width, box.height))
+                      ^^^^^^^^^
+AttributeError: 'Box' object has no attribute 'width'
+2026-07-30 11:23:13 [openly.share] ERROR: tool.draw 渲染异常 task=segment: 'Box' object has no attribute 'width'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\ui\widgets\canvas\canvas.py", line 195, in draw
+    self._tool.draw(
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 502, in draw
+    btn_size = self._delete_button_size(transform, bbox)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 421, in _delete_button_size
+    box_min = int(min(box.width, box.height))
+                      ^^^^^^^^^
+AttributeError: 'Box' object has no attribute 'width'
+2026-07-30 11:23:13 [openly.share] ERROR: tool.draw 渲染异常 task=segment: 'Box' object has no attribute 'width'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\ui\widgets\canvas\canvas.py", line 195, in draw
+    self._tool.draw(
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 502, in draw
+    btn_size = self._delete_button_size(transform, bbox)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 421, in _delete_button_size
+    box_min = int(min(box.width, box.height))
+                      ^^^^^^^^^
+AttributeError: 'Box' object has no attribute 'width'
+2026-07-30 11:23:13 [openly.share] ERROR: tool.draw 渲染异常 task=segment: 'Box' object has no attribute 'width'
+Traceback (most recent call last):
+  File "E:\pyfile\OpenLY-pro1\openly\ui\widgets\canvas\canvas.py", line 195, in draw
+    self._tool.draw(
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 502, in draw
+    btn_size = self._delete_button_size(transform, bbox)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\pyfile\OpenLY-pro1\openly\modules\annotation\views\annotationtools\annotation_tool.py", line 421, in _delete_button_size
+    box_min = int(min(box.width, box.height))
+                      ^^^^^^^^^
+AttributeError: 'Box' object has no attribute 'width'
+2026-07-30 11:24:27 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 11:25:58 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 11:28:24 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 11:28:52 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 11:38:44 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 11:38:48 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 12:58:55 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 12:59:39 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 13:02:25 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 13:02:29 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 13:10:00 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 13:10:04 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 13:10:20 [openly.share] INFO: 清空标注 task=segment file=?
+2026-07-30 13:12:41 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 13:12:52 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 13:13:21 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 13:41:16 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 13:41:34 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 15:21:19 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 15:21:24 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 15:34:06 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 15:34:13 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 15:41:17 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 15:41:37 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 15:47:30 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 15:47:35 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 15:54:41 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 15:54:46 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 15:57:31 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 15:57:35 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 16:02:10 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 16:02:15 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 16:05:39 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 16:05:46 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 16:07:47 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 16:08:08 [openly.share] INFO: 切换实验成功 name=experiment
+2026-07-30 16:10:43 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-07-30 16:15:22 [openly.share] INFO: 切换实验成功 name=experiment

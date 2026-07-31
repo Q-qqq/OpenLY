@@ -483,7 +483,6 @@ class DatasetViewModel(Observable):
             finally:
                 self._busy = False
             self.data_mutated.emit(mutation)
-            self._apply_filters()
             if on_completed:
                 on_completed()
             return
@@ -533,7 +532,6 @@ class DatasetViewModel(Observable):
             finally:
                 self._busy = False
             self.data_mutated.emit(mutation)
-            self._apply_filters()
             MessageDialog.information(
                 self.parent(), "转换完成",
                 f"已成功将 {len(to_convert)} 张图像转为 {ops}。",
@@ -555,7 +553,6 @@ class DatasetViewModel(Observable):
                     new_infos=infos,
                 )
                 self.data_mutated.emit(mutation)
-                self._apply_filters()
                 MessageDialog.information(
                     self.parent(), "设置标签",
                     f"已为 {len(img_infos)} 张图像设置标签",

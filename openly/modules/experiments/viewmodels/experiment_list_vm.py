@@ -63,7 +63,7 @@ class ExperimentListModel(QAbstractListModel):
     ) -> bool:
         """通过编辑代理重命名实验 —— 校验后委托 VM 处理。
 
-        VM 成功时由 ``experiments_changed`` 信号驱动列表刷新，
+        VM 成功时由 ``experiments_refresh`` 信号驱动列表刷新，
         本方法不做乐观更新。
         """
         if (

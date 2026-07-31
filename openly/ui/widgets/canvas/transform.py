@@ -52,6 +52,16 @@ class CoordinateTransform:
     pix_height: float = 0.0
     viewport: QRect = field(default_factory=QRect)
 
+    # ── 属性 ──────────────────────────────────────────────────
+
+    @property
+    def scale(self) -> float:
+        """缩放比例（screen 像素 / 图像像素），取宽高中较大值。"""
+        if self.pix_width <= 0:
+            return 1.0
+        return max(self.viewport.width() / self.pix_width,
+                   self.viewport.height() / self.pix_height)
+
     # ── 点 ──────────────────────────────────────────────────
 
     def point_pix2screen(self, x: float, y: float) -> tuple[float, float]:

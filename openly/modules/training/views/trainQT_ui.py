@@ -45,25 +45,25 @@ class Ui_TrainPanel(object):
         self.horizontalLayout.setContentsMargins(2, 2, 2, 2)
         self.Train_pb = QPushButton(self.frame)
         self.Train_pb.setObjectName(u"Train_pb")
-        self.Train_pb.setMinimumSize(QSize(0, 30))
+        self.Train_pb.setMinimumSize(QSize(75, 30))
 
         self.horizontalLayout.addWidget(self.Train_pb)
 
         self.Val_pb = QPushButton(self.frame)
         self.Val_pb.setObjectName(u"Val_pb")
-        self.Val_pb.setMinimumSize(QSize(0, 30))
+        self.Val_pb.setMinimumSize(QSize(75, 30))
 
         self.horizontalLayout.addWidget(self.Val_pb)
 
         self.Predict_pb = QPushButton(self.frame)
         self.Predict_pb.setObjectName(u"Predict_pb")
-        self.Predict_pb.setMinimumSize(QSize(0, 30))
+        self.Predict_pb.setMinimumSize(QSize(75, 30))
 
         self.horizontalLayout.addWidget(self.Predict_pb)
 
         self.Export_pb = QPushButton(self.frame)
         self.Export_pb.setObjectName(u"Export_pb")
-        self.Export_pb.setMinimumSize(QSize(0, 30))
+        self.Export_pb.setMinimumSize(QSize(75, 30))
 
         self.horizontalLayout.addWidget(self.Export_pb)
 

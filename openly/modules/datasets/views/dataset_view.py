@@ -247,6 +247,36 @@ class DatasetView(QObject):
         ]
 
     # ═══════════════════════════════════════════════════════
+    # 图像导航（上下方向键 / 前后箭头）
+    # ═══════════════════════════════════════════════════════
+
+    def select_next_image(self) -> None:
+        """选择下一张图像，并滚动到可见区域。"""
+        lv = self.ui.images_lv
+        model = self._lv_model
+        current = lv.currentIndex()
+        if not current.isValid():
+            return
+        next_row = current.row() + 1
+        if next_row >= len(model.images):
+            return
+        lv.setCurrentIndex(model.index(next_row, 0))
+        lv.scrollTo(model.index(next_row, 0), QListView.ScrollHint.EnsureVisible)
+
+    def select_previous_image(self) -> None:
+        """选择上一张图像，并滚动到可见区域。"""
+        lv = self.ui.images_lv
+        model = self._lv_model
+        current = lv.currentIndex()
+        if not current.isValid():
+            return
+        prev_row = current.row() - 1
+        if prev_row < 0:
+            return
+        lv.setCurrentIndex(model.index(prev_row, 0))
+        lv.scrollTo(model.index(prev_row, 0), QListView.ScrollHint.EnsureVisible)
+
+    # ═══════════════════════════════════════════════════════
     # 私有槽 —— 用户操作
     # ═══════════════════════════════════════════════════════
 

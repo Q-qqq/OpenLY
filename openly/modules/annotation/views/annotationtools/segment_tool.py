@@ -27,17 +27,18 @@ from openly.modules.annotation.contracts.enums import AnnotationMode
 from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 from openly.modules.annotation.contracts.draw_utils import draw_text_with_background
-from openly.modules.annotation.views.annotationtools.fast_select import FastSelectMixin
-from openly.modules.annotation.views.annotationtools.pencil import PencilMixin
+from openly.modules.annotation.views.annotationtools.plugins.levels_plugin import LevelsPlugin
+from openly.modules.annotation.views.annotationtools.plugins.fast_select_plugin import FastSelectPlugin
+from openly.modules.annotation.views.annotationtools.plugins.pencil_plugin import PencilPlugin
 
 
-class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
+class SegmentTool(AnnotationTool):
     """分割标注 Tool —— 钢笔 + 铅笔 + 快速选区。
 
-    同时继承 PencilMixin、FastSelectMixin 和 AnnotationTool，具备：
-    - 钢笔模式：多边形的顶点添加/拖拽/插入
-    - 铅笔模式：掩膜笔刷绘制（add/erase）
-    - 快速选区：阈值/泛洪填充选区
+    插件:
+        LevelsPlugin: 色阶增强覆盖层
+        PencilPlugin: 掩膜笔刷绘制（add/erase）
+        FastSelectPlugin: 快速选区（阈值/泛洪填充）→ 多边形
 
     锚点:
         _seg_a1 / _seg_a2 表示多边形的边或顶点索引。
@@ -53,6 +54,7 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
     """
 
     task: str = "segment"
+    plugins = [LevelsPlugin, PencilPlugin, FastSelectPlugin]
 
     # ═══════════════════════════════════════════════════════
     # 初始化
@@ -61,27 +63,28 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
     def __init__(self, parent: QObject | None = None) -> None:
         """初始化分割工具。
 
-        依次调用 AnnotationTool、PencilMixin 和 FastSelectMixin 的初始化，
-        设置显示开关、锚点状态及各类回调。
+        父类自动创建 Levels + Pencil + FastSelect 插件，
+        设置显示开关、锚点状态并连接各类回调。
 
         Args:
             parent: Qt 父对象，可为 None。
         """
-        AnnotationTool.__init__(self, parent)
-        PencilMixin.__init__(self)
-        FastSelectMixin.__init__(self)
-        self.show_area: bool = False       # 是否显示多边形面积
-        self.show_cls: bool = True         # 是否显示类别标签
-        self.colors: list = []             # 当前类别颜色表（绘制时填充）
-        self._seg_a1: int = -1             # 锚点 A（-1 = 无效）
-        self._seg_a2: int = -1             # 锚点 B（-1 = 无效）
-        self._committed_count: int = 0     # 已提交顶点数（用于区分固定顶点和浮点顶点）
-        self._last_commit_time: float = 0.0 # 上次提交顶点的时间戳（ms），用于双击检测
-        # 快速选择提交回调 —— 将选区多边形写入 true_instances
-        self.on_fast_select_commit = self._on_fast_select_commit
-        # 铅笔掩膜回调 —— 注入数据访问与回写
-        self.on_mask_init = self._on_mask_init
-        self.on_mask_sync = self._on_mask_sync
+        super().__init__(parent)
+        self.show_area: bool = False
+        self.show_cls: bool = True
+        self.colors: list = []
+        self._seg_a1: int = -1
+        self._seg_a2: int = -1
+        self._committed_count: int = 0
+        self._last_commit_time: float = 0.0
+        # 插件信号连接
+        fast_sel = self.get_plugin("fast_select")
+        if fast_sel is not None:
+            fast_sel.commit_requested.connect(self._on_fast_select_commit)
+        pencil = self.get_plugin("pencil")
+        if pencil is not None:
+            pencil.on_mask_init = self._on_mask_init
+            pencil.on_mask_sync = self._on_mask_sync
 
     # ═══════════════════════════════════════════════════════
     # 状态方法（覆写基类）
@@ -129,8 +132,9 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
 
     def _on_instances_loaded(self) -> None:
         """图片切换时，若处于铅笔模式则从实例重建掩膜。"""
-        if self.use_pencil:
-            self._init_mask_from_instances()
+        pencil = self.get_plugin("pencil")
+        if pencil is not None and pencil.use_pencil:
+            pencil._init_mask_from_instances()
 
     # ═══════════════════════════════════════════════════════
     # 绘制
@@ -160,16 +164,18 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
             pred: True 表示绘制预测结果。
         """
         self.colors = colors
-        if not pred and self.use_pen:
+        pencil = self.get_plugin("pencil")
+        fast_sel = self.get_plugin("fast_select")
+        if not pred and (pencil is None or pencil.use_pen):
             self._draw_polygons(painter, instances, transform, colors, pred=False)
         elif pred:
             self._draw_polygons(painter, instances, transform, colors, pred=True)
         # 非预测模式：绘制铅笔/快速选区叠加层
         if not pred:
-            if self.use_pencil:
-                self.draw_pencil_overlay(painter, instances, transform, colors)
-            if self.fast_create:
-                self.draw_fast_overlay(painter, instances, transform, colors)
+            if pencil is not None and pencil.use_pencil:
+                pencil.draw_overlay(painter, instances, transform, colors)
+            if fast_sel is not None and fast_sel.is_active:
+                fast_sel.draw_overlay(painter, instances, transform, colors)
 
     def _draw_polygons(
         self,
@@ -263,13 +269,15 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
             (i, i, SizeAllCursor)；未命中返回 (-1, -1, CrossCursor)。
         """
         # 铅笔模式下不检测命中
-        if self.use_pencil:
+        pencil = self.get_plugin("pencil")
+        if pencil is not None and pencil.use_pencil:
             return -1, -1, Qt.CursorShape.CrossCursor
         if instance.segments is None or len(instance.segments) == 0:
             return -1, -1, Qt.CursorShape.CrossCursor
         seg = instance.segments[0]
         polygon = points2qpolygon(seg.points)
-        r = min(transform.viewport.width(), transform.viewport.height()) / 50
+        # 以图像像素为基准计算命中半径，缩放时保持内容精度一致
+        r = max(4, int(4 * transform.scale))
         qpos = QPoint(int(pos[0]), int(pos[1]))
         for i in range(polygon.count()):
             p = polygon[i]
@@ -306,7 +314,8 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         """
         if not super().on_key_press(event, transform):
             return False
-        if self.use_pen and self._drawing:
+        pencil = self.get_plugin("pencil")
+        if (pencil is None or pencil.use_pen) and self._drawing:
             key = event.key()
             if key in (Qt.Key.Key_Escape, Qt.Key.Key_Delete):
                 # 取消并删除整个多边形
@@ -353,12 +362,13 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
             self._suppress_context_menu = True
             self.emit_change()
             return True
-        # 快速选区模式 —— 委托 Mixin
-        if self.fast_create:
-            return self.fast_mouse_press(event, transform)
-        # 铅笔模式 —— 委托 Mixin（仅编辑模式）
-        if self.use_pencil and self.mode == AnnotationMode.EDIT:
-            return self.pencil_mouse_press(event, transform)
+        # 快速选区 / 铅笔模式 —— 委托 Plugin
+        fast_sel = self.get_plugin("fast_select")
+        pencil = self.get_plugin("pencil")
+        if fast_sel is not None and fast_sel.is_active:
+            return fast_sel.on_mouse_press(event, transform)
+        if pencil is not None and pencil.use_pencil and self.mode == AnnotationMode.EDIT:
+            return pencil.on_mouse_press(event, transform)
         if event.button() != Qt.MouseButton.LeftButton or self.mode == AnnotationMode.DISABLED:
             return False
         inst = self.true_instances
@@ -366,7 +376,7 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         point = np.array([px, py], dtype=np.float32)
 
         # CREATE 模式（钢笔）：左键点击自动创建新多边形并开始绘制
-        if self.use_pen and self.mode == AnnotationMode.CREATE and not self._drawing:
+        if (pencil is None or pencil.use_pen) and self.mode == AnnotationMode.CREATE and not self._drawing:
             seg = Segment(np.empty((0, 2), dtype=np.float32), cls=self.cls)
             inst.add_instance(seg)  # 自动同步 bboxes
             self.begin_draw(len(inst.segments) - 1)
@@ -426,11 +436,13 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         """
         if not super().on_mouse_move(event, transform):
             return False
-        # 快速选区 / 铅笔模式 —— 委托 Mixin
-        if self.fast_create:
-            return self.fast_mouse_move(event, transform)
-        if self.use_pencil and self.mode == AnnotationMode.EDIT:
-            return self.pencil_mouse_move(event, transform)
+        # 快速选区 / 铅笔模式 —— 委托 Plugin
+        fast_sel = self.get_plugin("fast_select")
+        pencil = self.get_plugin("pencil")
+        if fast_sel is not None and fast_sel.is_active:
+            return fast_sel.on_mouse_move(event, transform)
+        if pencil is not None and pencil.use_pencil and self.mode == AnnotationMode.EDIT:
+            return pencil.on_mouse_move(event, transform)
         inst = self.true_instances
         if inst.segments is None:
             return False
@@ -478,10 +490,12 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         """
         if not super().on_mouse_release(event, transform):
             return False
-        if self.fast_create:
-            return self.fast_mouse_release(event, transform)
-        if self.use_pencil and self.mode == AnnotationMode.EDIT:
-            return self.pencil_mouse_release(event, transform)
+        fast_sel = self.get_plugin("fast_select")
+        pencil = self.get_plugin("pencil")
+        if fast_sel is not None and fast_sel.is_active:
+            return fast_sel.on_mouse_release(event, transform)
+        if pencil is not None and pencil.use_pencil and self.mode == AnnotationMode.EDIT:
+            return pencil.on_mouse_release(event, transform)
         return False
 
     # ═══════════════════════════════════════════════════════
@@ -601,28 +615,22 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         inst.getBoundingRect()
         self._committed_count = 0
 
-    def clear(self) -> None:
-        """清空当前实例的所有分割多边形。"""
-        LOGGER.info(f"清空分割标注 file={Path(self._true_instances.im_file).name if self._true_instances and self._true_instances.im_file else '?'}")
-        self.true_instances.clear_instances()
 
     # ═══════════════════════════════════════════════════════
     # 快速选区回调
     # ═══════════════════════════════════════════════════════
 
-    def _on_fast_select_commit(self) -> None:
-        """快速选择提交回调：将 FastSelectSegment 写入 true_instances。
+    def _on_fast_select_commit(self, seg: Segment) -> None:
+        """快速选择提交：将选区多边形写入 true_instances。
 
-        用于将快速选区（阈值/泛洪填充）结果转换为分割多边形。
-        提交后清空 FastSelectSegment 并触发 change 信号。
+        Args:
+            seg: FastSelectPlugin 提交的 Segment。
         """
-        seg = self.FastSelectSegment
         if seg.points is None or len(seg.points) == 0:
             return
         seg.cls = self.cls
         inst = self.true_instances
-        inst.add_instance(seg)  # 自动同步 bboxes
-        self.FastSelectSegment = Segment()  # 重置选区
+        inst.add_instance(seg)
         self.emit_change()
 
     # ═══════════════════════════════════════════════════════
@@ -630,9 +638,7 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
     # ═══════════════════════════════════════════════════════
 
     def _on_mask_init(self) -> tuple | None:
-        """PencilMixin 回调：获取当前标注数据用于掩膜初始化。
-
-        返回 (instances, colors, img_shape) 用于从多边形生成初始掩膜。
+        """PencilPlugin 回调：获取当前标注数据用于掩膜初始化。
 
         Returns:
             (instances, colors, img_shape) 三元组，数据无效时返回 None。
@@ -642,7 +648,7 @@ class SegmentTool(PencilMixin, FastSelectMixin, AnnotationTool):
         return self.true_instances, self.colors, self.img.shape
 
     def _on_mask_sync(self, seg_list: list, cls_list: list) -> None:
-        """PencilMixin 回调：掩膜转多边形后写回 true_instances。
+        """PencilPlugin 回调：掩膜转多边形后写回 true_instances。
 
         Args:
             seg_list: 多边形顶点列表 [(N, 2), ...]。

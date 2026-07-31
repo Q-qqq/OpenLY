@@ -10,6 +10,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject, Signal
 
+from openly.modules.training.contracts.param_schema import ParamSchema
 from openly.share import LOGGER
 from openly.share.Pathes import PATHES
 
@@ -97,6 +98,7 @@ class TrainModel(QObject):
 
         # 内部状态
         self._current_epoch: int = 0
+        self._params: ParamSchema | None = None  # 参数 schema 实例（子类初始化）
 
         # ── 指标数据 ──
         self._loss: dict[int, dict[str, float]] = {}   # {epoch: {loss_name: value}}
