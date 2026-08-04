@@ -32,7 +32,7 @@ from openly.modules.training.contracts.param_schema import (
 _TASK_ITEMS: dict[str, list[str]] = {
     "detect": ["detect", "rt-detr"],
     "segment": ["segment", "detect", "rt-detr"],
-    "classify": ["classify", "detect", "rt-detr"],
+    "classify": ["classify"],
     "obb": ["obb", "detect", "rt-detr"],
     "pose": ["pose", "detect", "rt-detr"],
 }

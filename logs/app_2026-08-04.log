@@ -5205,3 +5205,2608 @@ AttributeError: module 'math' has no attribute 'round'
 2026-08-04 17:58:23 [openly.share] INFO: 切换实验成功 name=experiment
 2026-08-04 18:00:17 [openly.share] INFO: OpenLY 洛业LY 启动
 2026-08-04 18:00:22 [openly.share] INFO: 切换实验成功 name=experiment
+2026-08-04 22:42:55 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (34).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (33).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (32).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (31).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (30).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (29).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (28).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (27).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (26).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (25).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (24).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (23).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (21).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (22).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (20).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (19).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (18).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (17).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (16).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (15).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (14).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (13).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (12).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (11).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (10).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (9).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (8).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (7).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (6).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (5).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (4).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (3).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (2).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (1).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (165).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (164).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (163).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (162).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (161).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (160).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (159).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (157).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (155).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (158).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (156).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (153).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (152).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (151).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (150).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (149).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (148).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (147).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (145).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (144).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (143).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (142).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (141).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (140).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (139).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (138).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (137).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (135).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (136).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (134).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (133).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (132).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (131).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (129).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (130).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (128).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (127).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (126).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (125).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (124).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (123).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (122).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (121).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (120).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (118).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (119).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (117).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (116).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (114).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (112).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (111).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (110).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (109).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (108).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (107).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (106).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (105).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (104).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (103).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (102).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (101).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (100).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (99).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (98).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (97).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (96).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (34).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (33).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (32).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (31).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (30).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (29).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (28).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (27).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (26).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (25).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (24).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (23).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (21).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (22).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (20).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (19).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (18).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (17).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (16).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (15).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (14).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (13).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (12).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (11).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (10).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (9).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (8).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (7).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (6).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (5).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (4).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (3).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (2).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (1).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (165).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (164).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (163).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (162).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (161).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (160).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (159).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (157).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (155).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (158).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (156).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (153).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (152).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (151).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (150).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (149).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (148).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (147).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (145).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (144).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (143).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (142).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (141).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (140).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (139).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (138).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (137).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (135).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (136).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (134).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (133).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (132).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (131).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (129).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (130).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (128).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (127).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (126).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (125).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (124).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (123).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (122).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (121).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (120).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (118).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (119).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (117).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (116).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (114).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (112).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (111).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (110).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (109).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (108).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (107).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (106).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (105).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (104).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (103).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (102).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (101).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (100).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (99).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (98).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (97).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (96).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (34).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (33).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (32).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (31).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (30).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (29).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (28).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (27).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (26).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (25).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (24).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (23).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (21).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (22).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (20).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (19).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (18).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (17).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (16).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (15).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (14).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (13).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (12).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (11).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (10).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (9).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (8).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (7).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (6).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (5).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (4).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (3).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (2).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_ok2 (1).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (165).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (164).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (163).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (162).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (161).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (160).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (159).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (157).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (155).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (158).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (156).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (153).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (152).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (151).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (150).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (149).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (148).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (147).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (145).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (144).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (143).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (142).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (141).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (140).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (139).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (138).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (137).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (135).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (136).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (134).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (133).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (132).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (131).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (129).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (130).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (128).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (127).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (126).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (125).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (124).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (123).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (122).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (121).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (120).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (118).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (119).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (117).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (116).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (114).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (112).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (111).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (110).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (109).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (108).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (107).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (106).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (105).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (104).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (103).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (102).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (101).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (100).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (99).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (98).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (97).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (96).bmp 
+ '1' is not in list
+2026-08-04 22:43:49 [openly.share] INFO: 切换实验成功 name=experiment
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (95).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (94).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (93).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (92).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (91).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (90).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (88).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (89).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (87).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (86).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (85).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (84).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (83).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (82).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (81).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (79).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (80).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (78).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (77).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (76).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (75).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (74).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (73).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (72).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (71).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (70).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (69).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (68).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (67).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (66).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (65).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (64).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (63).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (62).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (61).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (60).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (59).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (58).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (57).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (56).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (55).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (53).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (54).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (52).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (51).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (50).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (49).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (48).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (46).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (47).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (45).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (44).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (43).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (42).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (40).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (41).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (39).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (38).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (37).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (36).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (34).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (33).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (32).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (31).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (30).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (27).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (29).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (28).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (26).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (25).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (24).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (23).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (22).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (21).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (20).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (19).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (18).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (17).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (16).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (15).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (13).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (14).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (12).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (11).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (10).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (9).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (7).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (6).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (3).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (5).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_oily2 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (147).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (146).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (145).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (144).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (143).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (142).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (141).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (140).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (139).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (138).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (137).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (136).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (135).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (134).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (133).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (132).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (131).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (130).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (129).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (128).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (127).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (126).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (125).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (124).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (123).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (121).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (122).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (120).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (119).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (118).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (117).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (116).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (113).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (115).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (114).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (112).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (111).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (110).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (108).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (109).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (107).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (106).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (105).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (104).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (103).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (102).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (101).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (100).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (99).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (98).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (97).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (96).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (95).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (94).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (93).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (91).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (89).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (90).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (88).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (87).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (86).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (85).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (83).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (82).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (81).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (80).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (79).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (78).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (77).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (76).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (75).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (74).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (73).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (72).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (71).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (70).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (69).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (67).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (68).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (66).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (65).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (64).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (63).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (61).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (60).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (59).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (58).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (57).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (56).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (55).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (54).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (53).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (52).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (51).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (50).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (49).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (48).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (47).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (46).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (45).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (44).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (43).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (41).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (42).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (40).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (39).bmp 
+ '1' is not in list
+2026-08-04 22:44:08 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (38).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (37).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (36).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (35).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (34).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (32).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (31).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (30).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (29).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (28).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (27).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (26).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (25).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (24).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (23).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (22).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (21).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (20).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (19).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (18).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (17).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (16).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (15).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (14).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (13).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (12).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (11).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (10).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (9).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (8).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (7).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (6).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (5).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (3).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_line2 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_lackoily2 (6).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_lackoily2 (5).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_lackoily2 (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_lackoily2 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_lackoily2 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (54).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (53).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (52).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (50).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (51).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (48).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (47).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (46).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (45).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (44).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (43).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (41).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (39).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (38).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (37).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (36).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (34).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (32).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (31).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (30).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (29).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (28).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (27).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (26).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (25).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (24).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (22).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (21).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (20).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (19).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (18).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (17).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (16).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (14).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (12).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (13).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (11).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (10).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (9).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (7).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (6).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (5).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (3).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_grayprint2 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (78).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (77).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (76).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (75).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (74).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (73).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (72).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (71).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (70).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (69).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (68).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (67).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (66).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (65).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (64).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (62).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (63).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (59).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (60).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (58).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (57).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (56).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (55).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (54).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (53).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (52).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (51).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (50).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (49).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (48).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (47).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (46).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (45).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (43).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (41).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (42).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (40).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (36).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (39).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (38).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (37).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (35).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (34).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (33).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (32).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (31).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (29).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (30).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (28).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (27).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (26).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (25).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (24).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (23).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (22).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (20).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (21).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (18).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (17).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (15).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (14).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (13).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (11).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (9).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (7).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (6).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (5).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (3).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_edgeoily2 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (36).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (35).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (34).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (33).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (32).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (31).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (29).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (28).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (27).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (23).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (26).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (25).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (22).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (21).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (20).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (18).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (17).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (15).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (14).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (13).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (12).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (11).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (9).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (10).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (7).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (6).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (5).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (3).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_centerblackprint2 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (29).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (28).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (27).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (26).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (25).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (24).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (23).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (22).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (21).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (20).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (19).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (18).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (17).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (15).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (14).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (13).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (11).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (12).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (9).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (5).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (3).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=RBB_balckprint2 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=position1.bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=oily1 (16).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=oily1 (14).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=oily1 (13).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=oily1 (12).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=oily1 (11).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=oily1 (10).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=oily1 (9).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=oily1 (8).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=oily1 (7).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=ng2 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=ng2 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=line1 (14).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=line1 (13).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=line1 (12).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=line1 (11).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=line1 (9).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=line1 (10).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=line1 (8).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=line1 (7).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=line1 (5).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=line1 (6).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=line1 (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=line1 (3).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=line1 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=line1 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=lackoily1 (8).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=lackoily1 (5).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=lackoily1 (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=lackoily1 (6).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=lackoily1 (3).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=lackoily1 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=lackoily1 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=grayprint1 (5).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=grayprint1 (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=grayprint1 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=edgeoily1 (6).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=grayprint1 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=edgeoily1 (5).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=edgeoily1 (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=edgeoily1 (3).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=edgeoily1 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=edgeoily1 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerok (16).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerok (15).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerok (14).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerok (12).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerok (13).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerok (11).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerok (10).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerok (9).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerok (8).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerok (3).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerok (7).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerok (6).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerok (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerok (5).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerok (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerok (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (20).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (19).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (18).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (17).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (16).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (15).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (13).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (14).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (12).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (11).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (10).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (9).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (8).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (7).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (6).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (5).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (3).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng2 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (42).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (41).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (40).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (39).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (38).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (37).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (36).bmp 
+ '1' is not in list
+2026-08-04 22:44:09 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (35).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (34).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (32).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (33).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (31).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (30).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (29).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (28).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (27).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (26).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (25).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (24).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (23).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (21).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (20).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (19).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (18).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (15).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (17).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (14).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (13).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (16).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (12).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (11).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (9).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (8).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (7).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (6).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (5).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (3).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerng (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerblackprint1 (18).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerblackprint1 (16).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerblackprint1 (15).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerblackprint1 (14).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerblackprint1 (13).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerblackprint1 (12).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerblackprint1 (11).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerblackprint1 (10).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerblackprint1 (9).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerblackprint1 (8).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerblackprint1 (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerblackprint1 (7).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerblackprint1 (6).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerblackprint1 (3).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerblackprint1 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=centerblackprint1 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=blackprint1 (3).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=blackprint1 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=blackprint1 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (48).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (46).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (49).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (45).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (44).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (43).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (42).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (41).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (40).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (38).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (39).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (37).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (36).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (35).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (34).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (33).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (32).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (31).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (30).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (29).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (28).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (27).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (26).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (25).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (24).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (23).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (22).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (21).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (20).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (18).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (17).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (16).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (14).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (13).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (12).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (15).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (11).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (10).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (9).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (7).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (8).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (6).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (5).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (3).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=b1 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (181).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (180).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (179).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (178).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (177).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (176).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (175).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (174).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (173).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (172).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (171).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (170).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (168).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (164).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (167).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (166).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (163).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (161).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (159).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (143).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (160).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (158).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (157).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (139).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (136).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (138).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (134).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (133).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (128).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (132).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (130).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (129).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (127).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (126).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (125).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (124).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (122).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (121).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (114).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (112).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (105).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (104).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (103).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (92).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (91).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (102).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (99).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (88).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (87).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (86).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (85).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (83).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (79).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (84).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (82).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (81).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (80).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (77).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (75).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (68).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (74).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (64).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (54).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (63).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (59).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (51).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (45).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (44).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (34).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (33).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (32).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (31).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (29).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (28).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (27).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (26).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (25).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (21).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (24).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (23).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (22).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (20).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (17).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (16).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (15).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (14).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (10).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (12).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (11).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (9).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (7).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (6).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (5).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (4).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (1).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (3).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=a33 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=123 (2).bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=02_52_40_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=02_12_42_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=02_12_21_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=02_10_04_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=02_09_29_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=02_09_05_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=02_09_02_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=02_08_08_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=02_07_09_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=02_06_42_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=02_06_35_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_36_50_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_36_40_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_36_40_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_36_20_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_36_34_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_36_23_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_36_13_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_36_10_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_36_10_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_36_03_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_36_03_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_36_00_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_36_00_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_35_56_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_35_53_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_35_49_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_35_49_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_35_43_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_35_28_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_35_22_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_35_01_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_34_48_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_34_24_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_34_38_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_34_18_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_34_18_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_34_14_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_34_07_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_34_04_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_34_04_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_34_01_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_33_54_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_33_40_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_33_43_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_33_36_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_33_36_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_33_30_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_33_33_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_33_30_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_33_26_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_33_23_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_33_07_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_33_01_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_32_55_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_32_51_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_32_51_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_32_48_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_32_48_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_32_45_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_32_45_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_32_41_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_32_41_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_30_37_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_30_33_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_30_30_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_30_26_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_30_23_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_30_20_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_30_19_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_30_16_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_30_13_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_30_13_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_30_06_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_30_03_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_59_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_59_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_56_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_49_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_49_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_45_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_41_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_38_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_38_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_32_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_28_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_28_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_25_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_25_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_21_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_18_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_11_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_11_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_07_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_07_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_29_04_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_28_54_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_28_47_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_28_44_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_28_40_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_28_36_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_28_33_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_28_30_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_28_26_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_28_23_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_28_23_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_28_16_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_28_16_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_28_13_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_28_09_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_28_09_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_28_03_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_52_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_48_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_48_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_45_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_41_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_38_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_38_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_35_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_31_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_31_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_28_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_28_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_25_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_25_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_18_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_14_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_08_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_14_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_08_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_04_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_27_01_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_26_58_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_26_54_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_26_44_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_26_54_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_26_51_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_26_40_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_26_37_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_26_37_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_26_34_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_26_30_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_26_30_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_26_27_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_26_02_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_25_07_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_23_44_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_23_24_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_23_17_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_23_10_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_23_10_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_23_07_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_23_03_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_23_03_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_23_00_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_22_56_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_21_47_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_22_53_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_21_23_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_21_23_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_21_09_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_21_09_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_21_06_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_21_06_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_21_02_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_20_52_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_20_56_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_20_48_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_20_38_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_20_38_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_20_35_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_20_31_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_20_31_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_20_24_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_20_17_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_20_24_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_20_11_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_20_07_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_20_07_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_20_04_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_19_33_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_19_27_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_19_23_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_19_20_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_19_16_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_19_13_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_19_13_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_19_10_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_19_10_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_19_06_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_19_03_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_19_03_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_18_59_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_18_53_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_18_56_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_18_53_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_18_46_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_18_38_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_18_34_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_18_34_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_18_31_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_18_28_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_18_14_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_18_11_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_18_11_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_18_07_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_18_04_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_46_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_53_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_50_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_50_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_18_04_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_46_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_43_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_40_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_40_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_36_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_43_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_36_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_36_2 - 副本.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_29_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_29_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_19_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_19_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_16_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_16_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_12_3.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_09_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:10 [openly.share] WARNING: 加载标注失败（可能无标签文件） filename=01_17_26_2.bmp 
+ '1' is not in list
+2026-08-04 22:44:17 [openly.share] INFO: 批量删除图像记录完成 deleted=1026
+2026-08-04 22:45:47 [openly.share] INFO: 批量添加图像记录完成 count=49
+2026-08-04 22:46:52 [openly.share] INFO: 批量添加图像记录完成 count=49
+2026-08-04 22:47:34 [openly.share] INFO: 批量更新图像记录完成 count=1
+2026-08-04 22:47:50 [openly.share] INFO: 批量更新图像记录完成 count=98
+2026-08-04 22:47:59 [openly.share] INFO: 批量更新图像记录完成 count=5
+2026-08-04 22:48:06 [openly.share] INFO: 批量更新图像记录完成 count=5
+2026-08-04 22:49:07 [openly.share] INFO: 开始训练 task=classify level=初学者
+2026-08-04 22:49:16 [openly.share] ERROR: 训练异常 task=classify experiment=experiment data=D:\Code\Project\yolo_qt\test_classify\data\dataset: 'float' object is not iterable
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\yolo_model.py", line 645, in train
+    model.train(**configs)
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\model.py", line 816, in train
+    self.trainer.train()
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 241, in train
+    self._do_train()
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 528, in _do_train
+    self.run_callbacks("on_train_batch_end")
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 212, in run_callbacks
+    callback(self)
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\yolo_model.py", line 347, in _cb_train_batch_end
+    losses = dict(zip(trainer.loss_names, loss_items.tolist()))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: 'float' object is not iterable
+2026-08-04 23:00:52 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-08-04 23:00:58 [openly.share] INFO: 切换实验成功 name=experiment
+2026-08-04 23:01:12 [openly.share] INFO: 开始训练 task=classify level=初学者
+2026-08-04 23:01:15 [openly.share] ERROR: 训练异常 task=classify experiment=experiment data=D:\Code\Project\yolo_qt\test_classify\data\dataset: No module named 'polars'
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\yolo_model.py", line 639, in train
+    model.train(**configs)
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\model.py", line 816, in train
+    self.trainer.train()
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 241, in train
+    self._do_train()
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 565, in _do_train
+    if (self.args.save or final_epoch) and self.save_model():
+                                           ^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 697, in save_model
+    "train_results": self.read_results_csv(),
+                     ^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 647, in read_results_csv
+    import polars as pl  # scope for faster 'import ultralytics'
+    ^^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'polars'
+2026-08-04 23:20:46 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-08-04 23:20:52 [openly.share] INFO: 切换实验成功 name=experiment
+2026-08-04 23:20:59 [openly.share] INFO: 开始训练 task=classify level=初学者
+2026-08-04 23:21:02 [openly.share] ERROR: 训练异常 task=detect experiment=experiment data=D:\Code\Project\yolo_qt\test_classify\data\dataset: [34m[1mtrain: [0mNo labels found in D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1.cache. See https://docs.ultralytics.com/datasets for dataset formatting guidance.
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\data\dataset.py", line 174, in get_labels
+    cache, exists = load_dataset_cache_file(cache_path), True  # attempt to load a *.cache file
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\data\utils.py", line 875, in load_dataset_cache_file
+    cache = np.load(str(path), allow_pickle=True).item()  # load dict
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\site-packages\numpy\lib\_npyio_impl.py", line 451, in load
+    fid = stack.enter_context(open(os.fspath(file), "rb"))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'D:\\Code\\Project\\yolo_qt\\test_classify\\data\\dataset\\train\\1.cache'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\yolo_model.py", line 639, in train
+    model.train(**configs)
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\model.py", line 816, in train
+    self.trainer.train()
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 241, in train
+    self._do_train()
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 390, in _do_train
+    self._setup_train()
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 369, in _setup_train
+    self._build_train_pipeline()
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 267, in _build_train_pipeline
+    self.train_loader = self.get_dataloader(
+                        ^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\models\yolo\detect\train.py", line 93, in get_dataloader
+    dataset = self.build_dataset(dataset_path, mode, batch_size)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\models\yolo\detect\train.py", line 77, in build_dataset
+    return build_yolo_dataset(self.args, img_path, batch, self.data, mode=mode, rect=mode == "val", stride=gs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\data\build.py", line 264, in build_yolo_dataset
+    return dataset(
+           ^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\data\dataset.py", line 91, in __init__
+    super().__init__(*args, channels=self.data.get("channels", 3), **kwargs)
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\data\base.py", line 118, in __init__
+    self.labels = self.get_labels()
+                  ^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\data\dataset.py", line 178, in get_labels
+    cache, exists = self.cache_labels(cache_path), False  # run cache ops
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\data\dataset.py", line 154, in cache_labels
+    raise ValueError(f"{self.prefix}No labels found in {path}. {HELP_URL}")
+ValueError: [34m[1mtrain: [0mNo labels found in D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1.cache. See https://docs.ultralytics.com/datasets for dataset formatting guidance.
+2026-08-04 23:24:01 [openly.share] INFO: 开始训练 task=classify level=初学者
+2026-08-04 23:24:05 [openly.share] ERROR: 训练异常 task=detect experiment=experiment data=D:\Code\Project\yolo_qt\test_classify\data\dataset: [34m[1mtrain: [0mNo labels found in D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1.cache. See https://docs.ultralytics.com/datasets for dataset formatting guidance.
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\data\dataset.py", line 174, in get_labels
+    cache, exists = load_dataset_cache_file(cache_path), True  # attempt to load a *.cache file
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\data\utils.py", line 875, in load_dataset_cache_file
+    cache = np.load(str(path), allow_pickle=True).item()  # load dict
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LOEE\AppData\Local\Programs\Python\Python312\Lib\site-packages\numpy\lib\_npyio_impl.py", line 451, in load
+    fid = stack.enter_context(open(os.fspath(file), "rb"))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'D:\\Code\\Project\\yolo_qt\\test_classify\\data\\dataset\\train\\1.cache'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\yolo_model.py", line 639, in train
+    model.train(**configs)
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\model.py", line 816, in train
+    self.trainer.train()
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 241, in train
+    self._do_train()
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 390, in _do_train
+    self._setup_train()
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 369, in _setup_train
+    self._build_train_pipeline()
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\engine\trainer.py", line 267, in _build_train_pipeline
+    self.train_loader = self.get_dataloader(
+                        ^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\models\yolo\detect\train.py", line 93, in get_dataloader
+    dataset = self.build_dataset(dataset_path, mode, batch_size)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\models\yolo\detect\train.py", line 77, in build_dataset
+    return build_yolo_dataset(self.args, img_path, batch, self.data, mode=mode, rect=mode == "val", stride=gs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\data\build.py", line 264, in build_yolo_dataset
+    return dataset(
+           ^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\data\dataset.py", line 91, in __init__
+    super().__init__(*args, channels=self.data.get("channels", 3), **kwargs)
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\data\base.py", line 118, in __init__
+    self.labels = self.get_labels()
+                  ^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\data\dataset.py", line 178, in get_labels
+    cache, exists = self.cache_labels(cache_path), False  # run cache ops
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Code\Project\python\OpenLY-pro\openly\modules\training\models\yolo\ultralytics\data\dataset.py", line 154, in cache_labels
+    raise ValueError(f"{self.prefix}No labels found in {path}. {HELP_URL}")
+ValueError: [34m[1mtrain: [0mNo labels found in D:\Code\Project\yolo_qt\test_classify\data\dataset\train\1.cache. See https://docs.ultralytics.com/datasets for dataset formatting guidance.
+2026-08-04 23:24:24 [openly.share] INFO: OpenLY 洛业LY 启动
+2026-08-04 23:24:55 [openly.share] INFO: 切换实验成功 name=experiment
+2026-08-04 23:25:13 [openly.share] INFO: 开始训练 task=classify level=初学者
+2026-08-04 23:28:42 [openly.share] INFO: 训练完成 task=classify epochs=99

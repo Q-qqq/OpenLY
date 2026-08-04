@@ -329,10 +329,9 @@ class YoloModel(TrainModel):
         if self._stop_requested:
             trainer.stop = True  # 每个 epoch 结束时检查中断请求，安全置位
         self._current_epoch = trainer.epoch
-        # ── 训练损失（来自 trainer 自身的 loss 追踪，与 batch 回调一致） ──
-        loss_items = getattr(trainer, 'loss_items', None)
-        if loss_items is not None:
-            loss_dict = dict(zip(trainer.loss_names, loss_items.tolist()))
+        # ── 训练损失 ──
+        loss_dict = trainer.label_loss_items(trainer.loss_items)
+        if loss_dict and isinstance(loss_dict, dict):
             self._update_loss(trainer.epoch, loss_dict)
         self.training_epoch_finished.emit(trainer.epoch)
 
@@ -341,10 +340,8 @@ class YoloModel(TrainModel):
         self.training_batch_started.emit(trainer.epoch, self._batch_idx)
 
     def _cb_train_batch_end(self, trainer: BaseTrainer) -> None:
-        losses: dict[str, float] = {}
-        loss_items = getattr(trainer, 'loss_items', None)
-        if loss_items is not None:
-            losses = dict(zip(trainer.loss_names, loss_items.tolist()))
+        loss_dict = trainer.label_loss_items(trainer.loss_items)
+        losses: dict[str, float] = loss_dict if isinstance(loss_dict, dict) else {}
         self.training_batch_finished.emit(trainer.epoch, self._batch_idx, losses)
 
     def _cb_train_end(self, trainer: BaseTrainer) -> None:
@@ -362,11 +359,8 @@ class YoloModel(TrainModel):
         self.val_batch_started.emit(validator.batch_i)
 
     def _cb_val_batch_end(self, validator: BaseValidator) -> None:
-        losses: dict[str, float] = {}
-        loss_items = getattr(validator, 'loss_items', None)
-        if loss_items is not None:
-            losses = dict(zip(validator.loss_names, loss_items.tolist()))
-        self.val_batch_finished.emit(validator.batch_i, losses)
+        # validator 不暴露 per-batch loss_items；losses 在 _cb_val_end 中通过 metrics 获取
+        self.val_batch_finished.emit(validator.batch_i, {})
 
     def _cb_val_end(self, validator: BaseValidator) -> None:
         # validator.metrics 是 DetMetrics / SegmentMetrics 等对象，非 dict
