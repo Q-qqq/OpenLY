@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QRectF
 from PySide6.QtGui import QMouseEvent, QPainter, QPen, QColor, QBrush, QPixmap, QImage
 
 from openly.share import LOGGER
@@ -124,7 +124,7 @@ class PencilPlugin(AnnotationPlugin):
                      if transform.pix_width > 0 else 1)
             r = self.line_width * scale / 2
             x, y = self._last_pencil_pos
-            painter.drawEllipse(int(x), int(y), int(r), int(r))
+            painter.drawEllipse(QRectF(x, y, r, r))
 
     # ═══════════════════════════════════════════════════════
     # 事件处理钩子

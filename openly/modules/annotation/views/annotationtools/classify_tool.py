@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QPointF
 from PySide6.QtGui import QPainter, QColor, QPen, QFont
 
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
@@ -43,7 +43,7 @@ class ClassifyTool(AnnotationTool):
         text = f"{cls_val}:{name}"
         if pred and instances.classify.conf > 0:
             text += f"  {instances.classify.conf:3.2f}"
-        painter.drawText(int(transform.viewport.x()), int(ty), text)
+        painter.drawText(QPointF(transform.viewport.x(), ty), text)
 
     def hit_test(self, instance, pos, transform):
         return -1, -1, Qt.CursorShape.CrossCursor

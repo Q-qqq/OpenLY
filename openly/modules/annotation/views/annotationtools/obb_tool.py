@@ -9,8 +9,8 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from PySide6.QtCore import QObject, Qt, QPoint
-from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QMouseEvent, QKeyEvent, QAction
+from PySide6.QtCore import QObject, Qt, QPoint, QPointF
+from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QMouseEvent, QKeyEvent, QAction, QPolygonF
 from PySide6.QtWidgets import QMenu
 
 from openly.share.datamodel.LYOBB import OBB
@@ -123,7 +123,7 @@ class ObbTool(AnnotationTool):
             obb = instances.obbs[i]
             c = obb.cls if obb.cls >= 0 else 0
             pts = obb.points
-            poly = [QPoint(int(pts[j, 0]), int(pts[j, 1])) for j in range(4)]
+            poly = QPolygonF([QPointF(pts[j, 0], pts[j, 1]) for j in range(4)])
             if len(poly) == 4:
                 color = qcolors[int(c)] if int(c) < len(qcolors) else QColor(0, 255, 0)
                 painter.setPen(QPen(green if not pred else red, 2, Qt.PenStyle.SolidLine))
@@ -131,8 +131,8 @@ class ObbTool(AnnotationTool):
                 painter.drawPolygon(poly, Qt.FillRule.WindingFill)
                 # 中心点和旋转点追加到 poly 末尾，随后统一绘制
                 ctr, rot = self._obb_center(pts), self._obb_rotate_point(pts)
-                poly.append(QPoint(int(ctr[0]), int(ctr[1])))
-                poly.append(QPoint(int(rot[0]), int(rot[1])))
+                poly.append(QPointF(ctr[0], ctr[1]))
+                poly.append(QPointF(rot[0], rot[1]))
                 painter.setPen(QPen(green if not pred else red, 10, Qt.PenStyle.SolidLine))
                 painter.drawPoints(poly)
 

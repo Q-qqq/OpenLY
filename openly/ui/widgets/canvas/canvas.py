@@ -186,6 +186,8 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
         super().paintEvent(event)
 
     def draw(self, painter):
+        # 抗锯齿渲染：配合 QPointF/QRectF/QPolygonF 实现子像素精度绘制
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         # 原始图像
         if self.pix and self.viewport:
             painter.drawPixmap(self.viewport, self.pix)

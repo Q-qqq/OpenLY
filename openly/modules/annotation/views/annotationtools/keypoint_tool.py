@@ -7,8 +7,8 @@
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QObject, Qt, QPoint
-from PySide6.QtGui import QPainter, QColor, QPen, QFont, QMouseEvent, QKeyEvent, QAction
+from PySide6.QtCore import QObject, Qt, QPoint, QPointF
+from PySide6.QtGui import QPainter, QColor, QPen, QFont, QMouseEvent, QKeyEvent, QAction, QPolygonF
 from PySide6.QtWidgets import QMenu
 
 from openly.share.datamodel.LYKeyPoint import KeyPoint
@@ -107,7 +107,7 @@ class KeypointTool(AnnotationTool):
             kp = instances.keypoints[i]
             c = kp.cls if kp.cls >= 0 else 0
             pts = kp.points
-            points = []
+            qpoints = QPolygonF()
             painter.setFont(font)
             for pi in range(pts.shape[0]):
                 px, py = pts[pi, 0], pts[pi, 1]
@@ -115,14 +115,14 @@ class KeypointTool(AnnotationTool):
                 ndim = instances.keypoints.ndim or 2
                 # 标签格式：ndim=3 时显示 "索引:可见性"，否则仅显示索引
                 text = f"{pi}:{vis}" if ndim == 3 else f"{pi}"
-                painter.drawText(int(px - 8), int(py - 5), text)
-                points.append(QPoint(int(px), int(py)))
+                painter.drawText(QPointF(px - 8, py - 5), text)
+                qpoints.append(QPointF(px, py))
             # 同类别连续实例使用渐增的饱和度以区分
             color = QColor(qcolors[c]) if c < len(qcolors) else QColor(0, 255, 0)
             color.setHsv(color.hue(), min(color.saturation() * s[c] // 4 + 40, 250), color.value(), 255)
             s[c] += 1
             painter.setPen(QPen(color if not pred else red, 10, Qt.PenStyle.SolidLine))
-            painter.drawPoints(points)
+            painter.drawPoints(qpoints)
 
     # ═══════════════════════════════════════════════════════
     # 命中检测

@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt, QPoint, QPointF, QRect, QRectF
-from PySide6.QtGui import QPainter, QPen, QBrush, QColor, QFont, QFontMetrics
+from PySide6.QtGui import QPainter, QPen, QBrush, QColor, QFont, QFontMetrics, QPolygonF
 
 from openly.share.datamodel.LYBox import Box
 from openly.share.datamodel.LYSegment import Segment
@@ -78,8 +78,8 @@ def draw_box(
     width: int = 3,
     fill: QColor | None = None,
 ) -> None:
-    """绘制矩形框。"""
-    rect = box_to_qrect(box)
+    """绘制矩形框（浮点坐标，子像素精度）。"""
+    rect = QRectF(box.x1, box.y1, box.x2 - box.x1, box.y2 - box.y1)
     if fill is not None:
         painter.setBrush(QBrush(fill, Qt.BrushStyle.SolidPattern))
     else:
@@ -94,9 +94,13 @@ def draw_corner_points(
     color: QColor,
     size: int = 5,
 ) -> None:
-    """绘制四个角点。"""
+    """绘制四个角点（浮点坐标，子像素精度）。"""
     painter.setPen(QPen(color, size, Qt.PenStyle.SolidLine))
-    painter.drawPoints(box_corners(box))
+    pts = QPolygonF([
+        QPointF(box.x1, box.y1), QPointF(box.x2, box.y1),
+        QPointF(box.x1, box.y2), QPointF(box.x2, box.y2),
+    ])
+    painter.drawPoints(pts)
 
 
 def draw_class_label(
@@ -106,7 +110,7 @@ def draw_class_label(
     color: QColor = Qt.GlobalColor.green,
     font_size: int = 12,
 ) -> None:
-    """在 Box 左上角绘制带半透明背景的类别文本。"""
+    """在 Box 左上角绘制带半透明背景的类别文本（浮点坐标）。"""
     font = QFont("幼圆", font_size)
     fm = QFontMetrics(font)
     text_w = fm.horizontalAdvance(text)
@@ -117,12 +121,12 @@ def draw_class_label(
     painter.setBrush(QBrush(bg, Qt.BrushStyle.SolidPattern))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.drawRect(
-        QRect(int(box.x1) - 2, int(box.y1) - text_h, text_w + 8, text_h + 2)
+        QRectF(box.x1 - 2, box.y1 - text_h, text_w + 8, text_h + 2)
     )
 
     painter.setPen(QPen(color))
     painter.setFont(font)
-    painter.drawText(QPoint(int(box.x1), int(box.y1)), text)
+    painter.drawText(QPointF(box.x1, box.y1), text)
 
 
 def draw_delete_button(
@@ -133,7 +137,7 @@ def draw_delete_button(
     """在 Box 右上角绘制垃圾桶删除按钮。
 
     绘制一个红色圆角矩形，内含白色 × 标记。
-    返回按钮的 QRect，供 hit_test 进行命中检测。
+    返回按钮的 QRect（整数），供 hit_test 进行命中检测。
 
     Args:
         painter: Qt 绘制器。
@@ -141,35 +145,36 @@ def draw_delete_button(
         size: 按钮边长（像素）。
 
     Returns:
-        按钮占据的矩形区域。
+        按钮占据的矩形区域（整数坐标，用于命中检测）。
     """
-    btn_rect = QRect(int(box.x2), int(box.y1), size, size)
+    x, y = box.x2, box.y1
+    btn_rect_f = QRectF(x, y, size, size)
 
     # 半透明红色背景
     bg = QColor(200, 50, 50, 180)
     painter.setBrush(QBrush(bg, Qt.BrushStyle.SolidPattern))
     painter.setPen(QPen(QColor(255, 120, 120), 1))
-    painter.drawRoundedRect(btn_rect, 3, 3)
+    painter.drawRoundedRect(btn_rect_f, 3, 3)
 
     # 白色 × 标记
     painter.setPen(QPen(Qt.GlobalColor.white, 2))
     margin = 4
-    cx, cy = btn_rect.center().x(), btn_rect.center().y()
+    cx, cy = btn_rect_f.center().x(), btn_rect_f.center().y()
     half = size // 2 - margin
-    painter.drawLine(cx - half, cy - half, cx + half, cy + half)
-    painter.drawLine(cx + half, cy - half, cx - half, cy + half)
+    painter.drawLine(QPointF(cx - half, cy - half), QPointF(cx + half, cy + half))
+    painter.drawLine(QPointF(cx + half, cy - half), QPointF(cx - half, cy + half))
 
-    return btn_rect
+    return QRect(round(x), round(y), size, size)
 
 
 def draw_text_with_background(
     painter: QPainter,
-    point: QPoint,
+    point: QPointF | QPoint,
     text: str,
     font_size: int = 8,
     color: QColor = Qt.GlobalColor.green,
 ) -> None:
-    """在指定位置绘制带半透明背景的文本。"""
+    """在指定位置绘制带半透明背景的文本（浮点坐标）。"""
     font = QFont("幼圆", font_size)
     fm = QFontMetrics(font)
     text_w = fm.horizontalAdvance(text)
@@ -179,7 +184,7 @@ def draw_text_with_background(
     painter.setBrush(QBrush(bg, Qt.BrushStyle.SolidPattern))
     painter.setPen(Qt.PenStyle.NoPen)
     painter.drawRect(
-        QRect(point.x() - 2, point.y() - text_h, text_w + 8, text_h + 2)
+        QRectF(point.x() - 2, point.y() - text_h, text_w + 8, text_h + 2)
     )
 
     painter.setPen(QPen(color))
@@ -257,6 +262,7 @@ def draw_segments(
     """绘制所有分割多边形 —— 提取自 SegmentTool._draw_polygons。
 
     绘制内容：填充多边形 + 绿色/红色边线 + 可选类别标签。
+    使用 QPolygonF 保留子像素精度。
 
     Args:
         painter: Qt 绘制器。
@@ -281,24 +287,24 @@ def draw_segments(
         color.setAlpha(100)
         brush.setColor(color if not pred else red)
         painter.setBrush(brush)
-        qpoints = [QPoint(int(p[0]), int(p[1])) for p in pts]
+        qpoly = QPolygonF([QPointF(p[0], p[1]) for p in pts])
         if len(pts) < 3:
             painter.setPen(QPen(
                 Qt.GlobalColor.green if not pred else red,
                 line_width, Qt.PenStyle.SolidLine,
             ))
-            painter.drawPoints(qpoints)
+            painter.drawPoints(qpoly)
             continue
         painter.setPen(QPen(
             Qt.GlobalColor.green if not pred else red,
             line_width, Qt.PenStyle.SolidLine,
         ))
-        painter.drawPolygon(qpoints, Qt.FillRule.WindingFill)
+        painter.drawPolygon(qpoly, Qt.FillRule.WindingFill)
         if show_labels:
             from openly.ui.widgets.geometry import get_segment_diagnol_point
             lu, rd = get_segment_diagnol_point(pts)
             mes = instances.class_name(seg.cls)
-            pt = QPoint(int(rd[0]), int(rd[1])) if pred else QPoint(int(lu[0]), int(lu[1]))
+            pt = QPointF(rd[0], rd[1]) if pred else QPointF(lu[0], lu[1])
             if pred and seg.conf > 0:
                 mes += f" {seg.conf:3.2f}"
             draw_text_with_background(
@@ -320,6 +326,7 @@ def draw_keypoints(
 
     每个关键点按其类别着色，同一类别的连续实例使用不同饱和度区分。
     ndim=3 时标签包含可见性标记。
+    使用 QPointF 保留子像素精度。
 
     Args:
         painter: Qt 绘制器。
@@ -342,7 +349,7 @@ def draw_keypoints(
         kp = instances.keypoints[i]
         c = kp.cls if kp.cls >= 0 else 0
         pts = kp.points
-        points = []
+        qpoints = QPolygonF()
         if show_labels:
             painter.setFont(QFont("宋体", font_size))
         for pi in range(pts.shape[0]):
@@ -351,8 +358,8 @@ def draw_keypoints(
                 vis = int(pts[pi, 2]) if pts.shape[1] >= 3 else 1
                 ndim = instances.keypoints.ndim or 2
                 text = f"{pi}:{vis}" if ndim == 3 else f"{pi}"
-                painter.drawText(int(px - 8), int(py - 5), text)
-            points.append(QPoint(int(px), int(py)))
+                painter.drawText(QPointF(px - 8, py - 5), text)
+            qpoints.append(QPointF(px, py))
         # 同类别连续实例使用渐增的饱和度以区分
         color = QColor(colors[c][0], colors[c][1], colors[c][2])
         color.setHsv(
@@ -365,7 +372,7 @@ def draw_keypoints(
             color if not pred else red,
             point_size, Qt.PenStyle.SolidLine,
         ))
-        painter.drawPoints(points)
+        painter.drawPoints(qpoints)
 
 
 def draw_obbs(
@@ -382,6 +389,7 @@ def draw_obbs(
     绘制顺序：
     1. 填充多边形
     2. 可选控制点（四角 + 中心 + 旋转点）
+    使用 QPolygonF 保留子像素精度。
 
     Args:
         painter: Qt 绘制器。
@@ -400,7 +408,7 @@ def draw_obbs(
         obb = instances.obbs[i]
         c = obb.cls if obb.cls >= 0 else 0
         pts = obb.points
-        poly = [QPoint(int(pts[j, 0]), int(pts[j, 1])) for j in range(4)]
+        poly = QPolygonF([QPointF(pts[j, 0], pts[j, 1]) for j in range(4)])
         if len(poly) == 4:
             color = QColor(colors[int(c)][0], colors[int(c)][1], colors[int(c)][2])
             painter.setPen(QPen(
@@ -418,8 +426,8 @@ def draw_obbs(
                 ctr_y = (pts[0, 1] + pts[2, 1]) / 2
                 rot_x = (pts[2, 0] + pts[3, 0]) / 2
                 rot_y = (pts[2, 1] + pts[3, 1]) / 2
-                poly.append(QPoint(int(ctr_x), int(ctr_y)))
-                poly.append(QPoint(int(rot_x), int(rot_y)))
+                poly.append(QPointF(ctr_x, ctr_y))
+                poly.append(QPointF(rot_x, rot_y))
                 painter.setPen(QPen(
                     Qt.GlobalColor.green if not pred else red,
                     point_size, Qt.PenStyle.SolidLine,
@@ -458,4 +466,4 @@ def draw_classify(
     text = f"{cls_val}:{name}"
     if pred and instances.classify.conf > 0:
         text += f" {instances.classify.conf:3.2f}"
-    painter.drawText(x, y, text)
+    painter.drawText(QPointF(x, y), text)

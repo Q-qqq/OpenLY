@@ -8,13 +8,14 @@
 
 from __future__ import annotations
 
-import math
 from typing import TYPE_CHECKING
+
+import math
 
 import cv2
 import numpy as np
-from PySide6.QtCore import Qt, Signal, QPoint
-from PySide6.QtGui import QMouseEvent, QPainter, QPen, QColor, QBrush
+from PySide6.QtCore import Qt, Signal, QPoint, QPointF, QRectF
+from PySide6.QtGui import QMouseEvent, QPainter, QPen, QColor, QBrush, QPolygonF
 from ultralytics_old.utils import threaded
 
 from openly.ui.commons.debounce_qt import debounce
@@ -45,9 +46,6 @@ class FastSelectPlugin(AnnotationPlugin):
     """
 
     plugin_id: str = "fast_select"
-
-    # 形态学闭运算核，避免每次调用时重复创建
-    _MORPH_KERNEL: np.ndarray = np.ones((3, 3), np.uint8)
 
     select_created = Signal()
     refresh_requested = Signal()  # 计算完成后发射，通知 Tool 刷新画布预览
@@ -130,7 +128,7 @@ class FastSelectPlugin(AnnotationPlugin):
             colors: 颜色表（未使用）。
         """
         if self._fast_active and self.fast_rect:
-            # 选区矩形：半透明白色填充 + 黄色虚线边框
+            # 选区矩形：半透明白色填充 + 黄色虚线边框（浮点坐标）
             x1, y1, x2, y2 = self.fast_rect
             sx1, sy1 = transform.point_pix2screen(x1, y1)
             sx2, sy2 = transform.point_pix2screen(x2, y2)
@@ -138,26 +136,24 @@ class FastSelectPlugin(AnnotationPlugin):
             painter.save()
             painter.setPen(QPen(Qt.GlobalColor.yellow, 2, Qt.PenStyle.DashLine))
             painter.setBrush(QBrush(fill_color))
-            painter.drawRect(int(sx1), int(sy1), int(sx2 - sx1), int(sy2 - sy1))
+            painter.drawRect(QRectF(sx1, sy1, sx2 - sx1, sy2 - sy1))
             painter.restore()
         if self.fast_seed_searching:
             painter.setPen(QPen(Qt.GlobalColor.green, 8, Qt.PenStyle.SolidLine))
             if self._tool is not None:
-                painter.drawPoint(
-                    int(getattr(self._tool, '_last_mouse_pos', (0, 0))[0]),
-                    int(getattr(self._tool, '_last_mouse_pos', (0, 0))[1]),
-                )
+                pos = getattr(self._tool, '_last_mouse_pos', (0, 0))
+                painter.drawPoint(QPointF(pos[0], pos[1]))
 
-        # 绘制已计算的分割结果预览：半透明橙色填充 + 边线
+        # 绘制已计算的分割结果预览：半透明橙色填充 + 边线（浮点坐标）
         seg = self.FastSelectSegment
         if seg is not None and seg.points is not None and len(seg.points) > 2:
             pts = [transform.point_pix2screen(p[0], p[1]) for p in seg.points]
-            qpts = [QPoint(int(x), int(y)) for x, y in pts]
+            qpoly = QPolygonF([QPointF(x, y) for x, y in pts])
             orange_fill = QColor(255, 165, 0, 100)
             painter.save()
             painter.setPen(QPen(QColor(255, 140, 0), 2, Qt.PenStyle.SolidLine))
             painter.setBrush(QBrush(orange_fill))
-            painter.drawPolygon(qpts)
+            painter.drawPolygon(qpoly)
             painter.restore()
 
     # ═══════════════════════════════════════════════════════
@@ -198,7 +194,9 @@ class FastSelectPlugin(AnnotationPlugin):
             px1, py1 = transform.point_screen2pix(
                 self._fast_start[0], self._fast_start[1])
             px2, py2 = transform.point_screen2pix(event.x(), event.y())
-            self.fast_rect = [px1, py1, px2, py2]
+            # 归一化：确保 x1≤x2, y1≤y2，与绘制和 _rect_opt 统一
+            self.fast_rect = [min(px1, px2), min(py1, py2),
+                              max(px1, px2), max(py1, py2)]
             return True
         return True
 
@@ -412,11 +410,15 @@ class FastSelectPlugin(AnnotationPlugin):
 
     @staticmethod
     def _rect_opt(rect: list, h: int, w: int) -> tuple[list, int]:
-        """裁剪并校验选择矩形，返回新列表不修改入参。"""
-        x1 = _clip(math.floor(rect[0]), 0, w)
-        y1 = _clip(math.ceil(rect[1]), 0, h)
-        x2 = _clip(math.floor(rect[2]), 0, w)
-        y2 = _clip(math.ceil(rect[3]), 0, h)
+        """裁剪并校验选择矩形，返回新列表不修改入参。
+
+        归一化坐标确保 x1≤x2, y1≤y2；x1/y1 用 floor 取起始、x2/y2 用 ceil
+        取终止，与 numpy 切片 [start:end) 语义一致，确保覆盖选区内的所有像素。
+        """
+        x1 = _clip(math.floor(min(rect[0], rect[2])), 0, w)
+        y1 = _clip(math.floor(min(rect[1], rect[3])), 0, h)
+        x2 = _clip(math.ceil(max(rect[0], rect[2])), 0, w)
+        y2 = _clip(math.ceil(max(rect[1], rect[3])), 0, h)
         area = (y2 - y1) * (x2 - x1)
         return [x1, y1, x2, y2], area
 
@@ -430,7 +432,7 @@ class FastSelectPlugin(AnnotationPlugin):
     ) -> Segment:
         """从二值 mask 提取最大连通域轮廓为 Segment。
 
-        形态学闭运算 → 找轮廓 → 过滤 → 选最长 → 偏移坐标。
+        形态学闭运算 → 找轮廓 → 过滤 → 选最长 → 去重 → 简化 → 偏移坐标。
 
         Args:
             mask: 二值图像（uint8, 0/255）。
@@ -441,8 +443,24 @@ class FastSelectPlugin(AnnotationPlugin):
         Returns:
             最大轮廓对应的 Segment，无有效轮廓时返回空 Segment。
         """
+        # ── 自适应核大小：预扫描原始 mask 中最大轮廓，根据外包框对角线计算核 ──
+        pre_scan = mask[1:-1, 1:-1] if strip_border else mask
+        raw_pre = cv2.findContours(
+            pre_scan, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+        )[0]
+        pre_contours = [c for c in raw_pre if len(c) > 2]
+        if pre_contours:
+            best_pre = max(pre_contours, key=len)
+            bx, by, bw, bh = cv2.boundingRect(best_pre)
+            diag = float(np.linalg.norm([bw, bh]))
+            # 核大小与轮廓对角线成正比，限制在 3~9 且为奇数
+            ksize = max(3, min(9, int(diag * 0.06) // 2 * 2 + 1))
+            kernel = np.ones((ksize, ksize), np.uint8)
+        else:
+            kernel = np.ones((3, 3), np.uint8)  # 无轮廓时回退默认 3×3
+
         closed = cv2.morphologyEx(
-            mask, cv2.MORPH_CLOSE, cls._MORPH_KERNEL, iterations=2
+            mask, cv2.MORPH_CLOSE, kernel, iterations=1
         )
         if strip_border:
             closed = closed[1:-1, 1:-1]  # 剥离 floodFill 添加的 1px 边界，必须在形态学之后
@@ -455,9 +473,14 @@ class FastSelectPlugin(AnnotationPlugin):
         if not contours:
             return Segment()
         best = max(contours, key=len)  # 一次遍历选出点数最多的轮廓
+        # 先去重再去简化：去重清除打结/回环噪声后再 DP，保证贴边精度
         best = cls._dedup_contour(best)
         best = cls._simplify_contour(best)
         if len(best) <= 2:
+            return Segment()
+        # 退化多边形检查：共线点集（如 (10,4)(10,6)(10,10)）面积为零，
+        # 虽通过 len>2 但仍是一条线，cv2.contourArea 返回 0 过滤掉
+        if cv2.contourArea(best.reshape(-1, 1, 2)) < 0.5:
             return Segment()
         if offset_x or offset_y:
             best[:, 0] += offset_x
@@ -466,11 +489,14 @@ class FastSelectPlugin(AnnotationPlugin):
 
     @staticmethod
     def _dedup_contour(pts: np.ndarray) -> np.ndarray:
-        """轮廓点集去重：两阶段处理。
+        """轮廓点集去重：清理重合点、共线冗余、锯齿打结点。
 
-        阶段1 — 连续重合：严格阈值 0.5px，相邻点只删后一个。
-        阶段2 — 非连续回环：自适应阈值（对角线 × 0.5%），
-        找到非相邻重合点后塌缩中间段，迭代至收敛。
+        阶段1 — 连续重合：相邻点距离 ≤0.5px 时删除后一个（向量化）。
+        阶段2 — 共线+打结：批量检测三元组，共线冗余或首尾重合时删中间点，
+        迭代至收敛（通常 2-3 轮）。
+
+        不自适应检测非连续回环：窄弯处的正常轮廓与自交噪声
+        在原始点密度下无法可靠区分，交由后续 DP 简化处理。
 
         Args:
             pts: 轮廓点集 [n, 2] float32。
@@ -481,35 +507,48 @@ class FastSelectPlugin(AnnotationPlugin):
         n = len(pts)
         if n <= 3:
             return pts
-        diag = float(np.linalg.norm(pts.max(axis=0) - pts.min(axis=0)))
-        thresh_adj = 0.5  # 连续重合：固定严格阈值
-        thresh_loop = max(diag * 0.005, 1.0)  # 非连续回环：自适应
+        thresh = 0.5  # 统一严格阈值（像素）
 
         keep = np.ones(n, dtype=bool)
 
-        # ── 阶段1：连续重合去重 ──
-        for i in range(n - 1):
-            if np.linalg.norm(pts[i + 1] - pts[i]) <= thresh_adj:
-                keep[i + 1] = False
+        # ── 阶段1：连续重合去重（向量化）──
+        dists = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+        keep[1:][dists <= thresh] = False
 
-        # ── 阶段2：非连续回环塌缩 ──
+        # ── 阶段2：三点打结 + 短线段抖动清理（向量化，迭代至收敛）──
+        max_jitter = 10.0  # 仅 AB 和 BC 都 ≤ 此值时才考虑共线删除，保护长边采样点
         changed = True
         while changed:
-            changed = False
             indices = np.where(keep)[0]
-            for pos, i in enumerate(indices):
-                tail_idx = indices[pos + 1:]
-                if len(tail_idx) <= 1:
-                    break
-                tail = pts[tail_idx]
-                dists = np.linalg.norm(tail - pts[i], axis=1)
-                close = np.where(dists <= thresh_loop)[0]
-                if len(close) > 0:
-                    j = tail_idx[close[0]]
-                    if j > i + 1:  # 仅塌缩非相邻段
-                        keep[i + 1 : j + 1] = False
-                        changed = True
-                        break
+            m = len(indices)
+            if m < 3:
+                break
+
+            a_pts = pts[indices[:-2]]
+            b_pts = pts[indices[1:-1]]
+            c_pts = pts[indices[2:]]
+
+            ab_vec = b_pts - a_pts
+            ac_vec = c_pts - a_pts
+            ab_len = np.linalg.norm(ab_vec, axis=1)
+            bc_len = np.linalg.norm(c_pts - b_pts, axis=1)
+            ac_len = np.linalg.norm(ac_vec, axis=1)
+
+            # 打结检测：|AC| ≤ thresh ⇒ 首尾重合，删中间打结点
+            knots = ac_len <= thresh
+
+            # 短线段抖动：B 在 AC 线段上 且 AB、BC 都很短时，B 是采样噪声
+            cross = np.abs(np.cross(ab_vec, ac_vec))
+            perp_dist = np.divide(cross, ac_len, out=np.zeros_like(cross), where=ac_len > 0)
+            dot_ab_ac = np.sum(ab_vec * ac_vec, axis=1)
+            between = (dot_ab_ac > 0) & (dot_ab_ac < ac_len * ac_len)
+            jitter = (ac_len > 0) & (perp_dist <= thresh) & between & (ab_len <= max_jitter) & (bc_len <= max_jitter)
+
+            remove_mid = knots | jitter
+            if not np.any(remove_mid):
+                break
+            keep[indices[1:-1][remove_mid]] = False
+
         return pts[keep]
 
     @staticmethod
@@ -517,6 +556,7 @@ class FastSelectPlugin(AnnotationPlugin):
         """Douglas-Peucker 多边形简化。
 
         epsilon = 外包框对角线 × 0.1%，最小 0.5px，轮廓越大简化越激进。
+        小物体（≤500px 对角）统一用 0.5px，消除像素级锯齿但不伤形状。
 
         Args:
             pts: 轮廓点集 [n, 2] float32。
@@ -575,7 +615,7 @@ class FastSelectPlugin(AnnotationPlugin):
         img_i = img.astype(np.int32)
         h, w = img_i.shape[:2]
         mask = np.zeros((h + 2, w + 2), dtype=np.uint8)
-        seed_clamped = [_clip(int(seed[0]), 0, w), _clip(int(seed[1]), 0, h)]
+        seed_clamped = [_clip(round(seed[0]), 0, w), _clip(round(seed[1]), 0, h)]
         # 采样判断是否灰度图（步长 32，避免全图 O(h×w) 比较）
         sample = img[::32, ::32] if img.ndim == 3 else img
         if sample.ndim == 3 and sample.shape[2] >= 3:

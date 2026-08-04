@@ -18,7 +18,7 @@ from abc import abstractmethod
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QObject, QPoint, QRect, QTimer, Signal, Qt
+from PySide6.QtCore import QObject, QPoint, QPointF, QRect, QTimer, Signal, Qt
 from PySide6.QtGui import QMouseEvent, QKeyEvent, QPainter, QColor, QAction
 from PySide6.QtWidgets import QMenu
 
@@ -551,7 +551,7 @@ class AnnotationTool(BaseTool, QObject):
             painter.save()
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(cls_color)
-            painter.drawEllipse(QPoint(int(self._last_mouse_pos[0]), int(self._last_mouse_pos[1])), 10, 10)
+            painter.drawEllipse(QPointF(self._last_mouse_pos[0], self._last_mouse_pos[1]), 10, 10)
             painter.restore()
 
         # 分类任务：直接绘制，不走坐标转换

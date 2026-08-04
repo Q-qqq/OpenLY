@@ -12,8 +12,8 @@ from pathlib import Path
 import time
 
 import numpy as np
-from PySide6.QtCore import QObject, Qt, QPoint
-from PySide6.QtGui import QMouseEvent, QKeyEvent, QPainter, QColor, QPen, QBrush, QAction
+from PySide6.QtCore import QObject, Qt, QPoint, QPointF
+from PySide6.QtGui import QMouseEvent, QKeyEvent, QPainter, QColor, QPen, QBrush, QAction, QPolygonF
 from PySide6.QtWidgets import QMenu
 
 from openly.share import LOGGER
@@ -216,28 +216,28 @@ class SegmentTool(AnnotationTool):
             color.setAlpha(100)
             brush.setColor(color if not pred else red)
             painter.setBrush(brush)
-            qpoints = [QPoint(int(p[0]), int(p[1])) for p in pts]
+            qpoly = QPolygonF([QPointF(p[0], p[1]) for p in pts])
             if len(pts) < 3:
                 # 顶点不足 —— 绘制为独立点
                 painter.setPen(QPen(green if not pred else red, 1, Qt.PenStyle.SolidLine))
-                painter.drawPoints(qpoints)
+                painter.drawPoints(qpoly)
                 continue
             painter.setPen(QPen(green if not pred else red, 1, Qt.PenStyle.SolidLine))
-            painter.drawPolygon(qpoints, Qt.FillRule.WindingFill)
+            painter.drawPolygon(qpoly, Qt.FillRule.WindingFill)
             # 绘制顶点
             pt_color = QColor(qcolors[int(c)])
             pt_color.setAlpha(200)
             painter.setPen(QPen(pt_color.darker(120), 1))
             painter.setBrush(pt_color)
-            for pt in qpoints:
-                painter.drawEllipse(pt, 3, 3)
+            for j in range(len(pts)):
+                painter.drawEllipse(QPointF(pts[j, 0], pts[j, 1]), 3, 3)
             # 类别标签 + 面积
             if self.show_area or self.show_cls:
                 lu, rd = get_segment_diagnol_point(pts)
                 cls_text = f"{instances.class_name(seg.cls)}  " if self.show_cls else ""
                 area_text = f"{areas[i]:3.2f}px" if self.show_area else ""
                 mes = cls_text + area_text
-                pt = QPoint(int(rd[0]), int(rd[1])) if pred else QPoint(int(lu[0]), int(lu[1]))
+                pt = QPointF(rd[0], rd[1]) if pred else QPointF(lu[0], lu[1])
                 if pred and seg.conf > 0:
                     mes += f" {seg.conf:3.2f}"
                 draw_text_with_background(painter, pt, mes, 12,
@@ -276,20 +276,20 @@ class SegmentTool(AnnotationTool):
             return -1, -1, Qt.CursorShape.CrossCursor
         seg = instance.segments[0]
         polygon = points2qpolygon(seg.points)
-        # 以图像像素为基准计算命中半径，缩放时保持内容精度一致
-        r = max(4, int(4 * transform.scale))
+        # 固定 2px 命中半径：悬停时精确到像素级，避免缩放时半径过大误触邻点
+        r = 4
         qpos = QPoint(int(pos[0]), int(pos[1]))
         for i in range(polygon.count()):
             p = polygon[i]
             ni = i + 1 if i < polygon.count() - 1 else 0
+            # 顶点命中（优先于边命中）
+            if judgePointInCircle(p, qpos, r):
+                self._seg_a1 = self._seg_a2 = i
+                return i, i, Qt.CursorShape.SizeAllCursor
             # 边命中
             if judgePointUpLine(p, polygon[ni], qpos, r):
                 self._seg_a1, self._seg_a2 = i, ni
                 return i, ni, Qt.CursorShape.PointingHandCursor
-            # 顶点命中
-            elif judgePointInCircle(p, qpos, r):
-                self._seg_a1 = self._seg_a2 = i
-                return i, i, Qt.CursorShape.SizeAllCursor
         return -1, -1, Qt.CursorShape.CrossCursor
 
     # ═══════════════════════════════════════════════════════
