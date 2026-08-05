@@ -19,12 +19,9 @@ from pathlib import Path
 import numpy as np
 
 from openly.modules.datasets.contracts import ImageInfo
-from ultralytics_old.data.utils import (
-    IMG_FORMATS, check_det_dataset,
-)
-from ultralytics_old.nn.autobackend import check_class_names
-from ultralytics_old.utils import NUM_THREADS, PROGRESS_BAR
-from openly.share import LOGGER
+from openly.modules.training.models.yolo.ultralytics.data.utils import check_det_dataset
+from openly.modules.training.models.yolo.ultralytics.utils import NUM_THREADS
+from openly.share import IMG_FORMATS, LOGGER
 
 
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances

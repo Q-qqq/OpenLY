@@ -11,11 +11,16 @@ from random import sample
 
 from PIL import Image, ImageOps
 
-from ultralytics_old.data.utils import IMG_FORMATS, exif_size, FORMATS_HELP_MSG, check_det_dataset, img2label_paths
-from ultralytics_old.utils import ROOT
-from openly.share import LOGGER
-from ultralytics_old.utils.checks import check_file
-from ultralytics_old.nn.tasks import guess_model_task, yaml_model_load, parse_model, attempt_load_one_weight
+from openly.modules.training.models.yolo.ultralytics.data.utils import (
+    exif_size, FORMATS_HELP_MSG, check_det_dataset, img2label_paths,
+)
+from openly.modules.training.models.yolo.ultralytics.utils import ROOT
+from openly.modules.training.models.yolo.ultralytics.utils.checks import check_file
+from openly.modules.training.models.yolo.ultralytics.nn.tasks import (
+    guess_model_task, yaml_model_load, parse_model,
+)
+from openly.share.ops.modeling import attempt_load_one_weight
+from openly.share import IMG_FORMATS, LOGGER
 
 from openly.share.file_io import read_yaml, write_yaml
 
@@ -115,7 +120,7 @@ def verify_pred_label(
         ``(lb, segments, keypoints, msg)`` 元组。
     """
     import numpy as np
-    from ultralytics_old.utils.ops import segments2boxes
+    from openly.share.ops.geometry import segments2boxes
 
     try:
         segments, keypoints, msg = [], None, ""

@@ -20,16 +20,17 @@ import cv2
 import numpy as np
 import torch
 
+from openly.share import IMG_FORMATS
 from openly.share.datamodel import AnnotationInstances
-from ultralytics_old.data.utils import IMG_FORMATS, cv2_readimg
-from ultralytics_old.engine.results import Results
-from ultralytics_old.utils import NUM_THREADS, PROGRESS_BAR
+from openly.modules.training.models.yolo.ultralytics.engine.results import Results
+from openly.modules.training.models.yolo.ultralytics.utils import NUM_THREADS
+from openly.modules.training.models.yolo.ultralytics.utils.patches import imread
 
 from openly.data.formats.labels import read_label_file, write_label_file as write_label_file_fmt
 from openly.share.file_io import read_yaml, write_yaml
 
 if TYPE_CHECKING:
-    from ultralytics_old.utils.instance import Instances
+    from openly.modules.training.models.yolo.ultralytics.utils.instance import Instances
 
 
 # ═══════════════════════════════════════════════════════════
@@ -556,7 +557,7 @@ def slice_apply_label(
     slice_img_ps = []
     slice_label_ps = []
     bg_imgs = {}
-    im = cv2_readimg(im_file)
+    im = imread(im_file)
     im_name = Path(im_file).name
 
     for i, slc in enumerate(slices):
@@ -610,7 +611,7 @@ def oneImageSlice(args: tuple) -> tuple:
     ) = args
 
     # ── 读取图像获取尺寸 ──
-    im = cv2_readimg(img_path)
+    im = imread(img_path)
     im_h, im_w = im.shape[:2]
 
     # ── 解析标签文件 ──
@@ -658,9 +659,6 @@ def ParseToDataset(
         slice_dir: 切片数据输出目录。
         bg_scale: 背景图像比例（相对于有效切片数）。
         train_val: ``"train"`` 或 ``"val"``。
-
-    Raises:
-        ProcessLookupError: 用户中断。
     """
     from openly.data.formats.labels import write_label_file
 
@@ -675,8 +673,6 @@ def ParseToDataset(
     for ext in IMG_FORMATS:
         img_paths.extend(glob.glob(str(imgs_dir / f"*.{ext}")))
     img_paths = sorted(img_paths)
-
-    PROGRESS_BAR.start(f"切图:{train_val}", "Start...", range=[0, len(img_paths)], permit_stop=True)
 
     slice_img_ps = []
     slice_label_ps = []
@@ -697,7 +693,7 @@ def ParseToDataset(
                 repeat(overlap_h_r),
             ),
         )
-        for i, result in enumerate(results):
+        for result in results:
             img_path, slices = result[0], result[1]
             slice_img_p, slice_label_p = result[2], result[3]
             bg_img_p, bg_label_p = result[4], result[5]
@@ -708,17 +704,10 @@ def ParseToDataset(
             bg_label_ps += bg_label_p
             bg_imgs.update(bg_img)
 
-            PROGRESS_BAR.setValue(i + 1, f"{img_path}:切图数量{len(slices)}")
-            if PROGRESS_BAR.isStop():
-                PROGRESS_BAR.stop()
-                PROGRESS_BAR.close()
-                raise ProcessLookupError("Interrupt: 中断切图操作")
-
     # 保存无标签背景图像
     bg_num = int(bg_scale * len(slice_img_ps))
     bg_num = min(bg_num, len(bg_img_ps))
-    PROGRESS_BAR.start(f"无标签背景:{train_val}", "save...", [0, bg_num], True)
-    for j, img_p in enumerate(sample(bg_img_ps, bg_num)):
+    for img_p in sample(bg_img_ps, bg_num):
         idx = bg_img_ps.index(img_p)
         label_p = bg_label_ps[idx]
         im = bg_imgs[str(img_p)]
@@ -726,14 +715,8 @@ def ParseToDataset(
         write_label_file(label_p, [])
         slice_img_ps.append(img_p)
         slice_label_ps.append(label_p)
-        PROGRESS_BAR.setValue(j + 1, f"背景图：{img_p}")
-        if PROGRESS_BAR.isStop():
-            PROGRESS_BAR.stop()
-            PROGRESS_BAR.close()
-            raise ProcessLookupError("Interrupt: 中断切图操作")
 
     # 删除多余数据
-    PROGRESS_BAR.start(f"删除多余样本:{train_val}", "delete...", [0, 0], True)
     delete_extra_files(slice_imgs_dir, slice_img_ps)
     delete_extra_files(slice_labels_dir, slice_label_ps)
 
@@ -745,7 +728,6 @@ def ParseToDataset(
     ]
     with open(p, "w") as f:
         f.writelines(img_dir + "\n" for img_dir in imgs_dir)
-    PROGRESS_BAR.close()
 
 
 def createSliceDataset(
@@ -794,4 +776,3 @@ def createSliceDataset(
         "bg_scale": bg_scale,
     }
     write_yaml(Path(slice_dir) / "dataset.yaml", dataset_cfg)
-    PROGRESS_BAR.close()

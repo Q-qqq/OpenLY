@@ -21,6 +21,13 @@ from PySide6.QtCore import QObject, Signal
 ROOT = Path(__file__).resolve().parents[2]
 __version__ = "洛业LY"
 
+# ── 支持的图像格式 ──────────────────────────────────────
+IMG_FORMATS = frozenset({
+    "avif", "bmp", "dng", "heic", "heif",
+    "jp2", "jpeg", "jpg", "mpo", "png",
+    "tif", "tiff", "webp",
+})
+
 LOGGER = logging.getLogger(__name__)
 _file_handler: logging.FileHandler | None = None
 

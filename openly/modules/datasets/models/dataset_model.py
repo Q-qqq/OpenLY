@@ -29,9 +29,8 @@ from pathlib import Path
 from PIL import Image
 
 # ── Ultralytics 工具 ────────────────────────────────────
-from ultralytics_old.data.utils import IMG_FORMATS
-from ultralytics_old.utils import NUM_THREADS
-from openly.share import LOGGER, _run_in_thread
+from openly.modules.training.models.yolo.ultralytics.utils import NUM_THREADS
+from openly.share import IMG_FORMATS, LOGGER, _run_in_thread
 
 # ── 本地模块 ────────────────────────────────────────────
 from openly.modules.datasets.models.image_db import ImageDatabase

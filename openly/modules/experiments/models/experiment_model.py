@@ -16,7 +16,7 @@ from pathlib import Path
 from openly.share import LOGGER
 from openly.share.file_io import read_yaml, write_yaml
 from openly.share.Pathes import PATHES
-from ultralytics_old.utils.files import increment_path
+from openly.share.ops.paths import increment_path
 
 from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
 

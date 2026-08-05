@@ -13,8 +13,8 @@ import os
 import shutil
 from pathlib import Path
 
-from ultralytics_old.data.utils import check_cls_dataset
-from ultralytics_old.nn.autobackend import check_class_names
+from openly.modules.training.models.yolo.ultralytics.data.utils import check_cls_dataset
+from openly.modules.training.models.yolo.ultralytics.nn.autobackend import check_class_names
 from openly.share import LOGGER
 
 from openly.share.file_io import read_yaml

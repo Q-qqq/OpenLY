@@ -22,12 +22,12 @@ import cv2
 import numpy as np
 import torch
 
-from ultralytics_old.data.utils import IMG_FORMATS, cv2_readimg
-from ultralytics_old.utils import NUM_THREADS, PROGRESS_BAR
-from openly.share import LOGGER
+from openly.modules.training.models.yolo.ultralytics.utils import NUM_THREADS
+from openly.modules.training.models.yolo.ultralytics.utils.patches import imread
+from openly.share import IMG_FORMATS, LOGGER
 
 from openly.share.file_io import write_yaml
-from ultralytics_old.utils.ops import xyxy2xywh
+from openly.modules.training.models.yolo.ultralytics.utils.ops import xyxy2xywh
 
 from openly.data.validation import verify_image
 
@@ -221,7 +221,6 @@ class VOC2YOLO:
         yolo_val = Path(self.yolo_path) / "images" / "val"
         yolo_test = Path(self.yolo_path) / "images" / "test"
         sa, sp = f"{os.sep}images{os.sep}", f"{os.sep}labels{os.sep}"
-        PROGRESS_BAR.start("VOC2YOLO", "开始转换", [0, len(self.im_files)], True)
         with ThreadPool(NUM_THREADS) as pool:
             results = pool.imap(
                 self._write,
@@ -235,10 +234,7 @@ class VOC2YOLO:
                     repeat(sp),
                 ),
             )
-            for i, im_file in enumerate(results):
-                PROGRESS_BAR.setValue(i + 1, f"转换中...{im_file}")
-                if PROGRESS_BAR.isStop():
-                    raise ProcessLookupError("Interrupt: VOC 转 YOLO 中断成功")
+            list(results)  # 消费迭代器以执行所有任务
         data = {
             "names": list(self.names.keys()),
             "train": "train.txt",
@@ -249,7 +245,6 @@ class VOC2YOLO:
             data.pop("val")
             data["test"] = "test.txt"
         write_yaml(self.yolo_path + "\\dataset.yaml", data)
-        PROGRESS_BAR.setValue(i + 1, "转换完成！")
 
 
 # ── COCO → YOLO ──────────────────────────────────────────────
@@ -415,7 +410,6 @@ class COCO2YOLO:
             if fs:
                 shutil.rmtree(yolo_label_path, True)
 
-        PROGRESS_BAR.start("COCO2YOLO", "开始转换", [0, len(labels)], True)
         with ThreadPool(NUM_THREADS) as pool:
             results = pool.imap(
                 self._write,
@@ -426,10 +420,7 @@ class COCO2YOLO:
                     repeat(path_txt),
                 ),
             )
-            for i, im_file in enumerate(results):
-                PROGRESS_BAR.setValue(i + 1, "转换中..." + str(im_file))
-                if PROGRESS_BAR.isStop():
-                    raise ProcessLookupError("Interrupt: COCO 转 YOLO 中断成功")
+            list(results)  # 消费迭代器以执行所有任务
 
     @staticmethod
     def _build_data(names: dict[int, str], yolo_path: str | Path) -> None:
@@ -498,8 +489,6 @@ class PNG2YOLO:
                 segments = self._get_segments(seg_val_imfiles)
                 self._to_yolo("val", i, ori_val_imfiles, segments, yolo_p)
 
-        PROGRESS_BAR.close()
-
     @staticmethod
     def _check_seg_and_ori(
         seg_imfiles: list[str], ori_imfiles: list[str]
@@ -518,7 +507,7 @@ class PNG2YOLO:
     def _get_segments(seg_imfiles: list[str]) -> list[list[np.ndarray]]:
         segments: list[list[np.ndarray]] = []
         for im_file in seg_imfiles:
-            mask = cv2_readimg(im_file, cv2.IMREAD_GRAYSCALE)
+            mask = imread(im_file, cv2.IMREAD_GRAYSCALE)
             segment = mask2segments(mask)
             if len(segment) and segment[0].max() > 1:
                 h, w = mask.shape[:2]
@@ -538,13 +527,12 @@ class PNG2YOLO:
         segments: list[list[np.ndarray]],
         yolo_p: str,
     ) -> None:
-        PROGRESS_BAR.start(f"Val class{cls}", "Start", [0, len(ori_imfiles)])
         yolo_img_p = f"{yolo_p}//images//{train_val}"
         yolo_label_p = f"{yolo_p}//labels//{train_val}"
         paths = f"{yolo_p}//{train_val}.txt"
         for p in (yolo_img_p, yolo_label_p):
             Path(p).mkdir(parents=True, exist_ok=True)
-        for i, (ori_f, segment) in enumerate(zip(ori_imfiles, segments)):
+        for ori_f, segment in zip(ori_imfiles, segments):
             lines = []
             for seg in segment:
                 line = (cls, *seg)
@@ -554,4 +542,3 @@ class PNG2YOLO:
                 f.writelines(line + "\n" for line in lines)
             with open(paths, "a") as pf:
                 pf.write(f".//images//{train_val}//{Path(ori_f).name}\n")
-            PROGRESS_BAR.setValue(i + 1, f"种类{cls}: {ori_f}")

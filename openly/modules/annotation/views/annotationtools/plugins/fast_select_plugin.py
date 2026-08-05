@@ -16,7 +16,7 @@ import cv2
 import numpy as np
 from PySide6.QtCore import Qt, Signal, QPoint, QPointF, QRectF
 from PySide6.QtGui import QMouseEvent, QPainter, QPen, QColor, QBrush, QPolygonF
-from ultralytics_old.utils import threaded
+from openly.share.ops.threading import threaded
 
 from openly.ui.commons.debounce_qt import debounce
 from openly.share.datamodel.LYSegment import Segment

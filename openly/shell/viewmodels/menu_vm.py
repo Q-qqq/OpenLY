@@ -162,7 +162,7 @@ class MenuToolViewModel(Observable):
 
     def _on_add_not_train(self) -> None:
         from PySide6.QtWidgets import QFileDialog
-        from ultralytics_old.data.utils import IMG_FORMATS
+        from openly.share import IMG_FORMATS
         files, _ = QFileDialog.getOpenFileNames(
             self.parent(), "选择需要添加的文件",
             filter=f"Image files (*.{' *.'.join(IMG_FORMATS)})",

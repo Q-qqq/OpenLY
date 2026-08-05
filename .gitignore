@@ -1,7 +1,75 @@
+# ═══ IDE / Editor ═══
 .vscode/
 .idea/
+*.swp
+*.swo
+*~
+
+# ═══ OS generated files ═══
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# ═══ Python ═══
 __pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+*.egg
 dist/
 build/
-SETTINGS.json
+*.spec.bak
+*.manifest
+*.wixproj
+*.wixobj
+*.wixpdb
+
+# ═══ Virtual Environment ═══
 .venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# ═══ Runtime Outputs ═══
+logs/
+
+# ═══ Local Settings ═══
+SETTINGS.json
+SETTINGS.yaml
+
+# ═══ Model Weights ═══
+*.pt
+*.pth
+*.onnx
+*.engine
+*.trt
+*.tflite
+*.mlmodel
+*.mlpackage
+
+# ═══ Jupyter ═══
+.ipynb_checkpoints/
+*.ipynb
+
+# ═══ Coverage & Test ═══
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+.pytest_cache/
+.tox/
+nosetests.xml
+
+# ═══ Misc ═══
+*.log
+*.bak
+*.tmp
+*.temp

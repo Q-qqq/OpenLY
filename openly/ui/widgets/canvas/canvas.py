@@ -10,9 +10,7 @@ import numpy as np
 from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
-from ultralytics_old.data.utils import IMG_FORMATS
-
-from openly.share import LOGGER
+from openly.share import IMG_FORMATS, LOGGER
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 
 if TYPE_CHECKING:
