@@ -49,6 +49,9 @@ class YoloTaskModel(BaseTaskModel):
                 self.data["train"] = "train/images"
             if self.data.get("val") == "images/val":
                 self.data["val"] = "val/images"
+            # ── 修正训练残留的 val 指向 train 的问题 ──
+            if self.data.get("val") == "train/images":
+                self.data["val"] = "val/images"
         else:
             LOGGER.warning(f"数据集 yaml 不存在: {yaml_path}，使用默认值")
             self.data = {"train": "train/images", "val": "val/images", "names": []}

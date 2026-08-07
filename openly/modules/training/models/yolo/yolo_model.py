@@ -588,14 +588,13 @@ class YoloModel(TrainModel):
                     )
 
             # ── 验证集存在性检查 ──
-            
+            data_yaml = read_yaml(configs["data"])
             if configs["split"] == "val":
                 val_path = self._hook_resolve_val_path(configs["data"])
                 self._hook_validate_val_exists(val_path)
                 data_yaml["val"] = "val/images"
                 write_yaml(configs["data"], data_yaml)
             elif configs["split"] == "train":
-                data_yaml = read_yaml(configs["data"])
                 data_yaml["val"] = "train/images"
                 write_yaml(configs["data"], data_yaml)
 
@@ -655,6 +654,14 @@ class YoloModel(TrainModel):
                 f"data={configs.get('data', 'unknown')}: {ex}"
             )
         finally:
+            # ── 恢复 data.yaml 原始 val 设置 ──
+            try:
+                data_yaml = read_yaml(configs["data"])
+                if data_yaml.get("val") == "train/images":
+                    data_yaml["val"] = "val/images"
+                    write_yaml(configs["data"], data_yaml)
+            except Exception:
+                pass
             self._train_lock.release()
 
     # ═══════════════════════════════════════════════════════

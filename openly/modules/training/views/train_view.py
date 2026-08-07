@@ -10,7 +10,7 @@ UI 由 trainQT_ui.py 纯代码构建。
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QButtonGroup, QPushButton, QWidget
 
 from openly.modules.training.views import trainQT_ui
 from openly.modules.training.viewmodels.training_vm import TrainingViewModel
@@ -19,11 +19,9 @@ from openly.modules.training.viewmodels.training_vm import TrainingViewModel
 class TrainView(QWidget):
     """训练面板 View —— 自包含的指标监控面板。
 
-    指标区使用 PgPlotWidget，每次显示一个指标类别（loss/precision/recall/mAP），
-    通过右侧按钮切换。数据在 View 层缓存，切换时重新加载到图表。
+    指标区使用 QStackedWidget 容纳 4 个 PgPlotWidget（loss/precision/recall/mAP），
+    通过右侧按钮切换显示，QButtonGroup 保证互斥。
     """
-
-    METRIC_KEYS = ("loss", "precision", "recall", "mAP")
 
     def __init__(
         self,
@@ -38,12 +36,6 @@ class TrainView(QWidget):
         """
         super().__init__(parent)
         self.vm: TrainingViewModel = view_model
-
-        # 指标数据缓存：{category: {epoch: {sub_name: value}}}
-        self._metrics_data: dict[str, dict[int, dict[str, float]]] = {
-            k: {} for k in self.METRIC_KEYS
-        }
-        self._selected_metric: str = "loss"
 
         # 1. 构建 UI
         self.ui = trainQT_ui.Ui_TrainPanel()
@@ -93,52 +85,27 @@ class TrainView(QWidget):
         ui.ConfTrain_pb.toggled.connect(self._on_conf_nav_toggled)
         ui.ConfVal_pb.toggled.connect(self._on_conf_nav_toggled)
 
-        # ── 指标切换按钮 ──
-        ui.metrics_loss_pb.toggled.connect(self._on_metric_toggled)
-        ui.metrics_precision_pb.toggled.connect(self._on_metric_toggled)
-        ui.metrics_recall_pb.toggled.connect(self._on_metric_toggled)
-        ui.metrics_map_pb.toggled.connect(self._on_metric_toggled)
+        # ── 指标切换按钮组（QButtonGroup 互斥） ──
+        self._metrics_btn_group = QButtonGroup(self)
+        self._metrics_btn_group.setExclusive(True)
+        self._metrics_btn_group.addButton(ui.metrics_loss_pb, 0)
+        self._metrics_btn_group.addButton(ui.metrics_precision_pb, 1)
+        self._metrics_btn_group.addButton(ui.metrics_recall_pb, 2)
+        self._metrics_btn_group.addButton(ui.metrics_map_pb, 3)
+        self._metrics_btn_group.buttonClicked.connect(self._on_metric_switched)
 
     # ═══════════════════════════════════════════════════════
     # 指标切换
     # ═══════════════════════════════════════════════════════
 
-    def _on_metric_toggled(self) -> None:
-        """指标切换按钮互斥，并加载对应数据到图表。"""
-        ui = self.ui
-        # 互斥逻辑
-        if ui.metrics_loss_pb.isChecked():
-            key = "loss"
-            ui.metrics_precision_pb.setChecked(False)
-            ui.metrics_recall_pb.setChecked(False)
-            ui.metrics_map_pb.setChecked(False)
-        elif ui.metrics_precision_pb.isChecked():
-            key = "precision"
-            ui.metrics_loss_pb.setChecked(False)
-            ui.metrics_recall_pb.setChecked(False)
-            ui.metrics_map_pb.setChecked(False)
-        elif ui.metrics_recall_pb.isChecked():
-            key = "recall"
-            ui.metrics_loss_pb.setChecked(False)
-            ui.metrics_precision_pb.setChecked(False)
-            ui.metrics_map_pb.setChecked(False)
-        elif ui.metrics_map_pb.isChecked():
-            key = "mAP"
-            ui.metrics_loss_pb.setChecked(False)
-            ui.metrics_precision_pb.setChecked(False)
-            ui.metrics_recall_pb.setChecked(False)
-        else:
-            ui.metrics_loss_pb.setChecked(True)
-            key = "loss"
+    def _on_metric_switched(self, btn: QPushButton) -> None:
+        """指标切换按钮点击 → QStackedWidget 切换页面。
 
-        if key != self._selected_metric:
-            self._selected_metric = key
-            self._reload_plot()
-
-    def _reload_plot(self) -> None:
-        """将当前选中指标的数据加载到 PgPlotWidget。"""
-        data = self._metrics_data.get(self._selected_metric, {})
-        self.ui.metrics_plot.load_data(data)
+        QButtonGroup 保证互斥，buttonClicked 仅在按钮被选中时触发。
+        """
+        self.ui.metrics_stacked.setCurrentIndex(
+            self._metrics_btn_group.id(btn)
+        )
 
     # ═══════════════════════════════════════════════════════
     # VM Signal 槽：指标初始化
@@ -152,12 +119,11 @@ class TrainView(QWidget):
         recall_data: dict,
         confusion: dict | None,
     ) -> None:
-        """从 VM 获取历史指标并初始化图表。"""
-        self._metrics_data["loss"] = loss_data
-        self._metrics_data["precision"] = precision_data
-        self._metrics_data["recall"] = recall_data
-        self._metrics_data["mAP"] = map_data
-        self._reload_plot()
+        """从 VM 获取历史指标并初始化各指标图表。"""
+        self.ui.metrics_loss_plot.load_data(loss_data)
+        self.ui.metrics_precision_plot.load_data(precision_data)
+        self.ui.metrics_recall_plot.load_data(recall_data)
+        self.ui.metrics_map_plot.load_data(map_data)
 
         if confusion is not None:
             self.ui.confusion_label.load_confusion_matrix(
@@ -170,24 +136,16 @@ class TrainView(QWidget):
     # ═══════════════════════════════════════════════════════
 
     def _on_loss_updated(self, epoch: int, loss: dict[str, float]) -> None:
-        self._metrics_data["loss"][epoch] = loss
-        if self._selected_metric == "loss":
-            self.ui.metrics_plot.add_data(epoch, loss)
+        self.ui.metrics_loss_plot.add_data(epoch, loss)
 
     def _on_precision_updated(self, epoch: int, precision: dict[str, float]) -> None:
-        self._metrics_data["precision"][epoch] = precision
-        if self._selected_metric == "precision":
-            self.ui.metrics_plot.add_data(epoch, precision)
+        self.ui.metrics_precision_plot.add_data(epoch, precision)
 
     def _on_recall_updated(self, epoch: int, recall: dict[str, float]) -> None:
-        self._metrics_data["recall"][epoch] = recall
-        if self._selected_metric == "recall":
-            self.ui.metrics_plot.add_data(epoch, recall)
+        self.ui.metrics_recall_plot.add_data(epoch, recall)
 
     def _on_map_updated(self, epoch: int, mAP: dict[str, float]) -> None:
-        self._metrics_data["mAP"][epoch] = mAP
-        if self._selected_metric == "mAP":
-            self.ui.metrics_plot.add_data(epoch, mAP)
+        self.ui.metrics_map_plot.add_data(epoch, mAP)
 
     # ═══════════════════════════════════════════════════════
     # VM Signal 槽：进度条

@@ -10,7 +10,8 @@ from __future__ import annotations
 from PySide6.QtCore import QSize
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QProgressBar,
-    QPushButton, QScrollArea, QSizePolicy, QSpacerItem, QVBoxLayout, QWidget,
+    QPushButton, QScrollArea, QSizePolicy, QSpacerItem, QStackedWidget,
+    QVBoxLayout, QWidget,
 )
 
 from openly.modules.training.views.train_log_widget import TrainLogWidget
@@ -166,7 +167,7 @@ class Ui_TrainPanel:
 
         ┌─ QScrollArea ──────────────────────────┐
         │ ▾ 训练曲线                              │
-        │   [PgPlotWidget + 右侧切换按钮]          │
+        │   [QStackedWidget │ 切换按钮(loss...)     │
         │ ▾ 混淆矩阵                              │
         │   [导航按钮 + 卡片]                      │
         │ ▾ 训练日志                              │
@@ -182,7 +183,7 @@ class Ui_TrainPanel:
         content_layout.setSpacing(0)
         content_layout.setContentsMargins(0, 0, 0, 0)
 
-        # ── 曲线区：PgPlotWidget + 右侧切换按钮 ──
+        # ── 曲线区：QStackedWidget + 右侧切换按钮 ──
         self.metrics_box = CollapsibleBox(title="训练曲线", parent=self.content_f)
         self.metrics_box.setObjectName("metrics_box")
 
@@ -190,10 +191,32 @@ class Ui_TrainPanel:
         metrics_row.setSpacing(2)
         metrics_row.setContentsMargins(0, 0, 0, 0)
 
-        self.metrics_plot = PgPlotWidget()
-        self.metrics_plot.setObjectName("metrics_plot")
-        self.metrics_plot.setMinimumSize(QSize(0, 220))
-        metrics_row.addWidget(self.metrics_plot, 1)
+        # QStackedWidget 容纳 4 个指标图
+        self.metrics_stacked = QStackedWidget()
+        self.metrics_stacked.setObjectName("metrics_stacked")
+        self.metrics_stacked.setMinimumSize(QSize(0, 220))
+
+        self.metrics_loss_plot = PgPlotWidget()
+        self.metrics_loss_plot.setObjectName("metrics_loss_plot")
+        self.metrics_loss_plot.getPlotItem().setTitle("loss")
+        self.metrics_stacked.addWidget(self.metrics_loss_plot)   # index 0
+
+        self.metrics_precision_plot = PgPlotWidget()
+        self.metrics_precision_plot.setObjectName("metrics_precision_plot")
+        self.metrics_precision_plot.getPlotItem().setTitle("precision")
+        self.metrics_stacked.addWidget(self.metrics_precision_plot)  # index 1
+
+        self.metrics_recall_plot = PgPlotWidget()
+        self.metrics_recall_plot.setObjectName("metrics_recall_plot")
+        self.metrics_recall_plot.getPlotItem().setTitle("recall")
+        self.metrics_stacked.addWidget(self.metrics_recall_plot)  # index 2
+
+        self.metrics_map_plot = PgPlotWidget()
+        self.metrics_map_plot.setObjectName("metrics_map_plot")
+        self.metrics_map_plot.getPlotItem().setTitle("mAP")
+        self.metrics_stacked.addWidget(self.metrics_map_plot)  # index 3
+
+        metrics_row.addWidget(self.metrics_stacked, 1)
 
         # 右侧切换按钮组
         metrics_btn_layout = QVBoxLayout()
@@ -335,7 +358,7 @@ class Ui_TrainPanel:
 
     @staticmethod
     def _make_metric_toggle(name: str, label: str) -> QPushButton:
-        """创建指标切换按钮（可选中、互斥）。
+        """创建指标切换按钮（可选中）。
 
         Args:
             name: objectName。
