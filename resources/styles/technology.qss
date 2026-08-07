@@ -1235,3 +1235,215 @@ QSpinBox::down-button:pressed, QDoubleSpinBox::down-button:pressed {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
         stop:0 #245b78, stop:1 #1a485f);
 }
+
+/*===== 分段控件 =====*/
+SegmentedControl QPushButton {
+    background: transparent;
+    color: #888;
+    border: 1px solid #555;
+    padding: 4px 20px;
+    font-size: 12px;
+    border-radius: 0px;
+}
+SegmentedControl QPushButton:checked {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #0077b6, stop:1 #00b4d8);
+    color: #00f3e6;
+    border-color: #00f3e6;
+}
+SegmentedControl QPushButton:hover:!checked {
+    background: rgba(0, 243, 230, 0.08);
+    border-color: #00f3e6;
+}
+SegmentedControl QPushButton[position="first"] {
+    border-top-left-radius: 4px;
+    border-bottom-left-radius: 4px;
+}
+SegmentedControl QPushButton[position="last"] {
+    border-top-right-radius: 4px;
+    border-bottom-right-radius: 4px;
+}
+SegmentedControl QPushButton[position="only"] {
+    border-radius: 4px;
+}
+
+/* ═══════════════════════════════════════════════
+   训练面板 —— 科技感 UI
+   ═══════════════════════════════════════════════ */
+
+/* ── 无边框操作按钮 ── */
+QPushButton#Train_pb, QPushButton#Val_pb,
+QPushButton#Predict_pb, QPushButton#Export_pb {
+    background: transparent;
+    border: none;
+    color: #888;
+    font-size: 12px;
+    padding: 6px 16px;
+    border-radius: 3px;
+}
+QPushButton#Train_pb:hover, QPushButton#Val_pb:hover,
+QPushButton#Predict_pb:hover, QPushButton#Export_pb:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #245b78, stop:1 #1a485f);
+    color: #00f3e6;
+}
+QPushButton#Train_pb:pressed, QPushButton#Val_pb:pressed,
+QPushButton#Predict_pb:pressed, QPushButton#Export_pb:pressed {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #0a0e17, stop:1 #1a3b5d);
+    color: #00ff9d;
+}
+
+/* ── 按钮分隔线（垂直渐变，两端透明） ── */
+QFrame#ActionSep1_f, QFrame#ActionSep2_f, QFrame#ActionSep3_f {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 transparent,
+        stop:0.3 rgba(0, 243, 230, 0.27),
+        stop:0.7 rgba(0, 243, 230, 0.27),
+        stop:1 transparent);
+    min-width: 1px;
+    max-width: 1px;
+    margin: 4px 2px;
+}
+
+/* ── 进度区标签 ── */
+QLabel#Train_progress_l {
+    background: transparent; color: #00f3e6; font-size: 10px; font-weight: bold;
+}
+QLabel#Val_progress_l {
+    background: transparent; color: #888; font-size: 10px;
+}
+
+/* ── 验证进度条（子进度，弱化） ── */
+QProgressBar#Val_progressbar {
+    background: #0a0e17;
+    border: 1px solid rgba(0, 243, 230, 0.15);
+    border-radius: 6px;
+    text-align: center;
+    color: #888;
+    max-height: 16px;
+}
+QProgressBar#Val_progressbar::chunk {
+    background: qlineargradient(
+        x1:0, y1:0, x2:1, y2:0,
+        stop:0 #245b78,
+        stop:0.5 #3d7afe,
+        stop:1 #245b78
+    );
+    border-radius: 4px;
+    margin: 1px;
+}
+
+QFrame#train_progress_f, QFrame#val_progress_f {
+    background: transparent;
+    color: #888;
+    font-size: 10px;
+}
+
+/* ── 混淆矩阵切换按钮 ── */
+QPushButton#ConfTrain_pb, QPushButton#ConfVal_pb {
+    background: transparent;
+    border: 1px solid rgba(61, 122, 254, 0.33);
+    color: #888;
+    font-size: 10px;
+    padding: 2px 10px;
+    border-radius: 3px;
+}
+QPushButton#ConfTrain_pb:checked, QPushButton#ConfVal_pb:checked {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #0077b6, stop:1 #00b4d8);
+    color: #00f3e6;
+    border-color: #00f3e6;
+}
+QPushButton#ConfTrain_pb:hover, QPushButton#ConfVal_pb:hover {
+    border-color: rgba(0, 243, 230, 0.5);
+}
+
+/* ── 指标切换按钮 ── */
+QPushButton#metrics_loss_pb,
+QPushButton#metrics_precision_pb,
+QPushButton#metrics_recall_pb,
+QPushButton#metrics_map_pb {
+    background: transparent;
+    border: 1px solid rgba(0, 243, 230, 0.2);
+    color: #666;
+    font-size: 9px;
+    padding: 1px 4px;
+    border-radius: 2px;
+}
+QPushButton#metrics_loss_pb:checked,
+QPushButton#metrics_precision_pb:checked,
+QPushButton#metrics_recall_pb:checked,
+QPushButton#metrics_map_pb:checked {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #0077b6, stop:1 #00b4d8);
+    color: #00f3e6;
+    border-color: #00f3e6;
+}
+QPushButton#metrics_loss_pb:hover,
+QPushButton#metrics_precision_pb:hover,
+QPushButton#metrics_recall_pb:hover,
+QPushButton#metrics_map_pb:hover {
+    border-color: rgba(0, 243, 230, 0.5);
+    color: #00f3e6;
+}
+
+/* ── 混淆矩阵卡片 ── */
+QFrame#confusion_card_f {
+    background: rgba(10, 25, 47, 0.9);
+    border: 1px solid qlineargradient(x1:0, y1:0.5, x2:1, y2:0.5,
+        stop:0 rgba(61, 122, 254, 0.2),
+        stop:0.5 rgba(0, 243, 230, 0.33),
+        stop:1 rgba(138, 43, 226, 0.2));
+    border-radius: 4px;
+}
+
+/* ── 参数对话框左侧导航 ── */
+QListWidget#Nav_lw {
+    max-width: 130px;
+    min-width: 100px;
+    border-right: 1px solid rgba(0, 243, 230, 0.2);
+    background: rgba(10, 14, 23, 0.95);
+    color: #888;
+    font-size: 12px;
+    outline: none;
+}
+QListWidget#Nav_lw::item {
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(0, 243, 230, 0.08);
+}
+QListWidget#Nav_lw::item:selected {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #245b78, stop:1 #1a485f);
+    color: #00f3e6;
+    border-left: 2px solid #00f3e6;
+}
+QListWidget#Nav_lw::item:hover:!selected {
+    background: rgba(0, 243, 230, 0.08);
+    color: #aaa;
+}
+
+/* ═══════════════════════════════════════════════
+   自定义控件 QSS 配色（qproperty-* 语法）
+   通过 @Property 将颜色注入 QPainter 自绘控件
+   ═══════════════════════════════════════════════ */
+
+/* ── 指标曲线控件 ── */
+MetricsStripWidget {
+    qproperty-lossColor: #ff355e;
+    qproperty-precisionColor: #3d7afe;
+    qproperty-recallColor: #00f3e6;
+    qproperty-mAPColor: #00ff9d;
+}
+
+/* ── 终端日志控件 ── */
+TrainLogWidget {
+    qproperty-infoColor: #00f3e6;
+    qproperty-warnColor: #ffa500;
+    qproperty-errorColor: #ff355e;
+    qproperty-metricColor: #00ff9d;
+    qproperty-debugColor: #888888;
+    qproperty-cursorColor: #00f3e6;
+    qproperty-scanlineColor: rgba(0, 243, 230, 8);
+    qproperty-headerAccentColor: #00ff9d;
+}

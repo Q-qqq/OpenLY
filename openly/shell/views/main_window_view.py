@@ -61,6 +61,9 @@ class MainWindowView(MainWindow):
         # 初始化 frameless 窗口（标题栏、min/max/close 按钮）
         self.init()
 
+        # ── 隐藏全局进度条（训练面板已内置） ──
+        self.ui.Train_progressbar.setVisible(False)
+
         # ── 创建模块 View 并嵌入布局 ──
         self._create_module_views()
 
@@ -139,7 +142,6 @@ class MainWindowView(MainWindow):
         dvm = self._dataset_vm
         dv = self._dataset_view
         evm = self._experiment_vm
-        tvm = self._training_vm
         mnu = self._menu_vm
         ap = self._annotation_panel
         avm = self._annotation_vm
@@ -183,9 +185,6 @@ class MainWindowView(MainWindow):
         # ── 标注面板方向键 → 数据集图像切换 ──
         ap.next_image_requested.connect(dv.select_next_image)
         ap.last_image_requested.connect(dv.select_previous_image)
-
-        # ── 训练进度 → 进度条 ──
-        tvm.progress_updated.connect(self.on_progress_updated)
 
     # ═══════════════════════════════════════════════════════
     # 项目打开编排（子 VM 按序初始化）
@@ -316,31 +315,6 @@ class MainWindowView(MainWindow):
             layout.setContentsMargins(0, 0, 0, 0)
             layout.setSpacing(0)
         layout.addWidget(widget)
-
-    # ═══════════════════════════════════════════════════════
-    # 进度条
-    # ═══════════════════════════════════════════════════════
-
-    @property
-    def progress_bar(self):
-        return self.ui.Train_progressbar
-
-    def on_progress_updated(self, current: int, total: int, remaining: str) -> None:
-        """训练进度更新 → 进度条。
-
-        Args:
-            current: 当前进度值。
-            total: 总进度值。
-            remaining: 剩余时间字符串（H:M:S 或空）。
-        """
-        bar = self.progress_bar
-        if bar is None:
-            return
-        bar.setMaximum(total)
-        if current > 0:
-            bar.setValue(current)
-        suffix = f"   剩余：{remaining}" if remaining else ""
-        bar.setFormat(f"进度：{current}/{total}{suffix}   %p%")
 
     # ═══════════════════════════════════════════════════════
     # 日志输出（Tip_te）

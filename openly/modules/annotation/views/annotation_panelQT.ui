@@ -146,7 +146,7 @@
          </font>
         </property>
         <property name="toolTip">
-         <string>快速选择工具 (阈值/grabcut/floodfill)</string>
+         <string>快速选择工具 (阈值/floodfill)</string>
         </property>
         <property name="text">
          <string>快速选择</string>

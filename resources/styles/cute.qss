@@ -737,3 +737,34 @@ QLabel[clickable="true"]:pressed {
     color: #9B72C5;
     margin-top: 1px;
 }
+
+/*===== 分段控件 =====*/
+SegmentedControl QPushButton {
+    background: transparent;
+    color: #999;
+    border: 1px solid #C8A2C8;
+    padding: 4px 20px;
+    font-size: 12px;
+    border-radius: 0px;
+}
+SegmentedControl QPushButton:checked {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #B19CD9, stop:1 #9B72C5);
+    color: #FFFFFF;
+    border-color: #9B72C5;
+}
+SegmentedControl QPushButton:hover:!checked {
+    background: rgba(155, 114, 197, 0.1);
+    border-color: #9B72C5;
+}
+SegmentedControl QPushButton[position="first"] {
+    border-top-left-radius: 8px;
+    border-bottom-left-radius: 8px;
+}
+SegmentedControl QPushButton[position="last"] {
+    border-top-right-radius: 8px;
+    border-bottom-right-radius: 8px;
+}
+SegmentedControl QPushButton[position="only"] {
+    border-radius: 8px;
+}

@@ -588,8 +588,16 @@ class YoloModel(TrainModel):
                     )
 
             # ── 验证集存在性检查 ──
-            val_path = self._hook_resolve_val_path(configs["data"])
-            self._hook_validate_val_exists(val_path)
+            
+            if configs["split"] == "val":
+                val_path = self._hook_resolve_val_path(configs["data"])
+                self._hook_validate_val_exists(val_path)
+                data_yaml["val"] = "val/images"
+                write_yaml(configs["data"], data_yaml)
+            elif configs["split"] == "train":
+                data_yaml = read_yaml(configs["data"])
+                data_yaml["val"] = "train/images"
+                write_yaml(configs["data"], data_yaml)
 
             # ── 加载模型 ──
             model_path = configs.pop("model")

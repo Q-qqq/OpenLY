@@ -6,7 +6,7 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>702</width>
+    <width>830</width>
     <height>849</height>
    </rect>
   </property>
@@ -44,33 +44,56 @@
       <property name="horizontalSpacing">
        <number>20</number>
       </property>
+      <!-- ═══════ Row 1: 左侧导航 + 右侧参数区 ═══════ -->
       <item row="1" column="0" colspan="4">
-       <widget class="QFrame" name="Args_f">
-        <property name="frameShape">
-         <enum>QFrame::Shape::StyledPanel</enum>
+       <widget class="QSplitter" name="Nav_splitter">
+        <property name="orientation">
+         <enum>Qt::Horizontal</enum>
         </property>
-        <property name="frameShadow">
-         <enum>QFrame::Shadow::Raised</enum>
-        </property>
-        <layout class="QVBoxLayout" name="Args_layout">
-         <property name="spacing">
-          <number>6</number>
+        <!-- 左侧导航列表 -->
+        <widget class="QListWidget" name="Nav_lw">
+         <property name="minimumSize">
+          <size>
+           <width>110</width>
+           <height>0</height>
+          </size>
          </property>
-         <property name="leftMargin">
-          <number>9</number>
+         <property name="maximumSize">
+          <size>
+           <width>140</width>
+           <height>16777215</height>
+          </size>
          </property>
-         <property name="topMargin">
-          <number>9</number>
+        </widget>
+        <!-- 右侧参数滚动区 -->
+        <widget class="QFrame" name="Args_f">
+         <property name="frameShape">
+          <enum>QFrame::Shape::StyledPanel</enum>
          </property>
-         <property name="rightMargin">
-          <number>9</number>
+         <property name="frameShadow">
+          <enum>QFrame::Shadow::Raised</enum>
          </property>
-         <property name="bottomMargin">
-          <number>9</number>
-         </property>
-        </layout>
+         <layout class="QVBoxLayout" name="Args_layout">
+          <property name="spacing">
+           <number>6</number>
+          </property>
+          <property name="leftMargin">
+           <number>9</number>
+          </property>
+          <property name="topMargin">
+           <number>9</number>
+          </property>
+          <property name="rightMargin">
+           <number>9</number>
+          </property>
+          <property name="bottomMargin">
+           <number>9</number>
+          </property>
+         </layout>
+        </widget>
        </widget>
       </item>
+      <!-- ═══════ Row 2: 底部按钮栏 ═══════ -->
       <item row="2" column="0">
        <spacer name="horizontalSpacer">
         <property name="orientation">
@@ -105,6 +128,7 @@
         </property>
        </widget>
       </item>
+      <!-- ═══════ Row 0: 标题栏 ═══════ -->
       <item row="0" column="0" colspan="4">
        <widget class="QFrame" name="Dialog_head_f">
         <property name="frameShape">

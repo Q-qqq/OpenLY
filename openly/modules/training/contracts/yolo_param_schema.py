@@ -576,7 +576,7 @@ class YOLOParamSchema(ParamSchema):
     plots = ParamDef(
         key="plots", name="保存结果曲线",
         description="训练曲线保存开关，保存损失、精度等指标的变化曲线图",
-        widget_type="QCheckBox", param_type="bool", default=False,
+        widget_type="QCheckBox", param_type="bool", default=True,
         task="All", browsable=False,
         min_level=Level.INTERMEDIATE, section="验证参数", subsection="验证参数",
     )

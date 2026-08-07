@@ -2,8 +2,8 @@
 
 合并 FastSelectMixin + FastSelectViewModel + FastSelectDialog：
 - 快速选区状态与交互（矩形拖动 + 种子点选择）
-- 分割算法（阈值 / GrabCut / 漫水填充）
-- 弹窗 UI（含阈值/GrabCut/漫水填充三标签页）
+- 分割算法（阈值 / 漫水填充）
+- 弹窗 UI（含阈值/漫水填充标签页）
 """
 
 from __future__ import annotations
@@ -15,10 +15,12 @@ import math
 import cv2
 import numpy as np
 from PySide6.QtCore import Qt, Signal, QPoint, QPointF, QRectF
+from PySide6.QtWidgets import QHBoxLayout
 from PySide6.QtGui import QMouseEvent, QPainter, QPen, QColor, QBrush, QPolygonF
 from openly.share.ops.threading import threaded
 
 from openly.ui.commons.debounce_qt import debounce
+from openly.ui.widgets.segmented_control import SegmentedControl
 from openly.share.datamodel.LYSegment import Segment
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.canvas.transform import CoordinateTransform
@@ -42,7 +44,7 @@ class FastSelectPlugin(AnnotationPlugin):
     """快速选区插件 —— 选区 + 分割计算 + 弹窗。
 
     绑定到 Tool 后，提供鼠标拖动选区、种子点搜索和分割计算能力。
-    弹窗提供阈值 / GrabCut / 漫水填充方法的参数配置。
+    弹窗提供阈值 / 漫水填充方法的参数配置。
     """
 
     plugin_id: str = "fast_select"
@@ -69,11 +71,13 @@ class FastSelectPlugin(AnnotationPlugin):
         self.seed: list | None = None
         self._fast_start: tuple[float, float] = (0, 0)
 
+        # ── 分段控件按钮组 ──
+        self._segmented_control: SegmentedControl | None = None
+
         # ── VM 状态 ──
         self._method: str = "threshold"
         self._threshold_lo: int = 0
         self._threshold_up: int = 255
-        self._grabcut_invert: bool = False
         self._rgb_lo: int = 0
         self._rgb_up: int = 0
         self._r_lo: int = 0
@@ -82,6 +86,7 @@ class FastSelectPlugin(AnnotationPlugin):
         self._g_up: int = 0
         self._b_lo: int = 0
         self._b_up: int = 0
+        self._dilate_px: int = 0
 
         # ── UI 加载 ──
         self.ui = fast_selectQT_ui.Ui_Dialog()
@@ -97,7 +102,7 @@ class FastSelectPlugin(AnnotationPlugin):
 
     def on_init(self) -> None:
         """Tool 初始化后重置选区状态。"""
-        self._fast_active = False
+        self._fast_active = True
         self.fast_rect = None
         self.FastSelectSegment = Segment()
         self.fast_seed_searching = False
@@ -105,8 +110,8 @@ class FastSelectPlugin(AnnotationPlugin):
 
     @property
     def is_active(self) -> bool:
-        """是否处于快速选区模式（拖动或搜索种子点中）。"""
-        return self._fast_active or self.fast_seed_searching
+        """对话框可见即处于选区模式，始终消费鼠标事件。"""
+        return self.isVisible()
 
     # ═══════════════════════════════════════════════════════
     # 绘制叠加层
@@ -127,7 +132,7 @@ class FastSelectPlugin(AnnotationPlugin):
             transform: 坐标变换器。
             colors: 颜色表（未使用）。
         """
-        if self._fast_active and self.fast_rect:
+        if self.fast_rect:
             # 选区矩形：半透明白色填充 + 黄色虚线边框（浮点坐标）
             x1, y1, x2, y2 = self.fast_rect
             sx1, sy1 = transform.point_pix2screen(x1, y1)
@@ -144,7 +149,8 @@ class FastSelectPlugin(AnnotationPlugin):
                 pos = getattr(self._tool, '_last_mouse_pos', (0, 0))
                 painter.drawPoint(QPointF(pos[0], pos[1]))
 
-        # 绘制已计算的分割结果预览：半透明橙色填充 + 边线（浮点坐标）
+        # 绘制已计算的分割结果预览：半透明橙色填充 + 边线
+        # 轮廓点偏移 (0.5, 0.5) 使像素坐标居中于屏幕像素，避免与裁图框右侧/底边差 1px
         seg = self.FastSelectSegment
         if seg is not None and seg.points is not None and len(seg.points) > 2:
             pts = [transform.point_pix2screen(p[0], p[1]) for p in seg.points]
@@ -172,7 +178,7 @@ class FastSelectPlugin(AnnotationPlugin):
         """
         if not self.is_active:
             return False
-        if self._fast_active and not self.fast_seed_searching:
+        if not self.fast_seed_searching:
             self._fast_start = (event.x(), event.y())
             return True
         return True
@@ -189,7 +195,7 @@ class FastSelectPlugin(AnnotationPlugin):
         """
         if not self.is_active:
             return False
-        if (self._fast_active and not self.fast_seed_searching
+        if (not self.fast_seed_searching
                 and event.buttons() == Qt.MouseButton.LeftButton):
             px1, py1 = transform.point_screen2pix(
                 self._fast_start[0], self._fast_start[1])
@@ -201,7 +207,7 @@ class FastSelectPlugin(AnnotationPlugin):
         return True
 
     def on_mouse_release(self, event: QMouseEvent, transform: CoordinateTransform) -> bool:
-        """鼠标释放：计算种子点并发射信号。
+        """鼠标释放：种子模式下锁定种子；普通模式下触发分割计算。
 
         Args:
             event: 鼠标事件。
@@ -213,9 +219,14 @@ class FastSelectPlugin(AnnotationPlugin):
         if not self.is_active:
             return False
         if event.button() == Qt.MouseButton.LeftButton:
-            px, py = transform.point_screen2pix(event.x(), event.y())
-            self.seed = [px, py]
+            if self.fast_seed_searching:
+                # 种子搜索模式：设置种子并锁定，退出搜索模式
+                px, py = transform.point_screen2pix(event.x(), event.y())
+                self.seed = [px, py]
+                self.fast_seed_searching = False
+                self.ui.FF_sel_seed_pb.setText("选取种子点")
             self.select_created.emit()
+            self._show_action_buttons()
         return True
 
     # ═══════════════════════════════════════════════════════
@@ -224,13 +235,21 @@ class FastSelectPlugin(AnnotationPlugin):
 
     def _connect(self) -> None:
         """连接 UI 控件 → 插件逻辑。"""
-        self.ui.Thre_cre_sel_pb.clicked.connect(lambda: self._start("threshold"))
-        self.ui.GC_cre_sel_pb.clicked.connect(lambda: self._start("grabcut"))
-        self.ui.FF_cre_sel_pb.clicked.connect(lambda: self._start("floodfill"))
+        # ── 分段控件（替换 QTabWidget） ──
+        sc = SegmentedControl(self.ui.segmented_placeholder)
+        sc.add_segment("阈值分割")
+        sc.add_segment("漫水填充")
+        sc.currentChanged.connect(self._on_method_clicked)
+        self._segmented_control = sc
+        # 将 SegmentedControl 填入 placeholder 的布局
+        placeholder_layout = QHBoxLayout(self.ui.segmented_placeholder)
+        placeholder_layout.setContentsMargins(16, 8, 16, 0)
+        placeholder_layout.addWidget(sc)
+
+        # ── 操作按钮 ──
         self.ui.FF_sel_seed_pb.clicked.connect(self._find_seed)
         self.ui.Finish_pb.clicked.connect(self._on_commit)
         self.ui.Cancel_pb.clicked.connect(self._on_cancel)
-        self.ui.Fast_sel_methods_tw.currentChanged.connect(self._method_changed)
         self.ui.FF_lo_diff_hs.valueChanged.connect(self._ff_changed)
         self.ui.FF_up_diff_hs.valueChanged.connect(self._ff_changed)
 
@@ -241,9 +260,10 @@ class FastSelectPlugin(AnnotationPlugin):
         self.ui.Thre_up_th_hs.valueChanged.connect(
             lambda v: (setattr(self, '_threshold_up', v), self._recompute())
         )
-        # GrabCut 反转 → 同步参数并重新计算
-        self.ui.GC_invert_cb.stateChanged.connect(
-            lambda s: (setattr(self, '_grabcut_invert', bool(s)), self._recompute())
+
+        # 轮廓外扩滑块
+        self.ui.Dilate_px_hs.valueChanged.connect(
+            lambda v: (setattr(self, '_dilate_px', v), self._recompute())
         )
 
         # 选区完成信号 → 触分计算
@@ -253,48 +273,51 @@ class FastSelectPlugin(AnnotationPlugin):
     # 生命周期
     # ═══════════════════════════════════════════════════════
 
+    def showEvent(self, event) -> None:
+        """显示时激活选区模式。"""
+        self._fast_active = True
+        super().showEvent(event)
+
     def closeEvent(self, event) -> None:
-        """关闭时取消选择。"""
-        self._on_cancel()
+        """关闭时重置状态。"""
+        self._fast_active = False
+        self.fast_rect = None
+        self.fast_seed_searching = False
+        self.ui.FF_sel_seed_pb.setText("选取种子点")
+        self.FastSelectSegment = Segment()
         super().closeEvent(event)
 
     # ═══════════════════════════════════════════════════════
-    # 操作启动 / 提交 / 取消
+    # 种子 / 提交 / 取消
     # ═══════════════════════════════════════════════════════
 
-    def _start(self, method: str) -> None:
-        """启动快速选择，激活选区模式。
-
-        Args:
-            method: 分割方法名。
-        """
-        self.fast_method = method
-        self._method = method
-        self._fast_active = True
-        self.fast_seed_searching = False
-        self._show_action_buttons()
-
     def _find_seed(self) -> None:
-        """进入种子搜索模式。"""
-        self._show_action_buttons()
-        self.fast_seed_searching = True
+        """切换种子搜索模式：进入搜索 → 按钮变为确定种子；再次点击退出。"""
+        if self.fast_seed_searching:
+            self.fast_seed_searching = False
+            self.ui.FF_sel_seed_pb.setText("选取种子点")
+        else:
+            self.fast_seed_searching = True
+            self.ui.FF_sel_seed_pb.setText("确定种子")
 
     def _on_commit(self) -> None:
         """提交 → 发射 commit_requested 信号，携带当前选区。"""
         self._hide_action_buttons()
-        self._fast_active = False
         self.fast_rect = None
         self.fast_seed_searching = False
+        self.ui.FF_sel_seed_pb.setText("选取种子点")
         self.commit_requested.emit(self.FastSelectSegment)
         self.FastSelectSegment = Segment()  # 提交后重置选区
         self.refresh_requested.emit()       # 刷新画布清除预览
 
     def _on_cancel(self) -> None:
-        """取消选择 → 清理状态。"""
-        self._fast_active = False
+        """取消 → 清除当前选区，保持选区模式可立即重拖。"""
+        self._hide_action_buttons()
         self.fast_rect = None
         self.fast_seed_searching = False
+        self.ui.FF_sel_seed_pb.setText("选取种子点")
         self.FastSelectSegment = Segment()
+        self.refresh_requested.emit()
 
     def _show_action_buttons(self) -> None:
         """显示提交/取消按钮。"""
@@ -310,13 +333,14 @@ class FastSelectPlugin(AnnotationPlugin):
     # 方法 / 参数切换
     # ═══════════════════════════════════════════════════════
 
-    def _method_changed(self) -> None:
-        """标签页切换 → 更新方法。"""
-        tab_text = self.ui.Fast_sel_methods_tw.tabText(
-            self.ui.Fast_sel_methods_tw.currentIndex()
-        )
-        self._method = tab_text
-        self.ui.FF_color_ch_cbb.setVisible(tab_text == "floodfill")
+    def _on_method_clicked(self, index: int) -> None:
+        """分段控件点击 → 切换方法 + StackedWidget 页面。"""
+        self.ui.Fast_sel_methods_sw.setCurrentIndex(index)
+        self._method = "threshold" if index == 0 else "floodfill"
+        # 切换方法时重置种子和种子搜索状态
+        self.seed = None
+        self.fast_seed_searching = False
+        self.ui.FF_sel_seed_pb.setText("选取种子点")
         self._recompute()
 
     def _ff_changed(self) -> None:
@@ -394,8 +418,6 @@ class FastSelectPlugin(AnnotationPlugin):
 
         if self._method == "threshold":
             return self._threshold_get_object(src_img, rect)
-        elif self._method == "grabcut":
-            return self._grabcut_get_object(src_img, rect)
         elif self._method == "floodfill" and seed is not None:
             return self._floodfill_get_object(src_img, rect, seed)
         else:
@@ -429,16 +451,18 @@ class FastSelectPlugin(AnnotationPlugin):
         offset_x: int = 0,
         offset_y: int = 0,
         strip_border: bool = False,
+        dilate_px: int = 0,
     ) -> Segment:
         """从二值 mask 提取最大连通域轮廓为 Segment。
 
-        形态学闭运算 → 找轮廓 → 过滤 → 选最长 → 去重 → 简化 → 偏移坐标。
+        形态学闭运算 → 轮廓外扩/内缩 → 找轮廓 → 过滤 → 选最长 → 去重 → 简化 → 偏移坐标。
 
         Args:
             mask: 二值图像（uint8, 0/255）。
             offset_x: 轮廓点 x 偏移（用于处理裁剪后的局部 mask）。
             offset_y: 轮廓点 y 偏移。
             strip_border: 形态学之后剥离 1px 边界（floodFill 的填充 mask 自带 +2 padding）。
+            dilate_px: 轮廓外扩（正）或内缩（负）的像素数，0 不处理。
 
         Returns:
             最大轮廓对应的 Segment，无有效轮廓时返回空 Segment。
@@ -454,7 +478,7 @@ class FastSelectPlugin(AnnotationPlugin):
             bx, by, bw, bh = cv2.boundingRect(best_pre)
             diag = float(np.linalg.norm([bw, bh]))
             # 核大小与轮廓对角线成正比，限制在 3~9 且为奇数
-            ksize = max(3, min(9, int(diag * 0.06) // 2 * 2 + 1))
+            ksize = max(5, min(9, int(diag * 0.06) // 2 * 2 + 1))
             kernel = np.ones((ksize, ksize), np.uint8)
         else:
             kernel = np.ones((3, 3), np.uint8)  # 无轮廓时回退默认 3×3
@@ -462,6 +486,14 @@ class FastSelectPlugin(AnnotationPlugin):
         closed = cv2.morphologyEx(
             mask, cv2.MORPH_CLOSE, kernel, iterations=1
         )
+        # 轮廓外扩/内缩：正值为 dilate（外扩），负值为 erode（内缩）
+        if dilate_px != 0:
+            px = abs(dilate_px)
+            dk = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+            if dilate_px > 0:
+                closed = cv2.dilate(closed, dk, iterations=px)
+            else:
+                closed = cv2.erode(closed, dk, iterations=px)
         if strip_border:
             closed = closed[1:-1, 1:-1]  # 剥离 floodFill 添加的 1px 边界，必须在形态学之后
         raw = cv2.findContours(
@@ -473,6 +505,8 @@ class FastSelectPlugin(AnnotationPlugin):
         if not contours:
             return Segment()
         best = max(contours, key=len)  # 一次遍历选出点数最多的轮廓
+        # 栅格化回填后重新提取外轮廓：消除 mask 边界自交产生的螺旋轮廓
+        best = cls._unwrap_spiral(best, *closed.shape[:2])
         # 先去重再去简化：去重清除打结/回环噪声后再 DP，保证贴边精度
         best = cls._dedup_contour(best)
         best = cls._simplify_contour(best)
@@ -482,18 +516,78 @@ class FastSelectPlugin(AnnotationPlugin):
         # 虽通过 len>2 但仍是一条线，cv2.contourArea 返回 0 过滤掉
         if cv2.contourArea(best.reshape(-1, 1, 2)) < 0.5:
             return Segment()
+        # 法线方向判断：右边缘点 x+1，下边缘点 y+1
+        # 对闭合 CCW 轮廓，取前后邻边外法线的平均，依主方向偏移
+        n = len(best)
+        if n >= 3:
+            prev = np.roll(best, 1, axis=0)
+            next_ = np.roll(best, -1, axis=0)
+            v1 = best - prev    # 入边
+            v2 = next_ - best   # 出边
+            eps = 1e-8
+            n1 = v1 / (np.linalg.norm(v1, axis=1, keepdims=True) + eps)
+            n2 = v2 / (np.linalg.norm(v2, axis=1, keepdims=True) + eps)
+            # CCW 轮廓外法线 = 边向量顺时针旋转 90°：(dx, dy) → (dy, -dx)
+            out1 = np.column_stack([n1[:, 1], -n1[:, 0]])
+            out2 = np.column_stack([n2[:, 1], -n2[:, 0]])
+            normal = out1 + out2  # 顶点法线（无需再归一化，只比大小）
+            right_mask = (normal[:, 0] > 0) & (np.abs(normal[:, 0]) >= np.abs(normal[:, 1]))
+            bottom_mask = (normal[:, 1] > 0) & (np.abs(normal[:, 1]) > np.abs(normal[:, 0]))
+            best[right_mask, 0] += 1
+            best[bottom_mask, 1] += 1
         if offset_x or offset_y:
             best[:, 0] += offset_x
             best[:, 1] += offset_y
         return Segment(best)
 
     @staticmethod
-    def _dedup_contour(pts: np.ndarray) -> np.ndarray:
-        """轮廓点集去重：清理重合点、共线冗余、锯齿打结点。
+    def _unwrap_spiral(pts: np.ndarray, h: int, w: int) -> np.ndarray:
+        """栅格化回填后重新提取外轮廓，消除自交/螺旋。
 
-        阶段1 — 连续重合：相邻点距离 ≤0.5px 时删除后一个（向量化）。
-        阶段2 — 共线+打结：批量检测三元组，共线冗余或首尾重合时删中间点，
-        迭代至收敛（通常 2-3 轮）。
+        将轮廓填充到临时二值图后重新 findContours，
+        自交处会被填平，螺旋内圈被消除，只保留最外层包络。
+
+        Args:
+            pts: 轮廓点集 [n, 2] float32。
+            h: mask 高度（closed 裁剪后的行数）。
+            w: mask 宽度（closed 裁剪后的列数）。
+
+        Returns:
+            修复后的简单多边形轮廓点集。
+        """
+        if len(pts) <= 3:
+            return pts
+
+        # 钳制坐标到有效范围，转为整数像素坐标
+        pts_i = np.clip(pts, 0, [w - 1, h - 1]).astype(np.int32)
+        pts_i = pts_i.reshape(-1, 1, 2)
+
+        # 栅格化填充：thickness=-1 按奇偶填充规则填满内部
+        tmp = np.zeros((h, w), dtype=np.uint8)
+        cv2.drawContours(tmp, [pts_i], -1, 255, -1)
+
+        # 重新提取外轮廓 → 必然是简单多边形
+        contours = cv2.findContours(
+            tmp, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+        )[0]
+        valid = [c for c in contours if len(c) > 2]
+        if not valid:
+            return pts  # 回退：保留原始轮廓
+
+        best = max(valid, key=len)
+        return best.squeeze(1).astype(np.float32)
+
+    @staticmethod
+    def _dedup_contour(pts: np.ndarray) -> np.ndarray:
+        """轮廓点集去重：清理重合点与落在边上的冗余顶点。
+
+        阶段1 — 连续 + 不连续重合：先用 O(n) 向量化清理相邻重合点，
+        再逐点扫描删除后续所有距离 ≤0.5px 的点，
+        处理轮廓自回环产生的非相邻重合。
+
+        阶段2 — 边缘共线去噪：检测落在轮廓任一边（连续两点连线）
+        上的冗余顶点，迭代至收敛。封闭轮廓中此类顶点会将其切分为
+        多个子区域，对形状无贡献，必须清除。
 
         不自适应检测非连续回环：窄弯处的正常轮廓与自交噪声
         在原始点密度下无法可靠区分，交由后续 DP 简化处理。
@@ -507,47 +601,69 @@ class FastSelectPlugin(AnnotationPlugin):
         n = len(pts)
         if n <= 3:
             return pts
-        thresh = 0.5  # 统一严格阈值（像素）
+        thresh = 2  # 统一严格阈值（像素）
 
         keep = np.ones(n, dtype=bool)
 
-        # ── 阶段1：连续重合去重（向量化）──
+        # ── 阶段1：连续 + 不连续重合去重 ──
+        # 1a. 连续重合：相邻点距离 ≤ thresh 时删后一个（向量化，O(n)）
         dists = np.linalg.norm(np.diff(pts, axis=0), axis=1)
         keep[1:][dists <= thresh] = False
+        # 1b. 不连续重合：逐点扫描，删除后续所有距离 ≤ thresh 的点
+        for i in range(n - 1):
+            if not keep[i]:
+                continue
+            dists = np.linalg.norm(pts[i + 1:] - pts[i], axis=1)
+            keep[i + 1:][dists <= thresh] = False
 
-        # ── 阶段2：三点打结 + 短线段抖动清理（向量化，迭代至收敛）──
-        max_jitter = 10.0  # 仅 AB 和 BC 都 ≤ 此值时才考虑共线删除，保护长边采样点
-        changed = True
-        while changed:
-            indices = np.where(keep)[0]
-            m = len(indices)
+        # ── 阶段2：边缘共线去噪（向量化，迭代至收敛）──
+        # 检测落在轮廓任一边（连续两点连线）上的冗余顶点。
+        # 封闭轮廓中顶点落在非邻边上会导致轮廓被切分为多个子区域，
+        # 此类顶点对形状无贡献，必须清除。
+        while True:
+            kept_idx = np.where(keep)[0]
+            m = len(kept_idx)
             if m < 3:
                 break
 
-            a_pts = pts[indices[:-2]]
-            b_pts = pts[indices[1:-1]]
-            c_pts = pts[indices[2:]]
+            kept_pts = pts[kept_idx]  # [m, 2]
 
-            ab_vec = b_pts - a_pts
-            ac_vec = c_pts - a_pts
-            ab_len = np.linalg.norm(ab_vec, axis=1)
-            bc_len = np.linalg.norm(c_pts - b_pts, axis=1)
-            ac_len = np.linalg.norm(ac_vec, axis=1)
+            # 构建封闭轮廓的边：edge k = (P_k, P_{k+1 % m})
+            e_start = kept_pts                    # [m, 2]
+            e_end = np.roll(kept_pts, -1, axis=0) # [m, 2]
+            e_vec = e_end - e_start               # [m, 2]
+            e_len2 = np.sum(e_vec ** 2, axis=1)   # [m]
 
-            # 打结检测：|AC| ≤ thresh ⇒ 首尾重合，删中间打结点
-            knots = ac_len <= thresh
+            # 每个顶点到每条边起点的向量：[m, m, 2]
+            pt_vec = kept_pts[:, None, :] - e_start[None, :, :]
 
-            # 短线段抖动：B 在 AC 线段上 且 AB、BC 都很短时，B 是采样噪声
-            cross = np.abs(np.cross(ab_vec, ac_vec))
-            perp_dist = np.divide(cross, ac_len, out=np.zeros_like(cross), where=ac_len > 0)
-            dot_ab_ac = np.sum(ab_vec * ac_vec, axis=1)
-            between = (dot_ab_ac > 0) & (dot_ab_ac < ac_len * ac_len)
-            jitter = (ac_len > 0) & (perp_dist <= thresh) & between & (ab_len <= max_jitter) & (bc_len <= max_jitter)
+            # 叉积绝对值 → 顶点到边所在直线距离 × |e|
+            cross = np.abs(
+                pt_vec[:, :, 0] * e_vec[None, :, 1]
+                - pt_vec[:, :, 1] * e_vec[None, :, 0]
+            )  # [m, m]
 
-            remove_mid = knots | jitter
-            if not np.any(remove_mid):
+            # 点到边的垂直距离
+            e_len = np.sqrt(e_len2)
+            perp_dist = np.full((m, m), np.inf)
+            np.divide(cross, e_len, out=perp_dist, where=(e_len[None, :] > 0))
+
+            # 投影点积 → 判断顶点投影是否落在边的两端点之间
+            dot = np.sum(pt_vec * e_vec[None, :, :], axis=2)  # [m, m]
+            between = (dot >= 0) & (dot <= e_len2[None, :])
+
+            # 在边上：垂直距离 ≤ thresh 且投影在端点之间
+            on_edge = (perp_dist <= thresh) & between
+
+            # 排除顶点自身的两条邻边（端点在边上不算冗余）
+            for k in range(m):
+                on_edge[k, k] = False             # 顶点是边起点
+                on_edge[k, (k - 1) % m] = False   # 顶点是前一条边的终点
+
+            remove = np.any(on_edge, axis=1)
+            if not np.any(remove):
                 break
-            keep[indices[1:-1][remove_mid]] = False
+            keep[kept_idx[remove]] = False
 
         return pts[keep]
 
@@ -590,25 +706,7 @@ class FastSelectPlugin(AnnotationPlugin):
         t_img = gray[rect_opt[1]:rect_opt[3], rect_opt[0]:rect_opt[2]]
         # cv2.inRange 等价于 threshold(lo, BINARY) + threshold(up, BINARY_INV) + bitwise_and
         t_mask = cv2.inRange(t_img, self._threshold_lo, self._threshold_up)
-        return self._mask_to_segment(t_mask, offset_x=rect_opt[0], offset_y=rect_opt[1])
-
-    def _grabcut_get_object(self, img: np.ndarray, rect: list) -> Segment:
-        """GrabCut 分割：迭代分割前/背景 → 二值化 → 形态学闭运算 → 最大轮廓。"""
-        h, w = img.shape[:2]
-        rect_opt, area = self._rect_opt(rect, h - 1, w - 1)
-        if area == 0:
-            return Segment()
-        if self._grabcut_invert:
-            img = 255 - img
-        bgd = np.zeros((1, 65), np.float64)
-        fgd = np.zeros((1, 65), np.float64)
-        temp_mask = np.zeros((h, w), dtype=np.uint8)
-        cv2.grabCut(img, temp_mask, rect_opt, bgd, fgd, 3, cv2.GC_INIT_WITH_RECT)
-        # GC_PR_FGD(3) | GC_FGD(1) → 前景，np.where 已产生 0/255，无需再 threshold
-        final_mask = np.where(
-            (temp_mask == 1) | (temp_mask == 3), 255, 0
-        ).astype(np.uint8)
-        return self._mask_to_segment(final_mask)
+        return self._mask_to_segment(t_mask, offset_x=rect_opt[0], offset_y=rect_opt[1], dilate_px=self._dilate_px)
 
     def _floodfill_get_object(self, img: np.ndarray, rect: list, seed: np.ndarray) -> Segment:
         """漫水填充分割：从种子点泛洪填充 → 与选择矩形交集 → 形态学闭运算 → 最大轮廓。"""
@@ -646,4 +744,4 @@ class FastSelectPlugin(AnnotationPlugin):
             ] = 1
             final_mask = ((final_mask == 1) & (mask_rect == 1)).astype(np.uint8)
         # 形态学 + 剥离边界由 _mask_to_segment 统一处理（形态学在 padded mask 上执行）
-        return self._mask_to_segment(final_mask, strip_border=True)
+        return self._mask_to_segment(final_mask, strip_border=True, dilate_px=self._dilate_px)

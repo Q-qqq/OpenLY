@@ -208,12 +208,21 @@ class AnnotationTool(BaseTool, QObject):
     def mode(self, v: AnnotationMode) -> None:
         """设置标注操作模式。
 
-        切换到非 CREATING 状态时重置选中和删除标志。
+        切换出 CREATE 模式时：先取消正在进行的绘制（删除半成品实例），
+        再关闭快速选择窗口，最后重置选中和删除标志。
         """
+        # 切换出 CREATE 模式前先取消绘制，防止半成品实例变成孤例
+        if self._drawing and v != AnnotationMode.CREATE:
+            self.cancel_drawing()
         if v in (AnnotationMode.DISABLED, AnnotationMode.EDIT, AnnotationMode.CREATE):
             self._active_index = -1
             self._hit_delete = False
         self._mode = v
+        # 切换出 CREATE 模式时关闭快速选择窗口
+        if v != AnnotationMode.CREATE:
+            fast_sel = self.get_plugin("fast_select")
+            if fast_sel is not None and fast_sel.isVisible():
+                fast_sel.close()
 
     @property
     def active_index(self) -> int:
@@ -239,6 +248,23 @@ class AnnotationTool(BaseTool, QObject):
         """完成绘制。"""
         self._drawing = False
 
+    def cancel_drawing(self) -> None:
+        """取消当前正在进行的绘制，删除未完成的标注实例。
+
+        由 mode setter 和 fast_select 打开前调用，
+        防止半成品标注在 mode 切换时变成孤例。
+        """
+        if self._drawing and self._active_index >= 0:
+            self._delete_instance(self._active_index)
+        self._drawing = False
+        self._active_index = -1
+        self._hit_delete = False
+
+    @property
+    def is_drawing(self) -> bool:
+        """是否正在绘制新标注。"""
+        return self._drawing
+
     def select(self, index: int) -> None:
         """选中指定实例。
 
@@ -260,6 +286,24 @@ class AnnotationTool(BaseTool, QObject):
         self._drawing = False
         self._active_index = -1
         self._hit_delete = False
+
+    def _is_fast_select_blocking(self) -> bool:
+        """快速选择窗口是否在阻止手动新增标签。
+
+        当快速选择窗口可见、当前模式为 CREATE、且插件未在处理选区时
+        返回 True。插件正在处理时（is_active=True）不拦截，
+        让子类的事件处理器正常委托给插件。
+
+        Returns:
+            True 表示应阻止手动标注操作。
+        """
+        fast_sel = self.get_plugin("fast_select")
+        return (
+            fast_sel is not None
+            and fast_sel.isVisible()
+            and not fast_sel.is_active
+            and self._mode == AnnotationMode.CREATE
+        )
 
     # ═══════════════════════════════════════════════════════
     # 公共属性
@@ -543,8 +587,8 @@ class AnnotationTool(BaseTool, QObject):
         for plugin in self._plugin_map.values():
             plugin.draw_overlay(painter, None, transform, self._colors)
 
-        # 新增模式光标指示点
-        if self._mode == AnnotationMode.CREATE and self._last_mouse_pos is not None:
+        # 新增模式光标指示点（快速选择窗口打开时隐藏，禁止手动新增）
+        if self._mode == AnnotationMode.CREATE and self._last_mouse_pos is not None and not self._is_fast_select_blocking():
             cls_color = (self._qcolors[self._cls]
                          if self._cls < len(self._qcolors)
                          else QColor(255, 0, 0))
@@ -754,6 +798,7 @@ class AnnotationTool(BaseTool, QObject):
         """鼠标按下事件。
 
         垃圾桶按钮命中时跳过拖拽锚点记录。
+        快速选择窗口打开时阻止子类的 CREATE 模式处理。
         子类必须覆写以实现任务专属的鼠标交互。
 
         Args:
@@ -767,6 +812,9 @@ class AnnotationTool(BaseTool, QObject):
             return False
         if self._hit_delete:
             return True  # 垃圾桶按钮不记录拖拽锚点
+        # 快速选择窗口打开时禁止手动新增标签（阻止子类处理 CREATE 模式事件）
+        if self._is_fast_select_blocking():
+            return False
         return True
 
     def on_mouse_move(
@@ -775,6 +823,7 @@ class AnnotationTool(BaseTool, QObject):
         """鼠标移动事件。
 
         垃圾桶按钮命中时跳过拖拽。
+        快速选择窗口打开时阻止子类的 CREATE 模式处理。
         子类必须覆写以实现任务专属的鼠标交互。
 
         Args:
@@ -789,6 +838,9 @@ class AnnotationTool(BaseTool, QObject):
         self._last_mouse_pos = (event.x(), event.y())
         if self._hit_delete:
             return False  # 跳过拖拽，让 canvas 调用 _hit_test
+        # 快速选择窗口打开时禁止手动新增标签
+        if self._is_fast_select_blocking():
+            return False
         return True
 
     def on_mouse_release(
@@ -797,6 +849,7 @@ class AnnotationTool(BaseTool, QObject):
         """鼠标释放事件。
 
         垃圾桶按钮命中时执行删除。
+        快速选择窗口打开时阻止子类的 CREATE 模式处理。
         子类必须覆写以实现任务专属的鼠标交互。
 
         Args:
@@ -807,6 +860,9 @@ class AnnotationTool(BaseTool, QObject):
             True 表示事件已处理（基类仅在 has_instances 时返回 True）。
         """
         if not self.has_instances:
+            return False
+        # 快速选择窗口打开时禁止手动新增标签
+        if self._is_fast_select_blocking():
             return False
         # 垃圾桶按钮：释放时删除选中实例
         if self._hit_delete and not self._drawing and self.active_index >= 0:

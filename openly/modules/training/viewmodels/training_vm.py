@@ -47,6 +47,12 @@ class TrainingViewModel(Observable):
     confusion_updated = Signal(dict)                # {"names": [...], "matrix": [[...]]}
     metrics_init_requested = Signal(dict, dict, dict, dict, dict)  # loss, map, precision, recall, confusion
 
+    # ── 验证进度信号 ──
+    val_progress_updated = Signal(int, int)  # current, total
+
+    # ── 日志信号 ──
+    log_message = Signal(str, str)  # level, message
+
     def __init__(self, parent: QObject | None = None) -> None:
         """初始化训练 ViewModel。
 
@@ -73,6 +79,9 @@ class TrainingViewModel(Observable):
         self._last_cycle_time: float = 0.0   # 上一完整周期耗时（训练+验证，若无验证则为纯训练）
         self._left_time: str = "-:-:-"
         self._is_training: bool = False
+
+        # 混淆矩阵存储（训练集/验证集，按 epoch 索引）
+        self._confusions: dict[str, dict] = {}
 
     # ═══════════════════════════════════════════════════════
     # 依赖注入
@@ -214,6 +223,12 @@ class TrainingViewModel(Observable):
         # 从历史 CSV 加载初始化图表
         self.init_metrics()
 
+        # ── 日志桥接：SignalLogHandler → log_message 信号 ──
+        from openly.share import signal_log_handler
+        signal_log_handler.log_emitted.connect(
+            lambda level, msg, _ts: self.log_message.emit(level, msg)
+        )
+
     # ═══════════════════════════════════════════════════════
     # 指标初始化
     # ═══════════════════════════════════════════════════════
@@ -312,6 +327,7 @@ class TrainingViewModel(Observable):
         if self._val_batch_num > 0:
             suffix = self._left_time if self._is_training else ""
             self.progress_updated.emit(batch_index + 1, self._val_batch_num, suffix)
+            self.val_progress_updated.emit(batch_index + 1, self._val_batch_num)
 
     def _on_val_finished(self) -> None:
         """验证完成 → 合并训练+验证为完整周期、读取 mAP / PR 并通知 View。
@@ -340,6 +356,12 @@ class TrainingViewModel(Observable):
         recall_data = m.get("recall", {}).get(epoch, {})
         if recall_data:
             self.recall_updated.emit(epoch, recall_data)
+
+        # ── 存储混淆矩阵（验证集） ──
+        if self._model.confusion:
+            key = f"val_{epoch}"
+            self._confusions[key] = self._model.confusion
+            self.confusion_updated.emit(self._model.confusion)
 
     # ── 剩余时间计算 ──
 

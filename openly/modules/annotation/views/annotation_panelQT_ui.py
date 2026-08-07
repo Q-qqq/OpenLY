@@ -182,7 +182,7 @@ class Ui_AnnotationPanel(object):
 #endif // QT_CONFIG(tooltip)
         self.Tool_pen_pb.setText(QCoreApplication.translate("AnnotationPanel", u"\u94a2\u7b14", None))
 #if QT_CONFIG(tooltip)
-        self.Tool_fast_select_pb.setToolTip(QCoreApplication.translate("AnnotationPanel", u"\u5feb\u901f\u9009\u62e9\u5de5\u5177 (\u9608\u503c/grabcut/floodfill)", None))
+        self.Tool_fast_select_pb.setToolTip(QCoreApplication.translate("AnnotationPanel", u"\u5feb\u901f\u9009\u62e9\u5de5\u5177 (\u9608\u503c/floodfill)", None))
 #endif // QT_CONFIG(tooltip)
         self.Tool_fast_select_pb.setText(QCoreApplication.translate("AnnotationPanel", u"\u5feb\u901f\u9009\u62e9", None))
 #if QT_CONFIG(tooltip)

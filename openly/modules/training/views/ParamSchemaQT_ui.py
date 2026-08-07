@@ -16,14 +16,15 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
 from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame,
-    QGridLayout, QHBoxLayout, QLabel, QPushButton,
-    QSizePolicy, QSpacerItem, QVBoxLayout, QWidget)
+    QGridLayout, QHBoxLayout, QLabel, QListWidget,
+    QListWidgetItem, QPushButton, QSizePolicy, QSpacerItem,
+    QSplitter, QVBoxLayout, QWidget)
 
 class Ui_Dialog(object):
     def setupUi(self, Dialog):
         if not Dialog.objectName():
             Dialog.setObjectName(u"Dialog")
-        Dialog.resize(702, 849)
+        Dialog.resize(830, 849)
         self.gridLayout = QGridLayout(Dialog)
         self.gridLayout.setObjectName(u"gridLayout")
         self.gridLayout.setContentsMargins(0, 0, 0, 0)
@@ -33,7 +34,15 @@ class Ui_Dialog(object):
         self.gridLayout_2.setObjectName(u"gridLayout_2")
         self.gridLayout_2.setHorizontalSpacing(20)
         self.gridLayout_2.setContentsMargins(9, 0, 9, 9)
-        self.Args_f = QFrame(self.widget)
+        self.Nav_splitter = QSplitter(self.widget)
+        self.Nav_splitter.setObjectName(u"Nav_splitter")
+        self.Nav_splitter.setOrientation(Qt.Horizontal)
+        self.Nav_lw = QListWidget(self.Nav_splitter)
+        self.Nav_lw.setObjectName(u"Nav_lw")
+        self.Nav_lw.setMinimumSize(QSize(110, 0))
+        self.Nav_lw.setMaximumSize(QSize(140, 16777215))
+        self.Nav_splitter.addWidget(self.Nav_lw)
+        self.Args_f = QFrame(self.Nav_splitter)
         self.Args_f.setObjectName(u"Args_f")
         self.Args_f.setFrameShape(QFrame.Shape.StyledPanel)
         self.Args_f.setFrameShadow(QFrame.Shadow.Raised)
@@ -41,8 +50,9 @@ class Ui_Dialog(object):
         self.Args_layout.setSpacing(6)
         self.Args_layout.setObjectName(u"Args_layout")
         self.Args_layout.setContentsMargins(9, 9, 9, 9)
+        self.Nav_splitter.addWidget(self.Args_f)
 
-        self.gridLayout_2.addWidget(self.Args_f, 1, 0, 1, 4)
+        self.gridLayout_2.addWidget(self.Nav_splitter, 1, 0, 1, 4)
 
         self.horizontalSpacer = QSpacerItem(456, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 

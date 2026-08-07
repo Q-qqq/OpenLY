@@ -23,8 +23,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialogButtonBox, QDoubleSpinBox,
     QFileDialog, QFrame, QGroupBox, QHBoxLayout, QLabel,
-    QLineEdit, QPushButton, QScrollArea, QSpinBox,
-    QVBoxLayout, QWidget,
+    QLineEdit, QListWidgetItem, QPushButton, QScrollArea,
+    QSpinBox, QVBoxLayout, QWidget,
 )
 
 from openly.modules.training.contracts.param_schema import ParamDef
@@ -118,6 +118,7 @@ class ParamSchemaDialog(FramelessDialog):
 
         # ── 清空旧控件（含 scroll_area）──
         self._param_widgets.clear()
+        self._section_boxes: dict[str, QGroupBox] = {}  # section名 → GroupBox（供导航使用）
         if self._scroll_area is not None:
             self._scroll_area.deleteLater()
             self._scroll_area = None
@@ -143,6 +144,7 @@ class ParamSchemaDialog(FramelessDialog):
         for section, subs in sections.items():
             section_box = self._create_section_groupbox(section, subs)
             if section_box:
+                self._section_boxes[section] = section_box
                 container_layout.addWidget(section_box)
 
         container_layout.addStretch(1)
@@ -150,6 +152,14 @@ class ParamSchemaDialog(FramelessDialog):
 
         layout.addWidget(scroll_area)
         self._scroll_area = scroll_area
+
+        # ── 填充左侧导航列表 ──
+        nav = self.ui.Nav_lw
+        nav.clear()
+        for section in sections:
+            if section in self._section_boxes:
+                item = QListWidgetItem(section)
+                nav.addItem(item)
 
     def _create_section_groupbox(
         self, section: str, subs: dict[str, list[ParamDef]],
@@ -299,6 +309,9 @@ class ParamSchemaDialog(FramelessDialog):
         self.ui.Cancel_pb.clicked.connect(self._on_cancel)
         self.ui.Reset_pb.clicked.connect(self._on_reset)
         self.ui.Level_cbb.currentTextChanged.connect(self._on_level_changed)
+
+        # ── 左侧导航 ──
+        self.ui.Nav_lw.currentRowChanged.connect(self._on_nav_select)
 
         # ── ViewModel 信号 → View 更新 ──
         vm = self._vm
@@ -472,6 +485,24 @@ class ParamSchemaDialog(FramelessDialog):
             pass
 
         self._vm.set_level(level)
+
+    def _on_nav_select(self, row: int) -> None:
+        """导航列表选中项 → 滚动参数区到对应 section。
+
+        Args:
+            row: 选中的列表行索引。
+        """
+        if self._scroll_area is None or row < 0:
+            return
+        item = self.ui.Nav_lw.item(row)
+        if item is None:
+            return
+        section_name = item.text()
+        section_box = self._section_boxes.get(section_name)
+        if section_box is None:
+            return
+        # 滚动到对应 GroupBox 顶部
+        self._scroll_area.ensureWidgetVisible(section_box, 0, 10)
 
     # ═══════════════════════════════════════════════════════
     # 对话框 API

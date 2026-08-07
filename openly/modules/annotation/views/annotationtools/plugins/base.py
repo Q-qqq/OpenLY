@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import numpy as np
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QMouseEvent, QPainter, QKeyEvent
 
 from openly.ui.framework.base_dialog import FramelessDialog
@@ -44,6 +45,15 @@ class AnnotationPlugin(FramelessDialog):
         self._tool: AnnotationTool | None = None
         if tool is not None:
             self.set_tool(tool)
+
+    # ═══════════════════════════════════════════════════════
+    # UI 初始化
+    # ═══════════════════════════════════════════════════════
+
+    def init_ui(self) -> None:
+        """初始化窗口样式和标题栏，并设置置顶标志。"""
+        super().init_ui()
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
 
     # ═══════════════════════════════════════════════════════
     # Tool 绑定

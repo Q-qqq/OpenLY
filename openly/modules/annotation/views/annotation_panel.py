@@ -388,7 +388,11 @@ class AnnotationPanel(QWidget):
     # ═══════════════════════════════════════════════════════
 
     def _show_fastselect_dialog(self) -> None:
-        """显示快速选择对话框（Plugin 即是弹窗）。"""
+        """显示快速选择对话框（Plugin 即是弹窗）。
+
+        只能在新增模式下打开；打开前自动取消正在进行的绘制，
+        防止半成品标注在快速选择拦截后变成孤例。
+        """
         tool = self.vm.tool
         if tool is None:
             return
@@ -397,6 +401,14 @@ class AnnotationPanel(QWidget):
             from openly.ui.framework.dialogs import MessageDialog
             MessageDialog.warning(self, "提示", "当前工具不支持快速选择功能")
             return
+        # 只能在新增模式下打开
+        if tool.mode != AnnotationMode.CREATE:
+            from openly.ui.framework.dialogs import MessageDialog
+            MessageDialog.warning(self, "操作失败", "快速选择功能只能在新增模式下使用，请先切换到新增模式")
+            return
+        # 如果正在绘制中，先取消（否则基类事件拦截后无法完成/取消绘制）
+        if tool.is_drawing:
+            tool.cancel_drawing()
         plugin.show()
 
     def _show_levels_dialog(self) -> None:
