@@ -213,15 +213,7 @@ class AnnotationPanel(QWidget):
         """
         if name == "annotation_mode":
             mode = value  # AnnotationMode 枚举
-            self.ui.Mode_disable_rb.blockSignals(True)
-            self.ui.Mode_edit_rb.blockSignals(True)
-            self.ui.Mode_create_rb.blockSignals(True)
-            self.ui.Mode_disable_rb.setChecked(mode == AnnotationMode.DISABLED)
-            self.ui.Mode_edit_rb.setChecked(mode == AnnotationMode.EDIT)
-            self.ui.Mode_create_rb.setChecked(mode == AnnotationMode.CREATE)
-            self.ui.Mode_disable_rb.blockSignals(False)
-            self.ui.Mode_edit_rb.blockSignals(False)
-            self.ui.Mode_create_rb.blockSignals(False)
+            self._sync_mode_buttons(mode)
 
             # 禁止模式：收回类别面板并禁止弹出
             if mode == AnnotationMode.DISABLED:
@@ -254,17 +246,41 @@ class AnnotationPanel(QWidget):
     def _on_mode_disable(self, checked: bool) -> None:
         """标注模式 → 禁止。"""
         if checked:
-            self.vm.set_annotation_mode(AnnotationMode.DISABLED)
+            if not self.vm.set_annotation_mode(AnnotationMode.DISABLED):
+                self._revert_mode_buttons()
 
     def _on_mode_edit(self, checked: bool) -> None:
         """标注模式 → 编辑。"""
         if checked:
-            self.vm.set_annotation_mode(AnnotationMode.EDIT)
+            if not self.vm.set_annotation_mode(AnnotationMode.EDIT):
+                self._revert_mode_buttons()
 
     def _on_mode_create(self, checked: bool) -> None:
         """标注模式 → 新增。"""
         if checked:
-            self.vm.set_annotation_mode(AnnotationMode.CREATE)
+            if not self.vm.set_annotation_mode(AnnotationMode.CREATE):
+                self._revert_mode_buttons()
+
+    def _revert_mode_buttons(self) -> None:
+        """将模式单选按钮回退到 VM 中当前存储的状态。"""
+        current = getattr(self.vm, "_annotation_mode", AnnotationMode.DISABLED)
+        self._sync_mode_buttons(current)
+
+    def _sync_mode_buttons(self, mode: AnnotationMode) -> None:
+        """同步模式单选按钮的选中状态。
+
+        Args:
+            mode: 目标标注模式枚举值。
+        """
+        self.ui.Mode_disable_rb.blockSignals(True)
+        self.ui.Mode_edit_rb.blockSignals(True)
+        self.ui.Mode_create_rb.blockSignals(True)
+        self.ui.Mode_disable_rb.setChecked(mode == AnnotationMode.DISABLED)
+        self.ui.Mode_edit_rb.setChecked(mode == AnnotationMode.EDIT)
+        self.ui.Mode_create_rb.setChecked(mode == AnnotationMode.CREATE)
+        self.ui.Mode_disable_rb.blockSignals(False)
+        self.ui.Mode_edit_rb.blockSignals(False)
+        self.ui.Mode_create_rb.blockSignals(False)
 
     def _on_pen_clicked(self) -> None:
         """钢笔模式：委托给 VM 并关闭铅笔对话框。"""

@@ -187,23 +187,27 @@ class AnnotationViewModel(Observable):
 
     # ── 状态切换 ──────────────────────────────────────────
 
-    def set_annotation_mode(self, mode: AnnotationMode) -> None:
+    def set_annotation_mode(self, mode: AnnotationMode) -> bool:
         """设置标注操作模式。
 
         Args:
             mode: 目标标注模式 (DISABLED / EDIT / CREATE)。
+
+        Returns:
+            切换成功返回 True，失败返回 False（调用方需回退 UI 状态）。
         """
         if self._tool is None:
             LOGGER.warning("set_annotation_mode 调用时 tool 未创建")
             MessageDialog.warning(self.parent(), "操作失败", "请先打开项目或数据集")
-            return
+            return False
         class_names = self._tool.class_names
         if not class_names:
             LOGGER.warning("set_annotation_mode 调用时 class_names 为空")
             MessageDialog.warning(self.parent(), "操作失败", "当前项目没有类别，无法进入标注模式")
-            return
+            return False
         self._tool.mode = mode
         self.set_prop("annotation_mode", self._tool.mode)
+        return True
 
     def toggle_show_pred(self) -> None:
         """切换预测显示。"""

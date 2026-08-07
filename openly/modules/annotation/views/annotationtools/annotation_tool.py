@@ -113,7 +113,7 @@ class AnnotationTool(BaseTool, QObject):
         self.show_pred: bool = False      # 是否显示预测结果
         self.show_true: bool = True       # 是否显示真实标注
 
-        # ── 屏幕坐标缓存（find_hit 优化）──
+        # ── 屏幕坐标缓存（draw / find_hit 复用，避免每帧渲染深拷贝）──
         self._screen_cache: AnnotationInstances | None = None
         self._screen_cache_vp: tuple[int, int, int, int] = (0, 0, 0, 0)
 
@@ -437,21 +437,22 @@ class AnnotationTool(BaseTool, QObject):
     def emit_change(self) -> None:
         """通知标注数据变更，防抖发射 label_changed 信号。
 
-        33ms QTimer 防抖：拖拽/绘制期间快速连续调用只触发一次
-        deepcopy + 信号发射。屏幕坐标缓存立即失效。
+        100ms QTimer 防抖：快速连续操作只触发一次 deepcopy + 信号发射。
+        屏幕坐标缓存立即失效，下一帧 paintEvent 重建渲染缓存。
 
-        load_instances 会在切换图像前调用 _flush_emit 确保旧图像
-        修改不丢失。
-
-        接收方（AnnotationViewModel）转发至 DatasetViewModel.save_label 写入标签文件。
+        load_instances 会在切换图像前调用 _flush_emit 确保旧图像修改不丢失。
         """
         if self._true_instances is None:
             return
         self._screen_cache = None  # 立即失效屏幕坐标缓存
-        self._emit_timer.start(33)
+        self._emit_timer.start(100)
 
     def _do_emit_change(self) -> None:
-        """QTimer 回调：实际执行 deepcopy + 信号发射。"""
+        """QTimer 回调 / 手动调用：深拷贝 + 发射信号。
+
+        深拷贝在调用线程执行（开销极小，通常 <1ms）。
+        save_label 收到信号后将 IO 操作移入后台线程。
+        """
         if self._true_instances is not None:
             self.label_changed.emit(copy.deepcopy(self._true_instances))
 
@@ -595,7 +596,7 @@ class AnnotationTool(BaseTool, QObject):
             painter.save()
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(cls_color)
-            painter.drawEllipse(QPointF(self._last_mouse_pos[0], self._last_mouse_pos[1]), 10, 10)
+            painter.drawEllipse(QPointF(self._last_mouse_pos[0], self._last_mouse_pos[1]), 5, 5)
             painter.restore()
 
         # 分类任务：直接绘制，不走坐标转换
@@ -616,8 +617,19 @@ class AnnotationTool(BaseTool, QObject):
         for src, is_pred in items:
             if not self.has_data(src):
                 continue
-            # 直接坐标转换（跳过 prepare_for_display 的深拷贝）
-            inst = transform.instance_pix2screen(src)
+            if not is_pred:
+                # 真实标注：复用 _screen_cache 避免每帧渲染深拷贝
+                # 仅在缓存失效（数据变更 / viewport 变化）时重新构建
+                vp = (transform.viewport.x(), transform.viewport.y(),
+                      transform.viewport.width(), transform.viewport.height())
+                if self._screen_cache is not None and self._screen_cache_vp == vp:
+                    inst = self._screen_cache
+                else:
+                    inst = transform.instance_pix2screen(src)
+                    self._screen_cache = inst
+                    self._screen_cache_vp = vp
+            else:
+                inst = transform.instance_pix2screen(src)
             self._draw_task(painter, inst, transform, self._colors, is_pred)
             if bounding_rect:
                 inst.getBoundingRect()
@@ -747,7 +759,7 @@ class AnnotationTool(BaseTool, QObject):
               transform.viewport.width(), transform.viewport.height())
         if self._screen_cache is None or self._screen_cache_vp != vp:
             self._screen_cache = transform.instance_pix2screen(
-                copy.deepcopy(self._true_instances))
+                self._true_instances)
             self._screen_cache_vp = vp
 
         qpos = QPoint(int(mouse_pos[0]), int(mouse_pos[1]))

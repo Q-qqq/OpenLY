@@ -22,7 +22,7 @@ from openly.modules.datasets.contracts.ConfusionMatrix import ConfusionMatrix
 from openly.modules.datasets.contracts.DataMutation import DataMutation
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.models.dataset_model import DatasetModel
-from openly.share import LOGGER
+from openly.share import LOGGER, _run_in_thread
 from openly.ui.framework.dialogs import InputDialog, MessageDialog
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 
@@ -282,29 +282,38 @@ class DatasetViewModel(Observable):
 
     @qasync.asyncSlot()
     async def save_label(self, instances: AnnotationInstances) -> None:
-        """保存标注标签。委托给 Model，保存后发射 data_mutated 更新列表。
+        """保存标注标签。整个流程在后台线程执行，不阻塞主线程。
 
-        将已保存的 AnnotationInstances 直接挂载到 mutation 的 ImageInfo 上，
-        避免 Delegate 重新从磁盘加载标注。
-        ``instances`` 由调用方深拷贝，此处直接使用引用。
+        包括文件 IO、数据库查询、信号发射全部移入后台线程，
+        避免同步读盘操作导致界面卡顿。
 
         Args:
             instances: 已保存的标注数据（调用方已做深拷贝）。
         """
         try:
-            new_categories = await self._model.Save_label(instances)
-            filename = Path(instances.im_file).name
-            img_info = self._model.get_img_info(filename)
-            self.enrich_image_infos([img_info])
-            img_info.annotations = instances
-            mutation = DataMutation(
-                action="modified", filenames=[filename],
-                new_infos=[img_info],
-            )
-            self.data_mutated.emit(mutation)
+            await _run_in_thread(self._do_save_label, instances)
         except Exception as e:
             LOGGER.exception(f"保存标签失败 file={Path(instances.im_file).name}: {e}")
             MessageDialog.critical(self.parent(), "保存标签失败", f"无法保存 {Path(instances.im_file).name} 的标签\n{e}")
+
+    def _do_save_label(self, instances: AnnotationInstances) -> None:
+        """后台线程：保存标签 + 读回 + 发射 data_mutated。
+
+        所有同步操作（DB 查询、enrich_image_infos 读盘、信号发射）均在
+        后台线程执行，完成后主线程通过 queued signal 接收更新。
+        """
+        # 在后台线程中运行 async Save_label（asyncio.run 创建临时事件循环）
+        asyncio.run(self._model.Save_label(instances))
+        filename = Path(instances.im_file).name
+        img_info = self._model.get_img_info(filename)
+        self.enrich_image_infos([img_info])
+        img_info.annotations = instances
+        mutation = DataMutation(
+            action="modified", filenames=[filename],
+            new_infos=[img_info],
+        )
+        # 跨线程信号：Qt AutoConnection 自动以 QueuedConnection 排入主线程
+        self.data_mutated.emit(mutation)
 
     # ═══════════════════════════════════════════════════════
     # 筛选参数 setter

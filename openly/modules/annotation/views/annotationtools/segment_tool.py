@@ -446,8 +446,8 @@ class SegmentTool(AnnotationTool):
         inst = self.true_instances
         if inst.segments is None:
             return False
-        # 钢笔绘制模式：鼠标移动时追踪浮点顶点
-        if self._drawing and event.buttons() != Qt.MouseButton.LeftButton:
+        # 钢笔绘制模式：鼠标移动时追踪浮点顶点（含按住左键拖拽）
+        if self._drawing:
             idx = self.active_index
             if 0 <= idx < len(inst.segments):
                 px, py = transform.point_screen2pix(event.x(), event.y())

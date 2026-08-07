@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import copy
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QPoint
@@ -333,7 +332,7 @@ class DetectTool(AnnotationTool):
         # ── EDIT 模式：记录拖拽锚点 ──────────────────────────
         if self.mode == AnnotationMode.EDIT and self.active_index >= 0 and inst.bboxes:
             if self.active_index < len(inst.bboxes):
-                li = transform.instance_pix2screen(copy.deepcopy(inst))
+                li = transform.instance_pix2screen(inst)
                 if li.bboxes and self.active_index < len(li.bboxes):
                     self._drag_anchor = self._get_anchor_point(li.bboxes[self.active_index])
             return True
@@ -405,7 +404,7 @@ class DetectTool(AnnotationTool):
         inst = self.true_instances
         if inst.bboxes is None:
             return False
-        li = transform.instance_pix2screen(copy.deepcopy(inst))
+        li = transform.instance_pix2screen(inst)
         if li.bboxes is None:
             return False
         a1, a2 = self._corner_a, self._corner_b
