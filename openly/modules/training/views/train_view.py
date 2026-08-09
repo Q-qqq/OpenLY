@@ -37,6 +37,14 @@ class TrainView(QWidget):
         super().__init__(parent)
         self.vm: TrainingViewModel = view_model
 
+        # 按 split 分别缓存的混淆矩阵
+        self._train_confusion: dict | None = None
+        self._val_confusion: dict | None = None
+
+        # 训练按钮状态
+        self._training_active: bool = False
+        self._stopping: bool = False
+
         # 1. 构建 UI
         self.ui = trainQT_ui.Ui_TrainPanel()
         self.ui.setupUi(self)
@@ -57,25 +65,31 @@ class TrainView(QWidget):
         vm = self.vm
 
         # ── 操作按钮 → VM ──
-        ui.Train_pb.clicked.connect(vm.train)
+        ui.Train_pb.clicked.connect(self._on_train_clicked)
         ui.Val_pb.clicked.connect(vm.val)
         ui.Predict_pb.clicked.connect(vm.predict)
         ui.Export_pb.clicked.connect(vm.export)
 
-        # ── ViewModel Signal → 指标曲线更新 ──
+        # ── 操作进行中 → 禁用按钮，防止重复点击 ──
+        vm.busy_changed.connect(self._set_actions_enabled)
+
+        # ── 训练进行中 → Train 按钮切换为停止 ──
+        vm.training_active.connect(self._on_training_active_changed)
+
+        # ── ViewModel Signal → 统一指标更新 ──
         vm.metrics_init_requested.connect(self._on_metrics_init)
-        vm.loss_updated.connect(self._on_loss_updated)
-        vm.precision_updated.connect(self._on_precision_updated)
-        vm.recall_updated.connect(self._on_recall_updated)
-        vm.map_updated.connect(self._on_map_updated)
+        vm.metrics_updated.connect(self._on_metrics_updated)
+
+        # ── ViewModel Signal → 训练损失（独立于验证指标，每个 epoch 即时更新） ──
+        vm.training_loss_updated.connect(self._on_training_loss_updated)
+
+        # ── ViewModel Signal → 验证损失（独立曲线，训练中验证完成时更新） ──
+        vm.validation_loss_updated.connect(self._on_validation_loss_updated)
 
         # ── ViewModel Signal → 进度条 ──
         vm.progress_updated.connect(self._on_train_progress)
         if hasattr(vm, 'val_progress_updated'):
             vm.val_progress_updated.connect(self._on_val_progress)
-
-        # ── ViewModel Signal → 混淆矩阵 ──
-        vm.confusion_updated.connect(self._on_confusion_updated)
 
         # ── ViewModel Signal → 日志 ──
         if hasattr(vm, 'log_message'):
@@ -89,10 +103,55 @@ class TrainView(QWidget):
         self._metrics_btn_group = QButtonGroup(self)
         self._metrics_btn_group.setExclusive(True)
         self._metrics_btn_group.addButton(ui.metrics_loss_pb, 0)
-        self._metrics_btn_group.addButton(ui.metrics_precision_pb, 1)
-        self._metrics_btn_group.addButton(ui.metrics_recall_pb, 2)
-        self._metrics_btn_group.addButton(ui.metrics_map_pb, 3)
+        self._metrics_btn_group.addButton(ui.metrics_val_loss_pb, 1)
+        self._metrics_btn_group.addButton(ui.metrics_precision_pb, 2)
+        self._metrics_btn_group.addButton(ui.metrics_recall_pb, 3)
+        self._metrics_btn_group.addButton(ui.metrics_map_pb, 4)
+        self._metrics_btn_group.addButton(ui.metrics_rates_pb, 5)
         self._metrics_btn_group.buttonClicked.connect(self._on_metric_switched)
+
+    # ═══════════════════════════════════════════════════════
+    # 操作按钮状态
+    # ═══════════════════════════════════════════════════════
+
+    def _set_actions_enabled(self, busy: bool) -> None:
+        """操作进行中禁用 Val/Predict/Export。
+
+        Train 按钮由 ``_on_training_active_changed`` 单独管理，
+        训练中保持可用（切换为「停止」），其他操作中禁用。
+
+        Args:
+            busy: True=操作进行中, False=操作结束。
+        """
+        enabled = not busy
+        self.ui.Val_pb.setEnabled(enabled)
+        self.ui.Predict_pb.setEnabled(enabled)
+        self.ui.Export_pb.setEnabled(enabled)
+        if not self._training_active:
+            self.ui.Train_pb.setEnabled(enabled)
+
+    def _on_training_active_changed(self, active: bool) -> None:
+        """训练开始/结束 → 切换 Train 按钮文本和状态。
+
+        Args:
+            active: True=训练开始, False=训练结束。
+        """
+        self._training_active = active
+        self._stopping = False
+        self.ui.Train_pb.setText("停止" if active else "训练")
+        self.ui.Train_pb.setEnabled(True)
+
+    def _on_train_clicked(self) -> None:
+        """Train 按钮点击：训练时→停止，空闲时→训练。"""
+        if self._stopping:
+            return  # 正在停止中，按钮已禁用
+        if self._training_active:
+            # 训练中 → 请求停止
+            self._stopping = True
+            self.ui.Train_pb.setEnabled(False)
+            self.vm.stop_training()
+        else:
+            self.vm.train()
 
     # ═══════════════════════════════════════════════════════
     # 指标切换
@@ -111,41 +170,178 @@ class TrainView(QWidget):
     # VM Signal 槽：指标初始化
     # ═══════════════════════════════════════════════════════
 
-    def _on_metrics_init(
-        self,
-        loss_data: dict,
-        map_data: dict,
-        precision_data: dict,
-        recall_data: dict,
-        confusion: dict | None,
-    ) -> None:
-        """从 VM 获取历史指标并初始化各指标图表。"""
-        self.ui.metrics_loss_plot.load_data(loss_data)
-        self.ui.metrics_precision_plot.load_data(precision_data)
-        self.ui.metrics_recall_plot.load_data(recall_data)
-        self.ui.metrics_map_plot.load_data(map_data)
+    def _on_metrics_init(self, data: dict) -> None:
+        """从 VM 获取历史指标并初始化各指标图表。
 
-        if confusion is not None:
-            self.ui.confusion_label.load_confusion_matrix(
-                confusion.get("matrix", []),
-                confusion.get("names", []),
-            )
+        Args:
+            data: {"train_loss": {epoch: {loss}}, "val_metrics": {epoch_str: {...}}}。
+        """
+        ui = self.ui
+        train_loss: dict = data.get("train_loss", {})
+        val_loss: dict = data.get("val_loss", {})
+        val_metrics: dict = data.get("val_metrics", {})
+        # ── 训练损失曲线 ──
+        ui.metrics_loss_plot.load_data(train_loss)
+        # ── 验证损失曲线 ──
+        ui.metrics_val_loss_plot.load_data(val_loss)
+
+        if not val_metrics:
+            self._show_current_confusion()
+            return
+
+        # ── 从 val_metrics 提取各子图数据（按 epoch 数值升序） ──
+        map_all: dict[int, dict] = {}
+        precision_all: dict[int, dict] = {}
+        recall_all: dict[int, dict] = {}
+        rates_all: dict[int, dict] = {}
+        latest_confusion = None
+        latest_scalars: dict[str, float] = {}
+        latest_epoch = -1
+
+        for epoch_str, entry in sorted(val_metrics.items(), key=lambda kv: int(kv[0])):
+            try:
+                e = int(epoch_str)
+            except ValueError:
+                continue
+
+            m = entry.get("map")
+            if m:
+                map_all[e] = m
+            p = entry.get("precision")
+            if p:
+                precision_all[e] = p
+            r = entry.get("recall")
+            if r:
+                recall_all[e] = r
+
+            rates_all[e] = {
+                "过杀率": entry.get("overkill_rate", 0),
+                "漏检率": entry.get("miss_rate", 0),
+            }
+
+            # 混淆矩阵取最新
+            confusion = entry.get("confusion")
+            if confusion:
+                latest_confusion = confusion
+
+            # 验证结果卡片取最新 epoch 的标量值
+            if e > latest_epoch:
+                latest_epoch = e
+                latest_scalars = {
+                    "map_scalar": entry.get("map_scalar", 0),
+                    "precision_scalar": entry.get("precision_scalar", 0),
+                    "recall_scalar": entry.get("recall_scalar", 0),
+                    "f1": entry.get("f1", 0),
+                    "overkill_rate": entry.get("overkill_rate", 0),
+                    "miss_rate": entry.get("miss_rate", 0),
+                }
+
+        ui.metrics_map_plot.load_data(map_all)
+        ui.metrics_precision_plot.load_data(precision_all)
+        ui.metrics_recall_plot.load_data(recall_all)
+        ui.metrics_rates_plot.load_data(rates_all)
+
+        # ── 验证结果卡片 ──
+        ui.val_map_l.setText(f"mAP@0.5: {latest_scalars.get('map_scalar', 0):.4f}")
+        ui.val_precision_l.setText(f"Precision: {latest_scalars.get('precision_scalar', 0):.4f}")
+        ui.val_recall_l.setText(f"Recall: {latest_scalars.get('recall_scalar', 0):.4f}")
+        ui.val_f1_l.setText(f"F1: {latest_scalars.get('f1', 0):.4f}")
+        ui.val_overkill_l.setText(f"过杀率: {latest_scalars.get('overkill_rate', 0):.1%}")
+        ui.val_miss_l.setText(f"漏检率: {latest_scalars.get('miss_rate', 0):.1%}")
+
+        if latest_confusion is not None:
+            self._train_confusion = latest_confusion
+            self._val_confusion = latest_confusion
+        self._show_current_confusion()
 
     # ═══════════════════════════════════════════════════════
-    # VM Signal 槽：实时指标更新
+    # VM Signal 槽：训练损失
     # ═══════════════════════════════════════════════════════
 
-    def _on_loss_updated(self, epoch: int, loss: dict[str, float]) -> None:
-        self.ui.metrics_loss_plot.add_data(epoch, loss)
+    def _on_training_loss_updated(self, data: dict) -> None:
+        """训练损失更新 → 损失曲线。
 
-    def _on_precision_updated(self, epoch: int, precision: dict[str, float]) -> None:
-        self.ui.metrics_precision_plot.add_data(epoch, precision)
+        独立于验证指标，每个 epoch 结束时即时触发，
+        不需要等待验证完成。
 
-    def _on_recall_updated(self, epoch: int, recall: dict[str, float]) -> None:
-        self.ui.metrics_recall_plot.add_data(epoch, recall)
+        Args:
+            data: {"epoch": int, "loss": {loss_name: value}}。
+        """
+        epoch = data.get("epoch", 0)
+        loss = data.get("loss")
+        if loss:
+            self.ui.metrics_loss_plot.add_data(epoch, loss)
 
-    def _on_map_updated(self, epoch: int, mAP: dict[str, float]) -> None:
-        self.ui.metrics_map_plot.add_data(epoch, mAP)
+    # ═══════════════════════════════════════════════════════
+    # VM Signal 槽：验证损失
+    # ═══════════════════════════════════════════════════════
+
+    def _on_validation_loss_updated(self, data: dict) -> None:
+        """验证损失更新 → 验证损失曲线。
+
+        仅在训练中验证完成后触发，独立验证不计算 loss。
+        与训练损失曲线分离，通过 "▽ VL" 按钮切换查看。
+
+        Args:
+            data: {"epoch": int, "loss": {val/loss_name: value}}。
+        """
+        epoch = data.get("epoch", 0)
+        loss = data.get("loss")
+        if loss:
+            self.ui.metrics_val_loss_plot.add_data(epoch, loss)
+
+    # ═══════════════════════════════════════════════════════
+    # VM Signal 槽：统一指标更新
+    # ═══════════════════════════════════════════════════════
+
+    def _on_metrics_updated(self, data: dict) -> None:
+        """统一处理验证完成后的所有指标更新。
+
+        训练和独立验证均触发，通过 ``is_training`` 字段区分行为：
+        - 始终更新验证结果卡片
+        - is_training=True → 更新训练曲线
+        - 始终更新混淆矩阵
+
+        Args:
+            data: 统一指标字典，字段见 VM 的 ``metrics_updated`` 信号。
+        """
+        ui = self.ui
+        epoch = data.get("epoch", 0)
+        is_training = data.get("is_training", False)
+        split = data.get("split", "val")
+
+        # ── 验证结果卡片（训练和独立验证都更新） ──
+        ui.val_map_l.setText(f"mAP@0.5: {data.get('map_scalar', 0):.4f}")
+        ui.val_precision_l.setText(f"Precision: {data.get('precision_scalar', 0):.4f}")
+        ui.val_recall_l.setText(f"Recall: {data.get('recall_scalar', 0):.4f}")
+        ui.val_f1_l.setText(f"F1: {data.get('f1', 0):.4f}")
+        ui.val_overkill_l.setText(f"过杀率: {data.get('overkill_rate', 0):.1%}")
+        ui.val_miss_l.setText(f"漏检率: {data.get('miss_rate', 0):.1%}")
+
+        # ── 训练曲线（仅训练时更新，损失由 training_loss_updated 独立处理） ──
+        if is_training:
+            mAP = data.get("map")
+            if mAP:
+                ui.metrics_map_plot.add_data(epoch, mAP)
+            precision = data.get("precision")
+            if precision:
+                ui.metrics_precision_plot.add_data(epoch, precision)
+            recall = data.get("recall")
+            if recall:
+                ui.metrics_recall_plot.add_data(epoch, recall)
+            ui.metrics_rates_plot.add_data(epoch, {
+                "过杀率": data.get("overkill_rate", 0),
+                "漏检率": data.get("miss_rate", 0),
+            })
+
+        # ── 混淆矩阵（训练和独立验证都更新） ──
+        confusion = data.get("confusion")
+        if confusion:
+            if split == "train":
+                self._train_confusion = confusion
+            else:
+                self._val_confusion = confusion
+            self._show_current_confusion()
 
     # ═══════════════════════════════════════════════════════
     # VM Signal 槽：进度条
@@ -154,7 +350,12 @@ class TrainView(QWidget):
     def _on_train_progress(
         self, current: int, total: int, remaining: str,
     ) -> None:
-        """训练进度更新 → 训练进度条。"""
+        """训练进度更新 → 训练进度条。
+
+        训练实际开始时 VM 发射 current=0，此时清空旧图表。
+        """
+        if current == 0:
+            self._reset_val_card()
         bar = self.ui.Train_progressbar
         bar.setMaximum(max(total, 1))
         bar.setValue(current)
@@ -169,30 +370,61 @@ class TrainView(QWidget):
         bar.setValue(current)
         bar.setFormat(f"{current}/{total}  %p%")
 
-    # ═══════════════════════════════════════════════════════
-    # VM Signal 槽：混淆矩阵
-    # ═══════════════════════════════════════════════════════
+    def _show_current_confusion(self) -> None:
+        """根据当前选中的 tab 加载对应的混淆矩阵。"""
+        if self.ui.ConfTrain_pb.isChecked():
+            conf = self._train_confusion
+        else:
+            conf = self._val_confusion
+        if conf:
+            self.ui.confusion_label.load_confusion_matrix(
+                conf.get("matrix", []),
+                conf.get("names", []),
+            )
+        else:
+            self.ui.confusion_label.setText("")
 
-    def _on_confusion_updated(self, confusion: dict) -> None:
-        """更新混淆矩阵显示。
+    def _reset_val_card(self) -> None:
+        """训练开始时重置验证结果卡片 + 清空所有图表。"""
+        ui = self.ui
+        # ── 验证结果卡片 ──
+        ui.val_map_l.setText("mAP@0.5: -")
+        ui.val_precision_l.setText("Precision: -")
+        ui.val_recall_l.setText("Recall: -")
+        ui.val_f1_l.setText("F1: -")
+        ui.val_overkill_l.setText("过杀率: -")
+        ui.val_miss_l.setText("漏检率: -")
+
+        # ── 清空所有图表 ──
+        ui.metrics_loss_plot._reset_plot()
+        ui.metrics_precision_plot._reset_plot()
+        ui.metrics_recall_plot._reset_plot()
+        ui.metrics_map_plot._reset_plot()
+        ui.metrics_rates_plot._reset_plot()
+        ui.metrics_val_loss_plot._reset_plot()
+
+        # ── 清空混淆矩阵 ──
+        self._train_confusion = None
+        self._val_confusion = None
+        ui.confusion_label.setText("")
+
+    def _on_conf_nav_toggled(self, checked: bool = True) -> None:
+        """混淆矩阵训练集/验证集切换按钮互斥，并加载对应矩阵。
 
         Args:
-            confusion: {"names": [类别名称列表], "matrix": [[...], ...]}
+            checked: 按钮是否被选中。
         """
-        self.ui.confusion_label.load_confusion_matrix(
-            confusion.get("matrix", []),
-            confusion.get("names", []),
-        )
-
-    def _on_conf_nav_toggled(self) -> None:
-        """混淆矩阵训练集/验证集切换按钮互斥。"""
         ui = self.ui
-        if ui.ConfTrain_pb.isChecked():
-            ui.ConfVal_pb.setChecked(False)
-        elif ui.ConfVal_pb.isChecked():
-            ui.ConfTrain_pb.setChecked(False)
+        if checked:
+            # 当前按钮被选中 → 取消另一个
+            if self.sender() is ui.ConfTrain_pb:
+                ui.ConfVal_pb.setChecked(False)
+            else:
+                ui.ConfTrain_pb.setChecked(False)
+        # 保证至少有一个选中（点击已选中按钮导致两个都不选时回退）
         if not ui.ConfTrain_pb.isChecked() and not ui.ConfVal_pb.isChecked():
             ui.ConfTrain_pb.setChecked(True)
+        self._show_current_confusion()
 
     # ═══════════════════════════════════════════════════════
     # VM Signal 槽：日志

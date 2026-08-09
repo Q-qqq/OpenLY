@@ -4,7 +4,7 @@
 - 管理当前等级、参数组、任务类型
 - 解析控件原始值 → Python 类型
 - 调用 ``schema.on_value_changed`` 并通过信号通知 View 更新控件
-- 提供按等级/分组过滤的可见参数列表
+- 按等级和 operations 过滤参数，按 section 分组提供给 View
 
 遵循 MVVM 原则：
 - ViewModel 持有纯数据/状态，不持有任何 widget 引用
@@ -49,7 +49,7 @@ class ParamSchemaViewModel(Observable):
 
     # ── 信号 ──
     level_changed = Signal(str)
-    """等级切换。参数: 新等级字符串（"初学者"/"熟练者"/"专业者"）。"""
+    """等级切换。参数: 新等级字符串（"初学"/"熟练"/"专业"）。"""
 
     params_rebuild = Signal()
     """需重建整个参数控件列表（等级切换或参数组变化时）。"""
@@ -63,15 +63,19 @@ class ParamSchemaViewModel(Observable):
     widget_set_value = Signal(str, object)
     """程序化设置控件值。参数: 参数键名, 新值。"""
 
+    warning_requested = Signal(str)
+    """参数校验发现需提醒用户的消息。参数: 警告消息文本。"""
+
     error_occurred = Signal(str)
     """错误消息。参数: 错误描述。"""
 
-    # ── param_group → 对应的 section 列表（支持多 section 组合显示）──
-    _GROUP_SECTION_MAP: dict[str, list[str]] = {
-        "train": ["训练参数", "验证参数"],
-        "val": ["验证参数"],
-        "predict": ["预测参数"],
-        "export": ["导出参数"],
+    # ── param_group → 对应的操作名（用于过滤 operations 字段）──
+    # operations 中的 "All" 表示所有操作均使用该参数
+    _GROUP_OPERATION_MAP: dict[str, str] = {
+        "train": "train",
+        "val": "val",
+        "predict": "predict",
+        "export": "export",
     }
 
     def __init__(
@@ -141,7 +145,7 @@ class ParamSchemaViewModel(Observable):
     def visible_params(self) -> list[ParamDef]:
         """当前等级下可见的参数列表。
 
-        按 section → subsection 分组排序，保持原始定义顺序。
+        按 category 分组排序，保持原始定义顺序。
 
         Returns:
             可见的 ParamDef 列表（已注入 current_value 和动态 items）。
@@ -154,55 +158,64 @@ class ParamSchemaViewModel(Observable):
                 params.append(param)
         return params
 
-    def get_sections(self) -> dict[str, dict[str, list[ParamDef]]]:
-        """获取按 section → subsection 分组的参数结构。
+    def _param_matches_operation(self, param: ParamDef) -> bool:
+        """检查参数是否适用于当前 param_group 对应的操作。
 
-        仅包含当前等级可见且属于当前 param_group 的参数。
-        一个 param_group 可对应多个 section（如 train 同时显示训练参数和验证参数）。
+        参数的操作字段（operations）为逗号分隔的操作列表，
+        ``"All"`` 表示适用于所有操作。
+
+        Args:
+            param: 参数定义。
 
         Returns:
-            {section: {subsection: [ParamDef, ...]}} 的嵌套字典，
-            按 ``schema.section_order`` 排序。
+            True 表示该参数应在当前 param_group 下显示。
+        """
+        ops = param.operations
+        if not ops:
+            return False
+        if ops == "All":
+            return True
+        target_op = self._GROUP_OPERATION_MAP.get(self._param_group, "")
+        if not target_op:
+            return False
+        return target_op in [o.strip() for o in ops.split(",")]
+
+    def get_sections(self) -> dict[str, list[ParamDef]]:
+        """获取按 section 分组的参数结构。
+
+        仅包含当前等级可见且 operations 匹配当前 param_group 的参数。
+
+        Returns:
+            {section: [ParamDef, ...]} 的字典，按 ``schema.section_order`` 排序。
         """
         all_sections = self._schema.section_params
         level_keys = set(self._schema.level_params.get(self._level, []))
-        target_sections = self._GROUP_SECTION_MAP.get(self._param_group, [])
-        target_set = set(target_sections)
 
-        # 按 section_order 排列目标 section
+        # 收集匹配操作的参数，按 section 分组
+        result: dict[str, list[ParamDef]] = {}
+        for section, keys in all_sections.items():
+            params: list[ParamDef] = []
+            for key in keys:
+                if key not in level_keys:
+                    continue
+                param = self._schema.get(key, self._param_group, self._task)
+                if param is not None and self._param_matches_operation(param):
+                    params.append(param)
+            if params:
+                # 按 min_level 排序（初学 → 熟练 → 专业）
+                result[section] = sorted(
+                    params,
+                    key=lambda p: list(Level).index(p.min_level),
+                )
+
+        # 按 section_order 排序
         section_order = self._schema.section_order
         if section_order:
-            ordered_targets = [s for s in section_order if s in target_set]
-        else:
-            ordered_targets = target_sections
+            result = dict(sorted(
+                result.items(),
+                key=lambda x: section_order.index(x[0]) if x[0] in section_order else 999,
+            ))
 
-        result: dict[str, dict[str, list[ParamDef]]] = {}
-        for section in ordered_targets:
-            subs = all_sections.get(section, {})
-            if not subs:
-                continue
-            # 按 schema.subsection_order 排序子分组
-            sub_order = self._schema.subsection_order.get(section, [])
-            if sub_order:
-                sorted_subs = sorted(
-                    subs.items(),
-                    key=lambda x: sub_order.index(x[0]) if x[0] in sub_order else 999,
-                )
-            else:
-                sorted_subs = list(subs.items())
-            section_result: dict[str, list[ParamDef]] = {}
-            for sub, keys in sorted_subs:
-                params: list[ParamDef] = []
-                for key in keys:
-                    if key not in level_keys:
-                        continue
-                    param = self._schema.get(key, self._param_group, self._task)
-                    if param is not None:
-                        params.append(param)
-                if params:
-                    section_result[sub] = params
-            if section_result:
-                result[section] = section_result
         return result
 
     def get_param(self, key: str) -> ParamDef | None:
@@ -281,6 +294,8 @@ class ParamSchemaViewModel(Observable):
             self.widget_set_editable.emit(edit_key, editable)
         for set_key, set_val in updates.set_value.items():
             self.widget_set_value.emit(set_key, set_val)
+        if updates.warning:
+            self.warning_requested.emit(updates.warning)
 
     def reset_all(self) -> None:
         """重置所有参数为默认值并触发重建。"""

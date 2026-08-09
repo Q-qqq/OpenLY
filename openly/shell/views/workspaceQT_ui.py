@@ -19,7 +19,7 @@ from PySide6.QtGui import (QAction, QBrush, QColor, QConicalGradient,
 from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout,
     QLabel, QMainWindow, QProgressBar, QPushButton,
     QSizePolicy, QSpacerItem, QSplitter, QStatusBar,
-    QTabWidget, QTextEdit, QVBoxLayout, QWidget)
+    QVBoxLayout, QWidget)
 
 class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
@@ -167,21 +167,16 @@ class Ui_MainWindow(object):
         self.Content_layout.setSpacing(2)
         self.Content_layout.setObjectName(u"Content_layout")
         self.Content_layout.setContentsMargins(0, 0, 0, 0)
-        self.Main_splitter = QSplitter(self.Content_f)
-        self.Main_splitter.setObjectName(u"Main_splitter")
-        self.Main_splitter.setOrientation(Qt.Orientation.Vertical)
-        self.Work_area_f = QFrame(self.Main_splitter)
-        self.Work_area_f.setObjectName(u"Work_area_f")
-        self.Work_area_f.setFrameShape(QFrame.Shape.StyledPanel)
-        self.Work_area_f.setFrameShadow(QFrame.Shadow.Raised)
-        self.Work_area_layout = QGridLayout(self.Work_area_f)
-        self.Work_area_layout.setSpacing(0)
-        self.Work_area_layout.setObjectName(u"Work_area_layout")
-        self.Work_area_layout.setContentsMargins(0, 0, 0, 0)
-        self.Main_hsplitter = QSplitter(self.Work_area_f)
+        self.Main_hsplitter = QSplitter(self.Content_f)
         self.Main_hsplitter.setObjectName(u"Main_hsplitter")
         self.Main_hsplitter.setOrientation(Qt.Orientation.Horizontal)
-        self.Panel_expriments_f = QFrame(self.Main_hsplitter)
+        self.left_vsplitter = QSplitter(self.Main_hsplitter)
+        self.left_vsplitter.setObjectName(u"left_vsplitter")
+        self.left_vsplitter.setOrientation(Qt.Orientation.Vertical)
+        self.top_hsplitter = QSplitter(self.left_vsplitter)
+        self.top_hsplitter.setObjectName(u"top_hsplitter")
+        self.top_hsplitter.setOrientation(Qt.Orientation.Horizontal)
+        self.Panel_expriments_f = QFrame(self.top_hsplitter)
         self.Panel_expriments_f.setObjectName(u"Panel_expriments_f")
         self.Panel_expriments_f.setFrameShape(QFrame.Shape.Box)
         self.Panel_expriments_f.setFrameShadow(QFrame.Shadow.Raised)
@@ -228,8 +223,8 @@ class Ui_MainWindow(object):
 
         self.verticalLayout.addWidget(self.Experiment_f)
 
-        self.Main_hsplitter.addWidget(self.Panel_expriments_f)
-        self.Annotation_f = QFrame(self.Main_hsplitter)
+        self.top_hsplitter.addWidget(self.Panel_expriments_f)
+        self.Annotation_f = QFrame(self.top_hsplitter)
         self.Annotation_f.setObjectName(u"Annotation_f")
         self.Annotation_f.setMinimumSize(QSize(0, 0))
         self.Annotation_f.setFrameShape(QFrame.Shape.Box)
@@ -238,7 +233,18 @@ class Ui_MainWindow(object):
         self.gridLayout_2.setSpacing(0)
         self.gridLayout_2.setObjectName(u"gridLayout_2")
         self.gridLayout_2.setContentsMargins(0, 0, 0, 0)
-        self.Main_hsplitter.addWidget(self.Annotation_f)
+        self.top_hsplitter.addWidget(self.Annotation_f)
+        self.left_vsplitter.addWidget(self.top_hsplitter)
+        self.Dataset_f = QFrame(self.left_vsplitter)
+        self.Dataset_f.setObjectName(u"Dataset_f")
+        self.Dataset_f.setFrameShape(QFrame.Shape.StyledPanel)
+        self.Dataset_f.setFrameShadow(QFrame.Shadow.Raised)
+        self.Sift_f_layout = QVBoxLayout(self.Dataset_f)
+        self.Sift_f_layout.setSpacing(0)
+        self.Sift_f_layout.setObjectName(u"Sift_f_layout")
+        self.Sift_f_layout.setContentsMargins(0, 0, 0, 0)
+        self.left_vsplitter.addWidget(self.Dataset_f)
+        self.Main_hsplitter.addWidget(self.left_vsplitter)
         self.train_container_f = QFrame(self.Main_hsplitter)
         self.train_container_f.setObjectName(u"train_container_f")
         self.train_container_f.setMinimumSize(QSize(0, 0))
@@ -285,51 +291,7 @@ class Ui_MainWindow(object):
 
         self.Main_hsplitter.addWidget(self.train_container_f)
 
-        self.Work_area_layout.addWidget(self.Main_hsplitter, 0, 0, 1, 1)
-
-        self.Main_splitter.addWidget(self.Work_area_f)
-        self.Output_tw = QTabWidget(self.Main_splitter)
-        self.Output_tw.setObjectName(u"Output_tw")
-        self.Output_tw.setMovable(False)
-        self.sift_images_t = QWidget()
-        self.sift_images_t.setObjectName(u"sift_images_t")
-        self.Sift_tab_layout = QVBoxLayout(self.sift_images_t)
-        self.Sift_tab_layout.setSpacing(0)
-        self.Sift_tab_layout.setObjectName(u"Sift_tab_layout")
-        self.Sift_tab_layout.setContentsMargins(0, 0, 0, 0)
-        self.Dataset_f = QFrame(self.sift_images_t)
-        self.Dataset_f.setObjectName(u"Dataset_f")
-        self.Dataset_f.setFrameShape(QFrame.Shape.StyledPanel)
-        self.Dataset_f.setFrameShadow(QFrame.Shadow.Raised)
-        self.Sift_f_layout = QVBoxLayout(self.Dataset_f)
-        self.Sift_f_layout.setSpacing(0)
-        self.Sift_f_layout.setObjectName(u"Sift_f_layout")
-        self.Sift_f_layout.setContentsMargins(0, 0, 0, 0)
-
-        self.Sift_tab_layout.addWidget(self.Dataset_f)
-
-        self.Output_tw.addTab(self.sift_images_t, "")
-        self.Output_t = QWidget()
-        self.Output_t.setObjectName(u"Output_t")
-        self.Output_tab_layout = QVBoxLayout(self.Output_t)
-        self.Output_tab_layout.setSpacing(0)
-        self.Output_tab_layout.setObjectName(u"Output_tab_layout")
-        self.Output_tab_layout.setContentsMargins(0, 0, 0, 0)
-        self.Tip_te = QTextEdit(self.Output_t)
-        self.Tip_te.setObjectName(u"Tip_te")
-        font2 = QFont()
-        font2.setFamilies([u"Microsoft YaHei UI"])
-        font2.setPointSize(7)
-        self.Tip_te.setFont(font2)
-        self.Tip_te.setStyleSheet(u"")
-        self.Tip_te.setReadOnly(True)
-
-        self.Output_tab_layout.addWidget(self.Tip_te)
-
-        self.Output_tw.addTab(self.Output_t, "")
-        self.Main_splitter.addWidget(self.Output_tw)
-
-        self.Content_layout.addWidget(self.Main_splitter)
+        self.Content_layout.addWidget(self.Main_hsplitter)
 
 
         self.gridLayout_5.addWidget(self.Content_f, 1, 0, 1, 1)
@@ -349,9 +311,6 @@ class Ui_MainWindow(object):
         MainWindow.setStatusBar(self.statusbar)
 
         self.retranslateUi(MainWindow)
-
-        self.Output_tw.setCurrentIndex(1)
-
 
         QMetaObject.connectSlotsByName(MainWindow)
     # setupUi
@@ -455,7 +414,5 @@ class Ui_MainWindow(object):
         self.Panel_experiments_close_pb.setText(QCoreApplication.translate("MainWindow", u"x", None))
         self.Train_title_l.setText(QCoreApplication.translate("MainWindow", u"\u8bad\u7ec3\u6307\u6807", None))
         self.Train_close_pb.setText(QCoreApplication.translate("MainWindow", u"x", None))
-        self.Output_tw.setTabText(self.Output_tw.indexOf(self.sift_images_t), QCoreApplication.translate("MainWindow", u"\u56fe\u50cf", None))
-        self.Output_tw.setTabText(self.Output_tw.indexOf(self.Output_t), QCoreApplication.translate("MainWindow", u"\u8f93\u51fa", None))
     # retranslateUi
 

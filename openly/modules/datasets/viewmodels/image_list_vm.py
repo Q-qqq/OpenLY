@@ -225,7 +225,8 @@ class ImageListModel(QAbstractListModel):
                 f"数据集：{item.train_val}\n"
                 f"种类：{item.categories}\n"
                 f"尺寸：{item.width}x{item.height}\n"
-                f"tags: {item.tags}"
+                f"tags: {item.tags}\n"
+                f"TP: {item.tp}  FP: {item.fp}  FN: {item.fn}"
             )
         return None
 

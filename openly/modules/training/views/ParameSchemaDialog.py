@@ -3,8 +3,8 @@
 由 ``ParamSchemaViewModel`` 驱动，通过 ``ParamWidgetFactory`` 创建控件。
 遵循 MVVM 原则：View 仅负责控件读写和信号桥接，业务逻辑在 ViewModel。
 
-参数按 section → subsection 用 QGroupBox 分组，与旧版 ``argsconfigM.py`` 的设计一致。
-每行参数包含：标签 + 控件 + 类型标注 + 默认值提示 + 描述。
+参数按 section 用 CollapsibleBox 分组显示。每行参数包含：
+标签 + 控件 + 类型标注 + 默认值提示 + 描述。
 
 使用示例::
 
@@ -19,10 +19,10 @@ from __future__ import annotations
 import dataclasses
 from typing import Any
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialogButtonBox, QDoubleSpinBox,
-    QFileDialog, QFrame, QGroupBox, QHBoxLayout, QLabel,
+    QFileDialog, QFrame, QHBoxLayout, QLabel,
     QLineEdit, QListWidgetItem, QPushButton, QScrollArea,
     QSpinBox, QVBoxLayout, QWidget,
 )
@@ -42,7 +42,7 @@ class ParamSchemaDialog(FramelessDialog):
     以 ``ParamSchemaViewModel`` 为数据源，用 ``ParamWidgetFactory`` 动态生成控件。
     支持：
     - 按经验等级筛选可见参数
-    - 参数按 section → subsection 分组显示（QGroupBox）
+    - 按 operations 过滤 + section 分组显示（CollapsibleBox）
     - 控件值变更时通过 ViewModel 触发级联联动
     - 多种控件类型：QLineEdit / QCheckBox / QComboBox / QSpinBox / QDoubleSpinBox
     - 滚轮防护、等级切换确认、文件浏览类型过滤
@@ -66,6 +66,7 @@ class ParamSchemaDialog(FramelessDialog):
         self._factory: ParamWidgetFactory = ParamWidgetFactory()
         self._wheel_filter: WheelEventFilter = WheelEventFilter()
         self._scroll_area: QScrollArea | None = None
+        self._section_boxes: dict[str, CollapsibleBox] = {}
 
         # ═══════════════════════════════════════════
         # UI 加载
@@ -107,7 +108,8 @@ class ParamSchemaDialog(FramelessDialog):
     def _setup_ui(self) -> None:
         """根据当前等级和 schema 重建参数控件列表。
 
-        使用 QScrollArea + QGroupBox 分组结构，与旧版 argsconfigM 设计一致。
+        使用 QScrollArea + CollapsibleBox 分组结构，
+        每个 category 一个可折叠分组。
         """
         vm = self._vm
         self.ui.Dialog_title_l.setText(f"{vm.task}: 参数配置 {vm.param_group}")
@@ -118,7 +120,7 @@ class ParamSchemaDialog(FramelessDialog):
 
         # ── 清空旧控件（含 scroll_area）──
         self._param_widgets.clear()
-        self._section_boxes: dict[str, QGroupBox] = {}  # section名 → GroupBox（供导航使用）
+        self._section_boxes.clear()
         if self._scroll_area is not None:
             self._scroll_area.deleteLater()
             self._scroll_area = None
@@ -139,13 +141,13 @@ class ParamSchemaDialog(FramelessDialog):
         container_layout.setSpacing(10)
         container_layout.setContentsMargins(5, 5, 5, 5)
 
-        # ── 按 section → subsection 分组创建 GroupBox ──
+        # ── 按 section 分组创建 CollapsibleBox ──
         sections = vm.get_sections()
-        for section, subs in sections.items():
-            section_box = self._create_section_groupbox(section, subs)
-            if section_box:
-                self._section_boxes[section] = section_box
-                container_layout.addWidget(section_box)
+        for section_name, params in sections.items():
+            box = self._create_collapsible_box(section_name, params)
+            if box:
+                self._section_boxes[section_name] = box
+                container_layout.addWidget(box)
 
         container_layout.addStretch(1)
         scroll_area.setWidget(container)
@@ -153,38 +155,13 @@ class ParamSchemaDialog(FramelessDialog):
         layout.addWidget(scroll_area)
         self._scroll_area = scroll_area
 
-        # ── 填充左侧导航列表 ──
+        # ── 填充左侧导航列表（按 section 排序）──
         nav = self.ui.Nav_lw
         nav.clear()
-        for section in sections:
-            if section in self._section_boxes:
-                item = QListWidgetItem(section)
-                nav.addItem(item)
-
-    def _create_section_groupbox(
-        self, section: str, subs: dict[str, list[ParamDef]],
-    ) -> QGroupBox | None:
-        """创建 section 级的 QGroupBox，内含可折叠的子分组。
-
-        Args:
-            section: 顶级分组名称（如 "训练参数"）。
-            subs: {subsection: [ParamDef, ...]} 子组映射。
-
-        Returns:
-            创建的 QGroupBox，若无有效参数则返回 None。
-        """
-        section_box = QGroupBox(section)
-        section_layout = QVBoxLayout()
-        section_layout.setSpacing(6)
-        section_layout.setContentsMargins(10, 15, 10, 15)
-
-        for sub_name, params in subs.items():
-            sub_box = self._create_collapsible_box(sub_name, params)
-            if sub_box:
-                section_layout.addWidget(sub_box)
-
-        section_box.setLayout(section_layout)
-        return section_box
+        for section_name in self._section_boxes:
+            item = QListWidgetItem(section_name)
+            item.setData(Qt.ItemDataRole.UserRole, {"type": "section", "key": section_name})
+            nav.addItem(item)
 
     def _create_collapsible_box(
         self, title: str, params: list[ParamDef],
@@ -310,8 +287,8 @@ class ParamSchemaDialog(FramelessDialog):
         self.ui.Reset_pb.clicked.connect(self._on_reset)
         self.ui.Level_cbb.currentTextChanged.connect(self._on_level_changed)
 
-        # ── 左侧导航 ──
-        self.ui.Nav_lw.currentRowChanged.connect(self._on_nav_select)
+        # ── 左侧导航（itemClicked 重复点击同一项也会触发）──
+        self.ui.Nav_lw.itemClicked.connect(self._on_nav_select)
 
         # ── ViewModel 信号 → View 更新 ──
         vm = self._vm
@@ -319,6 +296,7 @@ class ParamSchemaDialog(FramelessDialog):
         vm.widget_refresh_items.connect(self._on_refresh_items)
         vm.widget_set_editable.connect(self._on_set_editable)
         vm.widget_set_value.connect(self._on_set_value)
+        vm.warning_requested.connect(self._on_warning_requested)
 
     # ═══════════════════════════════════════════════════════
     # 控件值更新（View → VM 信号接线）
@@ -328,12 +306,20 @@ class ParamSchemaDialog(FramelessDialog):
         """控件值变更 → 委托给 ViewModel 处理。"""
         self._vm.on_widget_value_changed(key, raw_value, param_type)
 
+    def _on_warning_requested(self, message: str) -> None:
+        """ViewModel 警告信号 → 弹窗提示用户。"""
+        MessageDialog.warning(self, "参数提醒", message)
+
     # ═══════════════════════════════════════════════════════
     # VM 信号 → 控件更新
     # ═══════════════════════════════════════════════════════
 
     def _on_refresh_items(self, key: str) -> None:
-        """ComboBox 选项列表刷新（级联联动）。"""
+        """ComboBox 选项列表刷新（级联联动）。
+
+        刷新后若旧值不在新选项中，QComboBox 会自动选中第一项，
+        此时需同步通知 ViewModel 更新后台数据，避免 UI 与 _values 不一致。
+        """
         widget = self._param_widgets.get(key)
         if widget is None or not isinstance(widget, QComboBox):
             return
@@ -347,7 +333,15 @@ class ParamSchemaDialog(FramelessDialog):
         widget.addItems([str(o) for o in options])
         if current in options:
             widget.setCurrentText(current)
-        widget.blockSignals(False)
+            widget.blockSignals(False)
+        else:
+            # 旧值已失效，QComboBox 自动选中第一项，需同步后台数据
+            if options:
+                widget.setCurrentIndex(0)
+            widget.blockSignals(False)
+            self._on_widget_value_changed(
+                key, options[0] if options else "", param_def.param_type,
+            )
 
     def _on_set_editable(self, key: str, editable: bool) -> None:
         """控件启用/禁用。"""
@@ -486,23 +480,40 @@ class ParamSchemaDialog(FramelessDialog):
 
         self._vm.set_level(level)
 
-    def _on_nav_select(self, row: int) -> None:
-        """导航列表选中项 → 滚动参数区到对应 section。
+    def _on_nav_select(self, item: QListWidgetItem) -> None:
+        """导航列表点击 → 展开折叠分组并滚动到顶部。
 
-        Args:
-            row: 选中的列表行索引。
+        重复点击同一项也会再次跳转。若目标 CollapsibleBox
+        处于折叠状态，先展开再滚动。
         """
-        if self._scroll_area is None or row < 0:
+        if self._scroll_area is None:
             return
-        item = self.ui.Nav_lw.item(row)
-        if item is None:
+        data = item.data(Qt.ItemDataRole.UserRole)
+        if data is None:
             return
-        section_name = item.text()
-        section_box = self._section_boxes.get(section_name)
-        if section_box is None:
+
+        if data["type"] == "section":
+            target = self._section_boxes.get(data["key"])
+            # 若 CollapsibleBox 处于折叠状态则先展开
+            if isinstance(target, CollapsibleBox) and target.collapsed:
+                target.collapsed = False
+        else:
             return
-        # 滚动到对应 GroupBox 顶部
-        self._scroll_area.ensureWidgetVisible(section_box, 0, 10)
+
+        if target is not None:
+            self._scroll_to_top(target)
+
+    def _scroll_to_top(self, target: QWidget) -> None:
+        """将目标 widget 滚动到 QScrollArea 可视区域顶部。
+
+        使用坐标映射 + 直接设置滚动条值，确保目标始终对齐到顶部，
+        避免 ``ensureWidgetVisible`` 在目标较大时居中显示的问题。
+        """
+        content = self._scroll_area.widget()
+        if content is None:
+            return
+        pos = target.mapTo(content, QPoint(0, 0))
+        self._scroll_area.verticalScrollBar().setValue(pos.y())
 
     # ═══════════════════════════════════════════════════════
     # 对话框 API

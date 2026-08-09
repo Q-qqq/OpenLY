@@ -36,8 +36,8 @@ class YoloClassify(YoloModel):
             im_file=result.path,
         )
 
-    def _hook_resolve_data_path(self, data_parent: Path) -> str:
-        """分类任务数据路径为数据集目录本身。"""
+    def _hook_resolve_data_path(self, data_parent: Path, split: str = "") -> str:
+        """分类任务数据路径为数据集目录本身，不使用 data.yaml。"""
         return str(data_parent)
 
     def _hook_resolve_val_path(self, data_path: str) -> Path:
@@ -51,6 +51,10 @@ class YoloClassify(YoloModel):
         for ext in image_exts:
             vals.extend(glob_module.glob(str(val_path / "**" / ext), recursive=True))
         assert vals, "数据集中不存在验证样本，请至少添加一个验证集样本再开始训练"
+
+    def _hook_restore_data_path(self) -> None:
+        """分类任务不使用 data.yaml，无需恢复 val 路径。"""
+        pass
 
     def _hook_supports_sahi(self) -> bool:
         """分类任务不支持 SAHI 切片。"""

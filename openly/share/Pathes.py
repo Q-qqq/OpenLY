@@ -126,9 +126,13 @@ class Pathes:
         """训练配置目录：``<exp>/cfgs/``。"""
         return self.experiment_dir / "cfgs"
 
-    def get_params_path(self) -> Path:
-        """训练参数 JSON 文件：``<exp>/cfgs/params.json``。"""
-        return self.experiment_dir / "cfgs" / "params.json"
+    def get_params_path(self, param_group: str = "train") -> Path:
+        """参数 JSON 文件：``<exp>/cfgs/params_<group>.json``。
+
+        Args:
+            param_group: 操作分组（train/val/predict/export）。
+        """
+        return self.experiment_dir / "cfgs" / f"params_{param_group}.json"
 
     def get_predict_labels_dir(self) -> Path:
         """预测标签目录：``<exp>/labels/``。"""
@@ -146,8 +150,30 @@ class Pathes:
         """训练指标路径：``<exp>/metrics/metrics.csv``。"""
         return self.experiment_dir / "metrics" / "metrics.csv"
 
+    def get_train_loss_path(self) -> Path:
+        """训练损失 CSV：``<exp>/metrics/train_loss.csv``。"""
+        return self.experiment_dir / "metrics" / "train_loss.csv"
+
+    def get_val_loss_path(self) -> Path:
+        """验证损失 CSV：``<exp>/metrics/val_loss.csv``。
+
+        与训练损失格式相同（epoch + loss 分量列），仅训练中验证时写入。
+        """
+        return self.experiment_dir / "metrics" / "val_loss.csv"
+
+    def get_val_metrics_path(self) -> Path:
+        """验证指标 JSON：``<exp>/metrics/val_metrics.json``。
+
+        存储所有 epoch 的 mAP / precision / recall / F1 / rates / confusion。
+        """
+        return self.experiment_dir / "metrics" / "val_metrics.json"
+
     def get_loss_path(self) -> Path:
-        """损失曲线路径：``<exp>/metrics/loss.csv``。"""
+        """损失曲线路径：``<exp>/metrics/loss.csv``。
+
+        .. deprecated::
+            使用 ``get_train_loss_path`` 代替。
+        """
         return self.experiment_dir / "metrics" / "loss.csv"
 
     def get_slice_dataset_path(self) -> Path:

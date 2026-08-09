@@ -1276,7 +1276,7 @@ QPushButton#Train_pb, QPushButton#Val_pb,
 QPushButton#Predict_pb, QPushButton#Export_pb {
     background: transparent;
     border: none;
-    color: #888;
+    color: #00ff9d;
     font-size: 12px;
     padding: 6px 16px;
     border-radius: 3px;
@@ -1285,13 +1285,19 @@ QPushButton#Train_pb:hover, QPushButton#Val_pb:hover,
 QPushButton#Predict_pb:hover, QPushButton#Export_pb:hover {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
         stop:0 #245b78, stop:1 #1a485f);
-    color: #00f3e6;
+    color: #00ff9d;
 }
 QPushButton#Train_pb:pressed, QPushButton#Val_pb:pressed,
 QPushButton#Predict_pb:pressed, QPushButton#Export_pb:pressed {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
         stop:0 #0a0e17, stop:1 #1a3b5d);
-    color: #00ff9d;
+    color: #00ffff;
+}
+QPushButton#Train_pb:disabled, QPushButton#Val_pb:disabled,
+QPushButton#Predict_pb:disabled, QPushButton#Export_pb:disabled {
+    color: #3a3a3a;
+    background: transparent;
+    border: none;
 }
 
 /* ── 按钮分隔线（垂直渐变，两端透明） ── */
@@ -1361,9 +1367,11 @@ QPushButton#ConfTrain_pb:hover, QPushButton#ConfVal_pb:hover {
 
 /* ── 指标切换按钮 ── */
 QPushButton#metrics_loss_pb,
+QPushButton#metrics_val_loss_pb,
 QPushButton#metrics_precision_pb,
 QPushButton#metrics_recall_pb,
-QPushButton#metrics_map_pb {
+QPushButton#metrics_map_pb,
+QPushButton#metrics_rates_pb {
     background: transparent;
     border: 1px solid rgba(0, 243, 230, 0.2);
     color: #666;
@@ -1372,18 +1380,22 @@ QPushButton#metrics_map_pb {
     border-radius: 2px;
 }
 QPushButton#metrics_loss_pb:checked,
+QPushButton#metrics_val_loss_pb:checked,
 QPushButton#metrics_precision_pb:checked,
 QPushButton#metrics_recall_pb:checked,
-QPushButton#metrics_map_pb:checked {
+QPushButton#metrics_map_pb:checked,
+QPushButton#metrics_rates_pb:checked {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
         stop:0 #0077b6, stop:1 #00b4d8);
     color: #00f3e6;
     border-color: #00f3e6;
 }
 QPushButton#metrics_loss_pb:hover,
+QPushButton#metrics_val_loss_pb:hover,
 QPushButton#metrics_precision_pb:hover,
 QPushButton#metrics_recall_pb:hover,
-QPushButton#metrics_map_pb:hover {
+QPushButton#metrics_map_pb:hover,
+QPushButton#metrics_rates_pb:hover {
     border-color: rgba(0, 243, 230, 0.5);
     color: #00f3e6;
 }
@@ -1396,6 +1408,25 @@ QFrame#confusion_card_f {
         stop:0.5 rgba(0, 243, 230, 0.33),
         stop:1 rgba(138, 43, 226, 0.2));
     border-radius: 4px;
+}
+
+/* ── 验证结果卡片（固定区域） ── */
+QFrame#val_result_f {
+    background: rgba(0, 255, 157, 0.05);
+    border-bottom: 1px solid rgba(0, 243, 230, 0.18);
+}
+
+QLabel#val_map_l, QLabel#val_f1_l {
+    background: transparent;
+    color: #00ff9d;
+    font-weight: bold;
+    font-size: 10px;
+}
+QLabel#val_precision_l, QLabel#val_recall_l,
+QLabel#val_overkill_l, QLabel#val_miss_l {
+    background: transparent;
+    color: #00f3e6;
+    font-size: 10px;
 }
 
 /* ── 参数对话框左侧导航 ── */

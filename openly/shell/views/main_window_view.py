@@ -9,8 +9,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QGridLayout, QVBoxLayout, QWidget
 
 from openly.ui.framework.base_window import MainWindow
@@ -106,22 +104,26 @@ class MainWindowView(MainWindow):
     def _init_splitter_sizes(self) -> None:
         """设置各 UI 块的初始分割比例。
 
-        垂直方向：工作区占 ~70%，输出面板占 ~30%。
-        水平方向：实验面板 18% | 标注画布 58% | 训练面板 24%。
+        训练面板独占右侧全高，左侧区域垂直分为：实验+标注（上方）/ 图像筛选（下方）。
+        水平方向：左侧区域 76% | 训练面板 24%。
         """
         total_w = self.width()
         total_h = self.height()
 
-        # ── 垂直分割：工作区 / 输出面板 ──
-        work_h = int(total_h * 0.70)
-        output_h = total_h - work_h
-        self.ui.Main_splitter.setSizes([work_h, output_h])
+        # ── 水平分割：左侧区域 / 训练面板 ──
+        left_w = int(total_w * 0.76)
+        train_w = total_w - left_w
+        self.ui.Main_hsplitter.setSizes([left_w, train_w])
 
-        # ── 水平分割：实验面板 / 标注画布 / 训练面板 ──
-        experiment_w = int(total_w * 0.18)
-        train_w = int(total_w * 0.24)
-        annotation_w = total_w - experiment_w - train_w
-        self.ui.Main_hsplitter.setSizes([experiment_w, annotation_w, train_w])
+        # ── 左侧垂直分割：实验+标注 / 图像筛选 ──
+        top_h = int(total_h * 0.75)
+        dataset_h = total_h - top_h
+        self.ui.left_vsplitter.setSizes([top_h, dataset_h])
+
+        # ── 顶部水平分割：实验面板 / 标注画布 ──
+        experiment_w = int(left_w * 0.24)
+        annotation_w = left_w - experiment_w
+        self.ui.top_hsplitter.setSizes([experiment_w, annotation_w])
 
     # ═══════════════════════════════════════════════════════
     # 属性访问（供 application.py 使用）
@@ -173,6 +175,9 @@ class MainWindowView(MainWindow):
         # ── 实验切换 → 重新加载实验 ──
         evm.experiment_selected.connect(self._on_experiment_changed)
 
+        # ── 训练等级变更 → 实验设置持久化 ──
+        self._training_vm.level_changed.connect(self._on_training_level_changed)
+
         # ── 类别变更 → 标注刷新 ──
         dvm.classes_changed.connect(avm.on_classes_changed)
 
@@ -185,6 +190,11 @@ class MainWindowView(MainWindow):
         # ── 标注面板方向键 → 数据集图像切换 ──
         ap.next_image_requested.connect(dv.select_next_image)
         ap.last_image_requested.connect(dv.select_previous_image)
+
+        # ── 训练/验证 per-image TP/FP/FN → 数据集 DB ──
+        self._training_vm.image_metrics_updated.connect(
+            self._dataset_vm.on_image_metrics_updated
+        )
 
     # ═══════════════════════════════════════════════════════
     # 项目打开编排（子 VM 按序初始化）
@@ -226,6 +236,15 @@ class MainWindowView(MainWindow):
         self._dataset_vm.on_experiment_loaded()
         self._training_vm.on_experiment_loaded(level=exp_settings.level)
 
+    def _on_training_level_changed(self, level: str) -> None:
+        """训练参数对话框中等级变化 → 更新实验设置并持久化到 YAML。
+
+        Args:
+            level: 新的经验等级（初学/熟练/专业）。
+        """
+        self._experiment_vm.exp_settings.level = level
+        self._experiment_vm.save_exp_settings()
+
     # ═══════════════════════════════════════════════════════
     # 菜单栏
     # ═══════════════════════════════════════════════════════
@@ -239,9 +258,14 @@ class MainWindowView(MainWindow):
     # 启动对话框
     # ═══════════════════════════════════════════════════════
 
-    def show_start_dialog(self) -> None:
-        """显示项目启动对话框，成功则打开项目，取消则退出。"""
-        if not self._main_vm.manage_projects(self):
+    def show_start_dialog(self, quit_on_reject: bool = False) -> None:
+        """显示项目启动对话框。
+
+        Args:
+            quit_on_reject: 取消时是否退出应用。启动时应为 True，
+                菜单触发时（已打开项目）应为 False，此时仅关闭对话框。
+        """
+        if not self._main_vm.manage_projects(self) and quit_on_reject:
             self.close()
 
     # ═══════════════════════════════════════════════════════
@@ -315,69 +339,6 @@ class MainWindowView(MainWindow):
             layout.setContentsMargins(0, 0, 0, 0)
             layout.setSpacing(0)
         layout.addWidget(widget)
-
-    # ═══════════════════════════════════════════════════════
-    # 日志输出（Tip_te）
-    # ═══════════════════════════════════════════════════════
-
-    @property
-    def _tip_te(self):
-        """Tip_te QTextEdit 访问器。"""
-        return self.ui.Tip_te
-
-    @staticmethod
-    def _clean_color(msg: str) -> str:
-        """去除 ANSI 转义序列。"""
-        if "\033[0m" in msg:
-            msg = msg.replace("\033[0m", "")
-            msg = msg.split("\033")[-1]
-            msg = msg.split("m", 1)[-1]
-        return msg
-
-    def _append_text(
-        self, text: str, font_size: int = 11,
-        color: QColor | None = None, bold: bool = False,
-    ) -> None:
-        """向 Tip_te 追加带格式文本。"""
-        if not text:
-            return
-        te = self._tip_te
-        if te is None:
-            return
-        if te.document().lineCount() > 1000:
-            te.setPlainText("")
-
-        cursor = te.textCursor()
-        cursor.movePosition(QTextCursor.End)
-
-        fmt = QTextCharFormat()
-        fmt.setFont(QFont("Consolas", font_size))
-        if color:
-            fmt.setForeground(color)
-        if bold:
-            fmt.setFontWeight(QFont.Weight.Bold)
-
-        prefix = "\n" if te.toPlainText() != "" else ""
-        cursor.insertText(prefix + text, fmt)
-        te.setTextCursor(cursor)
-        te.ensureCursorVisible()
-
-    def _on_log_message(self, level: str, msg: str, _ts: str = "") -> None:
-        """signal_log_handler.log_emitted → Tip_te 追加日志。
-
-        Args:
-            level: 日志级别（INFO / WARNING / ERROR 等）。
-            msg: 日志消息文本。
-            _ts: 时间戳（忽略，由 _append_text 处理）。
-        """
-        msg = self._clean_color(msg)
-        upper = level.upper()
-        if upper in ("WARNING", "WARN"):
-            self._append_text(msg, 13, QColor(255, 165, 0))      # 橙色
-        elif upper == "ERROR":
-            self._append_text(msg, 15, QColor(Qt.GlobalColor.red), True)  # 红色加粗
-        else:
-            self._append_text(msg, 11)                           # 默认
 
     # ═══════════════════════════════════════════════════════
     # 标题栏

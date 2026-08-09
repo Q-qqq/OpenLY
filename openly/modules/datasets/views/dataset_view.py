@@ -1,6 +1,6 @@
 """数据集图像筛选主视图 —— Designer-backed。
 
-左侧 QListView（IconMode 缩略图网格）+ 右侧筛选面板（QGroupBox）。
+上方紧凑筛选工具栏 + 可折叠详细筛选区 + 下方 QListView（IconMode 缩略图网格）。
 MVVM 原则：View 纯 UI，不处理业务逻辑，通过信号委托给 ViewModel。
 """
 
@@ -24,7 +24,7 @@ from openly.ui.framework.dialogs import MessageDialog
 class DatasetView(QObject):
     """数据集图像筛选主视图。
 
-    左侧 QListView（IconMode 缩略图）+ 右侧筛选面板。
+    上方紧凑筛选工具栏 + 可折叠详细筛选区 + 下方缩略图网格。
 
     Args:
         view_model: DatasetViewModel 实例。
@@ -40,10 +40,6 @@ class DatasetView(QObject):
         self.ui = datasetQT_ui.Ui_Dataset()
         self.ui.setupUi(self._widget)
 
-        # ── 设置分割器初始比例（左侧图像列表 : 右侧筛选面板 = 4:1）──
-        self.ui.images_splitter.setStretchFactor(0, 4)
-        self.ui.images_splitter.setStretchFactor(1, 1)
-
         # ── 日历下拉初始页面设为当前月份（事件过滤器拦截 Show 事件）──
         self._start_cal = self.ui.date_start_de.calendarWidget()
         self._end_cal = self.ui.date_end_de.calendarWidget()
@@ -53,6 +49,9 @@ class DatasetView(QObject):
         # ── 配置 QListView ──
         self._selected_filename: str = ""  # 当前选中图像的文件名，用于修改操作后重新定位
         self._setup_list_view()
+
+        # 监听根 widget 尺寸变化，确保布局完成后同步 item 高度
+        self._widget.installEventFilter(self)
 
         # ── 创建图像列表 Model / Delegate ──
         self._lv_model = ImageListModel(self.ui.images_lv)
@@ -114,6 +113,7 @@ class DatasetView(QObject):
         lv.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         lv.customContextMenuRequested.connect(self._on_context_menu)
         lv.viewport().installEventFilter(self)  # 拦截滚轮事件，优先水平滚动
+        lv.installEventFilter(self)             # 监听自身尺寸变化 → 同步 item 高度
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         """拦截滚轮事件 → 水平滚动；拦截 resize 事件 → 自适应缩略图高度；
@@ -127,6 +127,14 @@ class DatasetView(QObject):
                     lambda cal=watched, y=today.year(), m=today.month(): cal.setCurrentPage(y, m),
                 )
                 return False
+        # ── 根 widget 尺寸变化 → 同步 item 高度 ──
+        if event.type() == QEvent.Type.Resize and watched is self._widget:
+            self._sync_item_height()
+            return False
+        # ── images_lv 自身尺寸变化 → 同步 item 高度 ──
+        if event.type() == QEvent.Type.Resize and watched is self.ui.images_lv:
+            self._sync_item_height()
+            return False
         if event.type() == QEvent.Type.Resize and watched is self.ui.images_lv.viewport():
             self._sync_item_height()
             return False  # 不吞 resize 事件，让 Qt 布局继续处理
@@ -162,10 +170,8 @@ class DatasetView(QObject):
         self._sync_item_height()
 
     def _on_experiment_loaded(self) -> None:
-        """VM 实验设置完成 → 刷新混淆矩阵下拉选项。"""
-        options = self.vm.get_confusion_options()
-        if options:
-            self.set_confusion_options(options)
+        """VM 实验设置完成 → 重置指标筛选为 all。"""
+        self.ui.metric_cbb.setCurrentText("all")
 
     # ═══════════════════════════════════════════════════════
     # 信号连接
@@ -180,9 +186,10 @@ class DatasetView(QObject):
         self.ui.dataset_cbb.currentTextChanged.connect(self._on_dataset_changed)
         self.ui.class_cbb.currentTextChanged.connect(self.vm.set_class_filter)
         self.ui.class_ops_pb.clicked.connect(self._on_class_ops)
-        self.ui.confusion_cbb.currentTextChanged.connect(self.vm.set_confusion_filter)
+        self.ui.metric_cbb.currentTextChanged.connect(self.vm.set_metric_filter)
         self.ui.tags_cbb.currentTextChanged.connect(self.vm.set_tag_filter)
         self.ui.search_le.textChanged.connect(self.vm.set_search)
+        self.ui.toggle_filter_pb.toggled.connect(self._on_toggle_filter)
 
         self.ui.Current_index_le.returnPressed.connect(self._on_index_jump)
 
@@ -199,6 +206,10 @@ class DatasetView(QObject):
         self.vm.project_loaded.connect(self._on_project_loaded)
         self.vm.experiment_loaded.connect(self._on_experiment_loaded)
         self.vm.filter_conditions_changed.connect(self._lv_model.apply_filter)
+        self.vm.metric_totals_changed.connect(self._on_metric_totals_changed)
+
+        # ── 初始化静态下拉框 ──
+        self._init_metric_cbb()
 
     # ═══════════════════════════════════════════════════════
     # 公开控件填充方法
@@ -224,14 +235,12 @@ class DatasetView(QObject):
             self.ui.tags_cbb.setCurrentText(current)
         self.ui.tags_cbb.blockSignals(False)
 
-    def set_confusion_options(self, names: list[str]) -> None:
-        """设置混淆矩阵下拉选项。"""
-        self.ui.confusion_cbb.blockSignals(True)
-        self.ui.confusion_cbb.clear()
-        self.ui.confusion_cbb.addItem("all")
-        for n in names:
-            self.ui.confusion_cbb.addItem(n)
-        self.ui.confusion_cbb.blockSignals(False)
+    def _init_metric_cbb(self) -> None:
+        """初始化 TP/FP/FN 指标筛选下拉框（静态选项，无需实验加载）。"""
+        self.ui.metric_cbb.blockSignals(True)
+        self.ui.metric_cbb.clear()
+        self.ui.metric_cbb.addItems(["all", "TP>0", "FP>0", "FN>0"])
+        self.ui.metric_cbb.blockSignals(False)
 
     # ═══════════════════════════════════════════════════════
     # 获取选中图像
@@ -280,13 +289,18 @@ class DatasetView(QObject):
     # 私有槽 —— 用户操作
     # ═══════════════════════════════════════════════════════
 
+    def _on_toggle_filter(self, checked: bool) -> None:
+        """切换详细筛选面板的显示/隐藏。"""
+        self.ui.filter_body_f.setVisible(checked)
+        self.ui.toggle_filter_pb.setText("筛选 ▾" if checked else "筛选 ▸")
+
     def _on_reset(self) -> None:
         """重置所有筛选条件并清空控件。"""
         self.ui.date_start_de.setDate(self.ui.date_start_de.minimumDate())
         self.ui.date_end_de.setDate(self.ui.date_end_de.minimumDate())
         self.ui.dataset_cbb.setCurrentText("总样本集")
         self.ui.class_cbb.setCurrentText("all")
-        self.ui.confusion_cbb.setCurrentText("all")
+        self.ui.metric_cbb.setCurrentText("all")
         self.ui.tags_cbb.setCurrentText("")
         self.ui.search_le.setText("")
         self.vm.reset_filters()
@@ -430,6 +444,12 @@ class DatasetView(QObject):
     def _on_total_changed(self, total: int) -> None:
         """筛选总数变更 → 更新状态标签和总数标签。"""
         self.ui.total_count_l.setText(str(total))
+
+    def _on_metric_totals_changed(self, tp: int, fp: int, fn: int) -> None:
+        """TP/FP/FN 总数变更 → 更新筛选栏标签。"""
+        self.ui.tp_total_l.setText(f"TP:{tp}")
+        self.ui.fp_total_l.setText(f"FP:{fp}")
+        self.ui.fn_total_l.setText(f"FN:{fn}")
 
     def _on_classes_changed(self, names: list[str]) -> None:
         """种类变更 → 刷新种类下拉框并触发重新筛选。"""

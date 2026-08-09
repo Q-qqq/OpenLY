@@ -47,6 +47,7 @@ class PgPlotWidget(pg.PlotWidget):
         self.lines: dict = {}
         self.x_data: list = []
         self.y_data: dict = {}
+        self._base_title: str = ""  # 基准标题（不含均值后缀）
 
         pg.setConfigOption("leftButtonPan", False)
         pg.setConfigOption("antialias", False)
@@ -137,12 +138,40 @@ class PgPlotWidget(pg.PlotWidget):
             else:
                 self.lines[col_name].setData(self.x_data, self.y_data[col_name])
 
+        self._update_title()
+
     def _reset_plot(self) -> None:
         """重置图表状态。"""
         self.clear()
         self.lines = {}
         self.x_data = []
         self.y_data = {}
+        if self._base_title:
+            self.getPlotItem().setTitle(self._base_title)
+
+    def _update_title(self) -> None:
+        """用最后一个 epoch 所有曲线的均值更新标题后缀。
+
+        标题格式：``基准标题  μ=均值``。首次调用时自动捕获 setTitle 设置的基准标题。
+        """
+        # 首次调用时捕获基准标题
+        if not self._base_title:
+            plot_item = self.getPlotItem()
+            self._base_title = plot_item.titleLabel.text or ""
+
+        if not self.y_data:
+            return
+
+        last_values = []
+        for values in self.y_data.values():
+            if values:
+                v = values[-1]
+                if v is not None and not (isinstance(v, float) and np.isnan(v)):
+                    last_values.append(v)
+
+        if last_values:
+            avg = sum(last_values) / len(last_values)
+            self.getPlotItem().setTitle(f"{self._base_title}  μ={avg:.4f}")
 
     def add_data(self, epoch: float, new_data: dict) -> None:
         """添加新数据点并更新图表。
@@ -169,6 +198,8 @@ class PgPlotWidget(pg.PlotWidget):
                 )
             else:
                 self.lines[key].setData(self.x_data, self.y_data[key])
+
+        self._update_title()
 
     # 向后兼容别名
     addData = add_data

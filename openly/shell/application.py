@@ -15,7 +15,7 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
-from openly.share import LOGGER, ROOT, __version__, signal_log_handler
+from openly.share import LOGGER, ROOT, __version__
 from openly.shell.viewmodels.main_window_vm import MainWindowViewModel
 from openly.shell.views.main_window_view import MainWindowView
 from openly.ui.commons.qss_loader import load_qss_style_sheet
@@ -37,7 +37,7 @@ class OpenLYApplication:
     """
 
     def __init__(self) -> None:
-        self.signal_log_handler = None
+        pass
 
     def initialize(self) -> None:
         """初始化应用：创建 VM/View、配置日志、连接信号。"""
@@ -78,11 +78,6 @@ class OpenLYApplication:
             menu_vm=self._menu_vm,
         )
 
-        # ── 日志 → Tip_te ──
-        self.signal_log_handler = signal_log_handler
-        signal_log_handler.log_emitted.connect(
-            self._main_window._on_log_message)
-
         LOGGER.info("OpenLY %s 启动", __version__)
 
 
@@ -91,7 +86,7 @@ class OpenLYApplication:
         # ── 显示 ──
         self._main_window.setTitle(f"OpenLY {__version__}")
         self._main_window.show()
-        self._main_window.show_start_dialog()
+        self._main_window.show_start_dialog(quit_on_reject=True)
 
     # ═══════════════════════════════════════════════════════
     # 对话框
@@ -120,6 +115,10 @@ class OpenLYApplication:
             pass
 
         openly.show()
+
+        # 启动对话框被取消时主窗口已关闭，直接退出，不启动事件循环
+        if not openly._main_window.isVisible():
+            return 0
 
         with loop:
             loop.run_forever()

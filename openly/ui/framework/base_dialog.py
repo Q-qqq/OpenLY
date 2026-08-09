@@ -61,6 +61,8 @@ class FramelessDialog(QDialog, ResizableWindowMixin):
         if self.ui is None:
             return
         self.ui.Dialog_close_pb.setText("X")
+        self.ui.Dialog_close_pb.setAutoDefault(False)  # 禁止回车键触发
+        self.ui.Dialog_close_pb.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # 禁止获取焦点
         self.ui.Dialog_close_pb.clicked.connect(self.on_exit)
 
     def on_exit(self) -> None:

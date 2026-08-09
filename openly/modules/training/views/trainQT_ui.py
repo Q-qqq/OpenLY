@@ -59,6 +59,11 @@ class Ui_TrainPanel:
         self._setup_val_progress(TrainPanel)
 
         # ═══════════════════════════════════════
+        # 验证结果卡片（固定，不滚动）
+        # ═══════════════════════════════════════
+        self._setup_val_result_card(TrainPanel)
+
+        # ═══════════════════════════════════════
         # 内容区：Frame 内含 3 个 CollapsibleBox
         # ═══════════════════════════════════════
         self._setup_content_frame(TrainPanel)
@@ -162,6 +167,54 @@ class Ui_TrainPanel:
 
         self.main_layout.addWidget(self.val_progress_f)
 
+    def _setup_val_result_card(self, parent: QWidget) -> None:
+        """验证结果卡片 —— 固定在进度条下方，默认显示占位符。
+
+        独立验证完成后由 View 更新指标值。不折叠、不滚动。
+        """
+        self.val_result_f = QFrame(parent)
+        self.val_result_f.setObjectName("val_result_f")
+        self.val_result_f.setMinimumHeight(40)
+        self.val_result_f.setMaximumHeight(52)
+        self.val_result_f.setFrameShape(QFrame.Shape.NoFrame)
+
+        val_layout = QVBoxLayout(self.val_result_f)
+        val_layout.setSpacing(1)
+        val_layout.setContentsMargins(8, 2, 8, 2)
+        val_layout.setObjectName("val_layout")
+
+        # 第一行：mAP / Precision / Recall
+        row1 = QHBoxLayout()
+        row1.setSpacing(10)
+        self.val_map_l = QLabel("mAP@0.5: -")
+        self.val_map_l.setObjectName("val_map_l")
+        self.val_precision_l = QLabel("Precision: -")
+        self.val_precision_l.setObjectName("val_precision_l")
+        self.val_recall_l = QLabel("Recall: -")
+        self.val_recall_l.setObjectName("val_recall_l")
+        row1.addWidget(self.val_map_l)
+        row1.addWidget(self.val_precision_l)
+        row1.addWidget(self.val_recall_l)
+        row1.addStretch()
+        val_layout.addLayout(row1)
+
+        # 第二行：F1 / 过杀率 / 漏检率
+        row2 = QHBoxLayout()
+        row2.setSpacing(10)
+        self.val_f1_l = QLabel("F1: -")
+        self.val_f1_l.setObjectName("val_f1_l")
+        self.val_overkill_l = QLabel("过杀率: -")
+        self.val_overkill_l.setObjectName("val_overkill_l")
+        self.val_miss_l = QLabel("漏检率: -")
+        self.val_miss_l.setObjectName("val_miss_l")
+        row2.addWidget(self.val_f1_l)
+        row2.addWidget(self.val_overkill_l)
+        row2.addWidget(self.val_miss_l)
+        row2.addStretch()
+        val_layout.addLayout(row2)
+
+        self.main_layout.addWidget(self.val_result_f)
+
     def _setup_content_frame(self, parent: QWidget) -> None:
         """内容区：QScrollArea 内含 3 个 CollapsibleBox 折叠区。
 
@@ -198,23 +251,33 @@ class Ui_TrainPanel:
 
         self.metrics_loss_plot = PgPlotWidget()
         self.metrics_loss_plot.setObjectName("metrics_loss_plot")
-        self.metrics_loss_plot.getPlotItem().setTitle("loss")
+        self.metrics_loss_plot.getPlotItem().setTitle("训练损失")
         self.metrics_stacked.addWidget(self.metrics_loss_plot)   # index 0
+
+        self.metrics_val_loss_plot = PgPlotWidget()
+        self.metrics_val_loss_plot.setObjectName("metrics_val_loss_plot")
+        self.metrics_val_loss_plot.getPlotItem().setTitle("验证损失")
+        self.metrics_stacked.addWidget(self.metrics_val_loss_plot)  # index 1
 
         self.metrics_precision_plot = PgPlotWidget()
         self.metrics_precision_plot.setObjectName("metrics_precision_plot")
         self.metrics_precision_plot.getPlotItem().setTitle("precision")
-        self.metrics_stacked.addWidget(self.metrics_precision_plot)  # index 1
+        self.metrics_stacked.addWidget(self.metrics_precision_plot)  # index 2
 
         self.metrics_recall_plot = PgPlotWidget()
         self.metrics_recall_plot.setObjectName("metrics_recall_plot")
         self.metrics_recall_plot.getPlotItem().setTitle("recall")
-        self.metrics_stacked.addWidget(self.metrics_recall_plot)  # index 2
+        self.metrics_stacked.addWidget(self.metrics_recall_plot)  # index 3
 
         self.metrics_map_plot = PgPlotWidget()
         self.metrics_map_plot.setObjectName("metrics_map_plot")
         self.metrics_map_plot.getPlotItem().setTitle("mAP")
-        self.metrics_stacked.addWidget(self.metrics_map_plot)  # index 3
+        self.metrics_stacked.addWidget(self.metrics_map_plot)  # index 4
+
+        self.metrics_rates_plot = PgPlotWidget()
+        self.metrics_rates_plot.setObjectName("metrics_rates_plot")
+        self.metrics_rates_plot.getPlotItem().setTitle("过杀率/漏检率")
+        self.metrics_stacked.addWidget(self.metrics_rates_plot)  # index 5
 
         metrics_row.addWidget(self.metrics_stacked, 1)
 
@@ -223,16 +286,20 @@ class Ui_TrainPanel:
         metrics_btn_layout.setSpacing(2)
         metrics_btn_layout.setContentsMargins(2, 0, 0, 0)
 
-        self.metrics_loss_pb = self._make_metric_toggle("metrics_loss_pb", "loss")
+        self.metrics_loss_pb = self._make_metric_toggle("metrics_loss_pb", "▼ TL")
         self.metrics_loss_pb.setChecked(True)
-        self.metrics_precision_pb = self._make_metric_toggle("metrics_precision_pb", "prec")
-        self.metrics_recall_pb = self._make_metric_toggle("metrics_recall_pb", "rec")
-        self.metrics_map_pb = self._make_metric_toggle("metrics_map_pb", "mAP")
+        self.metrics_val_loss_pb = self._make_metric_toggle("metrics_val_loss_pb", "▽ VL")
+        self.metrics_precision_pb = self._make_metric_toggle("metrics_precision_pb", "◆ P")
+        self.metrics_recall_pb = self._make_metric_toggle("metrics_recall_pb", "◎ R")
+        self.metrics_map_pb = self._make_metric_toggle("metrics_map_pb", "⊞ M")
+        self.metrics_rates_pb = self._make_metric_toggle("metrics_rates_pb", "☒ F")
 
         metrics_btn_layout.addWidget(self.metrics_loss_pb)
+        metrics_btn_layout.addWidget(self.metrics_val_loss_pb)
         metrics_btn_layout.addWidget(self.metrics_precision_pb)
         metrics_btn_layout.addWidget(self.metrics_recall_pb)
         metrics_btn_layout.addWidget(self.metrics_map_pb)
+        metrics_btn_layout.addWidget(self.metrics_rates_pb)
         metrics_btn_layout.addStretch()
 
         metrics_row.addLayout(metrics_btn_layout)
@@ -252,36 +319,10 @@ class Ui_TrainPanel:
         self.confusion_box_layout.setContentsMargins(0, 0, 0, 0)
         self.confusion_box_layout.setObjectName("confusion_box_layout")
 
-        # 导航栏
-        self.confusion_nav_f = QFrame(self.confusion_box_f)
-        self.confusion_nav_f.setObjectName("confusion_nav_f")
-        self.confusion_nav_f.setMinimumSize(QSize(0, 30))
-        self.confusion_nav_f.setMaximumSize(QSize(16777215, 30))
-        self.confusion_nav_f.setFrameShape(QFrame.Shape.NoFrame)
-
-        self.confusion_nav_layout = QHBoxLayout(self.confusion_nav_f)
-        self.confusion_nav_layout.setSpacing(4)
-        self.confusion_nav_layout.setContentsMargins(8, 2, 8, 2)
-        self.confusion_nav_layout.setObjectName("confusion_nav_layout")
-
-        self.ConfTrain_pb = QPushButton(self.confusion_nav_f)
-        self.ConfTrain_pb.setObjectName("ConfTrain_pb")
-        self.ConfTrain_pb.setMinimumSize(QSize(56, 24))
-        self.ConfTrain_pb.setCheckable(True)
-        self.ConfTrain_pb.setChecked(True)
-        self.confusion_nav_layout.addWidget(self.ConfTrain_pb)
-
-        self.ConfVal_pb = QPushButton(self.confusion_nav_f)
-        self.ConfVal_pb.setObjectName("ConfVal_pb")
-        self.ConfVal_pb.setMinimumSize(QSize(56, 24))
-        self.ConfVal_pb.setCheckable(True)
-        self.confusion_nav_layout.addWidget(self.ConfVal_pb)
-
-        self.confusion_nav_spacer = QSpacerItem(
-            40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum,
-        )
-        self.confusion_nav_layout.addItem(self.confusion_nav_spacer)
-        self.confusion_box_layout.addWidget(self.confusion_nav_f)
+        # ── 混淆矩阵行：左侧矩阵卡片 + 右侧切换按钮（与指标曲线布局一致） ──
+        self.confusion_row = QHBoxLayout()
+        self.confusion_row.setSpacing(2)
+        self.confusion_row.setContentsMargins(0, 0, 0, 0)
 
         # 混淆矩阵卡片
         self.confusion_card_f = QFrame(self.confusion_box_f)
@@ -297,7 +338,24 @@ class Ui_TrainPanel:
         self.confusion_label = ConfusionMatrixLabel(self.confusion_card_f)
         self.confusion_label.setObjectName("confusion_label")
         self.confusion_card_layout.addWidget(self.confusion_label)
-        self.confusion_box_layout.addWidget(self.confusion_card_f)
+
+        self.confusion_row.addWidget(self.confusion_card_f, 1)
+
+        # 右侧切换按钮组
+        self.confusion_btn_layout = QVBoxLayout()
+        self.confusion_btn_layout.setSpacing(2)
+        self.confusion_btn_layout.setContentsMargins(2, 0, 0, 0)
+
+        self.ConfTrain_pb = self._make_conf_toggle("ConfTrain_pb", "⚒ T")
+        self.ConfTrain_pb.setChecked(True)
+        self.ConfVal_pb = self._make_conf_toggle("ConfVal_pb", "✓ V")
+
+        self.confusion_btn_layout.addWidget(self.ConfTrain_pb)
+        self.confusion_btn_layout.addWidget(self.ConfVal_pb)
+        self.confusion_btn_layout.addStretch()
+
+        self.confusion_row.addLayout(self.confusion_btn_layout)
+        self.confusion_box_layout.addLayout(self.confusion_row)
 
         self.confusion_box.content_layout().addWidget(self.confusion_box_f)
         content_layout.addWidget(self.confusion_box)
@@ -310,9 +368,6 @@ class Ui_TrainPanel:
         self.train_log_f.setMinimumSize(QSize(0, 120))
         self.log_box.content_layout().addWidget(self.train_log_f)
         content_layout.addWidget(self.log_box)
-
-        # ── 底部弹性空间：内容不足时靠上排列 ──
-        content_layout.addStretch()
 
         # ── 滚动区包裹 ──
         self.content_scroll = QScrollArea(parent)
@@ -375,6 +430,25 @@ class Ui_TrainPanel:
         btn.setMaximumSize(QSize(16777215, 22))
         return btn
 
+    @staticmethod
+    def _make_conf_toggle(name: str, label: str) -> QPushButton:
+        """创建混淆矩阵切换按钮（可选中）。
+
+        Args:
+            name: objectName。
+            label: 按钮文本。
+
+        Returns:
+            已配置的 QPushButton。
+        """
+        btn = QPushButton()
+        btn.setObjectName(name)
+        btn.setText(label)
+        btn.setCheckable(True)
+        btn.setMinimumSize(QSize(40, 22))
+        btn.setMaximumSize(QSize(16777215, 22))
+        return btn
+
     # ═════════════════════════════════════════════════
     # 文本设置
     # ═════════════════════════════════════════════════
@@ -391,6 +465,6 @@ class Ui_TrainPanel:
         self.Export_pb.setText("导出")
         self.Train_progress_l.setText("训练")
         self.Val_progress_l.setText("验证")
-        self.ConfTrain_pb.setText("训练集")
-        self.ConfVal_pb.setText("验证集")
+        self.ConfTrain_pb.setText("⚒ T")
+        self.ConfVal_pb.setText("✓ V")
         self.confusion_label.setText("")

@@ -74,6 +74,8 @@ class MainWindow(QMainWindow, ResizableWindowMixin):
             self.ui.Restore_pb,
         ):
             btn.setFlat(True)
+            btn.setAutoDefault(False)  # 禁止回车键触发
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # 禁止获取焦点
 
         self.ui.More_pb.setText("☰")  # ☰
         self.ui.Min_pb.setText("_")

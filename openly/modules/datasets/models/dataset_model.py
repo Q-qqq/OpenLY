@@ -692,3 +692,28 @@ class DatasetModel:
                 tv = "not_train"
             counts[tv] = counts.get(tv, 0) + 1
         return counts
+
+    def update_image_metrics(self, metrics: dict[str, dict[str, int]]) -> set[str]:
+        """批量更新图像的 TP/FP/FN 指标，返回被更新的 filename 集合。
+
+        Args:
+            metrics: {filename: {tp, fp, fn}} 映射。
+
+        Returns:
+            成功更新的文件名集合。
+        """
+        updated = self.db.update_image_metrics_batch(metrics)
+        if updated:
+            return set(metrics.keys())
+        return set()
+
+    def query_metric_totals(self, conditions: str = "") -> tuple[int, int, int]:
+        """查询当前筛选条件下的 TP/FP/FN 总数。
+
+        Args:
+            conditions: SQL WHERE 条件字符串（含 "WHERE" 关键字）。
+
+        Returns:
+            (tp_sum, fp_sum, fn_sum) 三元组。
+        """
+        return self.db.query_metric_totals(conditions)

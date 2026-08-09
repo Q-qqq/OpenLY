@@ -39,6 +39,9 @@ class ImageInfo:
     train_val: str = "not_train"
     tags: str = ""
     added_date: float = 0.0
+    tp: int = 0  # 预测正确数（True Positive）
+    fp: int = 0  # 预测错误数（False Positive）
+    fn: int = 0  # 未预测到数（False Negative）
 
     # 原图全路径（不参与数据库序列化，由 DatasetModel 查询后填充）
     full_path: str = field(default="", repr=False)

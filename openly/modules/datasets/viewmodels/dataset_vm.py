@@ -18,7 +18,6 @@ from PySide6.QtWidgets import QDialogButtonBox, QFileDialog
 
 from openly.core.observable import Observable
 from openly.data.validation import format_im_files
-from openly.modules.datasets.contracts.ConfusionMatrix import ConfusionMatrix
 from openly.modules.datasets.contracts.DataMutation import DataMutation
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.models.dataset_model import DatasetModel
@@ -43,7 +42,7 @@ class DatasetViewModel(Observable):
 
     # ── 生命周期信号 ──
     project_loaded = Signal()              # on_project_loaded 完成后 emit，View 做一次性 UI 设置
-    experiment_loaded = Signal()           # on_experiment_loaded 完成后 emit，View 刷新混淆矩阵选项
+    experiment_loaded = Signal()           # on_experiment_loaded 完成后 emit，View 重置指标筛选
 
     # ── 选中图像信号 ──
     selection_changed = Signal(AnnotationInstances, AnnotationInstances)
@@ -52,6 +51,7 @@ class DatasetViewModel(Observable):
     # ── 筛选相关信号 ──
     total_count_changed = Signal(int)       # 筛选总数变更
     filter_conditions_changed = Signal(str) # 筛选条件变更，View 连接以刷新图像列表
+    metric_totals_changed = Signal(int, int, int)  # TP/FP/FN 总数变更
     # ── 日期哨兵值（等于该值时不筛选） ──
     DATE_MIN = "2000-01-01"
     DATE_MAX = "2099-12-31"
@@ -66,7 +66,7 @@ class DatasetViewModel(Observable):
         self._date_start: str = self.DATE_MIN
         self._date_end: str = self.DATE_MAX
         self._selected_tags: str = ""
-        self._selected_confusion: str = ""
+        self._selected_metric: str = ""  # TP/FP/FN 筛选
         self._selected_dataset: str = "all"
         self._search_text: str = ""
         self._selected_id: str = ""
@@ -151,20 +151,6 @@ class DatasetViewModel(Observable):
     # ═══════════════════════════════════════════════════════
     # 项目 & 实验状态（从 Model 读取，供 View 使用）
     # ═══════════════════════════════════════════════════════
-
-    def get_confusion_options(self) -> list[str]:
-        """从 Model 读取混淆矩阵并转换为下拉选项。
-
-        View 通过此方法获取数据，而非直接访问 ``vm.model.confusion_matrix``。
-        """
-        cm = self._model.confusion_matrix
-        if cm is None:
-            return []
-        return [
-            ConfusionMatrix.make_key(gt, pred)
-            for gt in cm.classes
-            for pred in cm.classes
-        ]
 
     # ═══════════════════════════════════════════════════════
     # 委托方法（已有）
@@ -342,8 +328,13 @@ class DatasetViewModel(Observable):
         self._selected_tags = tag.strip()
         self._apply_filters()
 
-    def set_confusion_filter(self, c: str) -> None:
-        self._selected_confusion = c.strip()
+    def set_metric_filter(self, value: str) -> None:
+        """设置 TP/FP/FN 筛选条件。
+
+        Args:
+            value: 筛选值（"all" / "TP>0" / "FP>0" / "FN>0"）。
+        """
+        self._selected_metric = value.strip()
         self._apply_filters()
 
     def set_search(self, text: str) -> None:
@@ -364,7 +355,7 @@ class DatasetViewModel(Observable):
         self._date_start = self.DATE_MIN
         self._date_end = self.DATE_MAX
         self._selected_tags = ""
-        self._selected_confusion = ""
+        self._selected_metric = ""
         self._selected_dataset = "all"
         self._search_text = ""
         self._selected_id = ""
@@ -384,6 +375,17 @@ class DatasetViewModel(Observable):
         total = self._model.query_count(where)
         self.total_count_changed.emit(total)
         self.filter_conditions_changed.emit(cond_str)
+
+        # ── 查询 TP/FP/FN 总数 ──
+        tp, fp, fn = self._model.query_metric_totals(where)
+        self.metric_totals_changed.emit(tp, fp, fn)
+
+    def _refresh_total_count(self) -> None:
+        """仅刷新筛选总数，不触发列表重载（数据变更后使用）。"""
+        cond_str = self._build_conditions()
+        where = f"WHERE {cond_str}" if cond_str else ""
+        total = self._model.query_count(where)
+        self.total_count_changed.emit(total)
 
     def _build_conditions(self) -> str:
         """构建当前筛选条件的 SQL WHERE 表达式（不含 WHERE 关键字）。"""
@@ -427,17 +429,15 @@ class DatasetViewModel(Observable):
                     f"(categories LIKE '%{cls},%' OR categories = '{cls}')"
                 )
 
-        # 混淆矩阵过滤
-        confusion = self._selected_confusion
-        if confusion and confusion != "all":
-            cm = self._model.confusion_matrix
-            if cm is not None:
-                filenames = cm.key_filenames(confusion)
-                if filenames:
-                    placeholders = "', '".join(filenames)
-                    conditions.append(f"filename IN ('{placeholders}')")
-                else:
-                    conditions.append("1=0")  # 该 cell 无图像，强制空结果
+        # TP/FP/FN 指标过滤
+        metric = self._selected_metric
+        if metric and metric != "all":
+            if metric == "TP>0":
+                conditions.append("tp > 0")
+            elif metric == "FP>0":
+                conditions.append("fp > 0")
+            elif metric == "FN>0":
+                conditions.append("fn > 0")
 
         # 标签过滤
         tag = self._selected_tags
@@ -492,6 +492,7 @@ class DatasetViewModel(Observable):
             finally:
                 self._busy = False
             self.data_mutated.emit(mutation)
+            self._refresh_total_count()
             if on_completed:
                 on_completed()
             return
@@ -541,6 +542,7 @@ class DatasetViewModel(Observable):
             finally:
                 self._busy = False
             self.data_mutated.emit(mutation)
+            self._refresh_total_count()
             MessageDialog.information(
                 self.parent(), "转换完成",
                 f"已成功将 {len(to_convert)} 张图像转为 {ops}。",
@@ -722,5 +724,41 @@ class DatasetViewModel(Observable):
             MessageDialog.critical(self.parent(), "导出图像失败", f"导出 {len(img_infos)} 张图像到 {export_dir} 失败\n{e}")
         finally:
             self._busy = False
+
+    def on_image_metrics_updated(self, metrics: dict[str, dict[str, int]]) -> None:
+        """响应训练/验证的 per-image TP/FP/FN 更新。
+
+        将指标批量写入数据库，并发射 data_mutated 通知 View 刷新。
+        仅处理数据库中已存在的 filename。
+
+        Args:
+            metrics: {filename: {tp, fp, fn}} 映射。
+        """
+        if not metrics:
+            return
+        try:
+            updated_filenames = self._model.update_image_metrics(metrics)
+            if not updated_filenames:
+                return
+            # 查询更新后的 ImageInfo 以构建 DataMutation
+            rows = self._model.db.query_images_by_filenames(list(updated_filenames))
+            new_infos = [ImageInfo.from_dict(r) for r in rows]
+            self.enrich_image_infos(new_infos)
+            mutation = DataMutation(
+                action="modified",
+                filenames=list(updated_filenames),
+                new_infos=new_infos,
+            )
+            self.data_mutated.emit(mutation)
+            # ── 刷新 TP/FP/FN 总数标签 ──
+            cond_str = self._build_conditions()
+            where = f"WHERE {cond_str}" if cond_str else ""
+            tp, fp, fn = self._model.query_metric_totals(where)
+            self.metric_totals_changed.emit(tp, fp, fn)
+            LOGGER.info(
+                f"图像 TP/FP/FN 指标已同步到数据库 count={len(updated_filenames)}"
+            )
+        except Exception:
+            LOGGER.exception("更新图像 TP/FP/FN 指标失败")
 
 

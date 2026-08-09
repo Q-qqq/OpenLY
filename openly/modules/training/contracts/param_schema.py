@@ -44,9 +44,9 @@ class Level(Enum):
     等级为累积关系：BEGINNER 可见的参数，INTERMEDIATE 和 ADVANCED 也可见。
     """
 
-    BEGINNER = "初学者"
-    INTERMEDIATE = "熟练者"
-    ADVANCED = "专业者"
+    BEGINNER = "初学"
+    INTERMEDIATE = "熟练"
+    ADVANCED = "专业"
 
 
 # ═══════════════════════════════════════════════════════
@@ -61,14 +61,16 @@ class ParamUpdates:
         refresh_items: 需要刷新选项列表的参数键集合。
         set_editable: 需要设置编辑状态的参数键 → 编辑开关映射。
         set_value: 需要自动赋值的参数键 → 值映射。
+        warning: 需要弹窗警告的消息（None 表示无警告）。
     """
 
     refresh_items: set[str] = field(default_factory=set)
     set_editable: dict[str, bool] = field(default_factory=dict)
     set_value: dict[str, Any] = field(default_factory=dict)
+    warning: str | None = None
 
     def is_empty(self) -> bool:
-        """是否为空（无任何更新操作）。"""
+        """是否为空（无任何更新操作）。warning 不影响此判断。"""
         return not (self.refresh_items or self.set_editable or self.set_value)
 
 
@@ -86,7 +88,7 @@ class ParamDef:
     静态选项的参数直接写 ``items=[...]``；
     动态选项的参数不填 ``items``，由 Schema 的 ``_resolve_items()`` 提供。
 
-    ``min_level`` / ``section`` / ``subsection`` 内聚到 ParamDef 中，
+    ``min_level`` / ``operations`` / ``section`` 内聚到 ParamDef 中，
     不再需要外部 level_params / section_params 字典手动同步。
     """
 
@@ -112,11 +114,18 @@ class ParamDef:
     min_level: Level = Level.BEGINNER
     """此参数首次可见的最低经验等级（累积关系：BEGINNER → INTERMEDIATE → ADVANCED）。"""
 
-    section: str = ""
-    """所属顶级分组（如 "训练参数" / "验证参数" / "预测参数" / "导出参数"）。"""
+    operations: str = ""
+    """适用的操作范围，逗号分隔（如 ``"train"`` / ``"val,predict"`` / ``"All"``）。
 
-    subsection: str = ""
-    """所属子组（如 "基础参数" / "超参数" / "数据增强"）。"""
+    ``"All"`` 表示训练、验证、预测、导出四个操作均使用此参数。
+    在对话框中按当前 param_group 过滤：仅当 param_group 出现在此字段中时才显示。
+    """
+
+    section: str = ""
+    """参数的功能分组（如 ``"基础参数"`` / ``"超参数"`` / ``"导出配置"``）。
+
+    在对话框中按此字段分组显示，同一分组的参数放入同一个 CollapsibleBox。
+    """
 
     task: str = "All"
     """适用的任务范围: 'All' | 'detect,segment' | 'classify' | 'segment' | 'pose'。"""
@@ -178,7 +187,7 @@ class ParamSchema:
     不再污染类变量 ``ParamDef.current_value``，确保多实例安全。
 
     ``level_params`` 和 ``section_params`` 从每个 ParamDef 的
-    ``min_level`` / ``section`` / ``subsection`` 字段自动生成，
+    ``min_level`` / ``operations`` / ``section`` 字段自动生成，
     无需在子类中手工维护字典。
 
     两个统一入口：
@@ -188,15 +197,11 @@ class ParamSchema:
 
     子类可重写以下类变量以定义分组显示顺序：
     - ``section_order``：section 的显示顺序列表
-    - ``subsection_order``：{section: [subsection 顺序列表]}
     """
 
     # ── 分组显示顺序（子类重写）──
     section_order: list[str] = []
     """Section 的显示顺序，按列表先后排列。"""
-
-    subsection_order: dict[str, list[str]] = {}
-    """每个 section 下 subsection 的显示顺序，按列表先后排列。"""
 
     def __init__(self) -> None:
         """初始化 Schema 实例，将各参数默认值加载到 _values 字典。"""
@@ -211,8 +216,8 @@ class ParamSchema:
         return type(self).build_level_params()
 
     @property
-    def section_params(self) -> dict[str, dict[str, list[str]]]:
-        """参数分组 → 子组 → 参数键列表（自动从 ParamDef.section/subsection 聚合）。"""
+    def section_params(self) -> dict[str, list[str]]:
+        """功能分组 → 参数键列表（自动从 ParamDef.section 聚合）。"""
         return type(self).build_section_params()
 
     @classmethod
@@ -239,18 +244,15 @@ class ParamSchema:
         return result
 
     @classmethod
-    def build_section_params(cls) -> dict[str, dict[str, list[str]]]:
-        """从 ParamDef.section/subsection 自动生成分组→子组→参数键列表的映射。
+    def build_section_params(cls) -> dict[str, list[str]]:
+        """从 ParamDef.section 自动生成功能分组→参数键列表的映射。
 
-        未设置 section 的参数不会出现在任何分组中。
+        未设置 section 的参数归入 "其他" 分组。
         """
-        result: dict[str, dict[str, list[str]]] = {}
+        result: dict[str, list[str]] = {}
         for key, p in cls._iter_params():
-            if not p.section:
-                continue
-            sec = result.setdefault(p.section, {})
-            sub = p.subsection or "其他"
-            sec.setdefault(sub, []).append(key)
+            sec = p.section or "其他"
+            result.setdefault(sec, []).append(key)
         return result
 
     # ── 统一入口 ──
@@ -282,10 +284,35 @@ class ParamSchema:
             result[k] = dataclasses.replace(v, current_value=self._values.get(k))
         return result
 
-    def get_values(self) -> dict[str, Any]:
-        """获取所有参数的当前值（实例 _values 优先，其次 ParamDef.default）。"""
+    @staticmethod
+    def _matches_operation(param_def: ParamDef, operation: str) -> bool:
+        """检查参数是否属于指定操作。
+
+        Args:
+            param_def: 参数定义。
+            operation: 操作名（train/val/predict/export）。
+
+        Returns:
+            True 表示该参数应包含在指定操作的结果中。
+        """
+        ops = param_def.operations
+        if not ops:
+            return False
+        if ops == "All":
+            return True
+        return operation in [o.strip() for o in ops.split(",")]
+
+    def get_values(self, operation: str = "") -> dict[str, Any]:
+        """获取参数的当前值（实例 _values 优先，其次 ParamDef.default）。
+
+        Args:
+            operation: 可选，按操作过滤（train/val/predict/export）。
+                       为空时返回所有参数。
+        """
         result: dict[str, Any] = {}
         for key, param_def in type(self)._iter_params():
+            if operation and not self._matches_operation(param_def, operation):
+                continue
             val = self._values.get(key)
             if val is None:
                 val = param_def.default
@@ -333,15 +360,15 @@ if __name__ == "__main__":
 
     # ── Level 枚举 ──
     assert list(Level) == [Level.BEGINNER, Level.INTERMEDIATE, Level.ADVANCED]
-    assert Level.BEGINNER.value == "初学者"
+    assert Level.BEGINNER.value == "初学"
     print("✓ Level enum")
 
     # ── ParamDef 新字段 ──
     p = ParamDef(key="test", name="测试", min_level=Level.INTERMEDIATE,
-                 section="训练参数", subsection="基础参数")
+                 operations="All", section="基础参数")
     assert p.min_level == Level.INTERMEDIATE
-    assert p.section == "训练参数"
-    assert p.subsection == "基础参数"
+    assert p.operations == "All"
+    assert p.section == "基础参数"
     assert p.current_value is None  # 类变量上始终为 None
     print("✓ ParamDef 新字段")
 
@@ -352,40 +379,40 @@ if __name__ == "__main__":
         c = ParamDef(key="c", name="C", min_level=Level.ADVANCED)
 
     lp = _AggSchema.build_level_params()
-    assert lp["初学者"] == ["a"]                         # 初学者只含 BEGINNER
-    assert lp["熟练者"] == ["a", "b"]                     # 熟练者含 BEGINNER + INTERMEDIATE
-    assert lp["专业者"] == ["a", "b", "c"]                # 专业者含全部
+    assert lp["初学"] == ["a"]                         # 初学只含 BEGINNER
+    assert lp["熟练"] == ["a", "b"]                     # 熟练含 BEGINNER + INTERMEDIATE
+    assert lp["专业"] == ["a", "b", "c"]                # 专业含全部
     print("✓ build_level_params")
 
     # ── 自动聚合 build_section_params ──
     class _SecSchema(ParamSchema):
-        p1 = ParamDef(key="p1", name="P1", section="S1", subsection="subA")
-        p2 = ParamDef(key="p2", name="P2", section="S1", subsection="subA")
-        p3 = ParamDef(key="p3", name="P3", section="S1", subsection="subB")
-        p4 = ParamDef(key="p4", name="P4", section="S2", subsection="")
+        p1 = ParamDef(key="p1", name="P1", section="基础参数")
+        p2 = ParamDef(key="p2", name="P2", section="基础参数")
+        p3 = ParamDef(key="p3", name="P3", section="超参数")
+        p4 = ParamDef(key="p4", name="P4", section="")
         p5 = ParamDef(key="p5", name="P5")  # 无 section
 
     sp = _SecSchema.build_section_params()
-    assert sp["S1"]["subA"] == ["p1", "p2"]
-    assert sp["S1"]["subB"] == ["p3"]
-    assert sp["S2"]["其他"] == ["p4"]
-    assert "p5" not in str(sp)  # 无 section 的参数不在任何分组中
+    assert sp["基础参数"] == ["p1", "p2"]
+    assert sp["超参数"] == ["p3"]
+    assert sp["其他"] == ["p4", "p5"]
     print("✓ build_section_params")
 
     # ── 实例属性 level_params / section_params ──
     s = _AggSchema()
-    assert s.level_params["初学者"] == ["a"]
-    assert s.level_params["熟练者"] == ["a", "b"]
-    print("✓ instance level_params")
+    assert s.level_params["初学"] == ["a"]
+    assert s.level_params["熟练"] == ["a", "b"]
+    assert isinstance(s.section_params, dict)
+    print("✓ instance level_params / section_params")
 
     # ── 实例级 _values 隔离 ──
     class _TestSchema(ParamSchema):
         device = ParamDef(key="device", name="驱动", param_type="string",
-                          default="CUDA:0", items=["CUDA:0", "CPU"])
-        model = ParamDef(key="model", name="模型", param_type="string", default="")
-        epochs = ParamDef(key="epochs", name="学习周期", param_type="int", default=100)
+                          default="CUDA:0", items=["CUDA:0", "CPU"], operations="All", section="基础参数")
+        model = ParamDef(key="model", name="模型", param_type="string", default="", operations="All", section="基础参数")
+        epochs = ParamDef(key="epochs", name="学习周期", param_type="int", default=100, operations="train", section="基础参数")
         task = ParamDef(key="task", name="任务", param_type="string",
-                        default="detect", items=["detect", "segment", "classify", "pose"])
+                        default="detect", items=["detect", "segment", "classify", "pose"], operations="All", section="任务与模型")
 
         def get(self, key, param_group="train", task="detect"):
             param = super().get(key, param_group, task)

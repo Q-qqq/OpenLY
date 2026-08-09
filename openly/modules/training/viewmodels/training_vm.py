@@ -34,24 +34,35 @@ class TrainingViewModel(Observable):
     # ── 训练进度信号 ──
     progress_updated = Signal(int, int, str)  # current, total, remaining_time (H:M:S)
     training_finished = Signal()
+    training_active = Signal(bool)  # 训练进行中 → View 切换按钮文本
     error_occurred = Signal(str)
+    busy_changed = Signal(bool)  # 操作进行中 → 禁用按钮
 
     # ── 等级变化信号 ──
     level_changed = Signal(str)
 
-    # ── 指标数据信号（View 监听以更新图表控件） ──
-    loss_updated = Signal(int, dict)                # epoch, loss_dict
-    precision_updated = Signal(int, dict)           # epoch, precision_dict
-    recall_updated = Signal(int, dict)              # epoch, recall_dict
-    map_updated = Signal(int, dict)                 # epoch, map_dict
-    confusion_updated = Signal(dict)                # {"names": [...], "matrix": [[...]]}
-    metrics_init_requested = Signal(dict, dict, dict, dict, dict)  # loss, map, precision, recall, confusion
+    # ── 统一指标信号（验证完成后一次性发射，训练和独立验证均触发） ──
+    # dict 字段: epoch, is_training, split, map, precision, recall,
+    #            f1, overkill_rate, miss_rate, confusion, raw
+    metrics_updated = Signal(dict)
+
+    # ── 训练损失信号（每个 epoch 结束即时发射，不含验证指标） ──
+    training_loss_updated = Signal(dict)  # {epoch: int, loss: {loss_name: value}}
+
+    # ── 验证损失信号（训练中验证完成时发射，独立于训练损失曲线） ──
+    validation_loss_updated = Signal(dict)  # {epoch: int, loss: {val/loss_name: value}}
+
+    # ── 历史指标初始化信号（启动时加载 train_loss.csv + val_metrics.json） ──
+    metrics_init_requested = Signal(dict)  # {"train_loss": {epoch: {loss}}, "val_metrics": {epoch_str: {...}}}
 
     # ── 验证进度信号 ──
     val_progress_updated = Signal(int, int)  # current, total
 
     # ── 日志信号 ──
     log_message = Signal(str, str)  # level, message
+
+    # ── per-image TP/FP/FN（从 Model 转发，供外部 VM 连接） ──
+    image_metrics_updated = Signal(dict)  # {filename: {tp, fp, fn}}
 
     def __init__(self, parent: QObject | None = None) -> None:
         """初始化训练 ViewModel。
@@ -113,7 +124,8 @@ class TrainingViewModel(Observable):
         """
         if self._model is not None:
             self._level = level
-            self._model.on_experiment_loaded()
+            self._model.on_experiment_loaded()  # 先让 Model 从 CSV/JSON 加载历史数据
+            self.init_metrics()  # 再从 Model 内存 dict 取数据初始化图表
 
     # ═══════════════════════════════════════════════════════
     # 训练/验证/预测/导出操作
@@ -122,7 +134,11 @@ class TrainingViewModel(Observable):
     # ── 参数配置对话框辅助方法 ──
 
     def _show_param_dialog(self, param_group: str) -> bool:
-        """弹出参数配置对话框，确认后保存参数。
+        """弹出参数配置对话框，确认后保存参数到对应操作文件。
+
+        打开对话框前先加载该操作的参数文件：
+        - 若文件存在则直接加载
+        - 若文件不存在且非 train，则从训练参数文件复制
 
         Args:
             param_group: 参数分组（train/val/predict/export）。
@@ -132,6 +148,9 @@ class TrainingViewModel(Observable):
         """
         from openly.modules.training.viewmodels.param_schema_vm import ParamSchemaViewModel
         from openly.modules.training.views.ParameSchemaDialog import ParamSchemaDialog
+
+        # 加载当前操作的参数（文件不存在时自动从训练参数复制）
+        self._model.load_params(param_group)
 
         vm = ParamSchemaViewModel(
             self._model.param_schema,
@@ -144,7 +163,7 @@ class TrainingViewModel(Observable):
             if vm.level != self._level:
                 self._level = vm.level
                 self.level_changed.emit(self._level)
-            self._model.save_params()
+            self._model.save_params(param_group)
             return True
         return False
 
@@ -153,18 +172,27 @@ class TrainingViewModel(Observable):
         if self._model is None:
             return
         if self._is_training:
-            LOGGER.warning("训练已在运行中，忽略重复点击")
-            MessageDialog.warning(self.parent(), "操作失败", "训练已在运行中，请等待当前训练完成")
-            return
+            return  # 由 View 层 click handler 分派到 stop_training
         if self._show_param_dialog("train"):
+            self._is_training = True
+            self.busy_changed.emit(True)
+            self.training_active.emit(True)
             LOGGER.info(f"开始训练 task={self._task} level={self._level}")
             self._model.train()
+
+    def stop_training(self) -> None:
+        """停止当前训练，由 View 层「停止」按钮触发。"""
+        if self._model is None:
+            return
+        LOGGER.info("用户请求停止训练")
+        self._model.interrupt()
 
     def val(self) -> None:
         """弹出参数配置对话框，确认后保存参数并执行验证。"""
         if self._model is None:
             return
         if self._show_param_dialog("val"):
+            self.busy_changed.emit(True)
             LOGGER.info(f"开始验证 task={self._task}")
             self._model.val()
 
@@ -173,6 +201,7 @@ class TrainingViewModel(Observable):
         if self._model is None:
             return
         if self._show_param_dialog("predict"):
+            self.busy_changed.emit(True)
             LOGGER.info(f"开始预测 task={self._task}")
             self._model.predict()
 
@@ -181,6 +210,7 @@ class TrainingViewModel(Observable):
         if self._model is None:
             return
         if self._show_param_dialog("export"):
+            self.busy_changed.emit(True)
             LOGGER.info(f"开始导出 task={self._task}")
             self._model.export()
 
@@ -215,13 +245,24 @@ class TrainingViewModel(Observable):
         # 预测生命周期
         model.predict_started.connect(self._on_predict_started)
         model.predict_image_finished.connect(self._on_predict_image_finished)
+        model.predict_finished.connect(self._on_predict_finished)
         model.predict_interrupted.connect(self._on_predict_interrupted)
 
         # 导出生命周期
+        model.export_finished.connect(self._on_export_finished)
         model.export_interrupted.connect(self._on_export_interrupted)
 
-        # 从历史 CSV 加载初始化图表
-        self.init_metrics()
+        # ── 统一指标 → 追加 is_training 后转发给 View ──
+        model.metrics_updated.connect(self._on_model_metrics_updated)
+
+        # ── 训练损失 → 直接转发给 View ──
+        model.training_loss_updated.connect(self.training_loss_updated.emit)
+
+        # ── 验证损失 → 直接转发给 View ──
+        model.validation_loss_updated.connect(self.validation_loss_updated.emit)
+
+        # ── per-image TP/FP/FN → 转发给外部 VM（DB 存储） ──
+        model.image_metrics_updated.connect(self._on_image_metrics_updated)
 
         # ── 日志桥接：SignalLogHandler → log_message 信号 ──
         from openly.share import signal_log_handler
@@ -234,18 +275,37 @@ class TrainingViewModel(Observable):
     # ═══════════════════════════════════════════════════════
 
     def init_metrics(self) -> None:
-        """从 Model 读取历史指标并通知 View 初始化图表。
+        """从实验路径加载历史指标并通知 View 初始化图表。
 
-        Args:
-            confusion_data: 混淆矩阵数据（可选）。
+        train_loss 从 Model 内存 dict 读取（已由 ``_init_loss`` 从 CSV 加载），
+        val_metrics 直接从 JSON 文件读取以保留完整结构。
         """
-        self.metrics_init_requested.emit(
-            self._model.loss,
-            self._model.metrics.get("map", {}),
-            self._model.metrics.get("precision", {}),
-            self._model.metrics.get("recall", {}),
-            self._model.confusion,
+        from openly.share.file_io.json_io import read_json
+        from openly.share.Pathes import PATHES
+
+        train_loss = self._model.loss if self._model is not None else {}
+        val_loss = self._model.val_loss if self._model is not None else {}
+
+        val_metrics: dict[str, dict] = {}
+        path = PATHES.get_val_metrics_path()
+        if path.exists():
+            try:
+                loaded = read_json(path)
+                if isinstance(loaded, dict):
+                    val_metrics = loaded
+            except Exception as e:
+                LOGGER.error(f"加载 val_metrics.json 失败 path={path}: {e}")
+
+        LOGGER.info(
+            f"发射指标初始化信号 train_loss_epochs={len(train_loss)} "
+            f"val_loss_epochs={len(val_loss)} "
+            f"val_metrics_epochs={len(val_metrics)}"
         )
+        self.metrics_init_requested.emit({
+            "train_loss": train_loss,
+            "val_loss": val_loss,
+            "val_metrics": val_metrics,
+        })
 
     # ═══════════════════════════════════════════════════════
     # Model 信号槽
@@ -259,7 +319,8 @@ class TrainingViewModel(Observable):
         self._current_epoch = 0
         self._cycle_start_time = time.time()
         self._left_time = "-:-:-"
-        self._is_training = True
+        # 发射初始进度，View 层据此清空旧图表
+        self.progress_updated.emit(0, epoch_num, "-:-:-")
 
     def _on_training_batch_finished(self, epoch_index: int, batch_index: int, losses: dict) -> None:
         """每个 batch 完成 → 发射进度。
@@ -278,14 +339,13 @@ class TrainingViewModel(Observable):
             self.progress_updated.emit(current, total, self._left_time)
             
     def _on_train_epoch_finished(self, epoch: int) -> None:
-        """训练 epoch 完成 → 记录训练耗时、更新剩余时间、读取 loss。
+        """训练 epoch 完成 → 记录训练耗时、更新剩余时间。
 
         记录训练阶段的耗时并重置时钟，以开始测量验证阶段。
         剩余时间使用上一周期的完整耗时（含验证）估算；
         若为首个 epoch 则使用当前训练耗时。
 
-        若本轮未执行验证，下一轮 ``_on_train_epoch_finished``
-        将使用纯训练耗时作为周期时间。
+        指标数据统一由 ``_on_val_finished`` 发射，此处仅做状态跟踪。
 
         Args:
             epoch: 当前 epoch 编号。
@@ -305,15 +365,13 @@ class TrainingViewModel(Observable):
 
         self._update_left_time()
 
-        loss_data = self._model.loss.get(epoch, {})
-        if loss_data:
-            self.loss_updated.emit(epoch, loss_data)
-
     def _on_training_finished(self) -> None:
         """训练完成。"""
         if self._model is None:
             return
         self._is_training = False
+        self.training_active.emit(False)
+        self.busy_changed.emit(False)
         LOGGER.info(f"训练完成 task={self._task} epochs={self._current_epoch}")
         self.training_finished.emit()
 
@@ -323,45 +381,51 @@ class TrainingViewModel(Observable):
         self._val_batch_num = batch_num
 
     def _on_val_batch_finished(self, batch_index: int, metrics: dict) -> None:
-        """验证 batch 完成 → 发射进度。"""
+        """验证 batch 完成 → 发射验证进度。"""
         if self._val_batch_num > 0:
-            suffix = self._left_time if self._is_training else ""
-            self.progress_updated.emit(batch_index + 1, self._val_batch_num, suffix)
             self.val_progress_updated.emit(batch_index + 1, self._val_batch_num)
 
-    def _on_val_finished(self) -> None:
-        """验证完成 → 合并训练+验证为完整周期、读取 mAP / PR 并通知 View。
+    def _on_val_finished(self, split: str) -> None:
+        """验证完成 → 仅做时间跟踪和剩余时间更新。
 
-        将验证阶段耗时合并到训练耗时中，形成完整周期时间。
-        若本轮未执行验证，此方法不会被调用，
-        ``_last_cycle_time`` 保持为 ``_on_train_epoch_finished`` 中设置的纯训练时间。
+        指标数据统一由 Model 层通过 ``metrics_updated`` 信号发射，
+        经 ``_on_model_metrics_updated`` 追加 is_training 后转发。
+
+        Args:
+            split: 验证所用的数据集划分（"train" / "val" / "test"）。
         """
         if self._model is None:
             return
 
-        # ── 合并验证耗时，形成完整周期（训练 + 验证） ──
-        t = time.time()
-        self._last_cycle_time = self._train_time + (t - self._cycle_start_time)
-        self._cycle_start_time = t
-        self._update_left_time()
+        # ── 独立验证完成 → 解锁按钮（训练中的验证不触发） ──
+        if not self._is_training:
+            self.busy_changed.emit(False)
 
-        epoch = self._current_epoch
-        m = self._model.metrics
-        map_data = m.get("map", {}).get(epoch, {})
-        if map_data:
-            self.map_updated.emit(epoch, map_data)
-        precision_data = m.get("precision", {}).get(epoch, {})
-        if precision_data:
-            self.precision_updated.emit(epoch, precision_data)
-        recall_data = m.get("recall", {}).get(epoch, {})
-        if recall_data:
-            self.recall_updated.emit(epoch, recall_data)
+        # ── 训练时：合并验证耗时并更新剩余时间 ──
+        if self._is_training:
+            t = time.time()
+            self._last_cycle_time = self._train_time + (t - self._cycle_start_time)
+            self._cycle_start_time = t
+            self._update_left_time()
 
-        # ── 存储混淆矩阵（验证集） ──
-        if self._model.confusion:
-            key = f"val_{epoch}"
-            self._confusions[key] = self._model.confusion
-            self.confusion_updated.emit(self._model.confusion)
+    def _on_model_metrics_updated(self, data: dict) -> None:
+        """Model 统一指标 → 追加 is_training 后转发给 View。"""
+        data["is_training"] = self._is_training
+        self.metrics_updated.emit(data)
+
+    def _on_image_metrics_updated(self, metrics: dict[str, dict[str, int]]) -> None:
+        """per-image TP/FP/FN → 转发给外部 VM（DB 存储）。
+
+        仅在独立验证或最后一个训练 epoch 时转发，避免大量写入。
+
+        Args:
+            metrics: {filename: {tp, fp, fn}} 映射。
+        """
+        if not metrics:
+            return
+        # DB 写入仅在独立验证或最后一个 epoch 时执行
+        if not self._is_training or self._current_epoch >= self._epoch_num - 1:
+            self.image_metrics_updated.emit(metrics)
 
     # ── 剩余时间计算 ──
 
@@ -383,21 +447,27 @@ class TrainingViewModel(Observable):
     # ── 中断槽（日志 + 弹窗 + 信号） ──
 
     def _on_training_interrupted(self, msg: str) -> None:
+        self._is_training = False
+        self.training_active.emit(False)
+        self.busy_changed.emit(False)
         LOGGER.error(f"训练中断: {msg}")
         self.error_occurred.emit(msg)
         MessageDialog.critical(self.parent(), "训练中断", msg)
 
     def _on_val_interrupted(self, msg: str) -> None:
+        self.busy_changed.emit(False)
         LOGGER.error(f"验证中断: {msg}")
         self.error_occurred.emit(msg)
         MessageDialog.critical(self.parent(), "验证中断", msg)
 
     def _on_predict_interrupted(self, msg: str) -> None:
+        self.busy_changed.emit(False)
         LOGGER.error(f"预测中断: {msg}")
         self.error_occurred.emit(msg)
         MessageDialog.critical(self.parent(), "预测中断", msg)
 
     def _on_export_interrupted(self, msg: str) -> None:
+        self.busy_changed.emit(False)
         LOGGER.error(f"导出中断: {msg}")
         self.error_occurred.emit(msg)
         MessageDialog.critical(self.parent(), "导出中断", msg)
@@ -411,4 +481,12 @@ class TrainingViewModel(Observable):
         """每张图像预测完成 → 发射进度。"""
         if self._predict_total > 0:
             self.progress_updated.emit(image_index + 1, self._predict_total, "")
+
+    def _on_predict_finished(self) -> None:
+        """预测完成 → 解锁按钮。"""
+        self.busy_changed.emit(False)
+
+    def _on_export_finished(self) -> None:
+        """导出完成 → 解锁按钮。"""
+        self.busy_changed.emit(False)
 

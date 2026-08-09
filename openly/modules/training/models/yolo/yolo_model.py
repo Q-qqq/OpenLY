@@ -22,6 +22,7 @@ from openly.modules.training.models.yolo.ultralytics.engine.predictor import Bas
 from openly.modules.training.models.yolo.ultralytics.engine.exporter import Exporter
 from openly.modules.training.models.yolo.ultralytics.nn.tasks import guess_model_scale, torch_safe_load
 from openly.modules.training.models.yolo.ultralytics.utils import threaded
+from openly.modules.training.contracts.yolo_utils import get_pt_task
 from openly.share import LOGGER
 from openly.modules.training.models.yolo.ultralytics.utils.checks import check_yaml
 
@@ -34,7 +35,6 @@ from openly.modules.training.contracts.yolo_param_schema import YOLOParamSchema
 from openly.modules.training.models.train_model import TrainModel
 from openly.modules.training.models.slice_results import SliceResults
 from openly.ui.progressbar_dialog import ProgressBarDialog
-
 
 class YoloModel(TrainModel):
     """YOLO/RTDETR 模型训练基类。
@@ -50,6 +50,8 @@ class YoloModel(TrainModel):
         self._stop_requested: bool = False  # 中断请求标志，由回调在安全时机写入 trainer.stop
         self._batch_idx: int = -1  # 当前 batch 索引，由 epoch/batch 回调维护
         self._train_lock = threading.Lock()  # 训练互斥锁，防止 @threaded 并发启动多个训练线程
+        self._original_val: str | None = None  # 原始 val 路径，用于训练/验证后恢复
+        self._train_loss_names: tuple[str, ...] | None = None  # 从 trainer 获取的 loss 分量名
 
     @property
     def param_schema(self):
@@ -69,11 +71,6 @@ class YoloModel(TrainModel):
     def _slice_dataset_path(self) -> str:
         """切片数据集 yaml 路径。"""
         return str(PATHES.get_slice_dataset_path())
-
-    @property
-    def _train_cfg_path(self) -> Path:
-        """训练配置文件路径。"""
-        return PATHES.get_train_cfg_path()
 
     # ═══════════════════════════════════════════════════════
     # 指标转换
@@ -118,16 +115,21 @@ class YoloModel(TrainModel):
         """
         return YOLO(model_path, task)
 
-    def _hook_resolve_data_path(self, data_parent: Path) -> str:
+    def _hook_resolve_data_path(self, data_parent: Path, split: str) -> str:
         """解析训练时的数据集路径，并确保 YAML 中 train/val 符合 YOLO 格式。
 
         自动修正 dataset.yaml：
         - 移除 ``path`` 字段（ultralytics 自动以 yaml 所在目录为根目录）
         - ``train`` 设为 ``train/images``
-        - ``val`` 设为 ``val/images``
+        - 根据 split 修正 ``val``：train 模式设为 train/images；
+          val 模式检查验证集是否存在，为空则回退为 train/images
+
+        同时保存原始 val 值到 ``self._original_val``，供
+        ``_hook_restore_data_path`` 恢复。
 
         Args:
             data_parent: 数据集根目录。
+            split: 数据集分割方式（"train" / "val"）。
 
         Returns:
             传递给训练引擎的 data 参数值（dataset.yaml 路径）。
@@ -136,6 +138,9 @@ class YoloModel(TrainModel):
         if yaml_path.exists():
             data = read_yaml(yaml_path)
             corrected = False
+
+            # ── 保存原始 val 以便恢复 ──
+            self._original_val = data.get("val")
 
             # ── 移除 path 字段（ultralytics 回退到 yaml 父目录） ──
             if "path" in data:
@@ -147,10 +152,24 @@ class YoloModel(TrainModel):
                 data["train"] = "train/images"
                 corrected = True
 
-            # ── 修正 val ──
-            if data.get("val") != "val/images":
-                data["val"] = "val/images"
-                corrected = True
+            # ── 修正 val（基于 split） ──
+            if split == "train":
+                if data.get("val") != "train/images":
+                    data["val"] = "train/images"
+                    corrected = True
+            elif split == "val":
+                val_path = self._hook_resolve_val_path(str(yaml_path))
+                try:
+                    self._hook_validate_val_exists(val_path)
+                except AssertionError:
+                    LOGGER.warning(f"验证集为空 path={val_path}，回退为 train/images")
+                    if data.get("val") != "train/images":
+                        data["val"] = "train/images"
+                        corrected = True
+                else:
+                    if data.get("val") != "val/images":
+                        data["val"] = "val/images"
+                        corrected = True
 
             if corrected:
                 write_yaml(yaml_path, data)
@@ -177,6 +196,25 @@ class YoloModel(TrainModel):
         """
         vals = glob_module.glob(str(val_path / "**" / "**.txt"), recursive=True)
         assert vals, "数据集中不存在验证样本，请至少添加一个验证集样本再开始训练"
+
+    def _hook_restore_data_path(self) -> None:
+        """恢复 data.yaml 中 val 的原始值。
+
+        在 train/val/predict/export 完成后调用，
+        将 val 路径还原为 ``_hook_resolve_data_path`` 修改前的值。
+        子类（如分类任务）可重写为空操作。
+        """
+        if self._original_val is None:
+            return
+        try:
+            yaml_path = PATHES.get_dataset_dir() / "dataset.yaml"
+            if yaml_path.exists():
+                data = read_yaml(yaml_path)
+                if data.get("val") != self._original_val:
+                    data["val"] = self._original_val
+                    write_yaml(yaml_path, data)
+        except Exception:
+            pass
 
     def _hook_supports_sahi(self) -> bool:
         """是否支持 SAHI 切片预测/训练。"""
@@ -319,6 +357,8 @@ class YoloModel(TrainModel):
     def _cb_train_start(self, trainer: BaseTrainer) -> None:
         if self._stop_requested:
             trainer.stop = True  # interrupt() 在 on_train_start 之前被调用，补设 stop
+        self._train_loss_names = tuple(trainer.loss_names)  # 缓存 loss 分量名，供 _cb_val_end 使用
+        self._clear_metrics()  # 清空旧指标数据，新训练从零开始
         self.training_started.emit(trainer.epochs)
 
     def _cb_train_epoch_start(self, trainer: BaseTrainer) -> None:
@@ -329,10 +369,11 @@ class YoloModel(TrainModel):
         if self._stop_requested:
             trainer.stop = True  # 每个 epoch 结束时检查中断请求，安全置位
         self._current_epoch = trainer.epoch
-        # ── 训练损失 ──
+        # ── 训练损失 → 持久化 + 即时信号（不等验证） ──
         loss_dict = trainer.label_loss_items(trainer.loss_items)
         if loss_dict and isinstance(loss_dict, dict):
             self._update_loss(trainer.epoch, loss_dict)
+            self.training_loss_updated.emit({"epoch": trainer.epoch, "loss": loss_dict})
         self.training_epoch_finished.emit(trainer.epoch)
 
     def _cb_train_batch_start(self, trainer: BaseTrainer) -> None:
@@ -367,20 +408,155 @@ class YoloModel(TrainModel):
         metrics_obj = getattr(validator, 'metrics', None)
         metrics_dict = self._metrics_obj_to_dict(metrics_obj)
         self._update_metrics(self._current_epoch, metrics_dict)
-        # 混淆矩阵是 validator 上的 ConfusionMatrix 对象
-        confusion = getattr(validator, 'confusion_matrix', None)
-        if confusion is not None:
-            matrix = confusion.matrix
+
+        # ── 混淆矩阵 ──
+        confusion = None
+        conf_matrix = getattr(validator, 'confusion_matrix', None)
+        if conf_matrix is not None:
+            matrix = conf_matrix.matrix
             if hasattr(matrix, 'tolist'):
                 matrix = matrix.tolist()
-            # 类别名称从 ConfusionMatrix.names 获取，与 plot() 逻辑一致
-            names_dict = getattr(confusion, 'names', None) or {}
+            names_dict = getattr(conf_matrix, 'names', None) or {}
             names = list(names_dict.values())
-            task = getattr(confusion, 'task', 'detect')
+            task = getattr(conf_matrix, 'task', 'detect')
             if task not in {"classify", "semantic"}:
                 names = [*names, "background"]
             self._update_confusion(names, matrix)
-        self.val_finished.emit()
+            confusion = {"names": names, "matrix": matrix}
+
+        # ── per-image rates（实时从 validator 计算，不走信号） ──
+        rates = self._compute_val_rates(validator)
+        overkill_rate, miss_rate, merged_metrics = rates
+
+        # ── 验证损失提取（仅训练时，需在构建 data 之后、emit 之前完成） ──
+        val_loss_dict = None
+        if getattr(validator, 'training', False) and self._train_loss_names:
+            val_loss = getattr(validator, 'loss', None)
+            if val_loss is not None and getattr(validator, 'dataloader', None):
+                if len(val_loss) == len(self._train_loss_names):
+                    n_batches = len(validator.dataloader)
+                    loss_tensor = val_loss.detach().cpu() / max(n_batches, 1)
+                    val_loss_dict = {
+                        f"val/{name}": round(float(v), 5)
+                        for name, v in zip(self._train_loss_names, loss_tensor)
+                    }
+
+        # ── 构建并发射统一指标字典 ──
+        split = self.params.get("split", "val")
+        data = self._build_val_metrics_dict(
+            epoch=self._current_epoch,
+            split=split,
+            metrics_dict=metrics_dict,
+            confusion=confusion,
+            overkill_rate=overkill_rate,
+            miss_rate=miss_rate,
+        )
+        # ── 验证损失 → 持久化（val_loss.csv）+ 独立曲线 ──
+        if val_loss_dict:
+            self._update_val_loss(self._current_epoch, val_loss_dict)
+            self.validation_loss_updated.emit({
+                "epoch": self._current_epoch,
+                "loss": val_loss_dict,
+            })
+
+        self.metrics_updated.emit(data)
+
+        # ── 持久化：验证指标 → val_metrics.json（不含 val_loss） ──
+        self._save_val_metrics(self._current_epoch, data)
+
+        # ── 转发 per-image metrics 给外部 VM（DB 存储） ──
+        if merged_metrics:
+            self.image_metrics_updated.emit(merged_metrics)
+
+        self.val_finished.emit(split)
+
+    # ═══════════════════════════════════════════════════════
+    # per-image TP/FP/FN 收集 & 发射
+    # ═══════════════════════════════════════════════════════
+
+    def _get_task_metric_attrs(self, task: str) -> tuple[str, ...]:
+        """返回指定任务类型对应的 Metric 子对象属性名。
+
+        子类可重写此方法来扩展或覆盖映射（例如新增自定义任务类型）。
+
+        ==========  ====================  ==========================================
+        任务         Metrics 类             image_metrics 来源
+        ==========  ====================  ==========================================
+        detect      DetMetrics            box.image_metrics
+        obb         OBBMetrics            box.image_metrics
+        segment     SegmentMetrics        box + seg.image_metrics 合并
+        pose        PoseMetrics           box + pose.image_metrics 合并
+        classify    ClassifyMetrics       无 → 返回空 tuple
+        semantic    SemanticMetrics       无 → 返回空 tuple
+        ==========  ====================  ==========================================
+
+        Args:
+            task: 任务类型字符串（detect / obb / segment / pose / classify / semantic）。
+
+        Returns:
+            Metric 子对象属性名 tuple，如 ``("box", "seg")``。空 tuple 表示跳过。
+        """
+        return {
+            "detect":  ("box",),
+            "obb":     ("box",),
+            "segment": ("box", "seg"),
+            "pose":    ("box", "pose"),
+        }.get(task, ())
+
+    def _compute_val_rates(self, validator: BaseValidator) -> tuple[float, float, dict | None]:
+        """从 validator.metrics 实时计算过杀率/漏检率。
+
+        仅在主进程（RANK ∈ {-1, 0}）执行，避免 DDP 重复。
+
+        Args:
+            validator: ultralytics BaseValidator 实例。
+
+        Returns:
+            (overkill_rate, miss_rate, merged_metrics):
+            - overkill_rate: FP>0 的图像占比 (0~1)
+            - miss_rate: FN>0 的图像占比 (0~1)
+            - merged_metrics: {filename: {tp, fp, fn}} 或 None
+        """
+        from openly.modules.training.models.yolo.ultralytics.utils import RANK
+        if RANK not in {-1, 0}:
+            return 0.0, 0.0, None
+
+        metrics_obj = getattr(validator, 'metrics', None)
+        if metrics_obj is None:
+            return 0.0, 0.0, None
+
+        # ── 根据任务类型确定要读取的 Metric 子对象 ──
+        task = getattr(
+            getattr(validator, 'confusion_matrix', None), 'task', None,
+        ) or getattr(validator, 'args', type('_Args', (), {'task': 'detect'})()).task
+        attr_names = self._get_task_metric_attrs(task)
+
+        if not attr_names:
+            return 0.0, 0.0, None
+
+        # ── 合并各 Metric 子对象的 image_metrics ──
+        merged: dict[str, dict[str, int]] = {}
+        for attr in attr_names:
+            metric = getattr(metrics_obj, attr, None)
+            if metric is None:
+                continue
+            im_metrics: dict = getattr(metric, 'image_metrics', None) or {}
+            for im_name, m in im_metrics.items():
+                if im_name not in merged:
+                    merged[im_name] = {"tp": 0, "fp": 0, "fn": 0}
+                merged[im_name]["tp"] += m.get("tp", 0)
+                merged[im_name]["fp"] += m.get("fp", 0)
+                merged[im_name]["fn"] += m.get("fn", 0)
+
+        if not merged:
+            return 0.0, 0.0, None
+
+        total = len(merged)
+        fp_count = sum(1 for m in merged.values() if m.get("fp", 0) > 0)
+        fn_count = sum(1 for m in merged.values() if m.get("fn", 0) > 0)
+        overkill_rate = fp_count / total if total > 0 else 0.0
+        miss_rate = fn_count / total if total > 0 else 0.0
+        return overkill_rate, miss_rate, merged
 
     # ── 预测回调 ──────────────────────────────────
 
@@ -474,19 +650,57 @@ class YoloModel(TrainModel):
     # 参数准备（train/val/predict/export 共用）
     # ═══════════════════════════════════════════════════════
 
-    def _prepare_configs(self) -> dict[str, Any]:
+    def _get_operation_param_keys(self, operation: str) -> set[str]:
+        """获取指定操作相关的参数键名集合。
+
+        根据每个 ParamDef 的 ``operations`` 字段过滤：
+        - ``"All"`` → 所有操作均包含
+        - ``"train,val"`` → 仅 train 和 val 包含
+        - 空字符串 → 不包含在任何操作中
+
+        Args:
+            operation: 操作名（train/val/predict/export）。
+
+        Returns:
+            该操作相关的参数键名集合。
+        """
+        keys: set[str] = set()
+        for key, param_def in type(self._params)._iter_params():
+            ops = param_def.operations
+            if not ops:
+                continue
+            if ops == "All":
+                keys.add(key)
+            else:
+                op_list = [o.strip() for o in ops.split(",")]
+                if operation in op_list:
+                    keys.add(key)
+        return keys
+
+    def _prepare_configs(self, param_group: str = "train") -> dict[str, Any]:
         """准备并清理参数字典（所有操作共用）。
 
-        自动解析 data 数据集路径和 model 模型路径。
+        自动解析 data 数据集路径和 model 模型路径，
+        并仅保留当前操作（train/val/predict/export）相关的参数。
+
+        Args:
+            param_group: 当前操作分组（train/val/predict/export）。
 
         Returns:
             已清理且设置 exist_ok=True 的参数字典。
         """
         configs = self._clean_params(self._params.get_values())
+        # ── 仅保留当前操作相关的参数 ──
+        op_keys = self._get_operation_param_keys(param_group)
+        configs = {k: v for k, v in configs.items() if k in op_keys}
         configs["project"] = str(PATHES.get_experiments_root())
         configs["name"] = PATHES.experiment_dir.name
         configs["exist_ok"] = True
-        configs["data"] = self._hook_resolve_data_path(PATHES.get_dataset_dir())
+        # ── 仅 train/val 需要解析数据集路径 ──
+        if param_group in ("train", "val"):
+            configs["data"] = self._hook_resolve_data_path(
+                PATHES.get_dataset_dir(), configs.get("split", "val"),
+            )
         self._resolve_model_path(configs)
         return configs
 
@@ -505,20 +719,6 @@ class YoloModel(TrainModel):
             ):
                 del configs[key]
         return configs
-
-    def _read_train_config(self) -> dict[str, Any] | None:
-        """读取训练配置文件。
-
-        val/predict/export 共用：若实验未进行过训练则记录警告并返回 None，
-        由调用方据此提前返回。
-
-        Returns:
-            训练配置字典；若配置文件不存在则返回 None。
-        """
-        if not self._train_cfg_path.exists():
-            LOGGER.warning("实验未进行过训练，无法获得必要参数")
-            return None
-        return read_yaml(self._train_cfg_path)
 
     def _resolve_model_path(self, configs: dict[str, Any]) -> None:
         """原地解析 configs 中的 model 路径为绝对路径。
@@ -573,7 +773,7 @@ class YoloModel(TrainModel):
             LOGGER.warning("训练已在运行中，忽略重复调用")
             return
         try:
-            configs = self._prepare_configs()
+            configs = self._prepare_configs("train")
             task = configs.get("task", "detect")
 
             # ── 恢复训练校验 ──
@@ -587,17 +787,6 @@ class YoloModel(TrainModel):
                         f"请选择当前实验训练的模型"
                     )
 
-            # ── 验证集存在性检查 ──
-            data_yaml = read_yaml(configs["data"])
-            if configs["split"] == "val":
-                val_path = self._hook_resolve_val_path(configs["data"])
-                self._hook_validate_val_exists(val_path)
-                data_yaml["val"] = "val/images"
-                write_yaml(configs["data"], data_yaml)
-            elif configs["split"] == "train":
-                data_yaml["val"] = "train/images"
-                write_yaml(configs["data"], data_yaml)
-
             # ── 加载模型 ──
             model_path = configs.pop("model")
             model = self._load_model_with_callbacks(model_path, task)
@@ -608,6 +797,7 @@ class YoloModel(TrainModel):
                 model.load(pretrained)
 
             if self._stop_requested:
+                self._stop_requested = False
                 self.training_interrupted.emit("训练已被用户中断")
                 return
 
@@ -639,6 +829,7 @@ class YoloModel(TrainModel):
                         LOGGER.warning("切分数据集失败，将默认不使用切分数据集")
 
             if self._stop_requested:
+                self._stop_requested = False
                 self.training_interrupted.emit("训练已被用户中断")
                 return
 
@@ -654,15 +845,11 @@ class YoloModel(TrainModel):
                 f"data={configs.get('data', 'unknown')}: {ex}"
             )
         finally:
-            # ── 恢复 data.yaml 原始 val 设置 ──
-            try:
-                data_yaml = read_yaml(configs["data"])
-                if data_yaml.get("val") == "train/images":
-                    data_yaml["val"] = "val/images"
-                    write_yaml(configs["data"], data_yaml)
-            except Exception:
-                pass
+            self._hook_restore_data_path()
             self._train_lock.release()
+            if self._stop_requested:
+                self._stop_requested = False
+                self.training_interrupted.emit("训练已被用户中断")
 
     # ═══════════════════════════════════════════════════════
     # 验证
@@ -674,30 +861,26 @@ class YoloModel(TrainModel):
         try:
             LOGGER.valing = True
 
-            train_configs = self._read_train_config()
-            if train_configs is None:
-                return
-
-            configs = self._prepare_configs()
+            configs = self._prepare_configs("val")
             model_path = configs.pop("model")
-            model = self._load_model_with_callbacks(
-                model_path, train_configs.pop("task", "detect"),
-            )
+            task = get_pt_task(model_path)
+            model = self._load_model_with_callbacks(model_path, task)
 
-            # ── 切片感知 ──
-            if train_configs.get("slice", False):
+            # ── 切片感知（从 params 读取训练时的切片配置）──
+            if self.params.get("slice", False):
                 configs["imgsz"] = max(
-                    train_configs.get("slice_w", 256),
-                    train_configs.get("slice_h", 256),
+                    self.params.get("slice_w", 256),
+                    self.params.get("slice_h", 256),
                 )
                 configs["data"] = self._slice_dataset_path
 
             model.val(**configs)
-            LOGGER.valing = False
 
         except Exception as ex:
             LOGGER.error(f"验证异常: {ex}")
             self.val_interrupted.emit(str(ex))
+        finally:
+            self._hook_restore_data_path()
             LOGGER.valing = False
 
     # ═══════════════════════════════════════════════════════
@@ -716,13 +899,9 @@ class YoloModel(TrainModel):
         try:
             LOGGER.predicting = True
 
-            train_configs = self._read_train_config()
-            if train_configs is None:
-                return
-
-            configs = self._prepare_configs()
+            configs = self._prepare_configs("predict")
             model_path = configs.pop("model")
-            task = train_configs.get("task", "detect")
+            task = get_pt_task(model_path)
             model = self._load_model_with_callbacks(model_path, task)
 
             # ── 源数据 ──
@@ -739,11 +918,12 @@ class YoloModel(TrainModel):
             # ── 执行预测 ──
             configs["save_txt"] = False  # 由 _hook_save_pred_label 统一处理
 
-            if train_configs.get("slice", False) and self._hook_supports_sahi():
-                slice_w = train_configs.get("slice_w", 256)
-                slice_h = train_configs.get("slice_h", 256)
-                slice_overlap_w_r = train_configs.get("slice_overlap_w_r", 0.25)
-                slice_overlap_h_r = train_configs.get("slice_overlap_h_r", 0.25)
+            # ── 切片感知（从 params 读取训练时的切片配置）──
+            if self.params.get("slice", False) and self._hook_supports_sahi():
+                slice_w = self.params.get("slice_w", 256)
+                slice_h = self.params.get("slice_h", 256)
+                slice_overlap_w_r = self.params.get("slice_overlap_w_r", 0.25)
+                slice_overlap_h_r = self.params.get("slice_overlap_h_r", 0.25)
                 configs["imgsz"] = max(slice_w, slice_h)
                 labels = self._sahi_predict(
                     model, src, slice_w, slice_h,
@@ -757,6 +937,8 @@ class YoloModel(TrainModel):
 
         except Exception as ex:
             LOGGER.error(f"预测异常: {ex}")
+        finally:
+            self._hook_restore_data_path()
             LOGGER.predicting = False
 
     # ═══════════════════════════════════════════════════════
@@ -767,24 +949,20 @@ class YoloModel(TrainModel):
     def export(self) -> None:
         """导出模型（@threaded 后台线程）。"""
         try:
-            train_configs = self._read_train_config()
-            if train_configs is None:
-                return
-
-            configs = self._prepare_configs()
+            configs = self._prepare_configs("export")
             model_path = configs.pop("model")
-            task = train_configs.get("task", "detect")
+            task = get_pt_task(model_path)
             model = self._load_model_with_callbacks(model_path, task)
 
             # ── 设备 ──
             device = "cpu" if configs.get("device", "").lower() == "cpu" else "cuda"
             configs["device"] = device
 
-            # ── 切片感知 imgsz ──
-            if train_configs.get("slice", False):
+            # ── 切片感知 imgsz（从 params 读取训练时的切片配置）──
+            if self.params.get("slice", False):
                 configs["imgsz"] = max(
-                    train_configs.get("slice_w", 256),
-                    train_configs.get("slice_h", 256),
+                    self.params.get("slice_w", 256),
+                    self.params.get("slice_h", 256),
                 )
 
             model.export(**configs)
@@ -792,6 +970,8 @@ class YoloModel(TrainModel):
         except Exception as ex:
             LOGGER.error(f"导出异常: {ex}")
             self.export_interrupted.emit(str(ex))
+        finally:
+            self._hook_restore_data_path()
 
     # ═══════════════════════════════════════════════════════
     # 中断

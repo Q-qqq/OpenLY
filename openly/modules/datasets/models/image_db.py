@@ -55,11 +55,22 @@ class ImageDatabase:
                   categories TEXT DEFAULT 'not_train',
                   train_val TEXT,
                   tags TEXT,
-                  added_date REAL
+                  added_date REAL,
+                  tp INTEGER DEFAULT 0,
+                  fp INTEGER DEFAULT 0,
+                  fn INTEGER DEFAULT 0
                   )"""
         )
         for idx in ("filename", "categories", "train_val", "tags", "added_date"):
             c.execute(f"CREATE INDEX IF NOT EXISTS idx_{idx} ON images ({idx})")
+
+        # ── 迁移：为旧数据库添加 tp/fp/fn 列 ──
+        for col in ("tp", "fp", "fn"):
+            try:
+                c.execute(f"ALTER TABLE images ADD COLUMN {col} INTEGER DEFAULT 0")
+            except sqlite3.OperationalError:
+                pass  # 列已存在，忽略
+
         conn.commit()
         conn.close()
 
@@ -363,6 +374,65 @@ class ImageDatabase:
                 for row in c.fetchall():
                     results.append({col_names[j]: row[j] for j in range(len(col_names))})
             return results
+        finally:
+            conn.close()
+
+    def update_image_metrics_batch(self, metrics: dict[str, dict[str, int]]) -> int:
+        """批量更新图像的 TP/FP/FN 指标值。
+
+        单事务执行，以 filename 匹配目标行。
+
+        Args:
+            metrics: {filename: {tp, fp, fn}} 映射。
+
+        Returns:
+            成功更新的行数。
+        """
+        if not metrics:
+            return 0
+        with self._write_lock:
+            conn = self._connect()
+            try:
+                c = conn.cursor()
+                updated = 0
+                for filename, vals in metrics.items():
+                    tp = vals.get("tp", 0)
+                    fp = vals.get("fp", 0)
+                    fn = vals.get("fn", 0)
+                    c.execute(
+                        "UPDATE images SET tp = ?, fp = ?, fn = ? WHERE filename = ?",
+                        (tp, fp, fn, filename),
+                    )
+                    updated += c.rowcount
+                conn.commit()
+                if updated:
+                    LOGGER.info(f"批量更新图像 TP/FP/FN 完成 updated={updated}")
+                return updated
+            except sqlite3.Error as e:
+                LOGGER.error(f"批量更新图像 TP/FP/FN 失败 count={len(metrics)}: {e}")
+                return 0
+            finally:
+                conn.close()
+
+    def query_metric_totals(self, conditions: str = "") -> tuple[int, int, int]:
+        """查询 TP/FP/FN 的总和。
+
+        Args:
+            conditions: SQL WHERE 条件字符串（含 "WHERE" 关键字）。
+
+        Returns:
+            (tp_sum, fp_sum, fn_sum) 三元组。
+        """
+        conn = self._connect()
+        try:
+            c = conn.cursor()
+            sql = f"SELECT COALESCE(SUM(tp), 0), COALESCE(SUM(fp), 0), COALESCE(SUM(fn), 0) FROM images {conditions}"
+            c.execute(sql)
+            row = c.fetchone()
+            return (row[0], row[1], row[2]) if row else (0, 0, 0)
+        except sqlite3.Error as e:
+            LOGGER.error(f"查询 TP/FP/FN 总数失败: {e}")
+            return (0, 0, 0)
         finally:
             conn.close()
 
