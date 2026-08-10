@@ -81,7 +81,7 @@ class AnnotationInstances:
         if arr is None or not len(arr):
             return None
         if isinstance(arr, torch.Tensor):
-            arr = arr.numpy()
+            arr = arr.cpu().numpy()
 
         clses = AnnotationInstances._normalize_classes(cls)
         confs = AnnotationInstances._normalize_confs(conf)

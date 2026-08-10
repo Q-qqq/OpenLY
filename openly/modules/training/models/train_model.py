@@ -56,8 +56,10 @@ class TrainModel(QObject):
     val_batch_finished = Signal(int, dict)
     """某个 batch 验证完成。参数: batch_index, metrics。"""
 
-    val_finished = Signal(str)
-    """验证完成。参数: split ("train" / "val" / "test")。"""
+    val_finished = Signal(dict)
+    """验证完成。参数: 统一指标字典（字段见 ``_build_val_metrics_dict``）。
+
+    VM 层会追加 is_training 字段后转发给 View。"""
 
     val_interrupted = Signal(str)
     """验证异常中断。参数: 错误信息。"""
@@ -79,16 +81,6 @@ class TrainModel(QObject):
     与训练损失分离，在独立的验证损失曲线图中显示。
     独立验证（val()）不计算 loss，故此信号仅在训练时发射。
     """
-
-    metrics_updated = Signal(dict)
-    """统一指标信号（子类在 _cb_val_end 中构建并发射）。
-
-    dict 字段: epoch, split, map, map_scalar, precision, precision_scalar,
-              recall, recall_scalar, f1, overkill_rate, miss_rate, confusion, raw.
-    不含训练损失（损失由 training_loss_updated 独立发射）。
-    VM 层会追加 is_training 字段后转发给 View。
-    """
-
     # ── 预测信号 ──────────────────────────────────
     predict_started = Signal(int)
     """预测开始。参数: total_num (总图像数)。"""

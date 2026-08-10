@@ -136,7 +136,18 @@ class Pathes:
 
     def get_predict_labels_dir(self) -> Path:
         """预测标签目录：``<exp>/labels/``。"""
-        return self.experiment_dir / "labels"
+        return self.experiment_dir / "pred_labels"
+
+    def get_pred_labels_path(self, im_file: str | Path) -> Path:
+        """预测标签文件路径：``<exp>/labels/<stem>.txt``。
+
+        Args:
+            im_file: 图像文件路径。
+
+        Returns:
+            对应的预测标签 .txt 文件路径。
+        """
+        return self.get_predict_labels_dir() / f"{Path(im_file).stem}.txt"
 
     def get_confusion_matrix_imfiles_path(self) -> Path:
         """混淆矩阵图像文件列表路径：``<exp>/metrics/Confusion_Matrix_Imfiles.yaml``。"""

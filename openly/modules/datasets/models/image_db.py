@@ -58,16 +58,22 @@ class ImageDatabase:
                   added_date REAL,
                   tp INTEGER DEFAULT 0,
                   fp INTEGER DEFAULT 0,
-                  fn INTEGER DEFAULT 0
+                  fn INTEGER DEFAULT 0,
+                  pred_cls TEXT DEFAULT ''
                   )"""
         )
         for idx in ("filename", "categories", "train_val", "tags", "added_date"):
             c.execute(f"CREATE INDEX IF NOT EXISTS idx_{idx} ON images ({idx})")
 
-        # ── 迁移：为旧数据库添加 tp/fp/fn 列 ──
-        for col in ("tp", "fp", "fn"):
+        # ── 迁移：为旧数据库添加 tp/fp/fn/pred_cls 列 ──
+        for col, col_type in [
+            ("tp", "INTEGER DEFAULT 0"),
+            ("fp", "INTEGER DEFAULT 0"),
+            ("fn", "INTEGER DEFAULT 0"),
+            ("pred_cls", "TEXT DEFAULT ''"),
+        ]:
             try:
-                c.execute(f"ALTER TABLE images ADD COLUMN {col} INTEGER DEFAULT 0")
+                c.execute(f"ALTER TABLE images ADD COLUMN {col} {col_type}")
             except sqlite3.OperationalError:
                 pass  # 列已存在，忽略
 
@@ -378,12 +384,12 @@ class ImageDatabase:
             conn.close()
 
     def update_image_metrics_batch(self, metrics: dict[str, dict[str, int]]) -> int:
-        """批量更新图像的 TP/FP/FN 指标值。
+        """批量更新图像的 TP/FP/FN/pred_cls 指标值。
 
         单事务执行，以 filename 匹配目标行。
 
         Args:
-            metrics: {filename: {tp, fp, fn}} 映射。
+            metrics: {filename: {tp, fp, fn, pred_cls}} 映射。
 
         Returns:
             成功更新的行数。
@@ -399,17 +405,19 @@ class ImageDatabase:
                     tp = vals.get("tp", 0)
                     fp = vals.get("fp", 0)
                     fn = vals.get("fn", 0)
+                    pred_cls = vals.get("pred_cls", "")
                     c.execute(
-                        "UPDATE images SET tp = ?, fp = ?, fn = ? WHERE filename = ?",
-                        (tp, fp, fn, filename),
+                        "UPDATE images SET tp = ?, fp = ?, fn = ?, pred_cls = ?"
+                        " WHERE filename = ?",
+                        (tp, fp, fn, pred_cls, filename),
                     )
                     updated += c.rowcount
                 conn.commit()
                 if updated:
-                    LOGGER.info(f"批量更新图像 TP/FP/FN 完成 updated={updated}")
+                    LOGGER.info(f"批量更新图像 TP/FP/FN/pred_cls 完成 updated={updated}")
                 return updated
             except sqlite3.Error as e:
-                LOGGER.error(f"批量更新图像 TP/FP/FN 失败 count={len(metrics)}: {e}")
+                LOGGER.error(f"批量更新图像 TP/FP/FN/pred_cls 失败 count={len(metrics)}: {e}")
                 return 0
             finally:
                 conn.close()

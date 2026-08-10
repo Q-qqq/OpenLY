@@ -79,6 +79,9 @@ class DatasetView(QObject):
             if idx >= 0 else None
         )
 
+        # ── 初始化静态下拉框 ──
+        self._init_metric_cbb()
+
         # ── 连接控件信号 ──
         self._connect()
 
@@ -187,6 +190,7 @@ class DatasetView(QObject):
         self.ui.class_cbb.currentTextChanged.connect(self.vm.set_class_filter)
         self.ui.class_ops_pb.clicked.connect(self._on_class_ops)
         self.ui.metric_cbb.currentTextChanged.connect(self.vm.set_metric_filter)
+        self.ui.pred_cls_cbb.currentTextChanged.connect(self.vm.set_pred_cls_filter)
         self.ui.tags_cbb.currentTextChanged.connect(self.vm.set_tag_filter)
         self.ui.search_le.textChanged.connect(self.vm.set_search)
         self.ui.toggle_filter_pb.toggled.connect(self._on_toggle_filter)
@@ -207,9 +211,6 @@ class DatasetView(QObject):
         self.vm.experiment_loaded.connect(self._on_experiment_loaded)
         self.vm.filter_conditions_changed.connect(self._lv_model.apply_filter)
         self.vm.metric_totals_changed.connect(self._on_metric_totals_changed)
-
-        # ── 初始化静态下拉框 ──
-        self._init_metric_cbb()
 
     # ═══════════════════════════════════════════════════════
     # 公开控件填充方法
@@ -241,6 +242,18 @@ class DatasetView(QObject):
         self.ui.metric_cbb.clear()
         self.ui.metric_cbb.addItems(["all", "TP>0", "FP>0", "FN>0"])
         self.ui.metric_cbb.blockSignals(False)
+
+    def set_pred_cls_options(self, names: list[str]) -> None:
+        """根据类别名称列表更新 pred_cls 下拉选项（ID=名称）。"""
+        self.ui.pred_cls_cbb.blockSignals(True)
+        current = self.ui.pred_cls_cbb.currentText()
+        self.ui.pred_cls_cbb.clear()
+        self.ui.pred_cls_cbb.addItem("all")
+        for i, name in enumerate(names):
+            self.ui.pred_cls_cbb.addItem(f"{i}={name}")
+        if current:
+            self.ui.pred_cls_cbb.setCurrentText(current)
+        self.ui.pred_cls_cbb.blockSignals(False)
 
     # ═══════════════════════════════════════════════════════
     # 获取选中图像
@@ -301,6 +314,7 @@ class DatasetView(QObject):
         self.ui.dataset_cbb.setCurrentText("总样本集")
         self.ui.class_cbb.setCurrentText("all")
         self.ui.metric_cbb.setCurrentText("all")
+        self.ui.pred_cls_cbb.setCurrentText("all")
         self.ui.tags_cbb.setCurrentText("")
         self.ui.search_le.setText("")
         self.vm.reset_filters()
@@ -452,8 +466,9 @@ class DatasetView(QObject):
         self.ui.fn_total_l.setText(f"FN:{fn}")
 
     def _on_classes_changed(self, names: list[str]) -> None:
-        """种类变更 → 刷新种类下拉框并触发重新筛选。"""
+        """种类变更 → 刷新种类下拉框 + pred_cls 下拉框并触发重新筛选。"""
         self.set_class_options(names)
+        self.set_pred_cls_options(names)
         self.vm.set_class_filter(self.ui.class_cbb.currentText())
 
 

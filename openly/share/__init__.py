@@ -129,6 +129,61 @@ except Exception:
 
 
 # ═══════════════════════════════════════════════════════
+# ERROR 及以上级别自动弹窗
+# ═══════════════════════════════════════════════════════
+
+_error_popup_enabled = False
+
+
+def enable_error_popups() -> None:
+    """启用 ERROR 及以上级别的自动弹窗提示。
+
+    监听 ``signal_log_handler.log_emitted``，对 ERROR 和 CRITICAL
+    级别的日志自动弹出 ``MessageDialog.critical``。
+
+    应在 QApplication 创建后调用（如 ``OpenLYApplication.initialize()`` 中）。
+    相同消息 3 秒内不重复弹窗，防止日志刷屏导致弹窗风暴。
+    """
+    global _error_popup_enabled
+
+    if _error_popup_enabled:
+        return
+    _error_popup_enabled = True
+
+    _last: dict[str, float] = {}  # message → last_popup_time
+
+    def _on_log(level: str, message: str, _timestamp: str) -> None:
+        if level not in ("ERROR", "CRITICAL"):
+            return
+
+        import time
+        now = time.monotonic()
+
+        # 去重：相同消息 3 秒内不重复弹窗
+        last = _last.get(message, 0.0)
+        if now - last < 3.0:
+            return
+        _last[message] = now
+
+        # 限制缓存大小，防止内存泄漏
+        if len(_last) > 100:
+            # 清理超过 60 秒的旧记录
+            stale = [m for m, t in _last.items() if now - t > 60.0]
+            for m in stale:
+                del _last[m]
+
+        # 延迟导入，避免循环依赖
+        from openly.ui.framework.dialogs import MessageDialog
+        from PySide6.QtWidgets import QApplication
+
+        parent = QApplication.activeWindow()
+        title = "严重错误" if level == "CRITICAL" else "错误"
+        MessageDialog.critical(parent, title, message)
+
+    signal_log_handler.log_emitted.connect(_on_log)
+
+
+# ═══════════════════════════════════════════════════════
 # 线程池工具
 # ═══════════════════════════════════════════════════════
 

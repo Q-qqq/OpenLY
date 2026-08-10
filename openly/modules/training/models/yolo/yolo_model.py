@@ -115,25 +115,26 @@ class YoloModel(TrainModel):
         """
         return YOLO(model_path, task)
 
-    def _hook_resolve_data_path(self, data_parent: Path, split: str) -> str:
-        """解析训练时的数据集路径，并确保 YAML 中 train/val 符合 YOLO 格式。
+    def _hook_resolve_data_path(
+        self, data_parent: Path, split: str, param_group: str,
+    ) -> tuple[str, str]:
+        """解析数据集路径，返回 (data_path, effective_split)。
 
-        自动修正 dataset.yaml：
-        - 移除 ``path`` 字段（ultralytics 自动以 yaml 所在目录为根目录）
-        - ``train`` 设为 ``train/images``
-        - 根据 split 修正 ``val``：train 模式设为 train/images；
-          val 模式检查验证集是否存在，为空则回退为 train/images
+        - train：修改 yaml 的 ``val`` 来控制训练中的验证集
+        - val：不修改 yaml 的 ``val``，验证集为空时回退 split 为 train
 
         同时保存原始 val 值到 ``self._original_val``，供
         ``_hook_restore_data_path`` 恢复。
 
         Args:
             data_parent: 数据集根目录。
-            split: 数据集分割方式（"train" / "val"）。
+            split: 用户选择的分割方式（"train" / "val"）。
+            param_group: 当前操作分组（"train" / "val"）。
 
         Returns:
-            传递给训练引擎的 data 参数值（dataset.yaml 路径）。
+            (data_path, effective_split): yaml 路径和实际生效的 split。
         """
+        effective_split = split
         yaml_path = data_parent / "dataset.yaml"
         if yaml_path.exists():
             data = read_yaml(yaml_path)
@@ -152,30 +153,45 @@ class YoloModel(TrainModel):
                 data["train"] = "train/images"
                 corrected = True
 
-            # ── 修正 val（基于 split） ──
-            if split == "train":
-                if data.get("val") != "train/images":
-                    data["val"] = "train/images"
-                    corrected = True
-            elif split == "val":
-                val_path = self._hook_resolve_val_path(str(yaml_path))
-                try:
-                    self._hook_validate_val_exists(val_path)
-                except AssertionError:
-                    LOGGER.warning(f"验证集为空 path={val_path}，回退为 train/images")
+            # ── 修正 val / split ──
+            if param_group == "train":
+                # train：修改 yaml 的 val 来控制训练中的验证集
+                if split == "train":
                     if data.get("val") != "train/images":
                         data["val"] = "train/images"
                         corrected = True
-                else:
-                    if data.get("val") != "val/images":
-                        data["val"] = "val/images"
-                        corrected = True
+                elif split == "val":
+                    val_path = self._hook_resolve_val_path(str(yaml_path))
+                    try:
+                        self._hook_validate_val_exists(val_path)
+                    except AssertionError:
+                        LOGGER.warning(f"验证集为空 path={val_path}，回退为 train/images")
+                        if data.get("val") != "train/images":
+                            data["val"] = "train/images"
+                            corrected = True
+                        effective_split = "train"
+                    else:
+                        if data.get("val") != "val/images":
+                            data["val"] = "val/images"
+                            corrected = True
+            else:
+                # val：不修改 yaml，验证集为空时回退 split
+                if split == "val":
+                    val_path = self._hook_resolve_val_path(str(yaml_path))
+                    try:
+                        self._hook_validate_val_exists(val_path)
+                    except AssertionError:
+                        LOGGER.warning(f"验证集为空 path={val_path}，回退为 train")
+                        effective_split = "train"
 
             if corrected:
                 write_yaml(yaml_path, data)
                 LOGGER.info(f"已修正数据集 YAML 路径配置 path={yaml_path}")
 
-        return str(yaml_path)
+            # ── 检查训练集非空 ──
+            self._hook_validate_train_exists(yaml_path)
+
+        return str(yaml_path), effective_split
 
     def _hook_resolve_val_path(self, data_path: str) -> Path:
         """解析验证集路径。
@@ -196,6 +212,18 @@ class YoloModel(TrainModel):
         """
         vals = glob_module.glob(str(val_path / "**" / "**.txt"), recursive=True)
         assert vals, "数据集中不存在验证样本，请至少添加一个验证集样本再开始训练"
+
+    def _hook_validate_train_exists(self, yaml_path: Path) -> None:
+        """验证训练集样本存在性，不存在则抛出 AssertionError。
+
+        Args:
+            yaml_path: dataset.yaml 路径。
+        """
+        train_path = yaml_path.parent / "train"
+        imgs = glob_module.glob(str(train_path / "**" / "*.jpg"), recursive=True)
+        imgs += glob_module.glob(str(train_path / "**" / "*.png"), recursive=True)
+        imgs += glob_module.glob(str(train_path / "**" / "*.bmp"), recursive=True)
+        assert imgs, "数据集中不存在训练样本，请至少添加一个训练集样本"
 
     def _hook_restore_data_path(self) -> None:
         """恢复 data.yaml 中 val 的原始值。
@@ -442,7 +470,8 @@ class YoloModel(TrainModel):
                     }
 
         # ── 构建并发射统一指标字典 ──
-        split = self.params.get("split", "val")
+        # 从 validator.args 读取实际的 split（self.params["split"] 在训练时会被反复修改）
+        split = validator.args.split
         data = self._build_val_metrics_dict(
             epoch=self._current_epoch,
             split=split,
@@ -459,8 +488,6 @@ class YoloModel(TrainModel):
                 "loss": val_loss_dict,
             })
 
-        self.metrics_updated.emit(data)
-
         # ── 持久化：验证指标 → val_metrics.json（不含 val_loss） ──
         self._save_val_metrics(self._current_epoch, data)
 
@@ -468,7 +495,7 @@ class YoloModel(TrainModel):
         if merged_metrics:
             self.image_metrics_updated.emit(merged_metrics)
 
-        self.val_finished.emit(split)
+        self.val_finished.emit(data)
 
     # ═══════════════════════════════════════════════════════
     # per-image TP/FP/FN 收集 & 发射
@@ -548,6 +575,22 @@ class YoloModel(TrainModel):
                 merged[im_name]["fp"] += m.get("fp", 0)
                 merged[im_name]["fn"] += m.get("fn", 0)
 
+        # ── 从 validator.metrics.stats 提取 per-image pred_cls ──
+        stats_pred_cls: list = getattr(metrics_obj, 'stats', {}).get("pred_cls", [])
+        if stats_pred_cls:
+            im_files = getattr(validator.dataloader.dataset, 'im_files', [])
+            for i, pred_cls_tensor in enumerate(stats_pred_cls):
+                if i >= len(im_files):
+                    break
+                im_name = Path(im_files[i]).name
+                if im_name not in merged:
+                    continue
+                unique_cls = pred_cls_tensor.unique().cpu().int().tolist()
+                if unique_cls:
+                    merged[im_name]["pred_cls"] = ",".join(
+                        str(c) for c in sorted(unique_cls)
+                    ) + ","
+
         if not merged:
             return 0.0, 0.0, None
 
@@ -561,10 +604,12 @@ class YoloModel(TrainModel):
     # ── 预测回调 ──────────────────────────────────
 
     def _cb_predict_start(self, predictor: BasePredictor) -> None:
-        pass  # predict_started 在 predict() 中发射（含 total_num）
+        """预测引擎启动 → 记录日志。"""
+        LOGGER.info(f"ultralytics 预测引擎启动")
 
     def _cb_predict_end(self, predictor: BasePredictor) -> None:
-        pass  # predict_finished 在 predict() 中携带实际 labels 发射
+        """预测引擎结束 → 记录日志。"""
+        LOGGER.info("ultralytics 预测引擎结束")
 
     # ── 导出回调 ──────────────────────────────────
 
@@ -698,9 +743,10 @@ class YoloModel(TrainModel):
         configs["exist_ok"] = True
         # ── 仅 train/val 需要解析数据集路径 ──
         if param_group in ("train", "val"):
-            configs["data"] = self._hook_resolve_data_path(
-                PATHES.get_dataset_dir(), configs.get("split", "val"),
+            configs["data"], effective_split = self._hook_resolve_data_path(
+                PATHES.get_dataset_dir(), configs.get("split", "val"), param_group,
             )
+            configs["split"] = effective_split
         self._resolve_model_path(configs)
         return configs
 
@@ -838,12 +884,14 @@ class YoloModel(TrainModel):
 
         except ProcessLookupError:
             LOGGER.warning("训练进程查找失败，可能已被外部终止")
+            self.training_interrupted.emit("训练进程异常终止")
         except Exception as ex:
             LOGGER.exception(
                 f"训练异常 task={task} "
                 f"experiment={configs.get('name', 'unknown')} "
                 f"data={configs.get('data', 'unknown')}: {ex}"
             )
+            self.training_interrupted.emit(f"训练异常: {ex}")
         finally:
             self._hook_restore_data_path()
             self._train_lock.release()
@@ -887,6 +935,48 @@ class YoloModel(TrainModel):
     # 预测
     # ═══════════════════════════════════════════════════════
 
+    def _resolve_predict_source(self, source_key: str) -> list[str]:
+        """根据预测源选项从数据集中收集图像路径。
+
+        Args:
+            source_key: 预测源选项（train/val/not_train/all）。
+
+        Returns:
+            排序后的图像路径列表。
+        """
+        from openly.share import IMG_FORMATS
+
+        dataset_dir = PATHES.get_dataset_dir()
+        splits: list[str] = []
+
+        if source_key == "train":
+            splits = ["train"]
+        elif source_key == "val":
+            splits = ["val"]
+        elif source_key == "not_train":
+            splits = ["val"]  # 非训练集 = 验证集
+        elif source_key == "all":
+            splits = ["train", "val"]
+
+        img_paths: list[str] = []
+        for split in splits:
+            split_dir = dataset_dir / split
+            if split_dir.exists():
+                for ext in IMG_FORMATS:
+                    img_paths.extend(
+                        glob_module.glob(str(split_dir / "**" / f"*.{ext}"), recursive=True),
+                    )
+            else:
+                LOGGER.warning(f"数据集分片目录不存在 split={split} path={split_dir}")
+
+        if not img_paths:
+            LOGGER.warning(
+                f"未找到任何图像 source={source_key} "
+                f"dataset_dir={dataset_dir} splits={splits}"
+            )
+
+        return sorted(img_paths)
+
     @threaded
     def predict(self, source: str | list[str] | None = None) -> None:
         """执行模型预测（@threaded 后台线程）。
@@ -895,7 +985,9 @@ class YoloModel(TrainModel):
 
         Args:
             source: 图像路径或路径列表。
+                    为 None 时从参数配置中的 source 键解析数据集分片。
         """
+        labels: list[str] = []
         try:
             LOGGER.predicting = True
 
@@ -906,10 +998,11 @@ class YoloModel(TrainModel):
 
             # ── 源数据 ──
             src = source
-            if configs.get("source", None) == "选中图像":
-                src = source
-            else:
-                src = configs.pop("source", source)
+            source_key = configs.pop("source", "val")
+            if source is None and source_key in ("train", "val", "not_train", "all"):
+                src = self._resolve_predict_source(source_key)
+            elif src is None:
+                raise ValueError(f"未知的预测源: {source_key}")
 
             # ── 发射预测总数 ──
             source_list = src if isinstance(src, (list, tuple)) else [src]
@@ -930,14 +1023,13 @@ class YoloModel(TrainModel):
                     slice_overlap_w_r, slice_overlap_h_r, configs,
                 )
             else:
-                results = model.predict(source=src, stream=True, **configs)
+                results = model.predict(source=src, stream=False, **configs)
                 labels = self._results2labels(results, src)
-
-            self.predict_finished.emit(labels)
 
         except Exception as ex:
             LOGGER.error(f"预测异常: {ex}")
         finally:
+            self.predict_finished.emit(labels)
             self._hook_restore_data_path()
             LOGGER.predicting = False
 
@@ -1082,6 +1174,7 @@ class YoloModel(TrainModel):
 
         dialog.accept_close()
         return predict_ims
+        return predict_ims
 
     # ═══════════════════════════════════════════════════════
     # 结果转换 & 标签保存
@@ -1108,22 +1201,26 @@ class YoloModel(TrainModel):
         dialog: ProgressBarDialog | None = None
 
         for i, result in enumerate(results):
+            # ── 用原始路径替代 result.path（规避 ultralytics autocast_list 丢失 filename 的 bug） ──
+            img_path = source_list[i] if i < len(source_list) else str(result.path)
+
             if i == 0:
                 dialog = ProgressBarDialog.start(
                     "Inference", "Start...",
                     [0, len(source_list)],
                 )
 
-            self.predict_image_started.emit(i, str(result.path))
+            self.predict_image_started.emit(i, img_path)
 
             pred = self._hook_extract_prediction(result)
+            pred.im_file = img_path  # 覆盖 result.path（可能是假名如 image0.jpg）
 
             self._hook_save_pred_label(pred)
-            predict_ims.append(str(Path(result.path)))
-            self.predict_image_finished.emit(i, str(result.path), result)
+            predict_ims.append(img_path)
+            self.predict_image_finished.emit(i, img_path, result)
             dialog.set_value(
                 i + 1,
-                f"{result.path}: {result.speed.get('inference', 0):.1f}ms",
+                f"{img_path}: {result.speed.get('inference', 0):.1f}ms",
             )
             if dialog.is_stop_requested:
                 break

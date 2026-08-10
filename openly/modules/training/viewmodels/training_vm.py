@@ -252,8 +252,7 @@ class TrainingViewModel(Observable):
         model.export_finished.connect(self._on_export_finished)
         model.export_interrupted.connect(self._on_export_interrupted)
 
-        # ── 统一指标 → 追加 is_training 后转发给 View ──
-        model.metrics_updated.connect(self._on_model_metrics_updated)
+        # ── 统一指标由 val_finished 携带，在此处追加 is_training 后转发给 View ──
 
         # ── 训练损失 → 直接转发给 View ──
         model.training_loss_updated.connect(self.training_loss_updated.emit)
@@ -385,14 +384,13 @@ class TrainingViewModel(Observable):
         if self._val_batch_num > 0:
             self.val_progress_updated.emit(batch_index + 1, self._val_batch_num)
 
-    def _on_val_finished(self, split: str) -> None:
-        """验证完成 → 仅做时间跟踪和剩余时间更新。
+    def _on_val_finished(self, data: dict) -> None:
+        """验证完成 → 时间跟踪 + 追加 is_training 后转发给 View。
 
-        指标数据统一由 Model 层通过 ``metrics_updated`` 信号发射，
-        经 ``_on_model_metrics_updated`` 追加 is_training 后转发。
+        指标数据由 Model 层通过 ``val_finished`` 信号统一携带。
 
         Args:
-            split: 验证所用的数据集划分（"train" / "val" / "test"）。
+            data: ``_build_val_metrics_dict`` 返回的统一指标字典。
         """
         if self._model is None:
             return
@@ -408,8 +406,7 @@ class TrainingViewModel(Observable):
             self._cycle_start_time = t
             self._update_left_time()
 
-    def _on_model_metrics_updated(self, data: dict) -> None:
-        """Model 统一指标 → 追加 is_training 后转发给 View。"""
+        # ── 追加 is_training 后转发给 View ──
         data["is_training"] = self._is_training
         self.metrics_updated.emit(data)
 

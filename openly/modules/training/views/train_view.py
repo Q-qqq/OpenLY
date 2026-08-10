@@ -339,8 +339,10 @@ class TrainView(QWidget):
         if confusion:
             if split == "train":
                 self._train_confusion = confusion
+                self.ui.ConfTrain_pb.setChecked(True)
             else:
                 self._val_confusion = confusion
+                self.ui.ConfVal_pb.setChecked(True)
             self._show_current_confusion()
 
     # ═══════════════════════════════════════════════════════

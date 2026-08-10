@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import asyncio
-import copy
 from pathlib import Path
 import shutil
 
@@ -70,6 +69,7 @@ class DatasetViewModel(Observable):
         self._selected_dataset: str = "all"
         self._search_text: str = ""
         self._selected_id: str = ""
+        self._selected_pred_cls: str = ""  # pred_cls 筛选（逗号分隔的类别 ID）
 
     # ═══════════════════════════════════════════════════════
     # ImageListModel 信号槽（供 View 直接连接，View 层无逻辑）
@@ -250,20 +250,16 @@ class DatasetViewModel(Observable):
             info.pred_annotations = None
 
     def on_image_selected(self, info: ImageInfo) -> None:
-        """图像列表选中项变更 → 发送 ImageInfo 中已缓存的标注数据。
-
-        使用 deepcopy 避免标注工具直接修改 info.annotations 引用，
-        导致缩略图数据被破坏。
-
-        View 在 ``_on_selection_changed`` 中调用此方法，
-        VM 直接使用 enrich_image_infos 已加载的 annotations，
-        避免重复读盘。
+        """图像列表选中项变更 → 重新从磁盘读取标注数据并发送。
 
         Args:
-            info: 选中的 ImageInfo 实例（annotations / pred_annotations 已预加载）。
+            info: 选中的 ImageInfo 实例（full_path 已填充）。
         """
-        true_inst = copy.deepcopy(info.annotations) if info.annotations is not None else AnnotationInstances()
-        pred_inst = copy.deepcopy(info.pred_annotations) if info.pred_annotations is not None else None
+        try:
+            true_inst, pred_inst = self._model.getLabel(info)
+        except Exception:
+            true_inst = AnnotationInstances()
+            pred_inst = None
         self.selection_changed.emit(true_inst, pred_inst)
 
     @qasync.asyncSlot()
@@ -345,6 +341,18 @@ class DatasetViewModel(Observable):
         self._selected_id = id_text.strip()
         self._apply_filters()
 
+    def set_pred_cls_filter(self, value: str) -> None:
+        """设置 pred_cls 筛选条件。
+
+        Args:
+            value: 筛选值（"all" / "0=name" 格式）。
+        """
+        val = value.strip()
+        if "=" in val:
+            val = val.split("=", 1)[0]
+        self._selected_pred_cls = val
+        self._apply_filters()
+
     # ═══════════════════════════════════════════════════════
     # 筛选逻辑
     # ═══════════════════════════════════════════════════════
@@ -359,6 +367,7 @@ class DatasetViewModel(Observable):
         self._selected_dataset = "all"
         self._search_text = ""
         self._selected_id = ""
+        self._selected_pred_cls = ""
         self._apply_filters()
 
     def refresh(self) -> None:
@@ -438,6 +447,11 @@ class DatasetViewModel(Observable):
                 conditions.append("fp > 0")
             elif metric == "FN>0":
                 conditions.append("fn > 0")
+
+        # pred_cls 过滤（格式 "0,1," 末尾带逗号，LIKE 精确匹配）
+        pred_cls = self._selected_pred_cls
+        if pred_cls and pred_cls != "all":
+            conditions.append(f"pred_cls LIKE '%{pred_cls},%'")
 
         # 标签过滤
         tag = self._selected_tags

@@ -15,7 +15,7 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
-from openly.share import LOGGER, ROOT, __version__
+from openly.share import LOGGER, ROOT, __version__, enable_error_popups
 from openly.shell.viewmodels.main_window_vm import MainWindowViewModel
 from openly.shell.views.main_window_view import MainWindowView
 from openly.ui.commons.qss_loader import load_qss_style_sheet
@@ -77,6 +77,9 @@ class OpenLYApplication:
             training_vm=self._training_vm,
             menu_vm=self._menu_vm,
         )
+
+        # 启用 ERROR 及以上日志自动弹窗
+        enable_error_popups()
 
         LOGGER.info("OpenLY %s 启动", __version__)
 

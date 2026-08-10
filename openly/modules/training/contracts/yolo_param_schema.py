@@ -595,11 +595,10 @@ class YOLOParamSchema(ParamSchema):
 
     source = ParamDef(
         key="source", name="预测源",
-        description="预测数据源，支持图像、视频路径、USB摄像头索引或网络URL",
-        widget_type="QComboBox", param_type="string", default="选中图像",
-        edit=True, task="All", browsable=True,
-        file_filter="图像/视频文件 (*)",
-        items=["选中图像"],
+        description="预测数据源，从数据集中选择要预测的图像子集：train=训练集、val=验证集、not_train=非训练集（验证集）、all=全部数据",
+        widget_type="QComboBox", param_type="string", default="val",
+        edit=False, task="All", browsable=False,
+        items=["train", "val", "not_train", "all"],
         min_level=Level.BEGINNER, operations="predict", section="预测配置",
     )
 
