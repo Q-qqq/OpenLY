@@ -93,5 +93,5 @@ class SegmentTaskModel(YoloDetectTaskModel):
 
             lines = instances.get_yolo_data()
             write_txt(label_file, lines)
-        except Exception as e:
-            LOGGER.error(f"保存分割标签失败 {img_info.filename}: {e}")
+        except Exception:
+            LOGGER.exception(f"保存分割标签失败 {img_info.filename}")

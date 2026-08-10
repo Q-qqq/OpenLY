@@ -18,6 +18,7 @@ import cv2
 from openly.modules.training.models.yolo.ultralytics import YOLO, RTDETR
 from openly.modules.training.models.yolo.ultralytics.engine.trainer import BaseTrainer
 from openly.modules.training.models.yolo.ultralytics.engine.validator import BaseValidator
+from openly.share.logging_ import disable_tqdm_capture, enable_tqdm_capture
 from openly.modules.training.models.yolo.ultralytics.engine.predictor import BasePredictor
 from openly.modules.training.models.yolo.ultralytics.engine.exporter import Exporter
 from openly.modules.training.models.yolo.ultralytics.nn.tasks import guess_model_scale, torch_safe_load
@@ -165,7 +166,7 @@ class YoloModel(TrainModel):
                     try:
                         self._hook_validate_val_exists(val_path)
                     except AssertionError:
-                        LOGGER.warning(f"验证集为空 path={val_path}，回退为 train/images")
+                        LOGGER.exception(f"验证集为空 path={val_path}，回退为 train/images")
                         if data.get("val") != "train/images":
                             data["val"] = "train/images"
                             corrected = True
@@ -181,7 +182,7 @@ class YoloModel(TrainModel):
                     try:
                         self._hook_validate_val_exists(val_path)
                     except AssertionError:
-                        LOGGER.warning(f"验证集为空 path={val_path}，回退为 train")
+                        LOGGER.exception(f"验证集为空 path={val_path}，回退为 train")
                         effective_split = "train"
 
             if corrected:
@@ -334,8 +335,8 @@ class YoloModel(TrainModel):
             if not Path(label_file).parent.exists():
                 Path(label_file).parent.mkdir(parents=True, exist_ok=True)
             write_txt(label_file, anno.get_yolo_data())
-        except Exception as e:
-            LOGGER.error(f"保存预测标签失败 file={anno.im_file}: {e}")
+        except Exception:
+            LOGGER.exception(f"保存预测标签失败 file={anno.im_file}")
 
     def _hook_get_model_items(self, task: str) -> list[str] | None:
         """获取模型选项列表（用于 UI）。
@@ -663,8 +664,8 @@ class YoloModel(TrainModel):
                     new_model_path.parent.mkdir(parents=True, exist_ok=True)
                 write_yaml(new_model_path, model_cfg)
                 return str(new_model_path)
-            except Exception as e:
-                LOGGER.error(f"解析scale模型路径失败 model={model} scale={scale}: {e}")
+            except Exception:
+                LOGGER.exception(f"解析scale模型路径失败 model={model} scale={scale}")
                 return model
         return model
 
@@ -844,6 +845,7 @@ class YoloModel(TrainModel):
 
             if self._stop_requested:
                 self._stop_requested = False
+                LOGGER.info("训练已被用户中断（启动前）")
                 self.training_interrupted.emit("训练已被用户中断")
                 return
 
@@ -876,27 +878,31 @@ class YoloModel(TrainModel):
 
             if self._stop_requested:
                 self._stop_requested = False
+                LOGGER.info("训练已被用户中断（启动前）")
                 self.training_interrupted.emit("训练已被用户中断")
                 return
 
             model.overrides["data"] = configs["data"]
+            enable_tqdm_capture()
             model.train(**configs)
 
         except ProcessLookupError:
-            LOGGER.warning("训练进程查找失败，可能已被外部终止")
+            LOGGER.exception("训练进程查找失败，可能已被外部终止")
             self.training_interrupted.emit("训练进程异常终止")
-        except Exception as ex:
+        except Exception:
             LOGGER.exception(
                 f"训练异常 task={task} "
                 f"experiment={configs.get('name', 'unknown')} "
-                f"data={configs.get('data', 'unknown')}: {ex}"
+                f"data={configs.get('data', 'unknown')}"
             )
-            self.training_interrupted.emit(f"训练异常: {ex}")
+            self.training_interrupted.emit("训练异常")
         finally:
+            disable_tqdm_capture()
             self._hook_restore_data_path()
             self._train_lock.release()
             if self._stop_requested:
                 self._stop_requested = False
+                LOGGER.info("训练已被用户中断")
                 self.training_interrupted.emit("训练已被用户中断")
 
     # ═══════════════════════════════════════════════════════
@@ -924,9 +930,9 @@ class YoloModel(TrainModel):
 
             model.val(**configs)
 
-        except Exception as ex:
-            LOGGER.error(f"验证异常: {ex}")
-            self.val_interrupted.emit(str(ex))
+        except Exception:
+            LOGGER.exception("验证异常")
+            self.val_interrupted.emit("验证异常")
         finally:
             self._hook_restore_data_path()
             LOGGER.valing = False
@@ -1026,8 +1032,8 @@ class YoloModel(TrainModel):
                 results = model.predict(source=src, stream=False, **configs)
                 labels = self._results2labels(results, src)
 
-        except Exception as ex:
-            LOGGER.error(f"预测异常: {ex}")
+        except Exception:
+            LOGGER.exception("预测异常")
         finally:
             self.predict_finished.emit(labels)
             self._hook_restore_data_path()
@@ -1059,9 +1065,9 @@ class YoloModel(TrainModel):
 
             model.export(**configs)
 
-        except Exception as ex:
-            LOGGER.error(f"导出异常: {ex}")
-            self.export_interrupted.emit(str(ex))
+        except Exception:
+            LOGGER.exception("导出异常")
+            self.export_interrupted.emit("导出异常")
         finally:
             self._hook_restore_data_path()
 
@@ -1267,6 +1273,6 @@ class YoloModel(TrainModel):
                 bg_scale,
             )
             return True
-        except Exception as e:
-            LOGGER.error(f"创建切片数据集失败 w={slice_w} h={slice_h}: {e}")
+        except Exception:
+            LOGGER.exception(f"创建切片数据集失败 w={slice_w} h={slice_h}")
             return False

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import math
+import re
 import time
 
 import numpy as np
@@ -16,7 +17,6 @@ from openly.modules.training.models.yolo.ultralytics.utils import threaded
 
 from openly.core.observable import Observable
 from openly.share import LOGGER
-from openly.ui.framework.dialogs import MessageDialog
 from openly.modules.training.models import YoloModel, create_yolo_trainer
 from openly.share.enums.models import ModelType
 
@@ -35,7 +35,6 @@ class TrainingViewModel(Observable):
     progress_updated = Signal(int, int, str)  # current, total, remaining_time (H:M:S)
     training_finished = Signal()
     training_active = Signal(bool)  # 训练进行中 → View 切换按钮文本
-    error_occurred = Signal(str)
     busy_changed = Signal(bool)  # 操作进行中 → 禁用按钮
 
     # ── 等级变化信号 ──
@@ -183,6 +182,7 @@ class TrainingViewModel(Observable):
     def stop_training(self) -> None:
         """停止当前训练，由 View 层「停止」按钮触发。"""
         if self._model is None:
+            LOGGER.warning("stop_training 调用时 model 为空，跳过")
             return
         LOGGER.info("用户请求停止训练")
         self._model.interrupt()
@@ -190,6 +190,7 @@ class TrainingViewModel(Observable):
     def val(self) -> None:
         """弹出参数配置对话框，确认后保存参数并执行验证。"""
         if self._model is None:
+            LOGGER.warning("val 调用时 model 为空，跳过")
             return
         if self._show_param_dialog("val"):
             self.busy_changed.emit(True)
@@ -199,6 +200,7 @@ class TrainingViewModel(Observable):
     def predict(self) -> None:
         """弹出参数配置对话框，确认后保存参数并执行预测。"""
         if self._model is None:
+            LOGGER.warning("predict 调用时 model 为空，跳过")
             return
         if self._show_param_dialog("predict"):
             self.busy_changed.emit(True)
@@ -208,6 +210,7 @@ class TrainingViewModel(Observable):
     def export(self) -> None:
         """弹出参数配置对话框，确认后保存参数并执行导出。"""
         if self._model is None:
+            LOGGER.warning("export 调用时 model 为空，跳过")
             return
         if self._show_param_dialog("export"):
             self.busy_changed.emit(True)
@@ -265,8 +268,15 @@ class TrainingViewModel(Observable):
 
         # ── 日志桥接：SignalLogHandler → log_message 信号 ──
         from openly.share import signal_log_handler
+        # 去掉 formatter 前缀 "YYYY-MM-DD HH:MM:SS [name] LEVEL: "，
+        # 日志控件会自行添加时间戳和级别标签。
+        # [\w.]+ 匹配任意 logger 名（openly.share / ultralytics 等）
         signal_log_handler.log_emitted.connect(
-            lambda level, msg, _ts: self.log_message.emit(level, msg)
+            lambda level, msg, _ts: self.log_message.emit(
+                level,
+                re.sub(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \[[\w.]+\] \w+: ',
+                       '', msg),
+            )
         )
 
     # ═══════════════════════════════════════════════════════
@@ -292,8 +302,8 @@ class TrainingViewModel(Observable):
                 loaded = read_json(path)
                 if isinstance(loaded, dict):
                     val_metrics = loaded
-            except Exception as e:
-                LOGGER.error(f"加载 val_metrics.json 失败 path={path}: {e}")
+            except Exception:
+                LOGGER.exception(f"加载 val_metrics.json 失败 path={path}")
 
         LOGGER.info(
             f"发射指标初始化信号 train_loss_epochs={len(train_loss)} "
@@ -409,6 +419,8 @@ class TrainingViewModel(Observable):
         # ── 追加 is_training 后转发给 View ──
         data["is_training"] = self._is_training
         self.metrics_updated.emit(data)
+        if not self._is_training:
+            LOGGER.info(f"验证完成 task={self._task}")
 
     def _on_image_metrics_updated(self, metrics: dict[str, dict[str, int]]) -> None:
         """per-image TP/FP/FN → 转发给外部 VM（DB 存储）。
@@ -447,27 +459,22 @@ class TrainingViewModel(Observable):
         self._is_training = False
         self.training_active.emit(False)
         self.busy_changed.emit(False)
-        LOGGER.error(f"训练中断: {msg}")
-        self.error_occurred.emit(msg)
-        MessageDialog.critical(self.parent(), "训练中断", msg)
+        if "用户中断" in msg:
+            LOGGER.info(f"训练已停止: {msg}", show_popups=True)
+        else:
+            LOGGER.critical(f"训练中断: {msg}")
 
     def _on_val_interrupted(self, msg: str) -> None:
         self.busy_changed.emit(False)
-        LOGGER.error(f"验证中断: {msg}")
-        self.error_occurred.emit(msg)
-        MessageDialog.critical(self.parent(), "验证中断", msg)
+        LOGGER.critical(f"验证中断: {msg}")
 
     def _on_predict_interrupted(self, msg: str) -> None:
         self.busy_changed.emit(False)
-        LOGGER.error(f"预测中断: {msg}")
-        self.error_occurred.emit(msg)
-        MessageDialog.critical(self.parent(), "预测中断", msg)
+        LOGGER.critical(f"预测中断: {msg}")
 
     def _on_export_interrupted(self, msg: str) -> None:
         self.busy_changed.emit(False)
-        LOGGER.error(f"导出中断: {msg}")
-        self.error_occurred.emit(msg)
-        MessageDialog.critical(self.parent(), "导出中断", msg)
+        LOGGER.critical(f"导出中断: {msg}")
 
     # ── 预测信号槽 ──
     def _on_predict_started(self, total_num: int) -> None:
@@ -482,8 +489,10 @@ class TrainingViewModel(Observable):
     def _on_predict_finished(self) -> None:
         """预测完成 → 解锁按钮。"""
         self.busy_changed.emit(False)
+        LOGGER.info(f"预测完成 task={self._task}")
 
     def _on_export_finished(self) -> None:
         """导出完成 → 解锁按钮。"""
         self.busy_changed.emit(False)
+        LOGGER.info(f"导出完成 task={self._task}")
 

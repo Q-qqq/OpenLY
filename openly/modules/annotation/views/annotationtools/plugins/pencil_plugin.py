@@ -316,8 +316,8 @@ class PencilPlugin(AnnotationPlugin):
                     color = copy.copy(colors[cls_idx])
                     color.reverse()  # RGB → BGR
                     cv2.fillPoly(mask, [seg.points.astype(np.int32)], color)
-        except Exception as e:
-            LOGGER.error(f"多边形转掩膜失败 count={len(instances.segments)}: {e}")
+        except Exception:
+            LOGGER.exception(f"多边形转掩膜失败 count={len(instances.segments)}")
         return mask
 
     def mask_to_polygons(
@@ -348,8 +348,8 @@ class PencilPlugin(AnnotationPlugin):
                     if len(cnt) > 2:
                         segments.append(cnt.squeeze(1).astype(np.float32))
                         classes.append(cls_idx)
-        except Exception as e:
-            LOGGER.error(f"掩膜转多边形失败 shape={mask.shape}: {e}")
+        except Exception:
+            LOGGER.exception(f"掩膜转多边形失败 shape={mask.shape}")
         return classes, segments
 
     def get_pencil_color(self, cls: int, colors: list) -> list:

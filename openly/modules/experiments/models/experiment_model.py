@@ -113,8 +113,8 @@ class ExperimentModel:
                 for k in new_settings.keys():
                     if k in data:
                         setattr(new_settings, k, data[k])
-            except Exception as e:
-                LOGGER.error(f"加载实验设置失败 name={name} path={file_path}: {e}")
+            except Exception:
+                LOGGER.exception(f"加载实验设置失败 name={name} path={file_path}")
 
         for field_name in new_settings.keys():
             if hasattr(self._exp_settings, field_name):
@@ -130,8 +130,8 @@ class ExperimentModel:
                 if not k.startswith("_")}
         try:
             write_yaml(str(file_path), data)
-        except Exception as e:
-            LOGGER.error(f"保存实验设置失败 name={self._exp_settings.name} path={file_path}: {e}")
+        except Exception:
+            LOGGER.exception(f"保存实验设置失败 name={self._exp_settings.name} path={file_path}")
 
     # ═══════════════════════════════════════════════════════
     # CRUD
@@ -153,8 +153,8 @@ class ExperimentModel:
         exp_path = self._exp_path(name)
         try:
             exp_path.mkdir(parents=True, exist_ok=True)
-        except Exception as e:
-            LOGGER.error(f"创建实验目录失败 name={name} path={exp_path}: {e}")
+        except Exception:
+            LOGGER.exception(f"创建实验目录失败 name={name} path={exp_path}")
             return ""
 
         self._exp_settings.name = name
@@ -176,8 +176,8 @@ class ExperimentModel:
         if exp_path.exists():
             try:
                 shutil.rmtree(str(exp_path))
-            except Exception as e:
-                LOGGER.error(f"删除实验目录失败 name={name} path={exp_path}: {e}")
+            except Exception:
+                LOGGER.exception(f"删除实验目录失败 name={name} path={exp_path}")
                 return False
 
         if name in self._experiment_names:
@@ -188,6 +188,7 @@ class ExperimentModel:
     def rename_experiment(self, old_name: str, new_name: str) -> bool:
         """重命名实验目录。"""
         if not new_name or new_name == old_name:
+            LOGGER.warning(f"重命名实验失败，名称为空或未变更 old={old_name} new={new_name!r}")
             return False
 
         old_path = self._exp_path(old_name)
@@ -200,8 +201,8 @@ class ExperimentModel:
         if old_path.exists():
             try:
                 old_path.rename(new_path)
-            except Exception as e:
-                LOGGER.error(f"重命名实验目录失败 old={old_name} new={new_name}: {e}")
+            except Exception:
+                LOGGER.exception(f"重命名实验目录失败 old={old_name} new={new_name}")
                 return False
 
         if self._exp_settings.name == old_name:
@@ -238,8 +239,8 @@ class ExperimentModel:
 
         try:
             shutil.copytree(str(source_path), str(target_path))
-        except Exception as e:
-            LOGGER.error(f"复制实验目录失败 src={source_name} tgt={target_name}: {e}")
+        except Exception:
+            LOGGER.exception(f"复制实验目录失败 src={source_name} tgt={target_name}")
             return ""
 
         settings_path = PATHES.get_experiment_settings_path(target_name)
@@ -248,8 +249,8 @@ class ExperimentModel:
                 data = read_yaml(str(settings_path))
                 data["description"] = f"{source_name}的复制实验"
                 write_yaml(str(settings_path), data)
-            except Exception as e:
-                LOGGER.error(f"更新复制实验设置失败 src={source_name} tgt={target_name}: {e}")
+            except Exception:
+                LOGGER.exception(f"更新复制实验设置失败 src={source_name} tgt={target_name}")
 
         self._experiment_names.append(target_name)
         self._experiment_names.sort()

@@ -320,8 +320,8 @@ class YoloDetectTaskModel(YoloTaskModel):
             train_files = get_im_files(data["train"])
             val_files = get_im_files(data["val"])
             return train_files, val_files
-        except Exception as e:
-            LOGGER.warning(f"解析外部数据集失败 path={dataset_path}: {e}")
+        except Exception:
+            LOGGER.exception(f"解析外部数据集失败 path={dataset_path}")
             return None, None
 
     def get_confusion_classes(self, classes: list[str]) -> list[str]:

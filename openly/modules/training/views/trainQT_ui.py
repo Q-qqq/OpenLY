@@ -365,7 +365,7 @@ class Ui_TrainPanel:
         self.log_box.setObjectName("log_box")
         self.train_log_f = TrainLogWidget()
         self.train_log_f.setObjectName("train_log_f")
-        self.train_log_f.setMinimumSize(QSize(0, 120))
+        self.train_log_f.setMinimumSize(QSize(0, 220))
         self.log_box.content_layout().addWidget(self.train_log_f)
         content_layout.addWidget(self.log_box)
 

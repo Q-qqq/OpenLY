@@ -158,7 +158,7 @@ class AnnotationViewModel(Observable):
         if self._tool is not None:
             self._tool.load_instances(true_instances, pred_instances)
         else:
-            LOGGER.warning("load_instances 调用时 tool 未创建，标注实例未加载")
+            LOGGER.warning("load_instances 调用时 tool 未创建，标注实例未加载", show_popups=True)
 
     def on_image_selected(
         self,
@@ -183,7 +183,7 @@ class AnnotationViewModel(Observable):
         if self._tool is not None:
             self._tool.emit_change()
         else:
-            LOGGER.warning("emit_change 调用时 tool 未创建，标注变更信号未发射")
+            LOGGER.warning("emit_change 调用时 tool 未创建，标注变更信号未发射", show_popups=True)
 
     # ── 状态切换 ──────────────────────────────────────────
 
@@ -269,7 +269,7 @@ class AnnotationViewModel(Observable):
             self._tool.set_cls(cls)
             self.canvas_update_requested.emit()
         else:
-            LOGGER.warning(f"on_class_selected 调用时 tool 未创建 cls={cls}，种类未设置")
+            LOGGER.warning(f"on_class_selected 调用时 tool 未创建 cls={cls}，种类未设置", show_popups=True)
 
     # ═══════════════════════════════════════════════════════
     # 数据转换
@@ -285,7 +285,7 @@ class AnnotationViewModel(Observable):
             img_shape: 图像尺寸 (height, width)。
         """
         if self._tool is None:
-            LOGGER.warning("pred_to_true 调用时 tool 未创建")
+            LOGGER.warning("pred_to_true 调用时 tool 未创建", show_popups=True)
             return
         pred_instances = self._tool.pred_instances
         if pred_instances is None:
@@ -319,7 +319,7 @@ class AnnotationViewModel(Observable):
         if self._tool is not None:
             self._tool.on_init()
         else:
-            LOGGER.warning("reset_tool 调用时 tool 未创建，跳过重置")
+            LOGGER.warning("reset_tool 调用时 tool 未创建，跳过重置", show_popups=True)
 
     def clear(self) -> None:
         """清空 VM 状态（tool、属性）。"""

@@ -199,8 +199,8 @@ class TrainModel(QObject):
                             from openly.share.file_io.json_io import write_json
                             write_json(params_path, data)
                         LOGGER.info(f"参数文件不存在，从训练参数复制 group={param_group} src={train_path} dst={params_path}")
-                    except Exception as e:
-                        LOGGER.warning(f"从训练参数复制失败 group={param_group}: {e}")
+                    except Exception:
+                        LOGGER.exception(f"从训练参数复制失败 group={param_group}")
 
             if not data:
                 data = self._make_default_params()
@@ -244,8 +244,8 @@ class TrainModel(QObject):
         try:
             PATHES.get_cfgs_dir().mkdir(parents=True, exist_ok=True)
             write_json(PATHES.get_params_path(param_group), {"values": self._params.get_values(param_group)})
-        except Exception as e:
-            LOGGER.error(f"保存参数失败 group={param_group} path={PATHES.get_params_path(param_group)}: {e}")
+        except Exception:
+            LOGGER.exception(f"保存参数失败 group={param_group} path={PATHES.get_params_path(param_group)}")
 
     def _on_before_params_save(self) -> None:
         """子类重写：保存参数前的回调。"""
@@ -324,8 +324,8 @@ class TrainModel(QObject):
                 if path.exists():
                     path.unlink()
                     LOGGER.info(f"已删除旧指标文件 path={path}")
-            except Exception as e:
-                LOGGER.warning(f"删除旧指标文件失败 path={path}: {e}")
+            except Exception:
+                LOGGER.exception(f"删除旧指标文件失败 path={path}")
 
     # ── 初始化 ──────────────────────────────────────────
 
@@ -346,8 +346,8 @@ class TrainModel(QObject):
                     try:
                         old_path.rename(path)
                         LOGGER.info(f"已迁移 train_loss.csv")
-                    except Exception as e:
-                        LOGGER.warning(f"迁移 train_loss.csv 失败: {e}")
+                    except Exception:
+                        LOGGER.exception(f"迁移 train_loss.csv 失败")
                 return
         self._loss = self._load_csv_to_dict(path)
         if self._loss:
@@ -374,8 +374,8 @@ class TrainModel(QObject):
 
         try:
             raw = read_json(path)
-        except Exception as e:
-            LOGGER.error(f"加载验证指标失败 path={path}: {e}")
+        except Exception:
+            LOGGER.exception(f"加载验证指标失败 path={path}")
             return
         if not raw:
             return
@@ -426,8 +426,8 @@ class TrainModel(QObject):
                         "matrix": raw.get("matrix", []),
                     }
                     conf_loaded = True
-            except Exception as e:
-                LOGGER.error(f"从旧格式加载混淆矩阵失败 path={old_conf}: {e}")
+            except Exception:
+                LOGGER.exception(f"从旧格式加载混淆矩阵失败 path={old_conf}")
 
         # ── 迁移为新格式 val_metrics.json ──
         if self._metrics["map"]:
@@ -446,8 +446,8 @@ class TrainModel(QObject):
                 PATHES.get_val_metrics_path().parent.mkdir(parents=True, exist_ok=True)
                 write_json(PATHES.get_val_metrics_path(), migrated)
                 LOGGER.info(f"旧格式指标已迁移到 val_metrics.json epochs={len(migrated)}")
-            except Exception as e:
-                LOGGER.warning(f"迁移 val_metrics.json 失败: {e}")
+            except Exception:
+                LOGGER.exception(f"迁移 val_metrics.json 失败")
 
     @staticmethod
     def _load_csv_to_dict(path: Path) -> dict[int, dict[str, float]]:
@@ -463,8 +463,8 @@ class TrainModel(QObject):
 
         try:
             raw = read_csv(path)
-        except Exception as e:
-            LOGGER.error(f"读取 CSV 失败 path={path}: {e}")
+        except Exception:
+            LOGGER.exception(f"读取 CSV 失败 path={path}")
             return {}
         if not raw or "epoch" not in raw:
             return {}
@@ -541,8 +541,8 @@ class TrainModel(QObject):
         path = PATHES.get_train_loss_path()
         try:
             write_csv(path, {"epoch": epoch, **loss_data})
-        except Exception as e:
-            LOGGER.error(f"保存训练损失 CSV 失败 epoch={epoch} path={path}: {e}")
+        except Exception:
+            LOGGER.exception(f"保存训练损失 CSV 失败 epoch={epoch} path={path}")
 
     @staticmethod
     def _save_val_loss_csv(epoch: int, loss_data: dict) -> None:
@@ -556,8 +556,8 @@ class TrainModel(QObject):
         path = PATHES.get_val_loss_path()
         try:
             write_csv(path, {"epoch": epoch, **loss_data})
-        except Exception as e:
-            LOGGER.error(f"保存验证损失 CSV 失败 epoch={epoch} path={path}: {e}")
+        except Exception:
+            LOGGER.exception(f"保存验证损失 CSV 失败 epoch={epoch} path={path}")
 
     def _update_val_loss(self, epoch: int, loss_data: dict) -> None:
         """更新验证损失内存 dict 并持久化到 val_loss.csv。
@@ -589,14 +589,14 @@ class TrainModel(QObject):
                 loaded = read_json(path)
                 if isinstance(loaded, dict):
                     all_metrics = loaded
-            except Exception as e:
-                LOGGER.warning(f"读取 val_metrics.json 失败，将覆盖 path={path}: {e}")
+            except Exception:
+                LOGGER.exception(f"读取 val_metrics.json 失败，将覆盖 path={path}")
         all_metrics[str(epoch)] = data
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             write_json(path, all_metrics)
-        except Exception as e:
-            LOGGER.error(f"保存验证指标 JSON 失败 epoch={epoch} path={path}: {e}")
+        except Exception:
+            LOGGER.exception(f"保存验证指标 JSON 失败 epoch={epoch} path={path}")
 
     # ═══════════════════════════════════════════════════════
     # 统一指标构建

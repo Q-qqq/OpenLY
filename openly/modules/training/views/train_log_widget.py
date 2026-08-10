@@ -20,12 +20,10 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from PySide6.QtCore import Property, QRectF, Qt, QTimer
+from PySide6.QtCore import Property, QTimer, Signal
 from PySide6.QtGui import (
-    QBrush,
     QColor,
     QFont,
-    QLinearGradient,
     QPainter,
     QPen,
 )
@@ -38,16 +36,18 @@ class TrainLogWidget(QWidget):
     特性：
     - 暗色终端背景 + CRT 扫描线纹理
     - 按日志级别着色（INFO=青, WARN=橙, ERROR=红, METRIC=绿, DEBUG=灰）
-    - 顶部标题栏（绿色圆点 + 标题文字）
     - 底部闪烁光标 ``> _``
-    - 自动滚动到最新行
+    - 超长消息自动折行
+    - 鼠标滚轮滚动查看历史，新日志到来自动滚到底部
     - 最大保留 500 行
     """
 
     MAX_LINES = 500
     LINE_HEIGHT = 18
-    HEADER_HEIGHT = 26
     FOOTER_HEIGHT = 22
+
+    # ── 信号 ──
+    log_appended = Signal(str, str, str)  # (timestamp, level, message)
 
     # ── 日志级别默认配色 ──
     DEFAULT_LEVEL_COLORS: dict[str, QColor] = {
@@ -76,19 +76,20 @@ class TrainLogWidget(QWidget):
             parent: 父控件。
         """
         super().__init__(parent)
-        self.setMinimumHeight(120)
+        self.setMinimumHeight(200)  # 给日志区域更多垂直空间
+        self.setMouseTracking(True)  # 启用鼠标追踪，用于 hover 显示完整消息
 
         # ── 内部状态 ──
         self._lines: list[tuple[str, str, str]] = []  # (timestamp, level, message)
+        self._entry_rects: list[tuple[int, int, str]] = []  # (top, bottom, raw_message)
+        self._scroll_offset: int = 0  # 向上滚动的物理行数（0=底部）
         self._cursor_visible = True
 
         # ── 字体 ──
         self._log_font = QFont("Consolas", 9)
-        self._header_font = QFont("Consolas", 9, QFont.Weight.Bold)
 
         # ── 背景色 ──
         self._bg_color = QColor(10, 14, 23)
-        self._header_bg = QColor(12, 18, 30)
 
         # ── 日志级别颜色（可由 QSS qproperty-* 覆写） ──
         self._info_color = QColor(self.DEFAULT_LEVEL_COLORS["INFO"])
@@ -98,7 +99,6 @@ class TrainLogWidget(QWidget):
         self._debug_color = QColor(self.DEFAULT_LEVEL_COLORS["DEBUG"])
         self._cursor_color = QColor(0, 243, 230)       # 闪烁光标色
         self._scanline_color = QColor(0, 243, 230, 8)  # 扫描线色
-        self._header_accent = QColor(0, 255, 157)      # 标题栏绿色圆点
 
         # ── 运行时级别 → 颜色查找表 ──
         self._level_colors: dict[str, QColor] = {}
@@ -181,15 +181,6 @@ class TrainLogWidget(QWidget):
     def scanlineColor(self, color: QColor) -> None:
         self._scanline_color = QColor(color)
 
-    @Property(QColor)
-    def headerAccentColor(self) -> QColor:
-        """标题栏绿色圆点颜色。"""
-        return self._header_accent
-
-    @headerAccentColor.setter
-    def headerAccentColor(self, color: QColor) -> None:
-        self._header_accent = QColor(color)
-
     # ═══════════════════════════════════════════════════════
     # 颜色工具
     # ═══════════════════════════════════════════════════════
@@ -218,9 +209,12 @@ class TrainLogWidget(QWidget):
             message: 日志消息文本。
         """
         ts = datetime.now().strftime("%H:%M:%S")
-        self._lines.append((ts, level.upper(), message))
+        level_upper = level.upper()
+        self._lines.append((ts, level_upper, message))
         if len(self._lines) > self.MAX_LINES:
             self._lines = self._lines[-self.MAX_LINES:]
+        self._scroll_offset = 0  # 新日志到来自动滚到底部
+        self.log_appended.emit(ts, level_upper, message)  # 通知弹窗实时更新
         self.update()
 
     def clear(self) -> None:
@@ -246,9 +240,6 @@ class TrainLogWidget(QWidget):
         # ── 扫描线纹理 ──
         self._draw_scanlines(painter, w, h)
 
-        # ── 顶部标题栏 ──
-        self._draw_header(painter, w)
-
         # ── 日志行 ──
         self._draw_log_lines(painter, w, h)
 
@@ -271,80 +262,109 @@ class TrainLogWidget(QWidget):
         for y in range(0, h, 3):
             painter.drawLine(0, y, w, y)
 
-    def _draw_header(self, painter: QPainter, w: int) -> None:
-        """绘制顶部标题栏。
-
-        Args:
-            painter: QPainter 实例。
-            w: 控件宽度。
-        """
-        header_rect = QRectF(0, 0, w, self.HEADER_HEIGHT)
-
-        # ── 标题栏背景渐变 ──
-        header_gradient = QLinearGradient(0, 0, 0, self.HEADER_HEIGHT)
-        header_gradient.setColorAt(0, self._header_bg)
-        header_gradient.setColorAt(1, self._bg_color)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(header_gradient))
-        painter.drawRect(header_rect)
-
-        # ── 底部分隔线 ──
-        sep_line = QColor(self._scanline_color)
-        sep_line.setAlpha(40)
-        painter.setPen(QPen(sep_line, 1))
-        painter.drawLine(0, self.HEADER_HEIGHT, w, self.HEADER_HEIGHT)
-
-        # ── 绿色圆点（状态指示） ──
-        dot_x, dot_y = 10, 13
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(self._header_accent))
-        painter.drawEllipse(dot_x, dot_y, 6, 6)
-
-        # ── 标题文字 ──
-        painter.setPen(self._info_color)
-        painter.setFont(self._header_font)
-        painter.drawText(dot_x + 14, 18, "训练日志")
-
     def _draw_log_lines(self, painter: QPainter, w: int, h: int) -> None:
-        """绘制日志行区域。
+        """绘制日志行区域，支持自动换行和滚轮滚动。
+
+        从底部向上逐条收集可见行，超长消息自动折行，
+        续行缩进显示以区分不同条目。
+        ``_scroll_offset`` 控制向上滚动的物理行数。
 
         Args:
             painter: QPainter 实例。
             w: 控件宽度。
             h: 控件高度。
         """
-        body_top = self.HEADER_HEIGHT
+        body_top = 0
         body_bottom = h - self.FOOTER_HEIGHT
-        visible_lines = max(1, (body_bottom - body_top) // self.LINE_HEIGHT)
 
         if not self._lines:
+            self._entry_rects.clear()
             return
 
-        start = max(0, len(self._lines) - visible_lines)
         painter.setFont(self._log_font)
+        metrics = painter.fontMetrics()
 
-        for i, (ts, level, msg) in enumerate(self._lines[start:]):
-            y = body_top + (i + 1) * self.LINE_HEIGHT
-            if y > body_bottom:
+        # ── 布局常量 ──
+        msg_x = 68        # 消息起始 x（紧跟时间戳后）
+        msg_w = max(60, w - msg_x - 8)  # 消息可用宽度
+        cont_indent = 16  # 续行缩进
+
+        # ── 从下往上收集可见的物理行，跳过 _scroll_offset 行 ──
+        visible: list[tuple[int, str, str, str, bool]] = []
+        entry_rects: list[tuple[int, int, str]] = []
+        y = body_bottom - self.LINE_HEIGHT
+        skip = self._scroll_offset
+        total_lines = 0  # 用于 clamp _scroll_offset
+
+        for ts, level, msg in reversed(self._lines):
+            wrapped = self._wrap_text(metrics, msg, msg_w)
+            wlen = len(wrapped)
+            total_lines += wlen
+
+            # 跳过滚轮偏移的行
+            if skip > 0:
+                if skip >= wlen:
+                    skip -= wlen
+                    continue
+                wrapped = wrapped[:wlen - skip]
+                wlen = len(wrapped)
+                skip = 0
+
+            entry_top = y - (wlen - 1) * self.LINE_HEIGHT
+            prev_count = len(visible)
+
+            for wi in range(wlen - 1, -1, -1):
+                if y < body_top:
+                    break
+                visible.append((
+                    y,
+                    ts if wi == 0 else "",
+                    level,
+                    wrapped[wi],
+                    wi > 0,  # is_cont
+                ))
+                y -= self.LINE_HEIGHT
+
+            # 记录当前 entry 的 y 范围（用于 hover tooltip）
+            if len(visible) > prev_count:
+                entry_bottom = visible[prev_count][0] + self.LINE_HEIGHT
+                entry_rects.append((
+                    max(body_top, entry_top),
+                    min(body_bottom, entry_bottom),
+                    msg,
+                ))
+
+            if y < body_top:
                 break
 
-            # ── 时间戳 ──
-            painter.setPen(QColor(100, 100, 100))
-            painter.drawText(8, y, ts)
+        # clamp 滚动偏移
+        max_scroll = max(0, total_lines - max(1, (body_bottom - body_top) // self.LINE_HEIGHT))
+        if self._scroll_offset > max_scroll:
+            self._scroll_offset = max_scroll
 
-            # ── 级别标签 ──
-            level_label = self.LEVEL_LABELS.get(level, level)
-            color = self._level_colors.get(level, self._level_colors.get("INFO", QColor(0, 243, 230)))
+        self._entry_rects = list(reversed(entry_rects))
+
+        # ── 从上往下绘制 ──
+        for y, ts, level, text, is_cont in reversed(visible):
+            color = self._level_colors.get(
+                level,
+                self._level_colors.get("INFO", QColor(0, 243, 230)),
+            )
+
+            if not is_cont:
+                # 时间戳
+                painter.setPen(QColor(100, 100, 100))
+                painter.drawText(6, y, ts)
+
+            # 消息内容（仅用颜色区分级别，续行缩进）
             painter.setPen(color)
-            level_text = f"[{level_label:6s}]"
-            painter.drawText(72, y, level_text)
-
-            # ── 消息内容 ──
-            msg_x = 136
-            available_w = w - msg_x - 8
-            # 简单截断，QPainter.drawText 不会自动换行
-            elided = self._elide_text(painter, msg, available_w)
-            painter.drawText(msg_x, y, elided)
+            if not is_cont:
+                draw_x = msg_x
+            elif text and text[0] == ' ':
+                draw_x = msg_x  # 固定宽度文本自带空格对齐，不加额外缩进
+            else:
+                draw_x = msg_x + cont_indent  # 自然语言续行加缩进区分
+            painter.drawText(draw_x, y, text)
 
     def _draw_cursor(self, painter: QPainter, w: int, h: int) -> None:
         """绘制底部闪烁光标。
@@ -368,33 +388,105 @@ class TrainLogWidget(QWidget):
         painter.drawLine(0, sep_y, w, sep_y)
 
     # ═══════════════════════════════════════════════════════
-    # 工具方法
+    # 文本换行
     # ═══════════════════════════════════════════════════════
 
     @staticmethod
-    def _elide_text(painter: QPainter, text: str, max_width: int) -> str:
-        """截断文本使其适应指定宽度。
+    def _wrap_text(
+        metrics, text: str, max_width: int,
+    ) -> list[str]:
+        """按像素宽度自动换行，保留原有换行符。
+
+        先按 ``\\n`` 切分段落，每个段落独立处理换行。
+        不含换行符的短文本直接返回，长文本委托 ``_wrap_single_line``。
 
         Args:
-            painter: QPainter 实例（已设置字体）。
-            text: 原始文本。
+            metrics: QFontMetrics 实例。
+            text: 原始文本（可能包含 ``\\n``）。
             max_width: 最大像素宽度。
 
         Returns:
-            截断后的文本，超出部分用 "…" 替代。
+            换行后的文本行列表。
         """
-        metrics = painter.fontMetrics()
-        if metrics.horizontalAdvance(text) <= max_width:
-            return text
-        # 二分查找最佳截断位置
-        lo, hi = 0, len(text)
-        while lo < hi:
-            mid = (lo + hi + 1) // 2
-            if metrics.horizontalAdvance(text[:mid] + "…") <= max_width:
-                lo = mid
+        if not text:
+            return [""]
+
+        result: list[str] = []
+        for paragraph in text.split('\n'):
+            if not paragraph:
+                result.append("")
+                continue
+            if metrics.horizontalAdvance(paragraph) <= max_width:
+                result.append(paragraph)
             else:
-                hi = mid - 1
-        return text[:lo] + "…"
+                result.extend(
+                    TrainLogWidget._wrap_single_line(metrics, paragraph, max_width),
+                )
+        return result
+
+    @staticmethod
+    def _wrap_single_line(
+        metrics, text: str, max_width: int,
+    ) -> list[str]:
+        """对不含换行符的长文本按像素宽度断行，优先在空格处断开。
+
+        Args:
+            metrics: QFontMetrics 实例。
+            text: 单行文本（不含 ``\\n``）。
+            max_width: 最大像素宽度。
+
+        Returns:
+            换行后的文本行列表。
+        """
+        lines: list[str] = []
+        start = 0
+        while start < len(text):
+            # 找最后一个在宽度内的字符位置
+            end = start + 1
+            while end <= len(text) and metrics.horizontalAdvance(text[start:end]) <= max_width:
+                end += 1
+            end -= 1
+            if end <= start:
+                end = start + 1  # 至少显示一个字符
+
+            # 尝试在空格处断行（不在行首且非极端情况）
+            break_at = end
+            if end < len(text):
+                space = text.rfind(' ', start, end)
+                if space > start:
+                    break_at = space  # 断在空格之前，空格留给续行保留列对齐
+
+            lines.append(text[start:break_at].rstrip())
+            start = break_at
+            # 不跳过后续空格 —— 固定宽度格式的多空格是列对齐标记，不能吃掉
+
+        return lines
+
+    # ═══════════════════════════════════════════════════════
+    # 鼠标交互
+    # ═══════════════════════════════════════════════════════
+
+    def mouseMoveEvent(self, event) -> None:
+        """鼠标悬停时显示当前日志行的完整消息 tooltip。"""
+        y = event.position().y()
+        for top, bottom, msg in self._entry_rects:
+            if top <= y < bottom:
+                if msg != self.toolTip():
+                    self.setToolTip(msg)
+                return
+        self.setToolTip("")
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        """双击打开独立日志详情窗口（实时同步新日志）。"""
+        from openly.modules.training.views.log_detail_dialog import LogDetailDialog
+        dialog = LogDetailDialog(self, self.window())
+        dialog.exec()
+
+    def wheelEvent(self, event) -> None:
+        """滚轮滚动日志历史，每次滚动 3 行。"""
+        delta = event.angleDelta().y()
+        self._scroll_offset = max(0, self._scroll_offset + delta // 40)
+        self.update()
 
     def _toggle_cursor(self) -> None:
         """切换光标可见状态。"""

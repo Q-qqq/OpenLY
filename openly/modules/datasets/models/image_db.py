@@ -175,8 +175,8 @@ class ImageDatabase:
                     c.execute(f"INSERT INTO images ({', '.join(cols)}) VALUES ({placeholders})", vals)
                     conn.commit()
                     return c.lastrowid
-            except Exception as e:
-                LOGGER.error(f"更新或插入图像记录失败 filename={filename}: {e}")
+            except Exception:
+                LOGGER.exception(f"更新或插入图像记录失败 filename={filename}")
                 return None
             finally:
                 conn.close()
@@ -190,8 +190,8 @@ class ImageDatabase:
                 c.execute("DELETE FROM images WHERE filename = ?", (filename,))
                 conn.commit()
                 return c.rowcount > 0
-            except sqlite3.Error as e:
-                LOGGER.error(f"删除图像记录失败 filename={filename}: {e}")
+            except sqlite3.Error:
+                LOGGER.exception(f"删除图像记录失败 filename={filename}")
                 return False
             finally:
                 conn.close()
@@ -234,8 +234,8 @@ class ImageDatabase:
                 c.execute("UPDATE images SET tags = ? WHERE filename = ?", (tag, filename))
                 conn.commit()
                 return c.rowcount > 0
-            except sqlite3.Error as e:
-                LOGGER.error(f"更新标签失败 filename={filename} tag={tag}: {e}")
+            except sqlite3.Error:
+                LOGGER.exception(f"更新标签失败 filename={filename} tag={tag}")
                 return False
             finally:
                 conn.close()
@@ -257,8 +257,8 @@ class ImageDatabase:
                 c.execute("UPDATE images SET categories = ? WHERE filename = ?", (categories, filename))
                 conn.commit()
                 return c.rowcount > 0
-            except sqlite3.Error as e:
-                LOGGER.error(f"更新类别失败 filename={filename} categories={categories}: {e}")
+            except sqlite3.Error:
+                LOGGER.exception(f"更新类别失败 filename={filename} categories={categories}")
                 return False
             finally:
                 conn.close()
@@ -286,8 +286,8 @@ class ImageDatabase:
                 c.executemany(sql, rows)
                 conn.commit()
                 LOGGER.info(f"批量添加图像记录完成 count={len(images)}")
-            except sqlite3.Error as e:
-                LOGGER.error(f"批量添加图像记录失败 count={len(images)}: {e}")
+            except sqlite3.Error:
+                LOGGER.exception(f"批量添加图像记录失败 count={len(images)}")
                 raise
             finally:
                 conn.close()
@@ -315,8 +315,8 @@ class ImageDatabase:
                     c.execute(f"UPDATE images SET {set_clause} WHERE filename = ?", vals)
                 conn.commit()
                 LOGGER.info(f"批量更新图像记录完成 count={len(updates)}")
-            except sqlite3.Error as e:
-                LOGGER.error(f"批量更新图像记录失败 count={len(updates)}: {e}")
+            except sqlite3.Error:
+                LOGGER.exception(f"批量更新图像记录失败 count={len(updates)}")
                 raise
             finally:
                 conn.close()
@@ -344,8 +344,8 @@ class ImageDatabase:
                 conn.commit()
                 LOGGER.info(f"批量删除图像记录完成 deleted={deleted}")
                 return deleted
-            except sqlite3.Error as e:
-                LOGGER.error(f"批量删除图像记录失败 count={len(filenames)}: {e}")
+            except sqlite3.Error:
+                LOGGER.exception(f"批量删除图像记录失败 count={len(filenames)}")
                 raise
             finally:
                 conn.close()
@@ -416,8 +416,8 @@ class ImageDatabase:
                 if updated:
                     LOGGER.info(f"批量更新图像 TP/FP/FN/pred_cls 完成 updated={updated}")
                 return updated
-            except sqlite3.Error as e:
-                LOGGER.error(f"批量更新图像 TP/FP/FN/pred_cls 失败 count={len(metrics)}: {e}")
+            except sqlite3.Error:
+                LOGGER.exception(f"批量更新图像 TP/FP/FN/pred_cls 失败 count={len(metrics)}")
                 return 0
             finally:
                 conn.close()
@@ -438,8 +438,8 @@ class ImageDatabase:
             c.execute(sql)
             row = c.fetchone()
             return (row[0], row[1], row[2]) if row else (0, 0, 0)
-        except sqlite3.Error as e:
-            LOGGER.error(f"查询 TP/FP/FN 总数失败: {e}")
+        except sqlite3.Error:
+            LOGGER.exception(f"查询 TP/FP/FN 总数失败")
             return (0, 0, 0)
         finally:
             conn.close()

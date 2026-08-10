@@ -276,8 +276,8 @@ class ParamSchemaViewModel(Observable):
         """
         try:
             parsed = self._parse_value(raw_value, param_type)
-        except (ValueError, TypeError) as e:
-            LOGGER.warning(f"参数值解析失败 key={key} value={raw_value!r}: {e}")
+        except (ValueError, TypeError):
+            LOGGER.exception(f"参数值解析失败 key={key} value={raw_value!r}")
             return
 
         updates = self._schema.on_value_changed(

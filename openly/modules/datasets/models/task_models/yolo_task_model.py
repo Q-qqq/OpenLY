@@ -61,8 +61,8 @@ class YoloTaskModel(BaseTaskModel):
         yaml_path = PATHES.get_dataset_yaml_path()
         try:
             write_yaml(yaml_path, self.data)
-        except Exception as e:
-            LOGGER.error(f"保存数据集 yaml 失败 path={yaml_path}: {e}")
+        except Exception:
+            LOGGER.exception(f"保存数据集 yaml 失败 path={yaml_path}")
 
 
     # ── data 字段访问器（DatasetModel 不直接访问 self.data） ──

@@ -293,7 +293,13 @@ class AnnotationPanel(QWidget):
 
     def _on_pencil_clicked(self) -> None:
         """铅笔模式：委托给 VM 并显示铅笔设置对话框。"""
-        if self.vm.tool is None or not self.vm.is_pencil_tool:
+        if self.vm.tool is None:
+            from openly.ui.framework.dialogs import MessageDialog
+            MessageDialog.warning(self, "操作失败", "请先打开项目或数据集")
+            return
+        if not self.vm.is_pencil_tool:
+            from openly.ui.framework.dialogs import MessageDialog
+            MessageDialog.warning(self, "操作失败", "当前任务类型不支持铅笔模式")
             return
         self.vm.activate_pencil()
         self._show_pencilset_dialog()
@@ -328,12 +334,6 @@ class AnnotationPanel(QWidget):
 
     def _on_pred_to_true_clicked(self) -> None:
         """预测转真实标签 —— 将预测实例设为真实实例。"""
-        tool = self.vm.tool
-        if tool is None:
-            return
-        pred_instances = tool.pred_instances
-        if pred_instances is None:
-            return
         img_shape = (
             (self._canvas.img.shape[0], self._canvas.img.shape[1])
             if self._canvas and self._canvas.img is not None else (0, 0)
@@ -411,6 +411,8 @@ class AnnotationPanel(QWidget):
         """
         tool = self.vm.tool
         if tool is None:
+            from openly.ui.framework.dialogs import MessageDialog
+            MessageDialog.warning(self, "操作失败", "请先打开项目或数据集")
             return
         plugin = tool.get_plugin("fast_select")
         if plugin is None:
@@ -442,6 +444,8 @@ class AnnotationPanel(QWidget):
         """显示铅笔设置对话框（Plugin 即是弹窗）。"""
         tool = self.vm.tool
         if tool is None:
+            from openly.ui.framework.dialogs import MessageDialog
+            MessageDialog.warning(self, "操作失败", "请先打开项目或数据集")
             return
         plugin = tool.get_plugin("pencil")
         if plugin is None:

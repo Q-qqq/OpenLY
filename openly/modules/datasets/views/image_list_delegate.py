@@ -121,8 +121,8 @@ class ImageListDelegate(QStyledItemDelegate):
                 raise ValueError("Failed to convert")
             self._image_cache.put(image_path, pixmap)
             return pixmap
-        except Exception as e:
-            LOGGER.warning(f"加载可视化图像失败 path={image_path}\n {e}")
+        except Exception:
+            LOGGER.exception(f"加载可视化图像失败 path={image_path}")
             return self._image_error
 
     # ═══════════════════════════════════════════════════════

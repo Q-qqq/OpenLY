@@ -139,6 +139,7 @@ class DatasetViewModel(Observable):
         self._model.on_project_loaded(init_task)
         self.classes_changed.emit(list(self._model.class_names))
         self.project_loaded.emit()
+        LOGGER.info(f"数据集项目加载完成 task={init_task} classes={len(self._model.class_names)}")
 
     def on_experiment_loaded(self) -> None:
         """初始化实验混淆矩阵。委托给 Model，完成后通知 View。
@@ -166,19 +167,26 @@ class DatasetViewModel(Observable):
 
     def add_class(self, name: str) -> None:
         """添加新种类。"""
-        self._model.addClass(name)
-        self.classes_changed.emit(list(self._model.class_names))
+        try:
+            self._model.addClass(name)
+            self.classes_changed.emit(list(self._model.class_names))
+            LOGGER.info(f"添加种类成功 name={name}")
+        except Exception:
+            LOGGER.exception(f"添加种类失败 name={name}")
+            MessageDialog.critical(self.parent(), "添加种类失败", f"无法添加种类 {name}")
 
     @qasync.asyncSlot()
     async def delete_class(self, idx: int, on_completed=None) -> None:
         """删除指定索引的种类。"""
         if self._busy:
+            LOGGER.warning(f"delete_class 调用时操作正忙，跳过")
             return
         self._busy = True
         try:
             await self._model.deleteClass(idx)
+            LOGGER.info(f"删除种类成功 idx={idx} name={self.class_names[idx] if idx < len(self.class_names) else '?'}")
         except Exception as e:
-            LOGGER.exception(f"删除种类失败 idx={idx} name={self.class_names[idx] if idx < len(self.class_names) else '?'}: {e}")
+            LOGGER.exception(f"删除种类失败 idx={idx} name={self.class_names[idx] if idx < len(self.class_names) else '?'}")
             MessageDialog.critical(self.parent(), "删除种类失败", f"无法删除种类 {self.class_names[idx] if idx < len(self.class_names) else '?'}\n{e}")
         finally:
             self._busy = False
@@ -188,13 +196,23 @@ class DatasetViewModel(Observable):
 
     def rename_class(self, idx: int, new_name: str) -> None:
         """重命名指定索引的种类。"""
-        self._model.renameClass(idx, new_name)
-        self.classes_changed.emit(list(self._model.class_names))
+        try:
+            self._model.renameClass(idx, new_name)
+            self.classes_changed.emit(list(self._model.class_names))
+            LOGGER.info(f"重命名种类成功 idx={idx} new_name={new_name}")
+        except Exception:
+            LOGGER.exception(f"重命名种类失败 idx={idx} new_name={new_name}")
+            MessageDialog.critical(self.parent(), "重命名种类失败", f"无法重命名种类到 {new_name}")
 
     def reorder_class(self, from_idx: int, to_idx: int) -> None:
         """调整种类排序。"""
-        self._model.changeClass(from_idx, to_idx)
-        self.classes_changed.emit(list(self._model.class_names))
+        try:
+            self._model.changeClass(from_idx, to_idx)
+            self.classes_changed.emit(list(self._model.class_names))
+            LOGGER.info(f"调整种类排序成功 from={from_idx} to={to_idx}")
+        except Exception:
+            LOGGER.exception(f"调整种类排序失败 from={from_idx} to={to_idx}")
+            MessageDialog.critical(self.parent(), "调整种类排序失败", "无法调整种类排序")
 
     def img_infos(self) -> list[ImageInfo]:
         return self._model.img_infos()
@@ -244,8 +262,8 @@ class DatasetViewModel(Observable):
             true_inst, pred_inst = self._model.getLabel(info)
             info.annotations = true_inst  # 即使为空也保留（含 class_names 等元信息）
             info.pred_annotations = pred_inst
-        except Exception as exception:
-            LOGGER.warning(f"加载标注失败（可能无标签文件） filename={info.filename} \n {exception}")
+        except Exception:
+            LOGGER.exception(f"加载标注失败（可能无标签文件） filename={info.filename}")
             info.annotations = None
             info.pred_annotations = None
 
@@ -275,7 +293,7 @@ class DatasetViewModel(Observable):
         try:
             await _run_in_thread(self._do_save_label, instances)
         except Exception as e:
-            LOGGER.exception(f"保存标签失败 file={Path(instances.im_file).name}: {e}")
+            LOGGER.exception(f"保存标签失败 file={Path(instances.im_file).name}")
             MessageDialog.critical(self.parent(), "保存标签失败", f"无法保存 {Path(instances.im_file).name} 的标签\n{e}")
 
     def _do_save_label(self, instances: AnnotationInstances) -> None:
@@ -483,6 +501,7 @@ class DatasetViewModel(Observable):
         if not img_infos:
             return
         if self._busy:
+            LOGGER.warning(f"batch_operation 调用时操作正忙 ops={ops}，跳过")
             return
 
         if ops == "删除":
@@ -498,9 +517,10 @@ class DatasetViewModel(Observable):
             filenames = [info.filename for info in img_infos]
             try:
                 await self._model.delete_image(filenames)
+                LOGGER.info(f"批量删除完成 count={len(img_infos)}")
                 mutation = DataMutation(action="deleted", filenames=filenames)
             except Exception as e:
-                LOGGER.exception(f"批量删除失败 count={len(img_infos)}: {e}")
+                LOGGER.exception(f"批量删除失败 count={len(img_infos)}")
                 MessageDialog.critical(self.parent(), "批量操作失败", f"删除失败（{len(img_infos)} 张图像）\n{e}")
                 return
             finally:
@@ -542,6 +562,7 @@ class DatasetViewModel(Observable):
             filenames = [info.filename for info in to_convert]
             try:
                 await self._model.change_image(to_convert, target)
+                LOGGER.info(f"批量转换完成 ops={ops} count={len(to_convert)}")
                 infos = [self._model.get_img_info(fn) for fn in filenames]
                 # 填充 full_path 和标注（train_val 变更不影响标注内容）
                 self.enrich_image_infos(infos)
@@ -550,7 +571,7 @@ class DatasetViewModel(Observable):
                     new_infos=infos,
                 )
             except Exception as e:
-                LOGGER.exception(f"批量转换失败 ops={ops} count={len(to_convert)}: {e}")
+                LOGGER.exception(f"批量转换失败 ops={ops} count={len(to_convert)}")
                 MessageDialog.critical(self.parent(), "批量操作失败", f"{ops} 失败（{len(to_convert)} 张图像）\n{e}")
                 return
             finally:
@@ -570,6 +591,7 @@ class DatasetViewModel(Observable):
             filenames = [info.filename for info in img_infos]
             try:
                 self._model.setTags(img_infos)
+                LOGGER.info(f"批量设置标签完成 count={len(img_infos)}")
                 infos = [self._model.get_img_info(fn) for fn in filenames]
                 # 填充 full_path 和标注（tags 变更不影响标注内容）
                 self.enrich_image_infos(infos)
@@ -583,7 +605,7 @@ class DatasetViewModel(Observable):
                     f"已为 {len(img_infos)} 张图像设置标签",
                 )
             except Exception as e:
-                LOGGER.exception(f"设置标签失败 count={len(img_infos)}: {e}")
+                LOGGER.exception(f"设置标签失败 count={len(img_infos)}")
                 MessageDialog.critical(self.parent(), "批量操作失败", f"设置标签失败（{len(img_infos)} 张图像）\n{e}")
             finally:
                 self._busy = False
@@ -623,11 +645,13 @@ class DatasetViewModel(Observable):
             category: 类别名称（分类任务必须指定，其他任务忽略）。
         """
         if self._busy:
+            LOGGER.warning("add_images 调用时操作正忙，跳过")
             return
 
         # ── 校验（同步，第一个 await 之前执行） ──
         im_files = format_im_files(im_files)
         if not im_files:
+            LOGGER.warning("add_images 调用时文件列表为空")
             return
 
         valid_files = [f for f in im_files if Path(f).exists()]
@@ -638,6 +662,11 @@ class DatasetViewModel(Observable):
         dup_count = len(valid_files) - len(new_files)
 
         if not new_files:
+            LOGGER.warning(f"add_images 无新文件可添加 total={len(im_files)} dup={dup_count}")
+            MessageDialog.information(
+                self.parent(), "无需添加",
+                f"所选 {len(im_files)} 张图像全部已存在，无需添加。",
+            )
             return
 
         # ── 分类任务：让用户指定种类 ──
@@ -677,6 +706,7 @@ class DatasetViewModel(Observable):
         self._busy = True
         try:
             await self._model.add_image(new_files, train_val, category)
+            LOGGER.info(f"添加图像完成 count={len(new_files)} train_val={train_val}")
             # 查询新增记录以构建精准插入的 ImageInfo
             new_filenames = [Path(f).name for f in new_files]
             placeholders = ", ".join([f"'{fn}'" for fn in new_filenames])
@@ -688,7 +718,7 @@ class DatasetViewModel(Observable):
             self.data_mutated.emit(mutation)
             self._apply_filters()
         except Exception as e:
-            LOGGER.exception(f"添加图像失败 count={len(new_files)} train_val={train_val}: {e}")
+            LOGGER.exception(f"添加图像失败 count={len(new_files)} train_val={train_val}")
             MessageDialog.critical(self.parent(), "添加图像失败", f"无法添加 {len(new_files)} 张图像\n{e}")
         finally:
             self._busy = False
@@ -708,6 +738,7 @@ class DatasetViewModel(Observable):
         if not img_infos:
             return
         if self._busy:
+            LOGGER.warning("export_images 调用时操作正忙，跳过")
             return
         self._busy = True
 
@@ -729,12 +760,13 @@ class DatasetViewModel(Observable):
                     dst = export_path / f"{src.stem}_{counter}{src.suffix}"
                     counter += 1
                 await asyncio.to_thread(shutil.copy2, src, dst)
+            LOGGER.info(f"导出图像完成 count={len(img_infos)} dir={export_dir}")
             MessageDialog.information(
                 self.parent(), "导出图像",
                 f"已导出 {len(img_infos)} 张图像到 {export_dir}",
             )
         except Exception as e:
-            LOGGER.exception(f"导出图像失败 count={len(img_infos)} dir={export_dir}: {e}")
+            LOGGER.exception(f"导出图像失败 count={len(img_infos)} dir={export_dir}")
             MessageDialog.critical(self.parent(), "导出图像失败", f"导出 {len(img_infos)} 张图像到 {export_dir} 失败\n{e}")
         finally:
             self._busy = False
