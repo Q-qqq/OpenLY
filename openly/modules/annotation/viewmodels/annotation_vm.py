@@ -309,10 +309,13 @@ class AnnotationViewModel(Observable):
         Args:
             task: 任务类型字符串（"detect" / "segment" / "obb" / "pose" / "classify"）。
         """
-        self.clear_requested.emit()
-        self.clear()
-        self.create_tool(task)
-        self.tool_changed.emit()
+        try:
+            self.clear_requested.emit()
+            self.clear()
+            self.create_tool(task)
+            self.tool_changed.emit()
+        except Exception:
+            LOGGER.exception(f"标注模块项目加载失败 task={task}")
 
     def reset_tool(self) -> None:
         """重置当前 Tool 状态。"""

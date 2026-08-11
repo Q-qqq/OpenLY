@@ -142,10 +142,13 @@ class TrainModel(QObject):
         实验路径由 ``PATHES.set_experiment_dir()`` 在源头配置。
         默认加载训练参数（param_group="train"）。
         """
-        self._init_loss()
-        self._init_val_loss()
-        self._init_val_metrics()
-        self.load_params("train")
+        try:
+            self._init_loss()
+            self._init_val_loss()
+            self._init_val_metrics()
+            self.load_params("train")
+        except Exception:
+            LOGGER.exception("训练 Model 实验加载失败")
 
     @property
     def param_schema(self):

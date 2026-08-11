@@ -86,7 +86,7 @@ class LogDetailDialog(FramelessDialog):
             color = self.LEVEL_COLORS.get(level, "#c8ccd4")
             safe_msg = msg.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             html_parts.append(
-                f'<span style="color:{color};">{ts}  {safe_msg}</span><br>',
+                f'<span style="color:{color};white-space:pre-wrap;">{ts}  {safe_msg}</span><br>',
             )
         html_parts.append("</body></html>")
         self.ui.log_text_edit.setHtml("".join(html_parts))
@@ -101,7 +101,7 @@ class LogDetailDialog(FramelessDialog):
         """
         color = self.LEVEL_COLORS.get(level, "#c8ccd4")
         safe_msg = msg.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        html = f'<span style="color:{color};">{ts}  {safe_msg}</span><br>'
+        html = f'<span style="color:{color};white-space:pre-wrap;">{ts}  {safe_msg}</span><br>'
 
         te = self.ui.log_text_edit
         cursor = te.textCursor()

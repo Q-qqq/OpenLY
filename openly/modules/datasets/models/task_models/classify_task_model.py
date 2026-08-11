@@ -88,7 +88,7 @@ class ClassifyTaskModel(YoloTaskModel):
         """从filename 和 train_val 推导图像全路径。
 
         训练图像不允许同名，通过 train_val 确定目录后拼接 filename。
-        分类任务还需通过 categories 确定子目录。
+        分类任务还需通过 classes 确定子目录。
 
         Args:
             fileName: 图像文件名。
@@ -100,7 +100,12 @@ class ClassifyTaskModel(YoloTaskModel):
         """
         if category is None or category == "":
             raise ValueError("分类任务需要指定类别名称")
-        category = category.rstrip(",")  # 去除 categories 字段末尾逗号（SQL LIKE 匹配用）
+        category = category.rstrip(",")  # 去除 classes 字段末尾逗号（SQL LIKE 匹配用）
+        # 索引 → 名称转换（classes 现在存储索引）
+        if category.isdigit():
+            idx = int(category)
+            if idx < len(self.class_names):
+                category = self.class_names[idx]
         if train_val == "not_train":
             return self.get_not_train_images_dir() / category / fileName
         base = self.get_train_dir() if train_val == "train" else self.get_val_dir()
@@ -108,22 +113,29 @@ class ClassifyTaskModel(YoloTaskModel):
     # ═══════════════════════════════════════════════════════
     # 标签 I/O
     # ════════════════════════════════════════════════════
-    def get_categories(self, img_info: ImageInfo) -> str:
-        """分类任务：类别名由目录结构决定，末尾逗号用于 SQL LIKE 精确匹配。"""
-        cats = img_info.categories or ""
-        return cats + "," if cats and not cats.endswith(",") else cats
+    def get_classes(self, img_info: ImageInfo) -> str:
+        """分类任务：将类别名称转换为索引，末尾逗号用于 SQL LIKE 精确匹配。"""
+        cats = (img_info.classes or "").rstrip(",")
+        if not cats:
+            return ""
+        try:
+            idx = self.class_names.index(cats)
+            return str(idx) + ","
+        except ValueError:
+            return ""  # 名称不在 class_names 中，不存储
 
     def get_true_label(self, img_info: ImageInfo) -> AnnotationInstances:
         """获取分类任务的真实标签。
 
         类别由图像父目录名决定。
         """
-        category = (img_info.categories or "").rstrip(",")
+        category = (img_info.classes or "").rstrip(",")
         if not category:
             raise ValueError("分类任务需要指定类别名称")
         im_file = str(self.get_image_full_path(img_info.filename, img_info.train_val, category))
 
-        cls_id = self.class_names.index(category) if category else -1
+        # classes 存储索引时为纯数字，直接作为 cls_id；旧数据为名称则查找索引
+        cls_id = int(category) if category.isdigit() else self.class_names.index(category) if category else -1
         return AnnotationInstances(
             classify=AnnotationInstances._to_classify(cls_id),
             class_names=list(check_class_names(self.class_names).values()),
@@ -160,7 +172,11 @@ class ClassifyTaskModel(YoloTaskModel):
         类别由目录结构管理，无独立标签文件。
         当标注类别变更时，委托 ``change_image`` 将图像从旧类别目录移动到新类别目录。
         """
-        old_category = (img_info.categories or "").rstrip(",")
+        old_category = (img_info.classes or "").rstrip(",")
+        # classes 存储索引，映射为名称用于比较
+        old_name = (self.class_names[int(old_category)]
+                    if old_category.isdigit() and int(old_category) < len(self.class_names)
+                    else old_category)
 
         cls_id = instances.classify_cls
         if cls_id < 0:
@@ -174,7 +190,7 @@ class ClassifyTaskModel(YoloTaskModel):
             return
 
         new_category = instances.class_names[cls_id]
-        if not new_category or new_category == old_category:
+        if not new_category or new_category == old_name:
             return  # 类别未变，无需移动
 
         self.change_image(img_info, img_info.train_val, category=new_category)
@@ -221,16 +237,16 @@ class ClassifyTaskModel(YoloTaskModel):
         处理 train / val / not_train 之间的移动。
 
         Args:
-            image_info: 图像元数据，其 ``categories`` 用作源路径类别。
+            image_info: 图像元数据，其 ``classes`` 用作源路径类别。
             train_val: 目标训练/验证集标识。
-            category: 目标类别名称，为 None 时沿用 ``image_info.categories``。
+            category: 目标类别名称，为 None 时沿用 ``image_info.classes``。
 
         Returns:
             新图像路径。
         """
         import shutil
 
-        target_cat = category if category is not None else image_info.categories
+        target_cat = category if category is not None else image_info.classes
         if target_cat is None or target_cat == "":
             raise ValueError("分类任务需要指定类别名称")
 
@@ -243,7 +259,7 @@ class ClassifyTaskModel(YoloTaskModel):
         target_dir.mkdir(parents=True, exist_ok=True)
 
         old_im_file = self.get_image_full_path(
-            image_info.filename, image_info.train_val, image_info.categories,
+            image_info.filename, image_info.train_val, image_info.classes,
         )
         shutil.move(str(old_im_file), str(target_dir))
         return str(target_dir / image_info.filename)
@@ -255,7 +271,7 @@ class ClassifyTaskModel(YoloTaskModel):
         """
         import os
         im_file = self.get_image_full_path(
-            image_info.filename, image_info.train_val, image_info.categories,
+            image_info.filename, image_info.train_val, image_info.classes,
         )
         if Path(im_file).exists():
             os.remove(im_file)
@@ -314,10 +330,11 @@ class ClassifyTaskModel(YoloTaskModel):
         """
         cls_name = self.get_class_name(cls)
 
-        # ── 删除该类别下的所有图像文件 ──
+        # ── 删除该类别下的所有图像文件（classes 存储索引，与 cls 比较）──
+        cls_str = str(cls)
         for info in img_infos:
-            if info.categories == cls_name:
-                im_file = self.get_image_full_path(info.filename, info.train_val, info.categories)
+            if info.classes == cls_str + ",":
+                im_file = self.get_image_full_path(info.filename, info.train_val, info.classes)
                 if im_file.exists():
                     os.remove(im_file)
 

@@ -173,8 +173,23 @@ class DatasetView(QObject):
         self._sync_item_height()
 
     def _on_experiment_loaded(self) -> None:
-        """VM 实验设置完成 → 重置指标筛选为 all。"""
+        """VM 实验设置完成 → 重置指标筛选 + 更新预测标注 + 重新选中。"""
         self.ui.metric_cbb.setCurrentText("all")
+
+        # ── 重新加载已显示图像的预测标注（实验切换后预测标签目录变更）──
+        if self._lv_model.images:
+            self.vm.enrich_image_infos(self._lv_model.images)
+            # 通知 Delegate 重绘所有行（pred_annotations 已更新）
+            top_left = self._lv_model.index(0, 0)
+            bottom_right = self._lv_model.index(len(self._lv_model.images) - 1, 0)
+            self._lv_model.dataChanged.emit(top_left, bottom_right, [])
+
+        # ── 重新选中当前图像以刷新标注面板（pred_instances 已更新）──
+        current = self.ui.images_lv.currentIndex()
+        if current.isValid():
+            info = current.data(Qt.ItemDataRole.UserRole)
+            if info:
+                self.vm.on_image_selected(info)
 
     # ═══════════════════════════════════════════════════════
     # 信号连接
@@ -244,13 +259,13 @@ class DatasetView(QObject):
         self.ui.metric_cbb.blockSignals(False)
 
     def set_pred_cls_options(self, names: list[str]) -> None:
-        """根据类别名称列表更新 pred_cls 下拉选项（ID=名称）。"""
+        """根据类别名称列表更新 pred_cls 下拉选项（与种类名称一致）。"""
         self.ui.pred_cls_cbb.blockSignals(True)
         current = self.ui.pred_cls_cbb.currentText()
         self.ui.pred_cls_cbb.clear()
         self.ui.pred_cls_cbb.addItem("all")
-        for i, name in enumerate(names):
-            self.ui.pred_cls_cbb.addItem(f"{i}={name}")
+        for name in names:
+            self.ui.pred_cls_cbb.addItem(name)
         if current:
             self.ui.pred_cls_cbb.setCurrentText(current)
         self.ui.pred_cls_cbb.blockSignals(False)
@@ -467,6 +482,7 @@ class DatasetView(QObject):
 
     def _on_classes_changed(self, names: list[str]) -> None:
         """种类变更 → 刷新种类下拉框 + pred_cls 下拉框并触发重新筛选。"""
+        self._lv_model.class_names = names
         self.set_class_options(names)
         self.set_pred_cls_options(names)
         self.vm.set_class_filter(self.ui.class_cbb.currentText())

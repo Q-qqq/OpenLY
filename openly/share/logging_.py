@@ -181,10 +181,10 @@ class _TQDMLogStream:
         self._orig = original_stream
 
     def write(self, s: str) -> None:
-        """写入原始流并从 tqdm 输出中提取干净进度行。"""
+        """写入原始流并提取 tqdm 100% 进度行发射为 METRIC 日志信号。"""
         self._orig.write(s)
         clean = _ANSI_RE.sub('', s).strip('\r\n')
-        if clean:
+        if clean and "100%" in clean:
             ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             signal_log_handler.log_emitted.emit("METRIC", clean, ts, None)
 

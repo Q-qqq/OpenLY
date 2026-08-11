@@ -4,8 +4,10 @@
 ``__init__`` 轻量初始化，``initialize`` 中创建全部 VM 和 View 并连线。
 """
 import asyncio
+import os
 import sys
 from pathlib import Path
+
 
 import qasync
 from PySide6.QtWidgets import QApplication

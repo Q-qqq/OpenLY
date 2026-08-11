@@ -38,7 +38,7 @@ class YoloDetectTaskModel(YoloTaskModel):
         """从filename 和 train_val 推导图像全路径。
 
         训练图像不允许同名，通过 train_val 确定目录后拼接 filename。
-        分类任务还需通过 categories 确定子目录。
+        分类任务还需通过 classes 确定子目录。
 
         Args:
             fileName: 图像文件名。
@@ -57,11 +57,11 @@ class YoloDetectTaskModel(YoloTaskModel):
     # 标签 I/O
     # ═══════════════════════════════════════════════════════
 
-    def get_categories(self, img_info: ImageInfo) -> str:
-        """从 YOLO .txt 标签文件解析类别名称。
+    def get_classes(self, img_info: ImageInfo) -> str:
+        """从 YOLO .txt 标签文件解析类别索引。
 
-        提取标签中所有唯一类别 ID，映射为名称后用逗号连接。
-        末尾逗号用于 SQL LIKE '%name,%' 精确匹配。
+        提取标签中所有唯一类别 ID，用逗号连接。
+        末尾逗号用于 SQL LIKE '%idx,%' 精确匹配。
         """
         im_file = self.get_image_full_path(img_info.filename, img_info.train_val)
         label_file = self.img2label_paths([str(im_file)])[0]
@@ -69,7 +69,7 @@ class YoloDetectTaskModel(YoloTaskModel):
             return ""
         lb = self.read_label_file(label_file)
         cls = [int(l[0]) for l in lb]
-        return ",".join([self.class_names[c] for c in np.unique(cls)]) + "," if cls else ""
+        return ",".join(str(c) for c in np.unique(cls)) + "," if cls else ""
 
     def get_true_label(self, img_info: ImageInfo) -> AnnotationInstances:
         """获取 YOLO 任务的真实标签。
@@ -231,7 +231,7 @@ class YoloDetectTaskModel(YoloTaskModel):
         target_dir.mkdir(parents=True, exist_ok=True)
 
         old_im_file = self.get_image_full_path(
-            image_info.filename, image_info.train_val, image_info.categories,
+            image_info.filename, image_info.train_val, image_info.classes,
         )
         dst = str(target_dir / image_info.filename)
         shutil.move(str(old_im_file), str(target_dir))
@@ -245,7 +245,7 @@ class YoloDetectTaskModel(YoloTaskModel):
         """
         import os
         im_file = self.get_image_full_path(
-            image_info.filename, image_info.train_val, image_info.categories,
+            image_info.filename, image_info.train_val, image_info.classes,
         )
         if Path(im_file).exists():
             os.remove(im_file)

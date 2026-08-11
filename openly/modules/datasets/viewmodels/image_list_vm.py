@@ -81,11 +81,39 @@ class ImageListModel(QAbstractListModel):
         super().__init__(parent)
         self.images: list[ImageInfo] = []
         self.total_count = 0
+        self.class_names: list[str] = []  # 用于 classes 索引→名称显示
 
         # 加载配置 & 状态
         self.load_count = DEFAULT_LOAD_COUNT
         self.filter_conditions = ""
         self._fetching = False
+
+    # ═══════════════════════════════════════════════════════
+    # 辅助方法
+    # ═══════════════════════════════════════════════════════
+
+    def _format_classes(self, cats: str) -> str:
+        """将 classes 索引字符串转为名称显示。
+
+        Args:
+            cats: 逗号分隔的索引字符串（如 "0,1,"），末尾带逗号。
+
+        Returns:
+            逗号分隔的名称字符串，无类别时返回 "-"。
+        """
+        if not cats:
+            return "-"
+        names = []
+        for c in cats.split(","):
+            c = c.strip()
+            if not c:
+                continue
+            if c.isdigit():
+                idx = int(c)
+                names.append(self.class_names[idx] if idx < len(self.class_names) else c)
+            else:
+                names.append(c)  # 旧数据中的名称（如 "not_train"）
+        return ",".join(names) if names else "-"
 
     # ═══════════════════════════════════════════════════════
     # Qt Model-View 核心
@@ -223,7 +251,8 @@ class ImageListModel(QAbstractListModel):
                 f"图像: {item.filename}\n"
                 f"路径: {item.full_path}\n"
                 f"数据集：{item.train_val}\n"
-                f"种类：{item.categories}\n"
+                f"种类：{self._format_classes(item.classes)}\n"
+                f"预测种类：{self._format_classes(item.pred_cls)}\n"
                 f"尺寸：{item.width}x{item.height}\n"
                 f"tags: {item.tags}\n"
                 f"TP: {item.tp}  FP: {item.fp}  FN: {item.fn}"

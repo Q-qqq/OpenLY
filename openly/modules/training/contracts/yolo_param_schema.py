@@ -537,7 +537,7 @@ class YOLOParamSchema(ParamSchema):
     conf = ParamDef(
         key="conf", name="置信度",
         description="置信度阈值，在YOLOv8以上，也表示分类分数，大于conf的预测正确，小于conf的预测错误，用于验证模式(0.001)和预测模式(0.25)",
-        widget_type="QDoubleSpinBox", param_type="float", default=0.001,
+        widget_type="QDoubleSpinBox", param_type="float", default=0.5,
         min=0.0, max=1.0, decimal=4, step=0.01, task="All", browsable=False,
         min_level=Level.BEGINNER, operations="train,val,predict", section="验证配置",
     )
@@ -588,7 +588,7 @@ class YOLOParamSchema(ParamSchema):
         description="YOLO26/YOLOv10 端到端检测头开关，预测/验证/导出时可启用端到端 NMS-free 推理",
         widget_type="QCheckBox", param_type="bool", default=False,
         task="All", browsable=False,
-        min_level=Level.ADVANCED, operations="val,predict,export", section="验证配置",
+        min_level=Level.ADVANCED, operations="All", section="验证配置",
     )
 
     # ── 预测参数 ────────────────────────────────
@@ -687,7 +687,7 @@ class YOLOParamSchema(ParamSchema):
     save_conf = ParamDef(
         key="save_conf", name="保存置信度",
         description="将检测结果的置信度分数保存到输出文本文件中",
-        widget_type="QCheckBox", param_type="bool", default=False,
+        widget_type="QCheckBox", param_type="bool", default=True,
         task="All", browsable=False,
         min_level=Level.INTERMEDIATE, operations="predict", section="可视化",
     )
@@ -982,7 +982,7 @@ class YOLOParamSchema(ParamSchema):
     degrees = ParamDef(
         key="degrees", name="随机旋转角度",
         description="图像随机旋转角度范围，增强模型对旋转的鲁棒性，旋转范围[-180,180]",
-        widget_type="QDoubleSpinBox", param_type="float", default=0.0,
+        widget_type="QDoubleSpinBox", param_type="float", default=10.0,
         min=0.0, max=180.0, decimal=3, step=1.0, task="All", browsable=False,
         min_level=Level.BEGINNER, operations="train", section="超参数",
     )

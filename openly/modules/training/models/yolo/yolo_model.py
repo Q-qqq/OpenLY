@@ -749,6 +749,7 @@ class YoloModel(TrainModel):
             )
             configs["split"] = effective_split
         self._resolve_model_path(configs)
+        configs.pop("model_scale", None)  # 已解析为 model_path，无需传给 ultralytics
         return configs
 
     def _clean_params(self, configs: dict[str, Any]) -> dict[str, Any]:
@@ -782,7 +783,7 @@ class YoloModel(TrainModel):
             raise ValueError("未选择模型路径")
         if model_path.endswith((".yaml", ".yml", ".yam")):
             configs["model"] = self._resolve_scale_model_path(
-                model_path, configs.pop("model_scale", "n"),
+                model_path, configs.get("model_scale", "n"),
             )
             return
         if model_path.endswith((".pt", ".pth")):

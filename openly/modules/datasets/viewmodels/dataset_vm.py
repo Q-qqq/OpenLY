@@ -136,18 +136,24 @@ class DatasetViewModel(Observable):
         Args:
             init_task: 任务类型。
         """
-        self._model.on_project_loaded(init_task)
-        self.classes_changed.emit(list(self._model.class_names))
-        self.project_loaded.emit()
-        LOGGER.info(f"数据集项目加载完成 task={init_task} classes={len(self._model.class_names)}")
+        try:
+            self._model.on_project_loaded(init_task)
+            self.classes_changed.emit(list(self._model.class_names))
+            self.project_loaded.emit()
+            LOGGER.info(f"数据集项目加载完成 task={init_task} classes={len(self._model.class_names)}")
+        except Exception:
+            LOGGER.exception(f"数据集项目加载失败 task={init_task}")
 
     def on_experiment_loaded(self) -> None:
         """初始化实验混淆矩阵。委托给 Model，完成后通知 View。
 
         实验路径由 ``PATHES.set_experiment_dir()`` 在源头配置。
         """
-        self._model.on_experiment_loaded()
-        self.experiment_loaded.emit()
+        try:
+            self._model.on_experiment_loaded()
+            self.experiment_loaded.emit()
+        except Exception:
+            LOGGER.exception("数据集实验加载失败")
 
     # ═══════════════════════════════════════════════════════
     # 项目 & 实验状态（从 Model 读取，供 View 使用）
@@ -320,7 +326,18 @@ class DatasetViewModel(Observable):
     # ═══════════════════════════════════════════════════════
 
     def set_class_filter(self, cls: str) -> None:
-        self._selected_class = cls.strip()
+        """设置类别筛选条件。
+
+        下拉框显示名称，内部映射为索引，与 classes 字段的索引存储格式匹配。
+        """
+        val = cls.strip()
+        if val and val != "all":
+            try:
+                idx = self._model.class_names.index(val)
+                val = str(idx)
+            except ValueError:
+                val = ""  # 未找到对应名称，不筛选
+        self._selected_class = val
         self._apply_filters()
 
     def set_date_range(self, start: str, end: str) -> None:
@@ -363,11 +380,15 @@ class DatasetViewModel(Observable):
         """设置 pred_cls 筛选条件。
 
         Args:
-            value: 筛选值（"all" / "0=name" 格式）。
+            value: 筛选值（"all" / 类别名称）。
         """
         val = value.strip()
-        if "=" in val:
-            val = val.split("=", 1)[0]
+        if val and val != "all":
+            try:
+                idx = self._model.class_names.index(val)
+                val = str(idx)
+            except ValueError:
+                val = ""  # 未找到对应名称，不筛选
         self._selected_pred_cls = val
         self._apply_filters()
 
@@ -441,20 +462,18 @@ class DatasetViewModel(Observable):
             else:
                 conditions.append(f"train_val = '{ds}'")
 
-        # 类别过滤
+        # 类别过滤（classes 存储索引，格式 "0,1," 末尾带逗号，LIKE 精确匹配）
         cls = self._selected_class
         if cls and cls != "all":
             if "," in cls:
                 sub_conditions = [
-                    f"(categories LIKE '%{c.strip()},%' OR categories = '{c.strip()}')"
+                    f"classes LIKE '%{c.strip()},%'"
                     for c in cls.split(",") if c.strip()
                 ]
                 if sub_conditions:
                     conditions.append("(" + " OR ".join(sub_conditions) + ")")
             else:
-                conditions.append(
-                    f"(categories LIKE '%{cls},%' OR categories = '{cls}')"
-                )
+                conditions.append(f"classes LIKE '%{cls},%'")
 
         # TP/FP/FN 指标过滤
         metric = self._selected_metric
@@ -806,5 +825,33 @@ class DatasetViewModel(Observable):
             )
         except Exception:
             LOGGER.exception("更新图像 TP/FP/FN 指标失败")
+
+    def on_predicted_images_updated(self, filenames: list[str]) -> None:
+        """预测完成后更新对应图像的 pred_annotations。
+
+        从数据库查询匹配的图像记录，重新从磁盘加载预测标签，
+        并发射 ``data_mutated`` 通知 View 刷新缩略图。
+
+        Args:
+            filenames: 预测更新的图像文件名列表。
+        """
+        if not filenames:
+            return
+        try:
+            rows = self._model.db.query_images_by_filenames(filenames)
+            if not rows:
+                return
+            new_infos = [ImageInfo.from_dict(r) for r in rows]
+            self.enrich_image_infos(new_infos)
+            updated = [info.filename for info in new_infos]
+            mutation = DataMutation(
+                action="modified",
+                filenames=updated,
+                new_infos=new_infos,
+            )
+            self.data_mutated.emit(mutation)
+            LOGGER.info(f"预测标签已同步到数据集 count={len(updated)}")
+        except Exception:
+            LOGGER.exception(f"更新预测标签失败 count={len(filenames)}")
 
 

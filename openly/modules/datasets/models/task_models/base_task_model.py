@@ -85,14 +85,14 @@ class BaseTaskModel(ABC):
     # ═══════════════════════════════════════════════════════
 
     @abstractmethod
-    def get_categories(self, img_info: ImageInfo) -> str:
-        """从标签中提取类别名称字符串。
+    def get_classes(self, img_info: ImageInfo) -> str:
+        """从标签中提取类别索引字符串。
 
         Args:
             img_info: 图像信息对象。
 
         Returns:
-            逗号分隔的类别名称字符串。
+            逗号分隔的类别索引字符串（末尾带逗号）。
         """
         ...
 

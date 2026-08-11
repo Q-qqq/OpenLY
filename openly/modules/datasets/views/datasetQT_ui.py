@@ -215,6 +215,28 @@ class Ui_Dataset(object):
 
         self.class_row.addWidget(self.class_cbb)
 
+        self.filter_pred_cls_l = QLabel(self.filter_body_f)
+        self.filter_pred_cls_l.setObjectName(u"filter_pred_cls_l")
+        self.filter_pred_cls_l.setMinimumSize(QSize(70, 0))
+        self.filter_pred_cls_l.setMaximumSize(QSize(70, 16777215))
+        self.filter_pred_cls_l.setFont(font)
+        self.filter_pred_cls_l.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+        self.class_row.addWidget(self.filter_pred_cls_l)
+
+        self.pred_cls_cbb = QComboBox(self.filter_body_f)
+        self.pred_cls_cbb.addItem("")
+        self.pred_cls_cbb.setObjectName(u"pred_cls_cbb")
+        sizePolicy.setHeightForWidth(self.pred_cls_cbb.sizePolicy().hasHeightForWidth())
+        self.pred_cls_cbb.setSizePolicy(sizePolicy)
+        self.pred_cls_cbb.setFont(font)
+
+        self.class_row.addWidget(self.pred_cls_cbb)
+
+        self.class_row_spacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.class_row.addItem(self.class_row_spacer)
+
 
         self.filter_body_layout.addLayout(self.class_row)
 
@@ -263,34 +285,6 @@ class Ui_Dataset(object):
 
 
         self.filter_body_layout.addLayout(self.confusion_tags_row)
-
-        self.pred_cls_row = QHBoxLayout()
-        self.pred_cls_row.setSpacing(4)
-        self.pred_cls_row.setObjectName(u"pred_cls_row")
-        self.filter_pred_cls_l = QLabel(self.filter_body_f)
-        self.filter_pred_cls_l.setObjectName(u"filter_pred_cls_l")
-        self.filter_pred_cls_l.setMinimumSize(QSize(70, 0))
-        self.filter_pred_cls_l.setMaximumSize(QSize(70, 16777215))
-        self.filter_pred_cls_l.setFont(font)
-        self.filter_pred_cls_l.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
-
-        self.pred_cls_row.addWidget(self.filter_pred_cls_l)
-
-        self.pred_cls_cbb = QComboBox(self.filter_body_f)
-        self.pred_cls_cbb.addItem("")
-        self.pred_cls_cbb.setObjectName(u"pred_cls_cbb")
-        sizePolicy.setHeightForWidth(self.pred_cls_cbb.sizePolicy().hasHeightForWidth())
-        self.pred_cls_cbb.setSizePolicy(sizePolicy)
-        self.pred_cls_cbb.setFont(font)
-
-        self.pred_cls_row.addWidget(self.pred_cls_cbb)
-
-        self.pred_cls_spacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.pred_cls_row.addItem(self.pred_cls_spacer)
-
-
-        self.filter_body_layout.addLayout(self.pred_cls_row)
 
         self.batch_layout = QHBoxLayout()
         self.batch_layout.setSpacing(4)
@@ -381,13 +375,13 @@ class Ui_Dataset(object):
         self.filter_class_l.setText(QCoreApplication.translate("Dataset", u"\u79cd\u7c7b\uff1a", None))
         self.class_cbb.setItemText(0, QCoreApplication.translate("Dataset", u"all", None))
 
+        self.filter_pred_cls_l.setText(QCoreApplication.translate("Dataset", u"\u9884\u6d4b\u7c7b\u522b\uff1a", None))
+        self.pred_cls_cbb.setItemText(0, QCoreApplication.translate("Dataset", u"all", None))
+
         self.filter_metric_l.setText(QCoreApplication.translate("Dataset", u"TP/FP/FN\uff1a", None))
         self.metric_cbb.setItemText(0, QCoreApplication.translate("Dataset", u"all", None))
 
         self.filter_tags_l.setText(QCoreApplication.translate("Dataset", u"\u6807\u7b7e\uff1a", None))
-        self.filter_pred_cls_l.setText(QCoreApplication.translate("Dataset", u"\u9884\u6d4b\u7c7b\u522b\uff1a", None))
-        self.pred_cls_cbb.setItemText(0, QCoreApplication.translate("Dataset", u"all", None))
-
         self.batch_label.setText(QCoreApplication.translate("Dataset", u"ALL:", None))
         self.del_all_pb.setText(QCoreApplication.translate("Dataset", u"\u5220\u9664", None))
         self.to_train_all_pb.setText(QCoreApplication.translate("Dataset", u"\u8f6c\u8bad\u7ec3\u96c6", None))

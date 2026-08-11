@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import re
 import time
+from pathlib import Path
 
 import numpy as np
 from PySide6.QtCore import QObject, Signal
@@ -63,6 +64,9 @@ class TrainingViewModel(Observable):
     # ── per-image TP/FP/FN（从 Model 转发，供外部 VM 连接） ──
     image_metrics_updated = Signal(dict)  # {filename: {tp, fp, fn}}
 
+    # ── 预测完成 → 数据集更新预测标签 ──
+    predicted_images_updated = Signal(list)  # [filename, ...]
+
     def __init__(self, parent: QObject | None = None) -> None:
         """初始化训练 ViewModel。
 
@@ -110,10 +114,13 @@ class TrainingViewModel(Observable):
             task: 任务类型（detect / classify / segment / pose / obb / rt_detr）。
             model: 模型系列类型（默认 YOLO）。
         """
-        if model == ModelType.YOLO:
-            self._model = create_yolo_trainer(task)
-        self._task = task
-        self.connect_model()  # 连接 Model 信号到 ViewModel
+        try:
+            if model == ModelType.YOLO:
+                self._model = create_yolo_trainer(task)
+            self._task = task
+            self.connect_model()  # 连接 Model 信号到 ViewModel
+        except Exception:
+            LOGGER.exception(f"训练模块项目加载失败 task={task}")
 
     def on_experiment_loaded(self, level: str = "") -> None:
         """注入经验等级 → 透传至 TrainModel 并加载历史指标。
@@ -121,10 +128,14 @@ class TrainingViewModel(Observable):
         Args:
             level: 初始经验等级（初级/中级/高级）。
         """
-        if self._model is not None:
+        if self._model is None:
+            return
+        try:
             self._level = level
             self._model.on_experiment_loaded()  # 先让 Model 从 CSV/JSON 加载历史数据
             self.init_metrics()  # 再从 Model 内存 dict 取数据初始化图表
+        except Exception:
+            LOGGER.exception(f"训练模块实验加载失败 level={level}")
 
     # ═══════════════════════════════════════════════════════
     # 训练/验证/预测/导出操作
@@ -486,10 +497,17 @@ class TrainingViewModel(Observable):
         if self._predict_total > 0:
             self.progress_updated.emit(image_index + 1, self._predict_total, "")
 
-    def _on_predict_finished(self) -> None:
-        """预测完成 → 解锁按钮。"""
+    def _on_predict_finished(self, labels: list[str]) -> None:
+        """预测完成 → 解锁按钮 + 通知数据集更新预测标签。
+
+        Args:
+            labels: 已预测的图像路径列表（由 ``_results2labels`` / ``_sahi_predict`` 返回）。
+        """
         self.busy_changed.emit(False)
-        LOGGER.info(f"预测完成 task={self._task}")
+        LOGGER.info(f"预测完成 task={self._task} count={len(labels) if labels else 0}")
+        if labels:
+            filenames = [Path(p).name for p in labels]
+            self.predicted_images_updated.emit(filenames)
 
     def _on_export_finished(self) -> None:
         """导出完成 → 解锁按钮。"""

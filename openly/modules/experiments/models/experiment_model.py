@@ -48,7 +48,10 @@ class ExperimentModel:
         Args:
             project_path: 项目根目录路径。
         """
-        self._scan()
+        try:
+            self._scan()
+        except Exception:
+            LOGGER.exception(f"实验 Model 项目加载失败 project_path={project_path}")
 
     # ═══════════════════════════════════════════════════════
     # 属性

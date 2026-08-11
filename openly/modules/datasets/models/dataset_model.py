@@ -90,12 +90,14 @@ class DatasetModel:
         从 ``PATHES.get_confusion_matrix_imfiles_path()`` 加载混淆矩阵。
         实验路径由 ``PATHES.set_experiment_dir()`` 在源头配置。
         """
-        # ── 初始化混淆矩阵 ──
         try:
             self._confusion_matrix = ConfusionMatrix.load(
                 PATHES.get_confusion_matrix_imfiles_path(), self.class_names,
             )
         except FileNotFoundError:
+            self._confusion_matrix = None
+        except Exception:
+            LOGGER.exception("数据集 Model 实验加载失败")
             self._confusion_matrix = None
 
     @property
@@ -122,10 +124,13 @@ class DatasetModel:
         Args:
             task: 项目任务类型（"detect" | "segment" | "pose" | "obb" | "classify"）。
         """
-        self.task = task
-        task_cls = TASK_MODEL_MAP.get(task, DetectTaskModel)
-        self._task_model = task_cls(str(PATHES.project_dir))
-        self.db.set_db_path(str(PATHES.get_database_path()))
+        try:
+            self.task = task
+            task_cls = TASK_MODEL_MAP.get(task, DetectTaskModel)
+            self._task_model = task_cls(str(PATHES.project_dir))
+            self.db.set_db_path(str(PATHES.get_database_path()))
+        except Exception:
+            LOGGER.exception(f"数据集 Model 项目加载失败 task={task}")
 
     # ═══════════════════════════════════════════════════════
     # 数据集属性（路径 & 元数据）
@@ -229,7 +234,7 @@ class DatasetModel:
             width=w,
             height=h,
             last_modified=os.path.getmtime(im_file),
-            categories="",
+            classes="",
             train_val=train_val,
             added_date=time.time(),
         )
@@ -241,13 +246,13 @@ class DatasetModel:
         统一委托给 ``_task_model.get_image_full_path()``。
 
         Args:
-            info: ImageInfo 实例（需包含 filename、train_val、categories）。
+            info: ImageInfo 实例（需包含 filename、train_val、classes）。
 
         Returns:
             图像文件的绝对 Path。
         """
         return self._task_model.get_image_full_path(
-            info.filename, info.train_val, info.categories,
+            info.filename, info.train_val, info.classes,
         )
 
     def get_img_files(self, img_path: str | list[str]) -> list[str]:
@@ -340,14 +345,15 @@ class DatasetModel:
                 new_path = await _run_in_thread(
                     self._task_model.add_image, f, train_val, cats_final)
 
-                # 2. 尝试从已有标签文件获取正确的 categories
-                #    YOLO 任务：add_image 已同步复制标签，get_categories 可解析
-                #    分类任务：无标签文件，get_categories 返回空，回退到 cats_final
+                # 2. 尝试从已有标签文件获取正确的 classes
+                #    YOLO 任务：add_image 已同步复制标签，get_classes 可解析
+                #    分类任务：通过 temp_info.classes 传递名称 → 转换为索引
                 filename = Path(new_path).name
-                temp_info = ImageInfo(filename=filename, train_val=train_val)
+                temp_info = ImageInfo(filename=filename, train_val=train_val,
+                                      classes=cats_final)
                 try:
                     label_cats = await _run_in_thread(
-                        self._task_model.get_categories, temp_info)
+                        self._task_model.get_classes, temp_info)
                     if label_cats:
                         cats_final = label_cats
                 except Exception:
@@ -358,7 +364,7 @@ class DatasetModel:
                     filename=filename,
                     width=w, height=h,
                     last_modified=os.path.getmtime(new_path),
-                    categories=cats_final,
+                    classes=cats_final,
                     train_val=train_val,
                     added_date=time.time(),
                 ).to_dict()
@@ -449,7 +455,7 @@ class DatasetModel:
         这是标注画布加载图像时的**主要入口**。
 
         Args:
-            info: 图像元数据（包含 filename、width、height、categories、train_val）。
+            info: 图像元数据（包含 filename、width、height、classes、train_val）。
         """
         # ── 真实标签 ──
         true_label = self._task_model.get_true_label(info)
@@ -474,57 +480,53 @@ class DatasetModel:
     async def Save_label(self, instances: AnnotationInstances) -> str:
         """保存标注标签。委托给 ``_task_model.save_label()``。
 
-        保存后更新 img_info 的 categories 字段并持久化到数据库。
+        保存后更新 img_info 的 classes 字段并持久化到数据库。
 
         Args:
             instances: 标注实例数据（需设置 ``im_file``）。
 
         Returns:
-            更新后的 categories 字符串（末尾带逗号），供 ViewModel 发射 DataMutation。
+            更新后的 classes 字符串（末尾带逗号），供 ViewModel 发射 DataMutation。
         """
         img_info = self.get_img_info(Path(instances.im_file).name)
 
         await _run_in_thread(self._task_model.save_label, img_info, instances)
 
-        # ── 更新 categories 字段到数据库 ──
-        # 注意：不能从 img_info 读取 categories，因为它是 save_label 之前的旧状态。
+        # ── 更新 classes 字段到数据库 ──
+        # 注意：不能从 img_info 读取 classes，因为它是 save_label 之前的旧状态。
         # classify 任务 save_label 会移动文件到新类别目录，
         # YOLO 任务 save_label 会写入新标签文件，
-        # 统一从 instances（本次保存的新数据）中提取类别名称。
-        new_categories = self._extract_categories(instances)
-        img_info.categories = new_categories
-        self.db.update_categories(img_info.filename, new_categories)
-        return new_categories
+        # 统一从 instances（本次保存的新数据）中提取类别索引。
+        new_classes = self._extract_classes(instances)
+        img_info.classes = new_classes
+        self.db.update_classes(img_info.filename, new_classes)
+        return new_classes
 
     @staticmethod
-    def _extract_categories(instances: AnnotationInstances) -> str:
-        """从 instances 提取类别名称字符串。
+    def _extract_classes(instances: AnnotationInstances) -> str:
+        """从 instances 提取类别索引字符串。
 
-        末尾逗号用于 SQL LIKE '%name,%' 精确匹配。
+        末尾逗号用于 SQL LIKE '%idx,%' 精确匹配。
 
         Args:
             instances: 标注实例数据。
 
         Returns:
-            逗号分隔的类别名称字符串，无类别时返回空字符串。
+            逗号分隔的类别索引字符串，无类别时返回空字符串。
         """
         cls_list = instances.get_cls_list()
         if not cls_list:
             return ""
-        names = instances.class_names
-        if not names:
-            return ""
-        # 保持首次出现顺序，去重
-        seen: set[str] = set()
-        unique_names: list[str] = []
+        # 去重，保持首次出现顺序
+        seen: set[int] = set()
+        unique_ids: list[str] = []
         for c in cls_list:
-            if c < 0 or c >= len(names):
+            if c < 0:
                 continue
-            name = names[c]
-            if name not in seen:
-                seen.add(name)
-                unique_names.append(name)
-        return ",".join(unique_names) + "," if unique_names else ""
+            if c not in seen:
+                seen.add(c)
+                unique_ids.append(str(c))
+        return ",".join(unique_ids) + "," if unique_ids else ""
 
     # ═══════════════════════════════════════════════════════
     # 数据集管理（划分、导入、标签索引）
@@ -577,7 +579,7 @@ class DatasetModel:
     # 类别操作会影响：
     # 1. data.yaml 中的 names 和 nc 字段（TaskModel 负责）
     # 2. 所有标签文件中的类别索引（TaskModel 负责，DatasetModel 提供 im_files）
-    # 3. 数据库中的 categories 字段（DatasetModel 负责）
+    # 3. 数据库中的 classes 字段（DatasetModel 负责）
     # 4. 分类任务中的目录结构（TaskModel 负责，DatasetModel 协调图像迁移）
 
     # ── 辅助：解析 YOLO 图像路径 ──────────────────────────
@@ -601,17 +603,16 @@ class DatasetModel:
 
         协调流程：
         1. TaskModel 处理标签文件 / 目录（传入 im_files）
-        2. 批量更新数据库 categories 字段（单事务）
+        2. 批量更新数据库 classes 字段（单事务，按索引匹配）
         """
-        cls_name = self._task_model.get_class_name(cls)
-
         # ── 任务特定操作（标签重写 / 目录清理）──
         img_infos = self._get_train_val_img_infos()
         await _run_in_thread(self._task_model.on_delete_class, cls, img_infos)
 
-        # ── 批量更新数据库 categories ──
+        # ── 批量更新数据库 classes（搜索索引 "cls,"）──
+        cls_str = str(cls)
         img_dicts = await _run_in_thread(
-            self.db.query_images, f"WHERE categories LIKE '%{cls_name},%'")
+            self.db.query_images, f"WHERE classes LIKE '%{cls_str},%'")
 
         if not img_dicts:
             return
@@ -619,7 +620,7 @@ class DatasetModel:
         updates: list[dict] = []
         for d in img_dicts:
             info = ImageInfo.from_dict(d)
-            info.categories = info.categories.replace(cls_name + ",", "")
+            info.classes = info.classes.replace(cls_str + ",", "")
             u = info.to_dict()
             u["old_filename"] = info.filename
             updates.append(u)
@@ -627,26 +628,12 @@ class DatasetModel:
         await _run_in_thread(self.db.update_images_batch, updates)
 
     def renameClass(self, cls: int, cls_name: str) -> None:
-        """重命名指定索引的类别。"""
-        old_name = self._task_model.get_class_name(cls)
+        """重命名指定索引的类别。
 
+        classes 存储索引，重命名只影响名称映射，无需更新数据库。
+        """
         # ── 任务特定操作（更新 data.yaml / 重命名目录）──
         self._task_model.on_rename_class(cls, cls_name)
-
-        # ── 批量更新数据库 categories ──
-        img_dicts = self.db.query_images(f"WHERE categories LIKE '%{old_name},%'")
-        if not img_dicts:
-            return
-
-        updates: list[dict] = []
-        for d in img_dicts:
-            info = ImageInfo.from_dict(d)
-            info.categories = info.categories.replace(old_name, cls_name)
-            u = info.to_dict()
-            u["old_filename"] = info.filename
-            updates.append(u)
-
-        self.db.update_images_batch(updates)
 
     def changeClass(self, cls: int, clsed: int) -> None:
         """调整类别排序。"""
@@ -665,18 +652,26 @@ class DatasetModel:
     def get_class_counts(self) -> dict[str, int]:
         """统计各类别的图像数量。
 
-        遍历数据库中的所有图像信息，解析 categories 字段。
+        遍历数据库中的所有图像信息，解析 classes 字段（存储索引）。
+        索引映射为名称，非数字值（如 "not_train"）归类到 "not_train" 组。
 
         Returns:
             {类别名: 图像数量} 映射，包含 "not_train" 类别。
         """
         counts: dict[str, int] = {}
+        names = self.class_names
         for info in self.img_infos():
-            cats = info.categories if info.categories else "not_train"
+            cats = info.classes if info.classes else "not_train"
             for c in (cats.split(",") if cats else ["not_train"]):
                 c = c.strip()
-                if c:
-                    counts[c] = counts.get(c, 0) + 1
+                if not c:
+                    continue
+                if c.isdigit():
+                    idx = int(c)
+                    name = names[idx] if idx < len(names) else c
+                else:
+                    name = "not_train"  # 旧数据或特殊值
+                counts[name] = counts.get(name, 0) + 1
         return counts
 
     def get_train_val_counts(self) -> dict[str, int]:

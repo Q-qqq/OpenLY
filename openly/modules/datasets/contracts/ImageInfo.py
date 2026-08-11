@@ -35,7 +35,7 @@ class ImageInfo:
     last_modified: float = 0.0
     width: int = 0
     height: int = 0
-    categories: str = ""
+    classes: str = ""
     train_val: str = "not_train"
     tags: str = ""
     added_date: float = 0.0

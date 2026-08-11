@@ -39,12 +39,15 @@ class ExperimentViewModel(Observable):
     # ═══════════════════════════════════════════════════════
 
     def on_project_loaded(self, project_path: str) -> None:
-        self._model.on_project_loaded(project_path)
-        self.experiments_refresh.emit()
+        try:
+            self._model.on_project_loaded(project_path)
+            self.experiments_refresh.emit()
 
-        # 项目加载后自动选中第一个实验
-        if self._model.experiment_names:
-            self.switch_experiment(self._model.experiment_names[0])
+            # 项目加载后自动选中第一个实验
+            if self._model.experiment_names:
+                self.switch_experiment(self._model.experiment_names[0])
+        except Exception:
+            LOGGER.exception(f"实验模块项目加载失败 project_path={project_path}")
 
     # ═══════════════════════════════════════════════════════
     # 属性

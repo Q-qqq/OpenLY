@@ -52,7 +52,7 @@ class ImageDatabase:
                   last_modified REAL,
                   width INTEGER,
                   height INTEGER,
-                  categories TEXT DEFAULT 'not_train',
+                  classes TEXT DEFAULT 'not_train',
                   train_val TEXT,
                   tags TEXT,
                   added_date REAL,
@@ -62,7 +62,7 @@ class ImageDatabase:
                   pred_cls TEXT DEFAULT ''
                   )"""
         )
-        for idx in ("filename", "categories", "train_val", "tags", "added_date"):
+        for idx in ("filename", "classes", "train_val", "tags", "added_date"):
             c.execute(f"CREATE INDEX IF NOT EXISTS idx_{idx} ON images ({idx})")
 
         # ── 迁移：为旧数据库添加 tp/fp/fn/pred_cls 列 ──
@@ -88,7 +88,7 @@ class ImageDatabase:
         width: int,
         height: int,
         last_modified: float,
-        categories: str,
+        classes: str,
         train_val: str,
         tags: str,
         added_date: float,
@@ -103,7 +103,7 @@ class ImageDatabase:
                 ("width", width),
                 ("height", height),
                 ("last_modified", last_modified),
-                ("categories", categories),
+                ("classes", classes),
                 ("train_val", train_val),
                 ("tags", tags),
                 ("added_date", added_date),
@@ -137,7 +137,7 @@ class ImageDatabase:
         width: int,
         height: int,
         last_modified: float,
-        categories: str,
+        classes: str,
         train_val: str,
         tags: str,
         added_date: float,
@@ -155,7 +155,7 @@ class ImageDatabase:
                     ("width", width),
                     ("height", height),
                     ("last_modified", last_modified),
-                    ("categories", categories),
+                    ("classes", classes),
                     ("train_val", train_val),
                     ("tags", tags),
                     ("added_date", added_date),
@@ -240,12 +240,12 @@ class ImageDatabase:
             finally:
                 conn.close()
 
-    def update_categories(self, filename: str, categories: str) -> bool:
+    def update_classes(self, filename: str, classes: str) -> bool:
         """更新图像的类别字段。
 
         Args:
             filename: 图像文件名。
-            categories: 逗号分隔的类别名称字符串。
+            classes: 逗号分隔的类别索引字符串（末尾带逗号）。
 
         Returns:
             成功更新返回 True，否则返回 False。
@@ -254,11 +254,11 @@ class ImageDatabase:
             conn = self._connect()
             try:
                 c = conn.cursor()
-                c.execute("UPDATE images SET categories = ? WHERE filename = ?", (categories, filename))
+                c.execute("UPDATE images SET classes = ? WHERE filename = ?", (classes, filename))
                 conn.commit()
                 return c.rowcount > 0
             except sqlite3.Error:
-                LOGGER.exception(f"更新类别失败 filename={filename} categories={categories}")
+                LOGGER.exception(f"更新类别失败 filename={filename} classes={classes}")
                 return False
             finally:
                 conn.close()

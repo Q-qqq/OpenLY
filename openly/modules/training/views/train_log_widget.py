@@ -480,7 +480,7 @@ class TrainLogWidget(QWidget):
         """双击打开独立日志详情窗口（实时同步新日志）。"""
         from openly.modules.training.views.log_detail_dialog import LogDetailDialog
         dialog = LogDetailDialog(self, self.window())
-        dialog.exec()
+        dialog.show()
 
     def wheelEvent(self, event) -> None:
         """滚轮滚动日志历史，每次滚动 3 行。"""

@@ -1476,5 +1476,4 @@ TrainLogWidget {
     qproperty-debugColor: #888888;
     qproperty-cursorColor: #00f3e6;
     qproperty-scanlineColor: rgba(0, 243, 230, 8);
-    qproperty-headerAccentColor: #00ff9d;
 }
