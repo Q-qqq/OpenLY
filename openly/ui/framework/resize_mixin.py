@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QRect, QPoint
+from PySide6.QtCore import Qt, QEvent, QObject, QRect, QPoint
 from PySide6.QtGui import QCursor, QMouseEvent
 from PySide6.QtWidgets import QWidget
 
@@ -36,6 +36,43 @@ class ResizableWindowMixin:
         self.cursor_direction = CursorDirection.Default
         self.left_btn_pressed = False
         self.drag_point = QPoint(0, 0)
+        # 安装事件过滤器，监控子控件添加和鼠标进入事件
+        # 解决鼠标从窗口边缘移入子控件时光标无法恢复为 ArrowCursor 的问题
+        self_widget: QWidget = self  # type: ignore[assignment]
+        self_widget.installEventFilter(self)
+
+    # ── 事件过滤器（光标恢复） ──
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        """事件过滤器：监控子控件添加和鼠标进入，确保边缘光标正确恢复。
+
+        当鼠标从窗口边缘（parent 区域）移入子控件时，父窗口的
+        ``mouseMoveEvent`` 不再触发，导致 ``get_cursor_direction()``
+        无法被调用以恢复默认光标。通过监听子控件的 ``Enter`` 事件来补偿。
+
+        Args:
+            watched: 被监控的 QObject。
+            event: 被拦截的事件。
+
+        Returns:
+            ``False``，不消费事件，正常传递。
+        """
+        if watched is self:
+            # 子控件添加时，递归安装事件过滤器
+            if event.type() == QEvent.ChildAdded:
+                child = event.child()
+                if isinstance(child, QWidget):
+                    child.installEventFilter(self)
+            return False
+
+        # 子控件鼠标进入 → 恢复默认光标
+        # self.setCursor() 只影响父窗口，不会覆盖子控件自己的 cursor；
+        # 只有没设置自己 cursor 的子控件会继承父窗口的 resize 光标，需要在此恢复。
+        if event.type() == QEvent.Enter and not self.left_btn_pressed:
+            if self.cursor_direction != CursorDirection.Default:
+                self.cursor_direction = CursorDirection.Default
+                self.setCursor(QCursor(Qt.ArrowCursor))  # type: ignore[attr-defined]
+        return False
 
     # ── 光标方向检测 ──
 

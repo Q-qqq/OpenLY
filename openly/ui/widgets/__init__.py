@@ -18,6 +18,7 @@ from openly.ui.widgets.labels import ConfusionMatrixLabel
 from openly.ui.widgets.collapsible_box import CollapsibleBox, WheelEventFilter
 from openly.ui.widgets.editable_list import EditableListWidget
 from openly.ui.widgets.segmented_control import SegmentedControl
+from openly.ui.widgets.range_slider import QRangeSlider
 
 from openly.ui.widgets.geometry import (
     cvImg2Qpix,
@@ -41,6 +42,8 @@ __all__ = [
     "EditableListWidget",
     # Segmented control
     "SegmentedControl",
+    # Range slider
+    "QRangeSlider",
     # Labels
     "ConfusionMatrixLabel",
 ]

@@ -45,7 +45,8 @@ class ImageListDelegate(QStyledItemDelegate):
     负责每个列表项的视觉呈现：
     - 背景纹理（background.png）。
     - 原图缩放后居中绘制。
-    - 文件名叠加层（底部半透明背景 + 绿色文字）。
+    - 标注状态标识（已标注项左上角绿色圆点 + "已标注" 文字）。
+    - 文件名叠加层（底部半透明背景 + 文字，已标注用绿色系，未标注用蓝色系）。
     - 选中/悬停状态的高亮蒙层。
 
     图像通过 LRU 内存缓存管理：
@@ -210,6 +211,37 @@ class ImageListDelegate(QStyledItemDelegate):
 
         painter.restore()
 
+    # ═══════════════════════════════════════════════════════
+    # 标注状态判断
+    # ═══════════════════════════════════════════════════════
+
+    @staticmethod
+    def _is_annotated(image_info) -> bool:
+        """检查图像是否有真实标注。
+
+        Args:
+            image_info: ImageInfo 实例。
+
+        Returns:
+            True 表示存在至少一个标注实例（bbox / segment / keypoint / obb / classify）。
+        """
+        if image_info is None:
+            return False
+        ann = image_info.annotations
+        if ann is None:
+            return False
+        if len(ann) > 0:
+            return True
+        if ann.segments is not None and len(ann.segments) > 0:
+            return True
+        if ann.keypoints is not None and len(ann.keypoints) > 0:
+            return True
+        if ann.obbs is not None and len(ann.obbs) > 0:
+            return True
+        if ann.classify_cls >= 0:
+            return True
+        return False
+
     def set_show_annotations(self, show: bool) -> None:
         """控制是否在缩略图上绘制标注叠加层。
 
@@ -235,10 +267,11 @@ class ImageListDelegate(QStyledItemDelegate):
         绘制顺序：
         1. 背景纹理。
         2. 原图缩放（居中、等比缩放）—— 从 FilePathRole 获取全路径后按需加载。
-        3. 数据集名称（右下角覆盖文字）。
-        4. 标注叠加层（预测标签 + 真实标签）—— 使用 draw_utils 绘制函数。
-        5. 状态蒙层（选中/悬停）—— 图像之上，为整个区域叠加半透明色调。
-        6. 文件名叠加层（底部半透明条 + 文字）。
+        3. 标注状态标识（已标注项左上角绿色圆点 + "已标注" 文字）。
+        4. 数据集名称（右下角覆盖文字）。
+        5. 标注叠加层（预测标签 + 真实标签）—— 使用 draw_utils 绘制函数。
+        6. 状态蒙层（选中/悬停）—— 图像之上，为整个区域叠加半透明色调。
+        7. 文件名叠加层（底部半透明条 + 文字，已标注用绿色系，未标注用蓝色系）。
 
         使用视口裁剪优化：完全在视口外的项跳过绘制。
 
@@ -264,6 +297,10 @@ class ImageListDelegate(QStyledItemDelegate):
         image_path = index.data(ImageListModel.FilePathRole)
         pixmap = self._get_scaled_image(image_path) if image_path else self._image_holder
 
+        # 提前获取 image_info，供缩略图标注状态标识和底部状态条使用
+        image_info = index.data(Qt.ItemDataRole.UserRole)
+        is_annotated = self._is_annotated(image_info)
+
         if pixmap and not pixmap.isNull():
             h = pixmap.height()
             w = pixmap.width()
@@ -284,28 +321,53 @@ class ImageListDelegate(QStyledItemDelegate):
             img_rect.setHeight(h)
             painter.drawPixmap(img_rect, pixmap)
 
-            # 3. 数据集名称（图像右下角覆盖文字）
-            image_info = index.data(Qt.ItemDataRole.UserRole)
+            # ── 标注状态标识（整个绘制区左上角） ──
+            indicator_x = option.rect.x() + 4
+            indicator_y = option.rect.y() + 4
+            if is_annotated:
+                bg_color = QColor(0, 160, 80, 180)
+                text = "已标注"
+            else:
+                bg_color = QColor(200, 120, 40, 180)
+                text = "未标注"
+            # 半透明圆角背景
+            painter.setBrush(bg_color)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawRoundedRect(indicator_x, indicator_y, 44, 16, 6, 6)
+            # 白色文字
+            font = painter.font()
+            font.setPointSize(8)
+            painter.setFont(font)
+            painter.setPen(QColor(255, 255, 255))
+            painter.drawText(
+                indicator_x, indicator_y, 44, 16,
+                Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter,
+                text,
+            )
 
+            # 3. 数据集名称（绘制区右上角，半透明背景）
             if image_info is not None:
                 train_val = getattr(image_info, "train_val", "")
                 dataset_label = self._DATASET_LABELS.get(train_val, train_val)
                 if dataset_label:
                     font = painter.font()
-                    font.setPointSize(9)
+                    font.setPointSize(8)
                     painter.setFont(font)
-                    # 右下角留 4px 边距，文字右对齐
-                    label_rect = img_rect.adjusted(0, 0, -4, img_rect.height() - 16)
-                    label_rect.setHeight(16)
-                    # 文字描边效果：先画黑色底层，再画亮色上层
-                    painter.setPen(QColor(0, 0, 0, 180))
-                    painter.drawText(label_rect.adjusted(1, 1, 1, 1),
-                                     Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, dataset_label)
-                    painter.drawText(label_rect.adjusted(-1, -1, -1, -1),
-                                     Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, dataset_label)
-                    painter.setPen(QColor(180, 220, 255))
-                    painter.drawText(label_rect,
-                                     Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, dataset_label)
+                    # 根据文字宽度动态计算背景宽度
+                    text_width = painter.fontMetrics().horizontalAdvance(dataset_label) + 12
+                    label_x = option.rect.x() + option.rect.width() - text_width - 4
+                    label_y = option.rect.y() + 4
+                    # 半透明背景
+                    painter.setBrush(QColor(0, 0, 0, 140))
+                    painter.setPen(Qt.PenStyle.NoPen)
+                    painter.drawRoundedRect(label_x, label_y, text_width, 16, 6, 6)
+                    # 白色文字
+                    painter.setPen(QColor(200, 220, 255))
+                    painter.drawText(
+                        label_x, label_y, text_width, 16,
+                        Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter,
+                        dataset_label,
+                    )
 
                 # 4. 标注叠加层（预测标签 → 真实标签）
                 if self._show_annotations:
@@ -318,7 +380,7 @@ class ImageListDelegate(QStyledItemDelegate):
             painter.fillRect(option.rect, QColor(70, 130, 180, 100))
             self.hover_row = index.row()
 
-        # 6. 文件名叠加层（底部）
+        # 6. 文件名叠加层（底部）—— 已标注用绿色，未标注用蓝色
         filename = index.data(Qt.ItemDataRole.DisplayRole)
         if filename:
             font = painter.font()
@@ -326,9 +388,12 @@ class ImageListDelegate(QStyledItemDelegate):
             painter.setFont(font)
             text_rect = option.rect.adjusted(0, option.rect.height() - bottom_bar_h, 0, 0)
             text_rect.setHeight(bottom_bar_h)
-            painter.fillRect(text_rect, QColor(26, 72, 95, 150))
-            # 绿色文字（居中对齐）
-            painter.setPen(QColor(0, 255, 157))
+            if is_annotated:
+                painter.fillRect(text_rect, QColor(0, 120, 60, 160))
+                painter.setPen(QColor(120, 255, 180))
+            else:
+                painter.fillRect(text_rect, QColor(26, 72, 95, 150))
+                painter.setPen(QColor(0, 255, 157))
             painter.drawText(text_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter, filename)
 
         painter.restore()

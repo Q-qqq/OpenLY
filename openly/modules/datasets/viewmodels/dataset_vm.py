@@ -614,11 +614,40 @@ class DatasetViewModel(Observable):
             return
 
         if ops == "设置标签":
+            # 从 img_infos 中提取统一的标签值（View 层已设置）
+            tag = img_infos[0].tags
+            tag_display = tag if tag else "（无标签）"
+
+            # 从 DB 获取原始 tags，过滤掉已为该标签的图像
+            filenames_all = [info.filename for info in img_infos]
+            db_infos = {fn: self._model.get_img_info(fn) for fn in filenames_all}
+            to_set = [i for i in img_infos if db_infos[i.filename].tags != tag]
+            skipped = len(img_infos) - len(to_set)
+            if not to_set:
+                MessageDialog.information(
+                    self.parent(), "无需设置",
+                    f"所选 {len(img_infos)} 张图像已全部为标签「{tag_display}」，无需重复设置。",
+                )
+                if on_completed:
+                    on_completed()
+                return
+
+            # 设置前确认
+            detail = f"共 {len(to_set)} 张图像将设置标签为「{tag_display}」。"
+            if skipped > 0:
+                detail += f"（已跳过 {skipped} 张已为该标签的图像）"
+            result = MessageDialog.question(
+                self.parent(), "确认设置标签", f"确定要设置标签吗？\n\n{detail}",
+                buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
+            )
+            if result != QDialogButtonBox.Yes:
+                return
+
             self._busy = True
-            filenames = [info.filename for info in img_infos]
+            filenames = [info.filename for info in to_set]
             try:
-                self._model.setTags(img_infos)
-                LOGGER.info(f"批量设置标签完成 count={len(img_infos)}")
+                self._model.setTags(to_set)
+                LOGGER.info(f"批量设置标签完成 tag={tag_display} count={len(to_set)}")
                 infos = [self._model.get_img_info(fn) for fn in filenames]
                 # 填充 full_path 和标注（tags 变更不影响标注内容）
                 self.enrich_image_infos(infos)
@@ -626,18 +655,22 @@ class DatasetViewModel(Observable):
                     action="modified", filenames=filenames,
                     new_infos=infos,
                 )
-                self.data_mutated.emit(mutation)
-                MessageDialog.information(
-                    self.parent(), "设置标签",
-                    f"已为 {len(img_infos)} 张图像设置标签",
+            except Exception:
+                LOGGER.exception(f"设置标签失败 tag={tag_display} count={len(to_set)}")
+                MessageDialog.critical(
+                    self.parent(), "批量操作失败",
+                    f"设置标签失败（{len(to_set)} 张图像，标签「{tag_display}」）",
                 )
-            except Exception as e:
-                LOGGER.exception(f"设置标签失败 count={len(img_infos)}")
-                MessageDialog.critical(self.parent(), "批量操作失败", f"设置标签失败（{len(img_infos)} 张图像）\n{e}")
+                return
             finally:
                 self._busy = False
-                if on_completed:
-                    on_completed()
+            self.data_mutated.emit(mutation)
+            MessageDialog.information(
+                self.parent(), "设置标签",
+                f"已成功将 {len(to_set)} 张图像设置标签为「{tag_display}」。",
+            )
+            if on_completed:
+                on_completed()
             return
 
     @qasync.asyncSlot()

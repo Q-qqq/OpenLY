@@ -18,7 +18,7 @@ from openly.modules.datasets.views import datasetQT_ui
 from openly.modules.datasets.views.class_manager_view import ClassManagerView
 from openly.modules.datasets.viewmodels.image_list_vm import ImageListModel
 from openly.modules.datasets.views.image_list_delegate import ImageListDelegate
-from openly.ui.framework.dialogs import MessageDialog
+from openly.ui.framework.dialogs import InputDialog, MessageDialog
 
 
 class DatasetView(QObject):
@@ -392,7 +392,7 @@ class DatasetView(QObject):
 
         set_tag_a = QAction(text="设置标签", parent=menu)
         set_tag_a.setToolTip("给图像贴上标签")
-        set_tag_a.triggered.connect(lambda: self._modify_and_reselect("设置标签", img_infos))
+        set_tag_a.triggered.connect(lambda: self._on_set_tags(img_infos))
 
         export_a = QAction(text="导出原图", parent=menu)
         export_a.setToolTip("导出所选图像的原图")
@@ -422,6 +422,19 @@ class DatasetView(QObject):
     def _modify_and_reselect(self, op_name: str, img_infos: list[ImageInfo]) -> None:
         """修改操作后重新选中当前图像（异步，通过回调实现）。"""
         self.vm.batch_operation(op_name, img_infos, on_completed=self._reselect_image)
+
+    def _on_set_tags(self, img_infos: list[ImageInfo]) -> None:
+        """弹出标签输入框，设置标签后执行批量操作。"""
+        tag, ok = InputDialog.get_text(
+            self._widget, "设置标签", "请输入标签名称（留空表示清除标签）：",
+        )
+        if not ok:
+            return
+        tag = tag.strip()
+        # 更新 img_infos 的 tags 字段
+        for info in img_infos:
+            info.tags = tag
+        self.vm.batch_operation("设置标签", img_infos, on_completed=self._reselect_image)
 
     def _on_selection_changed(self) -> None:
         """选中图像变更 → 记录文件名、更新序号并委托 VM 加载标注数据。"""

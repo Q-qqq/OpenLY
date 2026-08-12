@@ -174,6 +174,9 @@ class TrainingViewModel(Observable):
                 self.level_changed.emit(self._level)
             self._model.save_params(param_group)
             return True
+        # 取消但用户选择保存：仅持久化参数，不执行后续操作
+        if dialog.save_on_cancel:
+            self._model.save_params(param_group)
         return False
 
     def train(self) -> None:

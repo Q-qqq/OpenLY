@@ -15,16 +15,16 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QFont, QFontDatabase, QGradient, QIcon,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame,
-    QGridLayout, QHBoxLayout, QLabel, QPushButton,
-    QSizePolicy, QSlider, QSpacerItem, QSpinBox,
-    QStackedWidget, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog,
+    QFrame, QGridLayout, QHBoxLayout, QLabel,
+    QPushButton, QSizePolicy, QSlider, QSpacerItem,
+    QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
 class Ui_Dialog(object):
     def setupUi(self, Dialog):
         if not Dialog.objectName():
             Dialog.setObjectName(u"Dialog")
-        Dialog.resize(420, 280)
+        Dialog.resize(440, 280)
         self.main_layout = QVBoxLayout(Dialog)
         self.main_layout.setSpacing(0)
         self.main_layout.setObjectName(u"main_layout")
@@ -78,55 +78,147 @@ class Ui_Dialog(object):
         self.threshold_grid = QGridLayout(self.threshold_page)
         self.threshold_grid.setObjectName(u"threshold_grid")
         self.threshold_grid.setHorizontalSpacing(8)
-        self.threshold_grid.setVerticalSpacing(10)
+        self.threshold_grid.setVerticalSpacing(8)
         self.threshold_grid.setContentsMargins(24, 12, 24, 12)
-        self.thre_lo_label = QLabel(self.threshold_page)
-        self.thre_lo_label.setObjectName(u"thre_lo_label")
-        self.thre_lo_label.setMinimumSize(QSize(70, 0))
-        self.thre_lo_label.setAlignment(Qt.AlignRight|Qt.AlignTrailing|Qt.AlignVCenter)
+        self.Thre_H_label = QLabel(self.threshold_page)
+        self.Thre_H_label.setObjectName(u"Thre_H_label")
+        self.Thre_H_label.setMinimumSize(QSize(16, 0))
+        self.Thre_H_label.setAlignment(Qt.AlignRight|Qt.AlignTrailing|Qt.AlignVCenter)
 
-        self.threshold_grid.addWidget(self.thre_lo_label, 0, 0, 1, 1)
+        self.threshold_grid.addWidget(self.Thre_H_label, 0, 0, 1, 1)
 
-        self.Thre_lo_th_hs = QSlider(self.threshold_page)
-        self.Thre_lo_th_hs.setObjectName(u"Thre_lo_th_hs")
-        self.Thre_lo_th_hs.setMaximum(255)
-        self.Thre_lo_th_hs.setOrientation(Qt.Orientation.Horizontal)
+        self.Thre_H_rs = QWidget(self.threshold_page)
+        self.Thre_H_rs.setObjectName(u"Thre_H_rs")
+        self.Thre_H_rs.setMinimumSize(QSize(0, 32))
 
-        self.threshold_grid.addWidget(self.Thre_lo_th_hs, 0, 1, 1, 1)
+        self.threshold_grid.addWidget(self.Thre_H_rs, 0, 1, 1, 1)
 
-        self.Thre_lo_th_sb = QSpinBox(self.threshold_page)
-        self.Thre_lo_th_sb.setObjectName(u"Thre_lo_th_sb")
-        self.Thre_lo_th_sb.setMinimumSize(QSize(56, 0))
-        self.Thre_lo_th_sb.setMaximum(255)
+        self.Thre_H_lo_sb = QSpinBox(self.threshold_page)
+        self.Thre_H_lo_sb.setObjectName(u"Thre_H_lo_sb")
+        self.Thre_H_lo_sb.setMinimumSize(QSize(40, 0))
+        self.Thre_H_lo_sb.setMaximum(179)
 
-        self.threshold_grid.addWidget(self.Thre_lo_th_sb, 0, 2, 1, 1)
+        self.threshold_grid.addWidget(self.Thre_H_lo_sb, 0, 2, 1, 1)
 
-        self.thre_up_label = QLabel(self.threshold_page)
-        self.thre_up_label.setObjectName(u"thre_up_label")
-        self.thre_up_label.setMinimumSize(QSize(70, 0))
-        self.thre_up_label.setAlignment(Qt.AlignRight|Qt.AlignTrailing|Qt.AlignVCenter)
+        self.Thre_H_up_sb = QSpinBox(self.threshold_page)
+        self.Thre_H_up_sb.setObjectName(u"Thre_H_up_sb")
+        self.Thre_H_up_sb.setMinimumSize(QSize(40, 0))
+        self.Thre_H_up_sb.setMaximum(179)
+        self.Thre_H_up_sb.setValue(179)
 
-        self.threshold_grid.addWidget(self.thre_up_label, 1, 0, 1, 1)
+        self.threshold_grid.addWidget(self.Thre_H_up_sb, 0, 3, 1, 1)
 
-        self.Thre_up_th_hs = QSlider(self.threshold_page)
-        self.Thre_up_th_hs.setObjectName(u"Thre_up_th_hs")
-        self.Thre_up_th_hs.setMaximum(255)
-        self.Thre_up_th_hs.setValue(255)
-        self.Thre_up_th_hs.setOrientation(Qt.Orientation.Horizontal)
+        self.Thre_S_label = QLabel(self.threshold_page)
+        self.Thre_S_label.setObjectName(u"Thre_S_label")
+        self.Thre_S_label.setMinimumSize(QSize(16, 0))
+        self.Thre_S_label.setAlignment(Qt.AlignRight|Qt.AlignTrailing|Qt.AlignVCenter)
 
-        self.threshold_grid.addWidget(self.Thre_up_th_hs, 1, 1, 1, 1)
+        self.threshold_grid.addWidget(self.Thre_S_label, 1, 0, 1, 1)
 
-        self.Thre_up_th_sb = QSpinBox(self.threshold_page)
-        self.Thre_up_th_sb.setObjectName(u"Thre_up_th_sb")
-        self.Thre_up_th_sb.setMinimumSize(QSize(56, 0))
-        self.Thre_up_th_sb.setMaximum(255)
-        self.Thre_up_th_sb.setValue(255)
+        self.Thre_S_rs = QWidget(self.threshold_page)
+        self.Thre_S_rs.setObjectName(u"Thre_S_rs")
+        self.Thre_S_rs.setMinimumSize(QSize(0, 32))
 
-        self.threshold_grid.addWidget(self.Thre_up_th_sb, 1, 2, 1, 1)
+        self.threshold_grid.addWidget(self.Thre_S_rs, 1, 1, 1, 1)
 
-        self.thre_vspacer = QSpacerItem(20, 8, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+        self.Thre_S_lo_sb = QSpinBox(self.threshold_page)
+        self.Thre_S_lo_sb.setObjectName(u"Thre_S_lo_sb")
+        self.Thre_S_lo_sb.setMinimumSize(QSize(40, 0))
+        self.Thre_S_lo_sb.setMaximum(255)
 
-        self.threshold_grid.addItem(self.thre_vspacer, 2, 0, 1, 3)
+        self.threshold_grid.addWidget(self.Thre_S_lo_sb, 1, 2, 1, 1)
+
+        self.Thre_S_up_sb = QSpinBox(self.threshold_page)
+        self.Thre_S_up_sb.setObjectName(u"Thre_S_up_sb")
+        self.Thre_S_up_sb.setMinimumSize(QSize(40, 0))
+        self.Thre_S_up_sb.setMaximum(255)
+        self.Thre_S_up_sb.setValue(255)
+
+        self.threshold_grid.addWidget(self.Thre_S_up_sb, 1, 3, 1, 1)
+
+        self.Thre_V_label = QLabel(self.threshold_page)
+        self.Thre_V_label.setObjectName(u"Thre_V_label")
+        self.Thre_V_label.setMinimumSize(QSize(16, 0))
+        self.Thre_V_label.setAlignment(Qt.AlignRight|Qt.AlignTrailing|Qt.AlignVCenter)
+
+        self.threshold_grid.addWidget(self.Thre_V_label, 2, 0, 1, 1)
+
+        self.Thre_V_rs = QWidget(self.threshold_page)
+        self.Thre_V_rs.setObjectName(u"Thre_V_rs")
+        self.Thre_V_rs.setMinimumSize(QSize(0, 32))
+
+        self.threshold_grid.addWidget(self.Thre_V_rs, 2, 1, 1, 1)
+
+        self.Thre_V_lo_sb = QSpinBox(self.threshold_page)
+        self.Thre_V_lo_sb.setObjectName(u"Thre_V_lo_sb")
+        self.Thre_V_lo_sb.setMinimumSize(QSize(40, 0))
+        self.Thre_V_lo_sb.setMaximum(255)
+
+        self.threshold_grid.addWidget(self.Thre_V_lo_sb, 2, 2, 1, 1)
+
+        self.Thre_V_up_sb = QSpinBox(self.threshold_page)
+        self.Thre_V_up_sb.setObjectName(u"Thre_V_up_sb")
+        self.Thre_V_up_sb.setMinimumSize(QSize(40, 0))
+        self.Thre_V_up_sb.setMaximum(255)
+        self.Thre_V_up_sb.setValue(255)
+
+        self.threshold_grid.addWidget(self.Thre_V_up_sb, 2, 3, 1, 1)
+
+        self.thre_auto_layout = QHBoxLayout()
+        self.thre_auto_layout.setSpacing(8)
+        self.thre_auto_layout.setObjectName(u"thre_auto_layout")
+        self.thre_auto_spacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.thre_auto_layout.addItem(self.thre_auto_spacer)
+
+        self.Thre_auto_cb = QCheckBox(self.threshold_page)
+        self.Thre_auto_cb.setObjectName(u"Thre_auto_cb")
+
+        self.thre_auto_layout.addWidget(self.Thre_auto_cb)
+
+        self.Thre_invert_cb = QCheckBox(self.threshold_page)
+        self.Thre_invert_cb.setObjectName(u"Thre_invert_cb")
+        self.Thre_invert_cb.setEnabled(False)
+
+        self.thre_auto_layout.addWidget(self.Thre_invert_cb)
+
+        self.Thre_max_label = QLabel(self.threshold_page)
+        self.Thre_max_label.setObjectName(u"Thre_max_label")
+        self.Thre_max_label.setAlignment(Qt.AlignRight|Qt.AlignVCenter)
+
+        self.thre_auto_layout.addWidget(self.Thre_max_label)
+
+        self.Thre_max_segments_sb = QSpinBox(self.threshold_page)
+        self.Thre_max_segments_sb.setObjectName(u"Thre_max_segments_sb")
+        self.Thre_max_segments_sb.setMinimumSize(QSize(40, 0))
+        self.Thre_max_segments_sb.setMinimum(1)
+        self.Thre_max_segments_sb.setMaximum(20)
+        self.Thre_max_segments_sb.setValue(1)
+
+        self.thre_auto_layout.addWidget(self.Thre_max_segments_sb)
+
+
+        self.threshold_grid.addLayout(self.thre_auto_layout, 3, 0, 1, 4)
+
+        self.thre_vspacer = QSpacerItem(20, 4, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+
+        self.threshold_grid.addItem(self.thre_vspacer, 4, 0, 1, 4)
+
+        self.thre_buttons_layout = QHBoxLayout()
+        self.thre_buttons_layout.setSpacing(8)
+        self.thre_buttons_layout.setObjectName(u"thre_buttons_layout")
+        self.thre_btn_spacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.thre_buttons_layout.addItem(self.thre_btn_spacer)
+
+        self.Thre_color_pick_pb = QPushButton(self.threshold_page)
+        self.Thre_color_pick_pb.setObjectName(u"Thre_color_pick_pb")
+        self.Thre_color_pick_pb.setMinimumSize(QSize(0, 28))
+
+        self.thre_buttons_layout.addWidget(self.Thre_color_pick_pb)
+
+
+        self.threshold_grid.addLayout(self.thre_buttons_layout, 5, 0, 1, 4)
 
         self.Fast_sel_methods_sw.addWidget(self.threshold_page)
         self.floodfill_page = QWidget()
@@ -271,10 +363,6 @@ class Ui_Dialog(object):
 
 
         self.retranslateUi(Dialog)
-        self.Thre_lo_th_hs.valueChanged.connect(self.Thre_lo_th_sb.setValue)
-        self.Thre_lo_th_sb.valueChanged.connect(self.Thre_lo_th_hs.setValue)
-        self.Thre_up_th_hs.valueChanged.connect(self.Thre_up_th_sb.setValue)
-        self.Thre_up_th_sb.valueChanged.connect(self.Thre_up_th_hs.setValue)
         self.FF_lo_diff_hs.valueChanged.connect(self.FF_lo_diff_sb.setValue)
         self.FF_lo_diff_sb.valueChanged.connect(self.FF_lo_diff_hs.setValue)
         self.FF_up_diff_hs.valueChanged.connect(self.FF_up_diff_sb.setValue)
@@ -293,8 +381,13 @@ class Ui_Dialog(object):
         self.Dialog_logo_l.setText("")
         self.Dialog_title_l.setText(QCoreApplication.translate("Dialog", u"\u5feb\u901f\u9009\u62e9", None))
         self.Dialog_close_pb.setText("")
-        self.thre_lo_label.setText(QCoreApplication.translate("Dialog", u"\u9608\u503c\u4e0b\u9650", None))
-        self.thre_up_label.setText(QCoreApplication.translate("Dialog", u"\u9608\u503c\u4e0a\u9650", None))
+        self.Thre_H_label.setText(QCoreApplication.translate("Dialog", u"H", None))
+        self.Thre_S_label.setText(QCoreApplication.translate("Dialog", u"S", None))
+        self.Thre_V_label.setText(QCoreApplication.translate("Dialog", u"V", None))
+        self.Thre_auto_cb.setText(QCoreApplication.translate("Dialog", u"\u81ea\u52a8\u8ba1\u7b97", None))
+        self.Thre_invert_cb.setText(QCoreApplication.translate("Dialog", u"\u53cd\u8f6c", None))
+        self.Thre_max_label.setText(QCoreApplication.translate("Dialog", u"\u6700\u5927\u5206\u5272\u6570", None))
+        self.Thre_color_pick_pb.setText(QCoreApplication.translate("Dialog", u"\u5438\u53d6\u989c\u8272", None))
         self.ff_ch_label.setText(QCoreApplication.translate("Dialog", u"\u989c\u8272\u901a\u9053", None))
         self.FF_color_ch_cbb.setItemText(0, QCoreApplication.translate("Dialog", u"RGB", None))
         self.FF_color_ch_cbb.setItemText(1, QCoreApplication.translate("Dialog", u"R", None))

@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QMenu
 
 from openly.share import LOGGER
 from openly.share.datamodel.LYBox import Box
-from openly.share.datamodel.LYSegment import Segment
+from openly.share.datamodel.LYSegment import Segments
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.geometry import judgePointInCircle, judgePointUpLine
 from openly.modules.annotation.contracts.enums import AnnotationMode
@@ -506,16 +506,17 @@ class DetectTool(AnnotationTool):
 
     # ── 快速选区回调 ──────────────────────────────────────
 
-    def _on_fast_select_commit(self, seg: Segment) -> None:
+    def _on_fast_select_commit(self, segs: Segments) -> None:
         """快速选择提交：将选区包围盒写入 true_instances。
 
         Args:
-            seg: FastSelectPlugin 提交的 Segment。
+            segs: FastSelectPlugin 提交的 Segments。
         """
-        if seg.points is None or len(seg.points) == 0:
-            return
-        box = seg.bounding_box()
-        box.cls = self.cls
         inst = self.true_instances
-        inst.add_instance(box)
+        for seg in segs.segments:
+            if seg.points is None or len(seg.points) == 0:
+                continue
+            box = seg.bounding_box()
+            box.cls = self.cls
+            inst.add_instance(box)
         self.emit_change()

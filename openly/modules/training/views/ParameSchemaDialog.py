@@ -62,6 +62,7 @@ class ParamSchemaDialog(FramelessDialog):
         super().__init__(parent)
         self._vm: ParamSchemaViewModel = vm
         self._ok: bool = False
+        self._save_on_cancel: bool = False
         self._param_widgets: dict[str, QWidget] = {}
         self._factory: ParamWidgetFactory = ParamWidgetFactory()
         self._wheel_filter: WheelEventFilter = WheelEventFilter()
@@ -100,6 +101,11 @@ class ParamSchemaDialog(FramelessDialog):
     def level(self) -> str:
         """当前经验等级下拉框的选中值。"""
         return self._vm.level
+
+    @property
+    def save_on_cancel(self) -> bool:
+        """取消时用户是否选择了保存参数。"""
+        return self._save_on_cancel
 
     # ═══════════════════════════════════════════════════════
     # UI 初始化
@@ -447,8 +453,19 @@ class ParamSchemaDialog(FramelessDialog):
         self.done(1)
 
     def _on_cancel(self) -> None:
-        """取消按钮：标记为已取消并关闭对话框。"""
-        self.cancel()
+        """取消按钮：询问用户是否保存修改后再关闭。
+
+        选择「是」：标记 save_on_cancel，调用方保存参数但不执行操作。
+        选择「否」：不保存直接关闭。
+        """
+        result = MessageDialog.question(
+            self, "提示", "是否保存当前已编辑参数",
+            buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
+        )
+        if result is None:  # 用户关闭弹窗，不退出对话框
+            return
+        if result == QDialogButtonBox.StandardButton.Yes:
+            self._save_on_cancel = True
         self.done(0)
 
     def _on_reset(self) -> None:

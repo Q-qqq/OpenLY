@@ -619,17 +619,18 @@ class SegmentTool(AnnotationTool):
     # 快速选区回调
     # ═══════════════════════════════════════════════════════
 
-    def _on_fast_select_commit(self, seg: Segment) -> None:
-        """快速选择提交：将选区多边形写入 true_instances。
+    def _on_fast_select_commit(self, segs: Segments) -> None:
+        """快速选择提交：将选区多边形列表写入 true_instances。
 
         Args:
-            seg: FastSelectPlugin 提交的 Segment。
+            segs: FastSelectPlugin 提交的 Segments。
         """
-        if seg.points is None or len(seg.points) == 0:
-            return
-        seg.cls = self.cls
         inst = self.true_instances
-        inst.add_instance(seg)
+        for seg in segs.segments:
+            if seg.points is None or len(seg.points) == 0:
+                continue
+            seg.cls = self.cls
+            inst.add_instance(seg)
         self.emit_change()
 
     # ═══════════════════════════════════════════════════════
