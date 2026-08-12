@@ -571,8 +571,8 @@ class SegmentTool(AnnotationTool):
     def _undo_last_point(self) -> None:
         """撤回当前绘制多边形的最后一个顶点。
 
-        优先删除浮点顶点（鼠标跟踪中的），
-        其次删除最后一个已提交的固定顶点。
+        优先删除最后一个已提交的固定顶点，
+        其次删除浮点顶点（鼠标跟踪中的）。
         若无顶点剩余则删除整个多边形并停止绘制。
         """
         inst = self.true_instances
@@ -582,11 +582,7 @@ class SegmentTool(AnnotationTool):
         if not (0 <= idx < len(inst.segments)):
             return
         seg = inst.segments[idx]
-        n = len(seg.points)
-        if n > self._committed_count:
-            # 有浮点顶点 —— 删掉它
-            seg.delete_point(-1)
-        elif self._committed_count > 0:
+        if self._committed_count > 0:
             # 删除最后一个已提交顶点
             seg.delete_point(-1)
             self._committed_count -= 1
@@ -594,6 +590,9 @@ class SegmentTool(AnnotationTool):
                 # 无顶点剩余 —— 删除多边形，停止绘制
                 self._remove_segment(inst, idx)
                 self.finish_draw()
+        elif len(seg.points) > self._committed_count:
+            # 有浮点顶点 —— 删掉它
+            seg.delete_point(-1)
 
     def cancel(self) -> None:
         """撤销最近一次钢笔绘制操作。

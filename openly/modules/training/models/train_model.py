@@ -92,7 +92,7 @@ class TrainModel(QObject):
     """某张图像预测完成。参数: image_index, image_path, result。"""
 
     predict_finished = Signal(object)
-    """预测完成。参数: labels（所有图像的预测标签）。"""
+    """预测完成。参数: pred_labels ({filename: {pred_cls}} 映射)。"""
 
     predict_interrupted = Signal(str)
     """预测异常中断。参数: 错误信息。"""

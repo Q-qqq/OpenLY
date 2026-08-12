@@ -576,22 +576,6 @@ class YoloModel(TrainModel):
                 merged[im_name]["fp"] += m.get("fp", 0)
                 merged[im_name]["fn"] += m.get("fn", 0)
 
-        # ── 从 validator.metrics.stats 提取 per-image pred_cls ──
-        stats_pred_cls: list = getattr(metrics_obj, 'stats', {}).get("pred_cls", [])
-        if stats_pred_cls:
-            im_files = getattr(validator.dataloader.dataset, 'im_files', [])
-            for i, pred_cls_tensor in enumerate(stats_pred_cls):
-                if i >= len(im_files):
-                    break
-                im_name = Path(im_files[i]).name
-                if im_name not in merged:
-                    continue
-                unique_cls = pred_cls_tensor.unique().cpu().int().tolist()
-                if unique_cls:
-                    merged[im_name]["pred_cls"] = ",".join(
-                        str(c) for c in sorted(unique_cls)
-                    ) + ","
-
         if not merged:
             return 0.0, 0.0, None
 
@@ -995,6 +979,7 @@ class YoloModel(TrainModel):
                     为 None 时从参数配置中的 source 键解析数据集分片。
         """
         labels: list[str] = []
+        self.pred_labels.clear()  # 清空上次预测的 pred_cls 缓存
         try:
             LOGGER.predicting = True
 
@@ -1036,7 +1021,7 @@ class YoloModel(TrainModel):
         except Exception:
             LOGGER.exception("预测异常")
         finally:
-            self.predict_finished.emit(labels)
+            self.predict_finished.emit(dict(self.pred_labels))
             self._hook_restore_data_path()
             LOGGER.predicting = False
 
@@ -1173,6 +1158,15 @@ class YoloModel(TrainModel):
                 im_file=img_p,
             )
             self._hook_save_pred_label(anno)
+
+            # ── 收集 per-image pred_cls（SAHI 合并结果） ──
+            if results.cls is not None and len(results.cls):
+                unique_cls = results.cls.unique().cpu().int().tolist()
+                im_name = Path(img_p).name
+                self.pred_labels[im_name] = {
+                    "pred_cls": ",".join(str(c) for c in sorted(unique_cls)) + ","
+                }
+
             predict_ims.append(str(Path(img_p)))
             self.predict_image_finished.emit(i, str(img_p), results)
             dialog.set_value(i + 1, f"{img_p}: {speed:.1f}ms")
@@ -1180,7 +1174,6 @@ class YoloModel(TrainModel):
                 break
 
         dialog.accept_close()
-        return predict_ims
         return predict_ims
 
     # ═══════════════════════════════════════════════════════
@@ -1223,6 +1216,10 @@ class YoloModel(TrainModel):
             pred.im_file = img_path  # 覆盖 result.path（可能是假名如 image0.jpg）
 
             self._hook_save_pred_label(pred)
+
+            # ── 收集 per-image pred_cls ──
+            self._collect_pred_cls(img_path, result)
+
             predict_ims.append(img_path)
             self.predict_image_finished.emit(i, img_path, result)
             dialog.set_value(
@@ -1235,6 +1232,26 @@ class YoloModel(TrainModel):
         if dialog:
             dialog.accept_close()
         return predict_ims
+
+    # ── pred_cls 收集 ──────────────────────────────
+
+    def _collect_pred_cls(self, img_path: str, result) -> None:
+        """从预测结果中提取 per-image pred_cls 并存入 self.pred_labels。
+
+        Args:
+            img_path: 图像文件路径。
+            result: ultralytics Results 对象。
+        """
+        if result.boxes is None:
+            return
+        cls_tensor = getattr(result.boxes, 'cls', None)
+        if cls_tensor is None or not len(cls_tensor):
+            return
+        unique_cls = cls_tensor.unique().cpu().int().tolist()
+        im_name = Path(img_path).name
+        self.pred_labels[im_name] = {
+            "pred_cls": ",".join(str(c) for c in sorted(unique_cls)) + ","
+        }
 
     # ═══════════════════════════════════════════════════════
     # 切片数据集

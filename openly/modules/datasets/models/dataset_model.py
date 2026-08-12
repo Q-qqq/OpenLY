@@ -702,6 +702,20 @@ class DatasetModel:
             return set(metrics.keys())
         return set()
 
+    def update_image_pred_cls(self, pred_cls_map: dict[str, dict]) -> set[str]:
+        """批量更新图像的 pred_cls 字段，返回被更新的 filename 集合。
+
+        Args:
+            pred_cls_map: {filename: {pred_cls}} 映射。
+
+        Returns:
+            成功更新的文件名集合。
+        """
+        updated = self.db.update_image_pred_cls_batch(pred_cls_map)
+        if updated:
+            return set(pred_cls_map.keys())
+        return set()
+
     def query_metric_totals(self, conditions: str = "") -> tuple[int, int, int]:
         """查询当前筛选条件下的 TP/FP/FN 总数。
 

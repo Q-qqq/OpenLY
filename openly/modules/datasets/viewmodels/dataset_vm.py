@@ -51,6 +51,7 @@ class DatasetViewModel(Observable):
     total_count_changed = Signal(int)       # 筛选总数变更
     filter_conditions_changed = Signal(str) # 筛选条件变更，View 连接以刷新图像列表
     metric_totals_changed = Signal(int, int, int)  # TP/FP/FN 总数变更
+    reselect_requested = Signal()  # 预测完成 → 当前选中图像在更新列表中需重新选中
     # ── 日期哨兵值（等于该值时不筛选） ──
     DATE_MIN = "2000-01-01"
     DATE_MAX = "2099-12-31"
@@ -69,6 +70,7 @@ class DatasetViewModel(Observable):
         self._selected_dataset: str = "all"
         self._search_text: str = ""
         self._selected_id: str = ""
+        self._selected_filename: str = ""  # 当前选中图像，供预测完成后判断是否需要重新选中
         self._selected_pred_cls: str = ""  # pred_cls 筛选（逗号分隔的类别 ID）
 
     # ═══════════════════════════════════════════════════════
@@ -279,12 +281,18 @@ class DatasetViewModel(Observable):
         Args:
             info: 选中的 ImageInfo 实例（full_path 已填充）。
         """
+        self._selected_filename = info.filename
         try:
             true_inst, pred_inst = self._model.getLabel(info)
         except Exception:
             true_inst = AnnotationInstances()
             pred_inst = None
         self.selection_changed.emit(true_inst, pred_inst)
+
+    @property
+    def selected_filename(self) -> str:
+        """当前选中的图像文件名（供 View 修改操作后重新定位）。"""
+        return self._selected_filename
 
     @qasync.asyncSlot()
     async def save_label(self, instances: AnnotationInstances) -> None:
@@ -826,18 +834,22 @@ class DatasetViewModel(Observable):
         except Exception:
             LOGGER.exception("更新图像 TP/FP/FN 指标失败")
 
-    def on_predicted_images_updated(self, filenames: list[str]) -> None:
-        """预测完成后更新对应图像的 pred_annotations。
+    def on_predicted_images_updated(self, pred_cls_map: dict[str, dict]) -> None:
+        """预测完成后更新 pred_cls 并刷新图像列表。
 
-        从数据库查询匹配的图像记录，重新从磁盘加载预测标签，
-        并发射 ``data_mutated`` 通知 View 刷新缩略图。
+        先将 pred_cls 批量写入数据库，再查询更新后的图像记录，
+        发射 ``data_mutated`` 通知 View 刷新缩略图。
 
         Args:
-            filenames: 预测更新的图像文件名列表。
+            pred_cls_map: {filename: {pred_cls}} 映射。
         """
-        if not filenames:
+        if not pred_cls_map:
             return
         try:
+            # ── 先更新 pred_cls 到 DB ──
+            self._model.update_image_pred_cls(pred_cls_map)
+            # ── 再查询更新后的完整 ImageInfo ──
+            filenames = list(pred_cls_map.keys())
             rows = self._model.db.query_images_by_filenames(filenames)
             if not rows:
                 return
@@ -850,8 +862,11 @@ class DatasetViewModel(Observable):
                 new_infos=new_infos,
             )
             self.data_mutated.emit(mutation)
+            # ── 若当前选中图像在更新列表中 → 通知 View 重新选中 ──
+            if self._selected_filename in pred_cls_map:
+                self.reselect_requested.emit()
             LOGGER.info(f"预测标签已同步到数据集 count={len(updated)}")
         except Exception:
-            LOGGER.exception(f"更新预测标签失败 count={len(filenames)}")
+            LOGGER.exception(f"更新预测标签失败 count={len(pred_cls_map)}")
 
 

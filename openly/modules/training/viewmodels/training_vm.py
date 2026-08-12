@@ -9,7 +9,6 @@ from __future__ import annotations
 import math
 import re
 import time
-from pathlib import Path
 
 import numpy as np
 from PySide6.QtCore import QObject, Signal
@@ -64,8 +63,8 @@ class TrainingViewModel(Observable):
     # ── per-image TP/FP/FN（从 Model 转发，供外部 VM 连接） ──
     image_metrics_updated = Signal(dict)  # {filename: {tp, fp, fn}}
 
-    # ── 预测完成 → 数据集更新预测标签 ──
-    predicted_images_updated = Signal(list)  # [filename, ...]
+    # ── 预测完成 → 数据集更新预测标签及 pred_cls ──
+    predicted_images_updated = Signal(dict)  # {filename: {pred_cls}}
 
     def __init__(self, parent: QObject | None = None) -> None:
         """初始化训练 ViewModel。
@@ -497,17 +496,16 @@ class TrainingViewModel(Observable):
         if self._predict_total > 0:
             self.progress_updated.emit(image_index + 1, self._predict_total, "")
 
-    def _on_predict_finished(self, labels: list[str]) -> None:
-        """预测完成 → 解锁按钮 + 通知数据集更新预测标签。
+    def _on_predict_finished(self, pred_labels: dict) -> None:
+        """预测完成 → 解锁按钮 + 通知数据集更新预测标签及 pred_cls。
 
         Args:
-            labels: 已预测的图像路径列表（由 ``_results2labels`` / ``_sahi_predict`` 返回）。
+            pred_labels: {filename: {pred_cls}} 映射。
         """
         self.busy_changed.emit(False)
-        LOGGER.info(f"预测完成 task={self._task} count={len(labels) if labels else 0}")
-        if labels:
-            filenames = [Path(p).name for p in labels]
-            self.predicted_images_updated.emit(filenames)
+        LOGGER.info(f"预测完成 task={self._task} count={len(pred_labels)}")
+        if pred_labels:
+            self.predicted_images_updated.emit(pred_labels)
 
     def _on_export_finished(self) -> None:
         """导出完成 → 解锁按钮。"""

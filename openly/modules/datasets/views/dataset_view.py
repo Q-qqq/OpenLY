@@ -47,7 +47,6 @@ class DatasetView(QObject):
         self._end_cal.installEventFilter(self)
 
         # ── 配置 QListView ──
-        self._selected_filename: str = ""  # 当前选中图像的文件名，用于修改操作后重新定位
         self._setup_list_view()
 
         # 监听根 widget 尺寸变化，确保布局完成后同步 item 高度
@@ -226,6 +225,9 @@ class DatasetView(QObject):
         self.vm.experiment_loaded.connect(self._on_experiment_loaded)
         self.vm.filter_conditions_changed.connect(self._lv_model.apply_filter)
         self.vm.metric_totals_changed.connect(self._on_metric_totals_changed)
+
+        # ── 预测完成 → 若当前选中图像在更新列表中则重新选中 ──
+        self.vm.reselect_requested.connect(self._reselect_image)
 
     # ═══════════════════════════════════════════════════════
     # 公开控件填充方法
@@ -408,19 +410,18 @@ class DatasetView(QObject):
 
         menu.exec_(self.ui.images_lv.mapToGlobal(pos))
 
+    def _reselect_image(self) -> None:
+        """在列表中定位当前选中图像并重新选中。"""
+        filename = self.vm.selected_filename
+        for i, item in enumerate(self._lv_model.images):
+            if item.filename == filename:
+                self.ui.images_lv.setCurrentIndex(
+                    self._lv_model.index(i, 0))
+                break
+
     def _modify_and_reselect(self, op_name: str, img_infos: list[ImageInfo]) -> None:
         """修改操作后重新选中当前图像（异步，通过回调实现）。"""
-        filename = self._selected_filename
-
-        def on_done() -> None:
-            if filename:
-                for i, item in enumerate(self._lv_model.images):
-                    if item.filename == filename:
-                        self.ui.images_lv.setCurrentIndex(
-                            self._lv_model.index(i, 0))
-                        break
-
-        self.vm.batch_operation(op_name, img_infos, on_completed=on_done)
+        self.vm.batch_operation(op_name, img_infos, on_completed=self._reselect_image)
 
     def _on_selection_changed(self) -> None:
         """选中图像变更 → 记录文件名、更新序号并委托 VM 加载标注数据。"""
@@ -430,7 +431,6 @@ class DatasetView(QObject):
             self.ui.Current_index_le.setText(str(idx.row() + 1))
             info = idx.data(Qt.ItemDataRole.UserRole)
             if info:
-                self._selected_filename = info.get("filename", "")
                 self.vm.on_image_selected(info)
 
     def _on_index_jump(self) -> None:

@@ -196,7 +196,7 @@ class MainWindowView(MainWindow):
             self._dataset_vm.on_image_metrics_updated
         )
 
-        # ── 预测完成 → 数据集更新预测标签 ──
+        # ── 预测完成 → 数据集更新预测标签及 pred_cls ──
         self._training_vm.predicted_images_updated.connect(
             self._dataset_vm.on_predicted_images_updated
         )

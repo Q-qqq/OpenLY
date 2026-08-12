@@ -422,6 +422,41 @@ class ImageDatabase:
             finally:
                 conn.close()
 
+    def update_image_pred_cls_batch(self, pred_cls_map: dict[str, dict]) -> int:
+        """批量更新图像的 pred_cls 字段（仅更新 pred_cls，不动 TP/FP/FN）。
+
+        单事务执行，以 filename 匹配目标行。
+
+        Args:
+            pred_cls_map: {filename: {pred_cls}} 映射。
+
+        Returns:
+            成功更新的行数。
+        """
+        if not pred_cls_map:
+            return 0
+        with self._write_lock:
+            conn = self._connect()
+            try:
+                c = conn.cursor()
+                updated = 0
+                for filename, vals in pred_cls_map.items():
+                    pred_cls = vals.get("pred_cls", "")
+                    c.execute(
+                        "UPDATE images SET pred_cls = ? WHERE filename = ?",
+                        (pred_cls, filename),
+                    )
+                    updated += c.rowcount
+                conn.commit()
+                if updated:
+                    LOGGER.info(f"批量更新图像 pred_cls 完成 updated={updated}")
+                return updated
+            except sqlite3.Error:
+                LOGGER.exception(f"批量更新图像 pred_cls 失败 count={len(pred_cls_map)}")
+                return 0
+            finally:
+                conn.close()
+
     def query_metric_totals(self, conditions: str = "") -> tuple[int, int, int]:
         """查询 TP/FP/FN 的总和。
 
