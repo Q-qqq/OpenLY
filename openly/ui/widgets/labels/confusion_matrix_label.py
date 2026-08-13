@@ -1,4 +1,10 @@
-"""ConfusionMatrixLabel —— 混淆矩阵热力图可视化控件。"""
+"""ConfusionMatrixLabel —— 混淆矩阵热力图可视化控件。
+
+显示约定（与 ultralytics 一致）：行 = 预测类别（Predicted），列 = 真实类别（Actual）。
+底层数据 ``matrix_data`` 与显示同向 ``[pred][gt]``，直接读取无需转置。
+"""
+
+from __future__ import annotations
 
 from pathlib import Path
 
@@ -7,11 +13,18 @@ from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 from openly.share.file_io import read_yaml
 
+from openly.ui.framework.dialogs import MessageDialog
 from openly.ui.widgets.labels._common import LabelPainterMixin
 
 
 class ConfusionMatrixLabel(LabelPainterMixin, QLabel):
     """混淆矩阵热力图，支持悬停高亮和双击选择。
+
+    显示约定：
+        行 = 预测类别（Predicted），列 = 真实类别（Actual），
+        与数据 ``matrix_data[pred_i][gt_i]`` 同向。
+    刻度约定：
+        类别名最多显示 2 个字符，超出以 "..." 表示；背景类显示 "背景"。
 
     Signals:
         Select_signal(str): 双击单元格时发射，格式 "T:<gt_name>-P:<pred_name>"
@@ -24,14 +37,14 @@ class ConfusionMatrixLabel(LabelPainterMixin, QLabel):
         self._init_label_common()
 
         self.select_rect = None
-        self.rects = None
+        self.rects = None  # [pred_i][gt_i] —— 行=预测，列=真实（与数据同向）
         self.pred_i = -1
         self.gt_i = -1
         self.nc = 0
         self.cls_names = []
         self.max_value = 1
         self.min_value = 0
-        self.matrix_data = None
+        self.matrix_data = None  # [pred_i][gt_i] —— 与显示同向
 
         self.left_margin = 30
         self.right_margin = 10
@@ -44,37 +57,44 @@ class ConfusionMatrixLabel(LabelPainterMixin, QLabel):
 
     def load_from_yaml(self, matrix_yaml, cls_names):
         """从 YAML 文件加载混淆矩阵。"""
-        if Path(matrix_yaml).exists():
-            confusion_matrix = read_yaml(matrix_yaml)
-            if not confusion_matrix:
-                return
-            self.matrix_data = [
-                [[] for _ in range(len(confusion_matrix))]
-                for _ in range(len(confusion_matrix))
-            ]
-            for P_cls, T in confusion_matrix.items():
-                for T_cls, im_files in T.items():
-                    # Bug 修复: pi/ti 先定义后使用
-                    pi = cls_names.index(P_cls)
-                    ti = cls_names.index(T_cls)
-                    if pi not in range(len(cls_names)) or ti not in range(
-                        len(cls_names)
-                    ):
-                        QMessageBox.warning(
-                            self.parent(),
-                            "警告",
-                            "混淆矩阵文件种类与当前种类不匹配",
-                        )
-                        return
-                    self.matrix_data[pi][ti] = len(im_files)
-
-            self.load_confusion_matrix(self.matrix_data, cls_names)
-        else:
+        if not Path(matrix_yaml).exists():
             self.nc = 0
             self.matrix_data = None
+            return
+        confusion_matrix = read_yaml(matrix_yaml)
+        if not confusion_matrix:
+            self.nc = 0
+            self.matrix_data = None
+            return
+        self.matrix_data = [
+            [[] for _ in range(len(cls_names))]
+            for _ in range(len(cls_names))
+        ]
+        for P_cls, T in confusion_matrix.items():
+            for T_cls, im_files in T.items():
+                # YAML key 带 "P_"/"T_" 前缀（契约 save 格式），需剥离后匹配类别名
+                pred_name = str(P_cls)[2:] if str(P_cls).startswith("P_") else str(P_cls)
+                gt_name = str(T_cls)[2:] if str(T_cls).startswith("T_") else str(T_cls)
+                if pred_name not in cls_names or gt_name not in cls_names:
+                    MessageDialog.warning(
+                        self.parent(),
+                        "警告",
+                        "混淆矩阵文件种类与当前种类不匹配",
+                    )
+                    return
+                pi = cls_names.index(pred_name)
+                ti = cls_names.index(gt_name)
+                self.matrix_data[pi][ti] = len(im_files or [])
+
+        self.load_confusion_matrix(self.matrix_data, cls_names)
 
     def load_confusion_matrix(self, matrix_data, cls_names):
-        """直接加载混淆矩阵数据。"""
+        """直接加载混淆矩阵数据。
+
+        Args:
+            matrix_data: ``[pred][gt]`` 方向的 N×N 数据（ultralytics 原始方向）。
+            cls_names: 类别名列表，长度 = N（检测任务末位为背景类）。
+        """
         self.nc = len(matrix_data)
         self.rects = [[None for _ in range(self.nc)] for _ in range(self.nc)]
         self.matrix_data = matrix_data
@@ -94,11 +114,11 @@ class ConfusionMatrixLabel(LabelPainterMixin, QLabel):
     # ── 交互 ──────────────────────────────────────────────────
 
     def mouseMoveEvent(self, ev: QMouseEvent):
-        self._setRectFocus(ev.pos())
+        self._set_rect_focus(ev.pos())
         self.update()
 
-    def _setRectFocus(self, pos):
-        """设置当前悬停的单元格。"""
+    def _set_rect_focus(self, pos):
+        """设置当前悬停的单元格（行=预测，列=真实）。"""
         for pred_i in range(self.nc):
             for gt_i in range(self.nc):
                 if (
@@ -109,24 +129,14 @@ class ConfusionMatrixLabel(LabelPainterMixin, QLabel):
                     self.pred_i = pred_i
                     self.gt_i = gt_i
 
-                    pred_name = (
-                        self.cls_names[self.pred_i]
-                        if self.cls_names and self.pred_i < len(self.cls_names)
-                        else str(self.pred_i)
-                    )
-                    gt_name = (
-                        self.cls_names[self.gt_i]
-                        if self.cls_names and self.gt_i < len(self.cls_names)
-                        else str(self.gt_i)
-                    )
                     value = (
                         self.matrix_data[self.pred_i][self.gt_i]
                         if self.matrix_data is not None
                         else 0
                     )
                     hover_info = (
-                        f"Predicted: {pred_name}\n"
-                        f"Actual: {gt_name}\n"
+                        f"Predicted: {self._tick_name(self.pred_i)}\n"
+                        f"Actual: {self._tick_name(self.gt_i)}\n"
                         f"Count: {value}"
                     )
                     self.setToolTip(hover_info)
@@ -145,17 +155,52 @@ class ConfusionMatrixLabel(LabelPainterMixin, QLabel):
 
     # ── 布局计算 ──────────────────────────────────────────────
 
-    def _getClsRects(self):
-        """计算所有单元格的矩形区域。"""
+    def _tick_name(self, i: int) -> str:
+        """第 i 个类别的完整显示名 —— 背景类显示 "背景"，缺失时回退索引号。"""
+        if i < len(self.cls_names) and self.cls_names[i]:
+            name = self.cls_names[i]
+            if str(name).lower() in {"background", "null"}:
+                return "背景"
+            return name
+        return str(i)
+
+    @staticmethod
+    def _short_label(name: str) -> str:
+        """刻度短标签 —— 类别名最多显示 2 个字符，超出部分用 "..." 表示。"""
+        return name[:2] + "..." if len(name) > 2 else name
+
+    def _axis_left_margin(self, font: QFont) -> int:
+        """左侧边距 —— 容纳旋转的 Y 轴标题与 Y 轴刻度短标签。"""
+        fm = QFontMetrics(font)
+        title_fm = QFontMetrics(
+            QFont(font.family(), font.pointSize() + 1, QFont.Weight.Bold)
+        )
+        title_h = title_fm.height()
+        labels = [self._tick_name(i) for i in range(self.nc)] or ["0"]
+        longest = max(fm.horizontalAdvance(self._short_label(l)) for l in labels)
+        return max(self.left_margin, longest + title_h + 18)
+
+    def _axis_bottom_margin(self, font: QFont) -> int:
+        """下边距 —— 容纳 X 轴横向刻度行与轴标题行。"""
+        fm = QFontMetrics(font)
+        title_fm = QFontMetrics(
+            QFont(font.family(), font.pointSize() + 1, QFont.Weight.Bold)
+        )
+        return max(self.bottom_margin, fm.height() + title_fm.height() + 8)
+
+    def _get_cls_rects(self, font: QFont) -> None:
+        """计算所有单元格的矩形区域（行=预测类别，列=真实类别）。"""
         if self.nc == 0:
             return
 
-        available_width = self.width() - self.left_margin - self.right_margin
-        available_height = self.height() - self.top_margin - self.bottom_margin
+        left = self._axis_left_margin(font)
+        bottom = self._axis_bottom_margin(font)
+        available_width = self.width() - left - self.right_margin
+        available_height = self.height() - self.top_margin - bottom
         cell_width = available_width / self.nc
         cell_height = available_height / self.nc
 
-        start_x = self.left_margin
+        start_x = left
         start_y = self.top_margin
 
         for pred_i in range(self.nc):
@@ -195,16 +240,17 @@ class ConfusionMatrixLabel(LabelPainterMixin, QLabel):
     # ── 绘制 ──────────────────────────────────────────────────
 
     def draw(self, painter):
-        self._getClsRects()
         if self.nc == 0:
             return
 
         base_font_size = max(
             8, min(self.width(), self.height()) // max(30, self.nc)
         )
-        painter.setFont(QFont("Arial", base_font_size))
+        font = QFont("Arial", base_font_size)
+        painter.setFont(font)
+        self._get_cls_rects(font)
 
-        # 绘制单元格
+        # 绘制单元格（行=预测，列=真实，数据 [pred][gt] 同向直接读取）
         for pred_i in range(self.nc):
             for gt_i in range(self.nc):
                 if self.rects[pred_i][gt_i]:
@@ -247,70 +293,74 @@ class ConfusionMatrixLabel(LabelPainterMixin, QLabel):
             painter.drawRect(self.select_rect)
 
         # 绘制坐标轴
-        self._draw_axis_labels(painter, base_font_size)
+        self._draw_axis_labels(painter, font)
 
-    def _draw_axis_labels(self, painter, font_size):
-        """绘制坐标轴标签和标题。"""
+    def _draw_axis_labels(self, painter, font: QFont) -> None:
+        """绘制坐标轴刻度（类别名缩写）和轴标题。"""
         if self.matrix_data is None:
             return
 
-        painter.setFont(QFont("Arial", font_size))
+        painter.setFont(font)
         text_color = self.palette().color(QPalette.ColorRole.Text)
         painter.setPen(text_color)
 
-        available_width = self.width() - self.left_margin - self.right_margin
-        available_height = self.height() - self.top_margin - self.bottom_margin
+        left = self._axis_left_margin(font)
+        bottom = self._axis_bottom_margin(font)
+        available_width = self.width() - left - self.right_margin
+        available_height = self.height() - self.top_margin - bottom
         cell_width = available_width / self.nc if self.nc > 0 else 0
         cell_height = available_height / self.nc if self.nc > 0 else 0
 
-        start_x = self.left_margin
+        start_x = left
         start_y = self.top_margin
+        fm = painter.fontMetrics()
+        tick_h = fm.height()
 
-        # X 轴（真实标签）
-        for i in range(self.nc):
-            x = start_x + i * cell_width + cell_width / 2
-            y = start_y + available_height
-            label = str(i)
-            if i == self.nc - 1 and self.cls_names[i] == "null":
-                label = "null"
-            painter.drawText(
-                QRect(int(x - 10), int(y), 20, 20),
-                Qt.AlignmentFlag.AlignCenter,
-                label,
-            )
-
-        # Y 轴（预测标签）
-        for i in range(self.nc):
-            x = start_x - 25
-            y = start_y + i * cell_height + cell_height / 2
-            label = str(i)
-            if i == self.nc - 1 and self.cls_names[i] == "null":
-                label = "null"
-            painter.drawText(
-                QRect(int(x), int(y - 10), 20, 20),
-                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                label,
-            )
-
-        # 轴标题
-        painter.setFont(QFont("Arial", font_size + 1, QFont.Weight.Bold))
-        painter.drawText(
-            QRect(
-                start_x,
-                self.top_margin + available_height + 10,
-                int(available_width),
-                20,
-            ),
-            Qt.AlignmentFlag.AlignCenter,
-            "Actual",
-        )
-
+        # Y 轴标题（Predicted）—— 旋转 90° 置于左侧垂直居中
+        title_font = QFont(font.family(), font.pointSize() + 1, QFont.Weight.Bold)
+        title_fm = QFontMetrics(title_font)
+        title_h = title_fm.height()
+        title_w = title_fm.horizontalAdvance("Predicted")
         painter.save()
-        painter.translate(10, start_y + available_height / 2)
+        painter.setFont(title_font)
+        painter.translate(5 + title_h // 2, start_y + available_height / 2)
         painter.rotate(-90)
         painter.drawText(
-            QRect(-50, -15, 100, 20),
+            QRect(-title_w // 2, -title_h // 2, title_w, title_h),
             Qt.AlignmentFlag.AlignCenter,
             "Predicted",
         )
         painter.restore()
+        painter.setFont(font)
+
+        # X 轴（真实类别）—— 横向短标签，居中于列
+        for gt_i in range(self.nc):
+            x = start_x + gt_i * cell_width
+            y = start_y + available_height
+            painter.drawText(
+                QRect(int(x), int(y), int(cell_width), tick_h),
+                Qt.AlignmentFlag.AlignCenter,
+                self._short_label(self._tick_name(gt_i)),
+            )
+
+        # Y 轴（预测类别）—— 右对齐短标签，位于旋转标题右侧
+        for pred_i in range(self.nc):
+            y = start_y + pred_i * cell_height + cell_height / 2
+            painter.drawText(
+                QRect(title_h + 8, int(y - tick_h / 2), left - title_h - 18, tick_h),
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                self._short_label(self._tick_name(pred_i)),
+            )
+
+        # X 轴标题（Actual）
+        painter.setFont(title_font)
+        painter.drawText(
+            QRect(
+                start_x,
+                start_y + available_height + tick_h + 2,
+                int(available_width),
+                title_h,
+            ),
+            Qt.AlignmentFlag.AlignCenter,
+            "Actual",
+        )

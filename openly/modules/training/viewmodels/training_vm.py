@@ -52,7 +52,7 @@ class TrainingViewModel(Observable):
     validation_loss_updated = Signal(dict)  # {epoch: int, loss: {val/loss_name: value}}
 
     # ── 历史指标初始化信号（启动时加载 train_loss.csv + val_metrics.json） ──
-    metrics_init_requested = Signal(dict)  # {"train_loss": {epoch: {loss}}, "val_metrics": {epoch_str: {...}}}
+    metrics_init_requested = Signal(dict)  # {"train_loss": {epoch: {loss}}, "val_metrics": {epoch_str 或 split: {...}}}
 
     # ── 验证进度信号 ──
     val_progress_updated = Signal(int, int)  # current, total

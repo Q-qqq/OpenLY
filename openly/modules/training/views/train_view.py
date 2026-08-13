@@ -174,7 +174,7 @@ class TrainView(QWidget):
         """从 VM 获取历史指标并初始化各指标图表。
 
         Args:
-            data: {"train_loss": {epoch: {loss}}, "val_metrics": {epoch_str: {...}}}。
+            data: {"train_loss": {epoch: {loss}}, "val_metrics": {epoch_str 或 split: {...}}}。
         """
         ui = self.ui
         train_loss: dict = data.get("train_loss", {})
@@ -189,21 +189,23 @@ class TrainView(QWidget):
             self._show_current_confusion()
             return
 
-        # ── 从 val_metrics 提取各子图数据（按 epoch 数值升序） ──
+        # ── 从 val_metrics 提取各子图数据（epoch 条目进曲线，split 条目单独处理） ──
         map_all: dict[int, dict] = {}
         precision_all: dict[int, dict] = {}
         recall_all: dict[int, dict] = {}
         rates_all: dict[int, dict] = {}
-        latest_confusion = None
-        latest_scalars: dict[str, float] = {}
-        latest_epoch = -1
+        epoch_entries: dict[int, dict] = {}
+        split_entries: dict[str, dict] = {}
 
-        for epoch_str, entry in sorted(val_metrics.items(), key=lambda kv: int(kv[0])):
+        for key_str, entry in val_metrics.items():
             try:
-                e = int(epoch_str)
+                e = int(key_str)
             except ValueError:
+                # 独立验证条目 —— 按 split 索引，不进入 epoch 曲线
+                split_entries[key_str] = entry
                 continue
 
+            epoch_entries[e] = entry
             m = entry.get("map")
             if m:
                 map_all[e] = m
@@ -213,35 +215,38 @@ class TrainView(QWidget):
             r = entry.get("recall")
             if r:
                 recall_all[e] = r
-
             rates_all[e] = {
                 "过杀率": entry.get("overkill_rate", 0),
                 "漏检率": entry.get("miss_rate", 0),
             }
-
-            # 混淆矩阵取最新
-            confusion = entry.get("confusion")
-            if confusion:
-                latest_confusion = confusion
-
-            # 验证结果卡片取最新 epoch 的标量值
-            if e > latest_epoch:
-                latest_epoch = e
-                latest_scalars = {
-                    "map_scalar": entry.get("map_scalar", 0),
-                    "precision_scalar": entry.get("precision_scalar", 0),
-                    "recall_scalar": entry.get("recall_scalar", 0),
-                    "f1": entry.get("f1", 0),
-                    "overkill_rate": entry.get("overkill_rate", 0),
-                    "miss_rate": entry.get("miss_rate", 0),
-                }
 
         ui.metrics_map_plot.load_data(map_all)
         ui.metrics_precision_plot.load_data(precision_all)
         ui.metrics_recall_plot.load_data(recall_all)
         ui.metrics_rates_plot.load_data(rates_all)
 
-        # ── 验证结果卡片 ──
+        # ── 验证结果卡片：优先 split 条目（独立验证最新），回退最后一个 epoch ──
+        card_entry: dict | None = None
+        if split_entries:
+            card_entry = (
+                split_entries.get("val")
+                or split_entries.get("train")
+                or next(iter(split_entries.values()))
+            )
+        elif epoch_entries:
+            card_entry = epoch_entries[max(epoch_entries)]
+
+        latest_scalars: dict[str, float] = {}
+        if card_entry:
+            latest_scalars = {
+                "map_scalar": card_entry.get("map_scalar", 0),
+                "precision_scalar": card_entry.get("precision_scalar", 0),
+                "recall_scalar": card_entry.get("recall_scalar", 0),
+                "f1": card_entry.get("f1", 0),
+                "overkill_rate": card_entry.get("overkill_rate", 0),
+                "miss_rate": card_entry.get("miss_rate", 0),
+            }
+
         ui.val_map_l.setText(f"mAP@0.5: {latest_scalars.get('map_scalar', 0):.4f}")
         ui.val_precision_l.setText(f"Precision: {latest_scalars.get('precision_scalar', 0):.4f}")
         ui.val_recall_l.setText(f"Recall: {latest_scalars.get('recall_scalar', 0):.4f}")
@@ -249,9 +254,23 @@ class TrainView(QWidget):
         ui.val_overkill_l.setText(f"过杀率: {latest_scalars.get('overkill_rate', 0):.1%}")
         ui.val_miss_l.setText(f"漏检率: {latest_scalars.get('miss_rate', 0):.1%}")
 
-        if latest_confusion is not None:
-            self._train_confusion = latest_confusion
-            self._val_confusion = latest_confusion
+        # ── 混淆矩阵：train/val 各自独立更新自己的 split 条目；缺失时
+        #    仅当最后一个 epoch 条目的 split 匹配时才回退（不交叉回退） ──
+        last_entry = epoch_entries[max(epoch_entries)] if epoch_entries else None
+        last_split = last_entry.get("split", "val") if last_entry else None
+        last_conf = last_entry.get("confusion") if last_entry else None
+        train_conf = (
+            split_entries.get("train", {}).get("confusion")
+            or (last_conf if last_split == "train" else None)
+        )
+        val_conf = (
+            split_entries.get("val", {}).get("confusion")
+            or (last_conf if last_split == "val" else None)
+        )
+        if train_conf:
+            self._train_confusion = train_conf
+        if val_conf:
+            self._val_confusion = val_conf
         self._show_current_confusion()
 
     # ═══════════════════════════════════════════════════════

@@ -23,7 +23,12 @@ from openly.modules.training.models.yolo.ultralytics.engine.predictor import Bas
 from openly.modules.training.models.yolo.ultralytics.engine.exporter import Exporter
 from openly.modules.training.models.yolo.ultralytics.nn.tasks import guess_model_scale, torch_safe_load
 from openly.modules.training.models.yolo.ultralytics.utils import threaded
-from openly.modules.training.contracts.yolo_utils import get_pt_task
+from openly.modules.training.contracts.yolo_utils import (
+    get_pt_task,
+    get_pt_model_info,
+    get_model_stride,
+    round_to_stride,
+)
 from openly.share import LOGGER
 from openly.modules.training.models.yolo.ultralytics.utils.checks import check_yaml
 
@@ -436,7 +441,11 @@ class YoloModel(TrainModel):
         # validator.metrics 是 DetMetrics / SegmentMetrics 等对象，非 dict
         metrics_obj = getattr(validator, 'metrics', None)
         metrics_dict = self._metrics_obj_to_dict(metrics_obj)
-        self._update_metrics(self._current_epoch, metrics_dict)
+
+        # 训练中验证按 epoch 索引；独立验证无 epoch 概念，不更新 epoch 曲线内存
+        is_training = getattr(validator, 'training', False)
+        if is_training:
+            self._update_metrics(self._current_epoch, metrics_dict)
 
         # ── 混淆矩阵 ──
         confusion = None
@@ -459,7 +468,7 @@ class YoloModel(TrainModel):
 
         # ── 验证损失提取（仅训练时，需在构建 data 之后、emit 之前完成） ──
         val_loss_dict = None
-        if getattr(validator, 'training', False) and self._train_loss_names:
+        if is_training and self._train_loss_names:
             val_loss = getattr(validator, 'loss', None)
             if val_loss is not None and getattr(validator, 'dataloader', None):
                 if len(val_loss) == len(self._train_loss_names):
@@ -474,7 +483,7 @@ class YoloModel(TrainModel):
         # 从 validator.args 读取实际的 split（self.params["split"] 在训练时会被反复修改）
         split = validator.args.split
         data = self._build_val_metrics_dict(
-            epoch=self._current_epoch,
+            epoch=self._current_epoch if is_training else -1,
             split=split,
             metrics_dict=metrics_dict,
             confusion=confusion,
@@ -489,8 +498,9 @@ class YoloModel(TrainModel):
                 "loss": val_loss_dict,
             })
 
-        # ── 持久化：验证指标 → val_metrics.json（不含 val_loss） ──
-        self._save_val_metrics(self._current_epoch, data)
+        # ── 持久化：训练中验证按 epoch 索引，独立验证按 split 索引 ──
+        metrics_key: int | str = self._current_epoch if is_training else split
+        self._save_val_metrics(metrics_key, data)
 
         # ── 转发 per-image metrics 给外部 VM（DB 存储） ──
         if merged_metrics:
@@ -664,6 +674,39 @@ class YoloModel(TrainModel):
         result["values"]["name"] = PATHES.experiment_dir.name
         return result
 
+    def load_params(self, param_group: str = "train") -> None:
+        """加载参数，并将旧版单参数 imgsz 迁移到 imgsz_w / imgsz_h（重写 TrainModel）。"""
+        super().load_params(param_group)
+        try:
+            self._migrate_legacy_imgsz(param_group)
+        except Exception:
+            LOGGER.exception(f"imgsz 参数迁移失败 group={param_group}")
+
+    def _migrate_legacy_imgsz(self, param_group: str) -> None:
+        """旧版 imgsz 单参数 → imgsz_w / imgsz_h。
+
+        仅当参数文件中存在旧键 ``imgsz`` 且新键尚未写入时执行，
+        保证升级后用户自定义的图像尺寸不丢失。
+
+        Args:
+            param_group: 操作分组（train/val/predict/export）。
+        """
+        params_path = PATHES.get_params_path(param_group)
+        data = read_json(params_path)
+        values = data.get("values", {}) if data else {}
+        if "imgsz" not in values or "imgsz_w" in values or "imgsz_h" in values:
+            return
+        legacy = values["imgsz"]
+        if isinstance(legacy, int):
+            imgsz_w = imgsz_h = legacy
+        elif isinstance(legacy, (list, tuple)) and len(legacy) >= 2:
+            imgsz_w, imgsz_h = legacy[0], legacy[1]
+        else:
+            return
+        self._params.set_value("imgsz_w", imgsz_w)
+        self._params.set_value("imgsz_h", imgsz_h)
+        LOGGER.info(f"旧版 imgsz 参数已迁移 group={param_group} w={imgsz_w} h={imgsz_h}")
+
     def update_params(self, **kwargs) -> None:
         """更新训练参数（重写 TrainModel）。
 
@@ -733,8 +776,55 @@ class YoloModel(TrainModel):
             )
             configs["split"] = effective_split
         self._resolve_model_path(configs)
+        # ── imgsz_w / imgsz_h 组合为 imgsz（train/val 取最大边长，predict/export 用 [h, w] 列表）──
+        configs["imgsz"] = self._compose_imgsz(configs, param_group)
+        configs.pop("imgsz_w", None)
+        configs.pop("imgsz_h", None)
         configs.pop("model_scale", None)  # 已解析为 model_path，无需传给 ultralytics
         return configs
+
+    def _compose_imgsz(self, configs: dict[str, Any], param_group: str) -> int | list[int]:
+        """将 imgsz_w / imgsz_h 组合为 ultralytics 的 imgsz 参数。
+
+        宽高均取整到模型 stride 的最近倍数（保证可被 stride 整除）：
+        - train/val：取最大边长（ultralytics 训练要求整数方形）
+        - predict/export：使用 [高, 宽] 列表（ultralytics 的 imgsz 列表按 [h, w] 顺序解析）
+
+        Args:
+            configs: 已解析 model 路径的参数字典。
+            param_group: 当前操作分组（train/val/predict/export）。
+
+        Returns:
+            组合后的 imgsz 值。
+        """
+        imgsz_w = int(configs.get("imgsz_w") or 640)
+        imgsz_h = int(configs.get("imgsz_h") or 640)
+        stride = self._resolve_stride(configs.get("model", ""))
+
+        imgsz_w = round_to_stride(imgsz_w, stride)
+        imgsz_h = round_to_stride(imgsz_h, stride)
+        if param_group in ("train", "val"):
+            return max(imgsz_w, imgsz_h)
+        return [imgsz_h, imgsz_w]  # ultralytics 按 [高, 宽] 解析
+
+    def _resolve_stride(self, model_path: str) -> int:
+        """从模型路径推导 stride。
+
+        .pt/.pth 从 checkpoint 提取；.yaml 通过解析网络结构推导；
+        推导失败时回退为默认值 32。
+
+        Args:
+            model_path: 已解析为绝对路径的模型路径。
+
+        Returns:
+            模型的最大 stride 值。
+        """
+        if model_path.endswith((".pt", ".pth")):
+            info = get_pt_model_info(model_path)
+            if info is not None:
+                return info["stride"]
+            return 32
+        return get_model_stride(Path(model_path).name)
 
     def _clean_params(self, configs: dict[str, Any]) -> dict[str, Any]:
         """清理参数：移除默认值为空字符串且当前值也为空的 string 参数。

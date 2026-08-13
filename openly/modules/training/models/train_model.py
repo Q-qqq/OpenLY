@@ -366,6 +366,8 @@ class TrainModel(QObject):
     def _init_val_metrics(self) -> None:
         """从 val_metrics.json 加载历史验证指标（mAP / P / R / confusion）。
 
+        独立验证条目（split 键）不进入 epoch 曲线；
+        混淆矩阵取文件中最后一条含混淆矩阵的条目（train/val 无优先级）。
         若 val_metrics.json 不存在，回退到旧格式（metrics.csv + Confusion_Matrix.json）。
         """
         from openly.share.file_io.json_io import read_json
@@ -383,10 +385,11 @@ class TrainModel(QObject):
         if not raw:
             return
 
-        for epoch_str, entry in raw.items():
+        for key_str, entry in raw.items():
             try:
-                epoch = int(epoch_str)
+                epoch = int(key_str)
             except ValueError:
+                # 独立验证条目 —— 按 split 索引（如 "val"），不进入 epoch 曲线
                 continue
             for key in ("map", "precision", "recall"):
                 data = entry.get(key)
@@ -395,6 +398,7 @@ class TrainModel(QObject):
             confusion = entry.get("confusion")
             if confusion:
                 self._confusion = confusion
+
         if self._metrics["map"]:
             LOGGER.info(f"验证指标加载完成 epochs={len(self._metrics['map'])} path={path}")
 
@@ -575,13 +579,15 @@ class TrainModel(QObject):
         self._val_loss[epoch] = loss_data
         self._save_val_loss_csv(epoch, loss_data)
 
-    def _save_val_metrics(self, epoch: int, data: dict) -> None:
-        """将单个 epoch 的验证指标追加写入 val_metrics.json。
+    def _save_val_metrics(self, key: int | str, data: dict) -> None:
+        """将一次验证的指标写入 val_metrics.json。
 
-        文件格式为 ``{epoch_str: metrics_dict}``，按 epoch 键索引。
+        文件格式为 ``{key_str: metrics_dict}``：
+        - 训练中的验证按 epoch 编号索引（如 ``"5"``）
+        - 独立验证按 split 索引（如 ``"val"`` / ``"train"``）
 
         Args:
-            epoch: 当前 epoch 编号。
+            key: 索引键 —— 训练中验证为 epoch 编号，独立验证为 split 名称。
             data: ``_build_val_metrics_dict`` 返回的统一指标字典。
         """
         from openly.share.file_io.json_io import read_json, write_json
@@ -594,12 +600,12 @@ class TrainModel(QObject):
                     all_metrics = loaded
             except Exception:
                 LOGGER.exception(f"读取 val_metrics.json 失败，将覆盖 path={path}")
-        all_metrics[str(epoch)] = data
+        all_metrics[str(key)] = data
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             write_json(path, all_metrics)
         except Exception:
-            LOGGER.exception(f"保存验证指标 JSON 失败 epoch={epoch} path={path}")
+            LOGGER.exception(f"保存验证指标 JSON 失败 key={key} path={path}")
 
     # ═══════════════════════════════════════════════════════
     # 统一指标构建

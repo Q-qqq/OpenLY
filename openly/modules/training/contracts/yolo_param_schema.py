@@ -256,10 +256,17 @@ class YOLOParamSchema(ParamSchema):
         min_level=Level.BEGINNER, operations="train", section="基础参数",
     )
 
-    imgsz = ParamDef(
-        key="imgsz", name="图像大小",
-        description="模型输入图像尺寸，支持单个整数或宽高列表(w,h)，导出时将自动调整为指定尺寸",
-        widget_type="QLineEdit", param_type="int | list[int]", default=640,
+    imgsz_w = ParamDef(
+        key="imgsz_w", name="图像宽度",
+        description="模型输入图像宽度，必须能被模型 stride 整除；train/val 使用宽高最大值，predict/export 与高度组合使用",
+        widget_type="QLineEdit", param_type="int", default=640,
+        task="All", browsable=False,
+        min_level=Level.BEGINNER, operations="All", section="基础参数",
+    )
+    imgsz_h = ParamDef(
+        key="imgsz_h", name="图像高度",
+        description="模型输入图像高度，必须能被模型 stride 整除；train/val 使用宽高最大值，predict/export 与宽度组合使用",
+        widget_type="QLineEdit", param_type="int", default=640,
         task="All", browsable=False,
         min_level=Level.BEGINNER, operations="All", section="基础参数",
     )
@@ -416,7 +423,7 @@ class YOLOParamSchema(ParamSchema):
 
     resume = ParamDef(
         key="resume", name="恢复训练",
-        description="从所选的pt模型训练节点中恢复训练（模型需指定pt模型），使用上一次训练参数，修改的参数将无效，除了imgsz、batch、device和close_mosaic",
+        description="从所选的pt模型训练节点中恢复训练（模型需指定pt模型），使用上一次训练参数，修改的参数将无效，除了图像尺寸(imgsz_w/imgsz_h)、batch、device和close_mosaic",
         widget_type="QCheckBox", param_type="bool", default=False,
         task="All", browsable=False,
         min_level=Level.BEGINNER, operations="train", section="基础参数",
@@ -456,7 +463,7 @@ class YOLOParamSchema(ParamSchema):
 
     multi_scale = ParamDef(
         key="multi_scale", name="多尺度缩放",
-        description="多尺度缩放范围（imgsz 的分数），0 表示禁用，如 0.5 表示 [0.5*imgsz, 1.5*imgsz]",
+        description="多尺度缩放范围（图像尺寸的分数），0 表示禁用，如 0.5 表示 [0.5*imgsz, 1.5*imgsz]",
         widget_type="QDoubleSpinBox", param_type="float", default=0.0,
         min=0.0, max=1.0, decimal=2, step=0.1, task="All", browsable=False,
         min_level=Level.ADVANCED, operations="train", section="基础参数",
@@ -1151,7 +1158,7 @@ class YOLOParamSchema(ParamSchema):
     def on_value_changed(self, key: str, new_value: Any, param_group: str, task: str) -> ParamUpdates:  # noqa: ARG002
         """统一处理所有参数值变化，返回受影响的参数更新。
 
-        model ↔ imgsz 互相校验：图像尺寸必须能被模型 stride 整除。
+        model ↔ imgsz_w / imgsz_h 互相校验：图像宽高必须能被模型 stride 整除。
         """
         updates = super().on_value_changed(key, new_value, param_group, task)
         if key == "task":
@@ -1160,75 +1167,76 @@ class YOLOParamSchema(ParamSchema):
             # resume 切换时刷新 model 选项（只显示 PT / 全部模型）
             updates.refresh_items.add("model")
         elif key == "model":
-            # model 变化时刷新 model_scale，并校验 imgsz 是否兼容新模型 stride
+            # model 变化时刷新 model_scale，并校验 imgsz_w / imgsz_h 是否兼容新模型 stride
             updates.refresh_items.add("model_scale")
             self._validate_imgsz_for_model(str(new_value), updates)
-        elif key == "imgsz":
-            # imgsz 变化时校验是否能被当前模型 stride 整除
-            self._validate_imgsz(new_value, updates)
+        elif key in ("imgsz_w", "imgsz_h"):
+            # imgsz_w / imgsz_h 变化时校验是否能被当前模型 stride 整除
+            self._validate_imgsz(key, new_value, updates)
         return updates
 
     def _validate_imgsz_for_model(self, model_name: str, updates: ParamUpdates) -> None:
-        """model 变化时校验当前 imgsz 是否兼容新模型。
+        """model 变化时校验 imgsz_w / imgsz_h 是否兼容新模型 stride。
 
         对于 .pt 模型，从 checkpoint 中读取训练时的 imgsz 和 stride；
         对于 .yaml 模型，通过 YAML 解析推导 stride。
 
         Args:
             model_name: 新模型文件名。
-            updates: 累积更新对象，必要时写入 set_value["imgsz"]。
+            updates: 累积更新对象，必要时写入 set_value 或 warning。
         """
         pt_path = resolve_pt_path(model_name)
+        train_imgsz: int | None = None
         if pt_path is not None:
             # .pt 模型：从 checkpoint 提取训练 imgsz 和 stride
             info = get_pt_model_info(pt_path)
             if info is not None:
                 train_imgsz = info["imgsz"]
                 stride = info["stride"]
-                current_imgsz = self._values.get("imgsz")
-                if current_imgsz is None:
-                    # 未设置过 imgsz → 自动使用训练分辨率
-                    self._values["imgsz"] = train_imgsz
-                    updates.set_value["imgsz"] = train_imgsz
-                    return
-                # 将当前值取整到 stride 倍数
-                adjusted = round_to_stride(current_imgsz, stride)
-                if adjusted != current_imgsz:
-                    self._values["imgsz"] = adjusted
-                    updates.set_value["imgsz"] = adjusted
-                    current_imgsz = adjusted
-                # 取整后仍与训练分辨率不一致 → 弹窗警告
-                if current_imgsz != train_imgsz:
-                    updates.warning = (
-                        f"当前图像尺寸 ({current_imgsz}) 与模型训练时的 "
-                        f"图像尺寸 ({train_imgsz}) 不一致，建议使用训练时的 "
-                        f"图像尺寸以获得最佳推理效果。"
-                    )
-                return
-            # checkpoint 加载失败 → 使用默认 stride
-            stride = 32
+            else:
+                # checkpoint 加载失败 → 使用默认 stride
+                stride = 32
         else:
             stride = get_model_stride(model_name)
 
-        current_imgsz = self._values.get("imgsz")
-        if current_imgsz is None:
-            return
-        adjusted = round_to_stride(current_imgsz, stride)
-        if adjusted != current_imgsz:
-            self._values["imgsz"] = adjusted
-            updates.set_value["imgsz"] = adjusted
+        for key, label in (("imgsz_w", "宽度"), ("imgsz_h", "高度")):
+            current_imgsz = self._values.get(key)
+            if current_imgsz is None:
+                # 未设置过图像尺寸 → 自动使用训练分辨率
+                if train_imgsz is not None:
+                    self._values[key] = train_imgsz
+                    updates.set_value[key] = train_imgsz
+                continue
+            # 将当前值取整到 stride 倍数
+            adjusted = round_to_stride(current_imgsz, stride)
+            if adjusted != current_imgsz:
+                self._values[key] = adjusted
+                updates.set_value[key] = adjusted
+            # 取整后仍与训练分辨率不一致 → 弹窗警告
+            if train_imgsz is not None and adjusted != train_imgsz:
+                updates.warning = (
+                    f"当前图像{label} ({adjusted}) 与模型训练时的 "
+                    f"图像尺寸 ({train_imgsz}) 不一致，建议使用训练时的 "
+                    f"图像尺寸以获得最佳推理效果。"
+                )
 
-    def _validate_imgsz(self, new_value: Any, updates: ParamUpdates) -> None:
-        """imgsz 变化时校验是否能被当前模型 stride 整除。
+    def _validate_imgsz(self, key: str, new_value: Any, updates: ParamUpdates) -> None:
+        """imgsz_w / imgsz_h 变化时校验是否能被当前模型 stride 整除。
 
         对于 .pt 模型，从 checkpoint 中读取 stride 和训练时的 imgsz；
         对于 .yaml 模型，通过 YAML 解析推导 stride。
         调整后的值与训练时 imgsz 不一致时发出警告。
 
         Args:
+            key: 发生变化的参数键（imgsz_w / imgsz_h）。
             new_value: 用户输入的新图像尺寸值。
-            updates: 累积更新对象，必要时写入 set_value["imgsz"] 或 warning。
+            updates: 累积更新对象，必要时写入 set_value 或 warning。
         """
+        if new_value is None:
+            # 输入被清空 → 回退为该参数默认值
+            new_value = getattr(type(self), key).default
+            self._values[key] = new_value
+            updates.set_value[key] = new_value
         model_name = str(self._values.get("model", ""))
         pt_path = resolve_pt_path(model_name)
         train_imgsz: int | None = None
@@ -1243,8 +1251,8 @@ class YOLOParamSchema(ParamSchema):
             stride = get_model_stride(model_name)
         adjusted = round_to_stride(new_value, stride)
         if adjusted != new_value:
-            self._values["imgsz"] = adjusted
-            updates.set_value["imgsz"] = adjusted
+            self._values[key] = adjusted
+            updates.set_value[key] = adjusted
         # 调整后与训练时的 imgsz 不一致 → 弹窗警告
         if train_imgsz is not None and adjusted != train_imgsz:
             updates.warning = (
