@@ -229,22 +229,31 @@ class ExperimentModel:
         LOGGER.info(f"切换实验成功 name={name}")
         return True
 
-    def copy_experiment(self, source_name: str) -> str:
-        """复制实验，自动生成目标名称。"""
+    def copy_experiment(self, source_name: str, target_name: str) -> bool:
+        """复制实验目录到指定目标实验。
+
+        Args:
+            source_name: 源实验名称。
+            target_name: 目标实验名称（由调用方通过 ``increment_path`` 生成）。
+
+        Returns:
+            成功返回 True。
+        """
         source_path = self._exp_path(source_name)
+        target_path = self._exp_path(target_name)
+
         if not source_path.exists():
             LOGGER.warning(f"复制实验失败，源目录不存在 name={source_name} path={source_path}")
-            return ""
-
-        base = PATHES.get_experiments_root() / f"copy_{source_name}"
-        target_path = increment_path(base, sep="_")
-        target_name = Path(target_path).name
+            return False
+        if target_path.exists():
+            LOGGER.warning(f"复制实验失败，目标已存在 tgt={target_name} path={target_path}")
+            return False
 
         try:
             shutil.copytree(str(source_path), str(target_path))
         except Exception:
             LOGGER.exception(f"复制实验目录失败 src={source_name} tgt={target_name}")
-            return ""
+            return False
 
         settings_path = PATHES.get_experiment_settings_path(target_name)
         if settings_path.exists():
@@ -258,4 +267,4 @@ class ExperimentModel:
         self._experiment_names.append(target_name)
         self._experiment_names.sort()
         LOGGER.info(f"复制实验成功 src={source_name} tgt={target_name}")
-        return target_name
+        return True

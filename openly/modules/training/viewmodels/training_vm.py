@@ -51,8 +51,8 @@ class TrainingViewModel(Observable):
     # ── 验证损失信号（训练中验证完成时发射，独立于训练损失曲线） ──
     validation_loss_updated = Signal(dict)  # {epoch: int, loss: {val/loss_name: value}}
 
-    # ── 历史指标初始化信号（启动时加载 train_loss.csv + val_metrics.json） ──
-    metrics_init_requested = Signal(dict)  # {"train_loss": {epoch: {loss}}, "val_metrics": {epoch_str 或 split: {...}}}
+    # ── 历史指标初始化信号（数据来自 Model 内存，VM/View 不直接读文件） ──
+    metrics_init_requested = Signal(dict)  # {"train_loss": ..., "val_loss": ..., "metrics": 曲线有序列表, "summary": 摘要}
 
     # ── 验证进度信号 ──
     val_progress_updated = Signal(int, int)  # current, total
@@ -297,36 +297,31 @@ class TrainingViewModel(Observable):
     # ═══════════════════════════════════════════════════════
 
     def init_metrics(self) -> None:
-        """从实验路径加载历史指标并通知 View 初始化图表。
+        """从 Model 内存加载历史指标并通知 View 初始化图表。
 
-        train_loss 从 Model 内存 dict 读取（已由 ``_init_loss`` 从 CSV 加载），
-        val_metrics 直接从 JSON 文件读取以保留完整结构。
+        train_loss / val_loss / 曲线数据 / 摘要均直接从 Model 获取，
+        VM/View 层不直接读取 CSV/JSON 文件（Model 的
+        ``on_experiment_loaded`` 已完成加载）。
         """
-        from openly.share.file_io.json_io import read_json
-        from openly.share.Pathes import PATHES
+        if self._model is None:
+            return
 
-        train_loss = self._model.loss if self._model is not None else {}
-        val_loss = self._model.val_loss if self._model is not None else {}
-
-        val_metrics: dict[str, dict] = {}
-        path = PATHES.get_val_metrics_path()
-        if path.exists():
-            try:
-                loaded = read_json(path)
-                if isinstance(loaded, dict):
-                    val_metrics = loaded
-            except Exception:
-                LOGGER.exception(f"加载 val_metrics.json 失败 path={path}")
+        train_loss = self._model.loss
+        val_loss = self._model.val_loss
+        metrics = self._model.metrics
+        summary = self._model.val_metrics_summary
 
         LOGGER.info(
             f"发射指标初始化信号 train_loss_epochs={len(train_loss)} "
             f"val_loss_epochs={len(val_loss)} "
-            f"val_metrics_epochs={len(val_metrics)}"
+            f"curve_points={self._model.curve_points} "
+            f"summary_entries={len(summary)}"
         )
         self.metrics_init_requested.emit({
             "train_loss": train_loss,
             "val_loss": val_loss,
-            "val_metrics": val_metrics,
+            "metrics": metrics,
+            "summary": summary,
         })
 
     # ═══════════════════════════════════════════════════════
@@ -413,7 +408,7 @@ class TrainingViewModel(Observable):
         指标数据由 Model 层通过 ``val_finished`` 信号统一携带。
 
         Args:
-            data: ``_build_val_metrics_dict`` 返回的统一指标字典。
+            data: ``MetricsModel.build_val_metrics_dict`` 返回的统一指标字典。
         """
         if self._model is None:
             return

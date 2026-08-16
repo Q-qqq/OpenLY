@@ -59,6 +59,36 @@ def write_csv(path: str | Path, row: dict[str, Any]) -> None:
             writer.writerow(row)
 
 
+def write_csv_all(path: str | Path, rows: list[dict[str, Any]]) -> None:
+    """线程安全地将多行数据整文件重写为 CSV。
+
+    表头为所有行 key 的并集（按首次出现顺序），缺失的单元格写空字符串。
+    用于列集合可能随行变化的场景（如验证指标曲线）。
+
+    Args:
+        path: 目标文件路径（自动创建父目录）。
+        rows: 行数据列表（列名 → 值）。为空列表时不写文件。
+    """
+    if not rows:
+        return
+    path = Path(path)
+
+    fieldnames: list[str] = []
+    for row in rows:
+        for key in row:
+            if key not in fieldnames:
+                fieldnames.append(key)
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock = _get_lock(path)
+    with lock:
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            for row in rows:
+                writer.writerow({k: row.get(k, "") for k in fieldnames})
+
+
 def read_csv(path: str | Path) -> dict[str, list[str]]:
     """线程安全地读取 CSV 文件。
 

@@ -9,6 +9,7 @@ from PySide6.QtCore import QObject, Signal
 
 from openly.core.observable import Observable
 from openly.share import LOGGER
+from openly.share.ops.paths import increment_path
 from openly.ui.framework.dialogs import MessageDialog
 from openly.modules.experiments.models.experiment_model import ExperimentModel
 from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
@@ -108,13 +109,23 @@ class ExperimentViewModel(Observable):
 
 
     def copy_experiment(self, source_name: str) -> str:
-        result = self._model.copy_experiment(source_name)
-        if result:
-            self.experiment_copied.emit(result)
-        else:
-            LOGGER.warning(f"复制实验失败 src={source_name}")
-            MessageDialog.warning(self.parent(), "复制实验失败", f"无法复制实验 {source_name}")
-        return result
+        """复制实验，通过 ``increment_path`` 获取新的实验路径。
+
+        Args:
+            source_name: 源实验名称。
+
+        Returns:
+            新实验名称，失败返回空字符串。
+        """
+        base = PATHES.get_experiments_root() / f"copy_{source_name}"
+        new_name = increment_path(base, sep="_").name
+
+        if self._model.copy_experiment(source_name, new_name):
+            self.experiment_copied.emit(new_name)
+            return new_name
+        LOGGER.warning(f"复制实验失败 src={source_name}")
+        MessageDialog.warning(self.parent(), "复制实验失败", f"无法复制实验 {source_name}")
+        return ""
 
     # ═══════════════════════════════════════════════════════
     # 查询

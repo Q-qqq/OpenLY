@@ -76,7 +76,8 @@ class ExperimentView(QObject):
         """
         # ── 控件 → VM（直连，无中间方法）──
         self.ui.experiments_lv.selectionModel().currentChanged.connect(self._on_selection)
-        self.ui.add_pb.clicked.connect(self.vm.add_experiment)
+        # clicked(bool) 会传入 bool，必须用 lambda 拦截，避免污染 name 参数
+        self.ui.add_pb.clicked.connect(lambda: self.vm.add_experiment())
         self.ui.desc_l.mouseDoubleClickEvent = self._on_desc_double_click
         self.ui.experiments_lv.customContextMenuRequested.connect(self._on_context_menu)
         self._list_model.rename_requested.connect(self._on_rename_requested)
@@ -248,10 +249,11 @@ class ExperimentView(QObject):
         menu = QMenu(self.ui.experiments_lv)
 
         copy_action = menu.addAction("复制")
-        copy_action.triggered.connect(lambda n=name: self.vm.copy_experiment(n))
+        # triggered(bool) 的第一个参数是 checked，用 lambda 拦截后传入实验名
+        copy_action.triggered.connect(lambda checked, n=name: self.vm.copy_experiment(n))
 
         del_action = menu.addAction("删除")
-        del_action.triggered.connect(lambda n=name: self.vm.remove_experiment(n))
+        del_action.triggered.connect(lambda checked, n=name: self.vm.remove_experiment(n))
 
         show_action = menu.addAction("在文件资源管理器中显示")
         show_action.triggered.connect(lambda: self._show_in_explorer(name))

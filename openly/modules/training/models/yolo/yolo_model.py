@@ -374,6 +374,8 @@ class YoloModel(TrainModel):
         model.add_callback("on_train_batch_start", self._cb_train_batch_start)
         model.add_callback("on_train_batch_end", self._cb_train_batch_end)
         model.add_callback("on_train_end", self._cb_train_end)
+        # ── fit（train+val 循环级别，训练中验证指标在此更新） ──
+        model.add_callback("on_fit_epoch_end", self._cb_fit_epoch_end)
         # ── 验证 ──
         model.add_callback("on_val_start", self._cb_val_start)
         model.add_callback("on_val_batch_start", self._cb_val_batch_start)
@@ -392,7 +394,7 @@ class YoloModel(TrainModel):
         if self._stop_requested:
             trainer.stop = True  # interrupt() 在 on_train_start 之前被调用，补设 stop
         self._train_loss_names = tuple(trainer.loss_names)  # 缓存 loss 分量名，供 _cb_val_end 使用
-        self._clear_metrics()  # 清空旧指标数据，新训练从零开始
+        self._metrics_model.clear()  # 清空旧指标数据，新训练从零开始
         self.training_started.emit(trainer.epochs)
 
     def _cb_train_epoch_start(self, trainer: BaseTrainer) -> None:
@@ -406,7 +408,7 @@ class YoloModel(TrainModel):
         # ── 训练损失 → 持久化 + 即时信号（不等验证） ──
         loss_dict = trainer.label_loss_items(trainer.loss_items)
         if loss_dict and isinstance(loss_dict, dict):
-            self._update_loss(trainer.epoch, loss_dict)
+            self._metrics_model.update_loss(trainer.epoch, loss_dict)
             self.training_loss_updated.emit({"epoch": trainer.epoch, "loss": loss_dict})
         self.training_epoch_finished.emit(trainer.epoch)
 
@@ -425,6 +427,52 @@ class YoloModel(TrainModel):
             return  # 中断退出时不发 training_finished，由 train() 方法发 training_interrupted
         self.training_finished.emit()
 
+    # ── fit 回调（train + val 循环级别） ──────────────
+
+    def _cb_fit_epoch_end(self, trainer: BaseTrainer) -> None:
+        """fit epoch 结束 → 用 trainer.metrics 更新训练中验证的指标与摘要。
+
+        ``trainer.metrics`` 是 ``trainer.validate()`` 的返回值，
+        即 validator.metrics.results_dict（含 mAP / precision / recall 等键），
+        作为训练中验证的权威数据源，在此统一更新曲线、混淆矩阵、
+        持久化摘要（val_metrics.json）并发射 val_finished。
+
+        - ``trainer.metrics`` 为空 → 本 epoch 未执行验证（val=False 或 DDP 非主进程）
+        - ``validator.training`` 为 False → final_eval 的独立验证，无 epoch 概念
+        """
+        metrics_dict = trainer.metrics
+        if not metrics_dict:
+            return
+        validator = getattr(trainer, 'validator', None)
+        if validator is None or not getattr(validator, 'training', False):
+            return  # final_eval 的独立验证不走训练流程
+        overkill_rate, miss_rate, merged_metrics = self._compute_val_rates(validator)
+        confusion = self._extract_confusion(validator)
+
+        # ── 构建统一指标字典 ──
+        # 从 validator.args 读取实际的 split（self.params["split"] 会被反复修改）
+        split = validator.args.split
+        data = self._metrics_model.build_val_metrics_dict(
+            epoch=trainer.epoch,
+            split=split,
+            metrics_dict=metrics_dict,
+            confusion=confusion,
+            overkill_rate=overkill_rate,
+            miss_rate=miss_rate,
+        )
+
+        # ── 指标曲线 → 追加有序列表并持久化 val_curve.csv ──
+        self._metrics_model.update_metrics(metrics_dict, overkill_rate, miss_rate)
+
+        # ── 摘要持久化（val_metrics.json，仅保留最后 epoch） ──
+        self._metrics_model.save_val_metrics(trainer.epoch, data)
+
+        # ── 转发 per-image metrics 给外部 VM（DB 存储） ──
+        if merged_metrics:
+            self.image_metrics_updated.emit(merged_metrics)
+
+        self.val_finished.emit(data)
+
     # ── 验证回调 ──────────────────────────────────
 
     def _cb_val_start(self, validator: BaseValidator) -> None:
@@ -438,39 +486,58 @@ class YoloModel(TrainModel):
         self.val_batch_finished.emit(validator.batch_i, {})
 
     def _cb_val_end(self, validator: BaseValidator) -> None:
+        """验证结束 → 训练中仅更新 val_loss，独立验证构建完整摘要并发射。
+
+        训练中的验证指标（曲线/摘要/val_finished）统一由
+        ``_cb_fit_epoch_end`` 处理 —— trainer.metrics 才是训练验证的权威数据源。
+        """
+        if getattr(validator, 'training', False):
+            self._update_val_loss(validator)
+            return
+
         # validator.metrics 是 DetMetrics / SegmentMetrics 等对象，非 dict
-        metrics_obj = getattr(validator, 'metrics', None)
-        metrics_dict = self._metrics_obj_to_dict(metrics_obj)
-
-        # 训练中验证按 epoch 索引；独立验证无 epoch 概念，不更新 epoch 曲线内存
-        is_training = getattr(validator, 'training', False)
-        if is_training:
-            self._update_metrics(self._current_epoch, metrics_dict)
-
-        # ── 混淆矩阵 ──
-        confusion = None
-        conf_matrix = getattr(validator, 'confusion_matrix', None)
-        if conf_matrix is not None:
-            matrix = conf_matrix.matrix
-            if hasattr(matrix, 'tolist'):
-                matrix = matrix.tolist()
-            names_dict = getattr(conf_matrix, 'names', None) or {}
-            names = list(names_dict.values())
-            task = getattr(conf_matrix, 'task', 'detect')
-            if task not in {"classify", "semantic"}:
-                names = [*names, "background"]
-            self._update_confusion(names, matrix)
-            confusion = {"names": names, "matrix": matrix}
+        metrics_dict = self._metrics_obj_to_dict(getattr(validator, 'metrics', None))
 
         # ── per-image rates（实时从 validator 计算，不走信号） ──
-        rates = self._compute_val_rates(validator)
-        overkill_rate, miss_rate, merged_metrics = rates
+        overkill_rate, miss_rate, merged_metrics = self._compute_val_rates(validator)
 
-        # ── 验证损失提取（仅训练时，需在构建 data 之后、emit 之前完成） ──
-        val_loss_dict = None
-        if is_training and self._train_loss_names:
+        # ── 混淆矩阵 ──
+        confusion = self._extract_confusion(validator)
+
+        # ── 构建并发射统一指标字典 ──
+        # 从 validator.args 读取实际的 split（self.params["split"] 会被反复修改）
+        split = validator.args.split
+        data = self._metrics_model.build_val_metrics_dict(
+            epoch=-1,  # 独立验证（含 final_eval）无 epoch 概念，View 层据此跳过曲线更新
+            split=split,
+            metrics_dict=metrics_dict,
+            confusion=confusion,
+            overkill_rate=overkill_rate,
+            miss_rate=miss_rate,
+        )
+
+        # ── 持久化：独立验证按 split 索引 ──
+        self._metrics_model.save_val_metrics(split, data)
+
+        # ── 转发 per-image metrics 给外部 VM（DB 存储） ──
+        if merged_metrics:
+            self.image_metrics_updated.emit(merged_metrics)
+
+        self.val_finished.emit(data)
+
+    def _update_val_loss(self, validator: BaseValidator) -> None:
+        """训练中验证结束 → 提取验证损失，持久化（val_loss.csv）并发独立曲线信号。
+
+        仅在 ``validator.training=True`` 时调用，
+        从 validator 累计的 loss 张量按 batch 数取平均后按分量命名。
+
+        Args:
+            validator: ultralytics BaseValidator 实例。
+        """
+        val_loss_dict: dict[str, float] = {}
+        if self._train_loss_names:
             val_loss = getattr(validator, 'loss', None)
-            if val_loss is not None and getattr(validator, 'dataloader', None):
+            if val_loss is not None and getattr(validator, 'dataloader', None) is not None:
                 if len(val_loss) == len(self._train_loss_names):
                     n_batches = len(validator.dataloader)
                     loss_tensor = val_loss.detach().cpu() / max(n_batches, 1)
@@ -478,35 +545,36 @@ class YoloModel(TrainModel):
                         f"val/{name}": round(float(v), 5)
                         for name, v in zip(self._train_loss_names, loss_tensor)
                     }
+        if not val_loss_dict:
+            return
+        self._metrics_model.update_val_loss(self._current_epoch, val_loss_dict)
+        self.validation_loss_updated.emit({
+            "epoch": self._current_epoch,
+            "loss": val_loss_dict,
+        })
 
-        # ── 构建并发射统一指标字典 ──
-        # 从 validator.args 读取实际的 split（self.params["split"] 在训练时会被反复修改）
-        split = validator.args.split
-        data = self._build_val_metrics_dict(
-            epoch=self._current_epoch if is_training else -1,
-            split=split,
-            metrics_dict=metrics_dict,
-            confusion=confusion,
-            overkill_rate=overkill_rate,
-            miss_rate=miss_rate,
-        )
-        # ── 验证损失 → 持久化（val_loss.csv）+ 独立曲线 ──
-        if val_loss_dict:
-            self._update_val_loss(self._current_epoch, val_loss_dict)
-            self.validation_loss_updated.emit({
-                "epoch": self._current_epoch,
-                "loss": val_loss_dict,
-            })
+    def _extract_confusion(self, validator: BaseValidator) -> dict | None:
+        """从 validator 提取混淆矩阵，更新内存并返回摘要条目。
 
-        # ── 持久化：训练中验证按 epoch 索引，独立验证按 split 索引 ──
-        metrics_key: int | str = self._current_epoch if is_training else split
-        self._save_val_metrics(metrics_key, data)
+        Args:
+            validator: ultralytics BaseValidator 实例。
 
-        # ── 转发 per-image metrics 给外部 VM（DB 存储） ──
-        if merged_metrics:
-            self.image_metrics_updated.emit(merged_metrics)
-
-        self.val_finished.emit(data)
+        Returns:
+            {"names": [...], "matrix": [[...]]} 或 None（无混淆矩阵时）。
+        """
+        conf_matrix = getattr(validator, 'confusion_matrix', None)
+        if conf_matrix is None:
+            return None
+        matrix = conf_matrix.matrix
+        if hasattr(matrix, 'tolist'):
+            matrix = matrix.tolist()
+        names_dict = getattr(conf_matrix, 'names', None) or {}
+        names = list(names_dict.values())
+        task = getattr(conf_matrix, 'task', 'detect')
+        if task not in {"classify", "semantic"}:
+            names = [*names, "background"]
+        self._metrics_model.update_confusion(names, matrix)
+        return {"names": names, "matrix": matrix}
 
     # ═══════════════════════════════════════════════════════
     # per-image TP/FP/FN 收集 & 发射

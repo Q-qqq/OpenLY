@@ -153,14 +153,6 @@ class Pathes:
         """混淆矩阵图像文件列表路径：``<exp>/metrics/Confusion_Matrix_Imfiles.yaml``。"""
         return self.experiment_dir / "metrics" / "Confusion_Matrix_Imfiles.yaml"
 
-    def get_confusion_matrix_path(self) -> Path:
-        """混淆矩阵数值路径：``<exp>/metrics/Confusion_Matrix.json``。"""
-        return self.experiment_dir / "metrics" / "Confusion_Matrix.json"
-
-    def get_metrics_path(self) -> Path:
-        """训练指标路径：``<exp>/metrics/metrics.csv``。"""
-        return self.experiment_dir / "metrics" / "metrics.csv"
-
     def get_train_loss_path(self) -> Path:
         """训练损失 CSV：``<exp>/metrics/train_loss.csv``。"""
         return self.experiment_dir / "metrics" / "train_loss.csv"
@@ -173,19 +165,20 @@ class Pathes:
         return self.experiment_dir / "metrics" / "val_loss.csv"
 
     def get_val_metrics_path(self) -> Path:
-        """验证指标 JSON：``<exp>/metrics/val_metrics.json``。
+        """验证指标摘要 JSON：``<exp>/metrics/val_metrics.json``。
 
-        存储所有 epoch 的 mAP / precision / recall / F1 / rates / confusion。
+        仅存储最后 epoch、train、val 三条目的完整指标（含 confusion）。
+        曲线数据见 ``get_val_curve_path``。
         """
         return self.experiment_dir / "metrics" / "val_metrics.json"
 
-    def get_loss_path(self) -> Path:
-        """损失曲线路径：``<exp>/metrics/loss.csv``。
+    def get_val_curve_path(self) -> Path:
+        """验证指标曲线 CSV：``<exp>/metrics/val_curve.csv``。
 
-        .. deprecated::
-            使用 ``get_train_loss_path`` 代替。
+        每行一次训练中验证，列 = 各 mAP / precision / recall 指标名
+        + overkill_rate + miss_rate，值按验证顺序排列。
         """
-        return self.experiment_dir / "metrics" / "loss.csv"
+        return self.experiment_dir / "metrics" / "val_curve.csv"
 
     def get_slice_dataset_path(self) -> Path:
         """切片数据集配置路径：``<exp>/datasets/slice/dataset.yaml``。"""

@@ -1,6 +1,7 @@
 """训练模型基类 —— 管理路径、配置和训练生命周期信号。
 
 不依赖 ultralytics，所有子类通过构造函数注入配置。
+指标数据的管理委托给 ``MetricsModel``。
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from typing import Any
 from PySide6.QtCore import QObject, Signal
 
 from openly.modules.training.contracts.param_schema import ParamSchema
+from openly.modules.training.models.metrics_model import MetricsModel
 from openly.share import LOGGER
 from openly.share.Pathes import PATHES
 
@@ -18,7 +20,8 @@ from openly.share.Pathes import PATHES
 class TrainModel(QObject):
     """训练模型抽象基类。
 
-    提供路径管理、配置存储和训练各阶段的细粒度信号。
+    提供路径管理、配置存储和训练各阶段的细粒度信号；
+    指标数据（损失、曲线、摘要、混淆矩阵）委托 ``MetricsModel`` 管理。
     子类必须实现 ``train`` / ``val`` / ``predict`` / ``export``，
     并在执行过程中按阶段发射对应信号。
     所有路径统一从 ``PATHES`` 获取。
@@ -57,7 +60,7 @@ class TrainModel(QObject):
     """某个 batch 验证完成。参数: batch_index, metrics。"""
 
     val_finished = Signal(dict)
-    """验证完成。参数: 统一指标字典（字段见 ``_build_val_metrics_dict``）。
+    """验证完成。参数: 统一指标字典（字段见 ``MetricsModel.build_val_metrics_dict``）。
 
     VM 层会追加 is_training 字段后转发给 View。"""
 
@@ -119,18 +122,8 @@ class TrainModel(QObject):
         self._current_epoch: int = 0
         self._params: ParamSchema | None = None  # 参数 schema 实例（子类初始化）
 
-        # ── 指标数据 ──
-        self._loss: dict[int, dict[str, float]] = {}       # {epoch: {loss_name: value}}
-        self._val_loss: dict[int, dict[str, float]] = {}   # {epoch: {val/loss_name: value}}
-        self._metrics: dict[str, dict] = {
-            "map": {},          # {epoch: {map_name: value}}
-            "precision": {},    # {epoch: {precision_name: value}}
-            "recall": {},       # {epoch: {recall_name: value}}
-        }
-        self._confusion: dict[str, Any] = {
-            "names": [],        # 类别名称列表
-            "matrix": [],       # 混淆矩阵（二维列表）
-        }
+        # ── 指标管理 ──
+        self._metrics_model: MetricsModel = MetricsModel()  # 所有指标数据的存储与持久化
 
     # ═══════════════════════════════════════════════════════
     # 依赖注入
@@ -143,9 +136,9 @@ class TrainModel(QObject):
         默认加载训练参数（param_group="train"）。
         """
         try:
-            self._init_loss()
-            self._init_val_loss()
-            self._init_val_metrics()
+            self._metrics_model.load_loss()
+            self._metrics_model.load_val_loss()
+            self._metrics_model.load_val_metrics()
             self.load_params("train")
         except Exception:
             LOGGER.exception("训练 Model 实验加载失败")
@@ -271,400 +264,38 @@ class TrainModel(QObject):
         return PATHES.get_pred_labels_path(im_file)
 
     # ═══════════════════════════════════════════════════════
-    # 指标数据
+    # 指标数据（委托 MetricsModel）
     # ═══════════════════════════════════════════════════════
 
     @property
     def loss(self) -> dict[int, dict[str, float]]:
         """各 epoch 的训练损失数据。{epoch: {loss_name: value, ...}}"""
-        return self._loss
+        return self._metrics_model.loss
 
     @property
     def val_loss(self) -> dict[int, dict[str, float]]:
         """各 epoch 的验证损失数据。{epoch: {val/loss_name: value, ...}}"""
-        return self._val_loss
+        return self._metrics_model.val_loss
 
     @property
-    def metrics(self) -> dict[str, dict]:
-        """当前验证指标数据（mAP / precision / recall）。
+    def metrics(self) -> dict[str, dict[str, list]]:
+        """当前验证指标曲线数据（嵌套有序列表，见 ``MetricsModel.metrics``）。"""
+        return self._metrics_model.metrics
 
-        Returns:
-            {
-                "map":       {epoch: {map_name: value, ...}},
-                "precision": {epoch: {precision_name: value, ...}},
-                "recall":    {epoch: {recall_name: value, ...}},
-            }
-        """
-        return self._metrics
+    @property
+    def curve_points(self) -> int:
+        """曲线点数量（每个指标列表的长度）。"""
+        return self._metrics_model.curve_points
+
+    @property
+    def val_metrics_summary(self) -> dict[str, dict]:
+        """val_metrics.json 摘要数据（仅最后 epoch、train、val 三条目）。"""
+        return self._metrics_model.val_metrics_summary
 
     @property
     def confusion(self) -> dict[str, Any]:
-        """当前混淆矩阵数据。
-
-        Returns:
-            {
-                "names": [类别名称列表],
-                "matrix": [[...], ...],  # 混淆矩阵二维列表
-            }
-        """
-        return self._confusion
-
-    # ── 清空 ──────────────────────────────────────────
-
-    def _clear_metrics(self) -> None:
-        """清空所有历史指标数据（内存 + 文件）。
-
-        在训练开始时调用，确保新训练不会混入旧数据。
-        """
-        self._loss = {}
-        self._val_loss = {}
-        self._metrics = {"map": {}, "precision": {}, "recall": {}}
-        self._confusion = {"names": [], "matrix": []}
-
-        for path in (PATHES.get_train_loss_path(), PATHES.get_val_loss_path(),
-                     PATHES.get_val_metrics_path()):
-            try:
-                if path.exists():
-                    path.unlink()
-                    LOGGER.info(f"已删除旧指标文件 path={path}")
-            except Exception:
-                LOGGER.exception(f"删除旧指标文件失败 path={path}")
-
-    # ── 初始化 ──────────────────────────────────────────
-
-    def _init_loss(self) -> None:
-        """从 train_loss.csv 加载历史损失。
-
-        若 train_loss.csv 不存在，回退到旧路径 loss.csv（向后兼容），
-        并自动迁移为新格式。
-        """
-        path = PATHES.get_train_loss_path()
-        if not path.exists():
-            old_path = PATHES.get_loss_path()
-            if old_path.exists():
-                LOGGER.info(f"train_loss.csv 不存在，从旧路径加载 path={old_path}")
-                self._loss = self._load_csv_to_dict(old_path)
-                if self._loss:
-                    # 迁移写入新路径
-                    try:
-                        old_path.rename(path)
-                        LOGGER.info(f"已迁移 train_loss.csv")
-                    except Exception:
-                        LOGGER.exception(f"迁移 train_loss.csv 失败")
-                return
-        self._loss = self._load_csv_to_dict(path)
-        if self._loss:
-            LOGGER.info(f"训练损失加载完成 epochs={len(self._loss)} path={path}")
-
-    def _init_val_loss(self) -> None:
-        """从 val_loss.csv 加载历史验证损失。"""
-        path = PATHES.get_val_loss_path()
-        self._val_loss = self._load_csv_to_dict(path)
-        if self._val_loss:
-            LOGGER.info(f"验证损失加载完成 epochs={len(self._val_loss)} path={path}")
-
-    def _init_val_metrics(self) -> None:
-        """从 val_metrics.json 加载历史验证指标（mAP / P / R / confusion）。
-
-        独立验证条目（split 键）不进入 epoch 曲线；
-        混淆矩阵取文件中最后一条含混淆矩阵的条目（train/val 无优先级）。
-        若 val_metrics.json 不存在，回退到旧格式（metrics.csv + Confusion_Matrix.json）。
-        """
-        from openly.share.file_io.json_io import read_json
-
-        path = PATHES.get_val_metrics_path()
-        if not path.exists():
-            self._migrate_old_metrics()
-            return
-
-        try:
-            raw = read_json(path)
-        except Exception:
-            LOGGER.exception(f"加载验证指标失败 path={path}")
-            return
-        if not raw:
-            return
-
-        for key_str, entry in raw.items():
-            try:
-                epoch = int(key_str)
-            except ValueError:
-                # 独立验证条目 —— 按 split 索引（如 "val"），不进入 epoch 曲线
-                continue
-            for key in ("map", "precision", "recall"):
-                data = entry.get(key)
-                if data:
-                    self._metrics[key][epoch] = data
-            confusion = entry.get("confusion")
-            if confusion:
-                self._confusion = confusion
-
-        if self._metrics["map"]:
-            LOGGER.info(f"验证指标加载完成 epochs={len(self._metrics['map'])} path={path}")
-
-    def _migrate_old_metrics(self) -> None:
-        """从旧格式文件加载指标（metrics.csv + Confusion_Matrix.json），向后兼容。"""
-        # ── 旧 metrics.csv ──
-        old_csv = PATHES.get_metrics_path()
-        if old_csv.exists():
-            raw = self._load_csv_to_dict(old_csv)
-            self._metrics = {
-                "map": {e: {k: v for k, v in d.items() if "map" in k.lower()}
-                        for e, d in raw.items()},
-                "precision": {e: {k: v for k, v in d.items() if "precision" in k.lower()}
-                              for e, d in raw.items()},
-                "recall": {e: {k: v for k, v in d.items() if "recall" in k.lower()}
-                           for e, d in raw.items()},
-            }
-            for key in ("map", "precision", "recall"):
-                self._metrics[key] = {e: d for e, d in self._metrics[key].items() if d}
-            LOGGER.info(f"从旧格式加载验证指标 path={old_csv}")
-
-        # ── 旧 Confusion_Matrix.json ──
-        conf_loaded = False
-        old_conf = PATHES.get_confusion_matrix_path()
-        if old_conf.exists():
-            from openly.share.file_io.json_io import read_json
-            try:
-                raw = read_json(old_conf)
-                if raw:
-                    self._confusion = {
-                        "names": raw.get("names", []),
-                        "matrix": raw.get("matrix", []),
-                    }
-                    conf_loaded = True
-            except Exception:
-                LOGGER.exception(f"从旧格式加载混淆矩阵失败 path={old_conf}")
-
-        # ── 迁移为新格式 val_metrics.json ──
-        if self._metrics["map"]:
-            from openly.share.file_io.json_io import write_json
-            migrated: dict[str, dict] = {}
-            for epoch in self._metrics["map"]:
-                entry: dict = {"epoch": epoch, "split": "val"}
-                for key in ("map", "precision", "recall"):
-                    val = self._metrics[key].get(epoch)
-                    if val:
-                        entry[key] = val
-                if conf_loaded:
-                    entry["confusion"] = self._confusion
-                migrated[str(epoch)] = entry
-            try:
-                PATHES.get_val_metrics_path().parent.mkdir(parents=True, exist_ok=True)
-                write_json(PATHES.get_val_metrics_path(), migrated)
-                LOGGER.info(f"旧格式指标已迁移到 val_metrics.json epochs={len(migrated)}")
-            except Exception:
-                LOGGER.exception(f"迁移 val_metrics.json 失败")
-
-    @staticmethod
-    def _load_csv_to_dict(path: Path) -> dict[int, dict[str, float]]:
-        """读取 CSV 文件并转为 {epoch: {col: value}} 结构。
-
-        Args:
-            path: CSV 文件路径。
-
-        Returns:
-            epoch → 指标字典的映射。文件不存在时返回空字典。
-        """
-        from openly.share.file_io.csv_io import read_csv
-
-        try:
-            raw = read_csv(path)
-        except Exception:
-            LOGGER.exception(f"读取 CSV 失败 path={path}")
-            return {}
-        if not raw or "epoch" not in raw:
-            return {}
-
-        result: dict[int, dict[str, float]] = {}
-        epochs = raw["epoch"]
-        for col_name, values in raw.items():
-            if col_name == "epoch":
-                continue
-            for i, epoch_str in enumerate(epochs):
-                epoch = int(float(epoch_str))
-                if epoch not in result:
-                    result[epoch] = {}
-                result[epoch][col_name] = float(values[i])
-        return result
-
-    # ── 更新 ──────────────────────────────────────────
-
-    def _update_loss(self, epoch: int, raw_metrics: dict) -> None:
-        """提取 loss 分量，更新内存并持久化到 train_loss.csv。
-
-        Args:
-            epoch: 当前 epoch 编号。
-            raw_metrics: 原始指标字典（训练时来自 trainer，验证时来自 validator）。
-        """
-        loss_data = {k: v for k, v in raw_metrics.items()
-                     if "loss" in k.lower()}
-        if loss_data:
-            self._loss[epoch] = loss_data
-            self._save_train_loss_csv(epoch, loss_data)
-
-    def _update_metrics(self, epoch: int, raw_metrics: dict) -> None:
-        """提取 mAP / precision / recall，仅更新内存。
-
-        持久化由 ``_save_val_metrics`` 统一完成。
-
-        Args:
-            epoch: 当前 epoch 编号。
-            raw_metrics: 原始指标字典。
-        """
-        map_data = {k: v for k, v in raw_metrics.items() if "map" in k.lower()}
-        precision_data = {k: v for k, v in raw_metrics.items() if "precision" in k.lower()}
-        recall_data = {k: v for k, v in raw_metrics.items() if "recall" in k.lower()}
-
-        if map_data:
-            self._metrics["map"][epoch] = map_data
-        if precision_data:
-            self._metrics["precision"][epoch] = precision_data
-        if recall_data:
-            self._metrics["recall"][epoch] = recall_data
-
-    def _update_confusion(self, names: list[str], matrix: list) -> None:
-        """更新混淆矩阵，仅更新内存。
-
-        持久化由 ``_save_val_metrics`` 统一完成。
-
-        Args:
-            names: 类别名称列表。
-            matrix: 混淆矩阵数据（list[list[int/float]]）。
-        """
-        self._confusion = {"names": names, "matrix": matrix}
-
-    # ── 持久化 ──────────────────────────────────────────
-
-    @staticmethod
-    def _save_train_loss_csv(epoch: int, loss_data: dict) -> None:
-        """将训练损失追加写入 train_loss.csv。
-
-        Args:
-            epoch: 当前 epoch 编号。
-            loss_data: loss 分量字典 {loss_name: value}。
-        """
-        from openly.share.file_io.csv_io import write_csv
-        path = PATHES.get_train_loss_path()
-        try:
-            write_csv(path, {"epoch": epoch, **loss_data})
-        except Exception:
-            LOGGER.exception(f"保存训练损失 CSV 失败 epoch={epoch} path={path}")
-
-    @staticmethod
-    def _save_val_loss_csv(epoch: int, loss_data: dict) -> None:
-        """将验证损失追加写入 val_loss.csv。
-
-        Args:
-            epoch: 当前 epoch 编号。
-            loss_data: val/loss 分量字典 {val/loss_name: value}。
-        """
-        from openly.share.file_io.csv_io import write_csv
-        path = PATHES.get_val_loss_path()
-        try:
-            write_csv(path, {"epoch": epoch, **loss_data})
-        except Exception:
-            LOGGER.exception(f"保存验证损失 CSV 失败 epoch={epoch} path={path}")
-
-    def _update_val_loss(self, epoch: int, loss_data: dict) -> None:
-        """更新验证损失内存 dict 并持久化到 val_loss.csv。
-
-        与 ``_update_loss`` 平行的验证损失专用路径，
-        训练中验证完成时由子类 ``_cb_val_end`` 调用。
-
-        Args:
-            epoch: 当前 epoch 编号。
-            loss_data: val/loss 分量字典 {val/loss_name: value}。
-        """
-        self._val_loss[epoch] = loss_data
-        self._save_val_loss_csv(epoch, loss_data)
-
-    def _save_val_metrics(self, key: int | str, data: dict) -> None:
-        """将一次验证的指标写入 val_metrics.json。
-
-        文件格式为 ``{key_str: metrics_dict}``：
-        - 训练中的验证按 epoch 编号索引（如 ``"5"``）
-        - 独立验证按 split 索引（如 ``"val"`` / ``"train"``）
-
-        Args:
-            key: 索引键 —— 训练中验证为 epoch 编号，独立验证为 split 名称。
-            data: ``_build_val_metrics_dict`` 返回的统一指标字典。
-        """
-        from openly.share.file_io.json_io import read_json, write_json
-        path = PATHES.get_val_metrics_path()
-        all_metrics: dict[str, dict] = {}
-        if path.exists():
-            try:
-                loaded = read_json(path)
-                if isinstance(loaded, dict):
-                    all_metrics = loaded
-            except Exception:
-                LOGGER.exception(f"读取 val_metrics.json 失败，将覆盖 path={path}")
-        all_metrics[str(key)] = data
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            write_json(path, all_metrics)
-        except Exception:
-            LOGGER.exception(f"保存验证指标 JSON 失败 key={key} path={path}")
-
-    # ═══════════════════════════════════════════════════════
-    # 统一指标构建
-    # ═══════════════════════════════════════════════════════
-
-    def _build_val_metrics_dict(
-        self,
-        epoch: int,
-        split: str,
-        metrics_dict: dict[str, Any],
-        confusion: dict[str, Any] | None,
-        overkill_rate: float = 0.0,
-        miss_rate: float = 0.0,
-    ) -> dict[str, Any]:
-        """用验证器返回的实时数据构建统一指标字典。
-
-        由子类 ``_cb_val_end`` 调用，数据来自 validator 而非存储。
-
-        Args:
-            epoch: 当前 epoch 编号。
-            split: 数据集划分（"train" / "val" / "test"）。
-            metrics_dict: ``_metrics_obj_to_dict`` 返回的原始指标字典。
-            confusion: 混淆矩阵 {"names": [...], "matrix": [[...]]} 或 None。
-            overkill_rate: 过杀率（FP>0 图像占比）。
-            miss_rate: 漏检率（FN>0 图像占比）。
-
-        Returns:
-            统一指标字典，VM 层追加 ``is_training`` 后转发给 View。
-        """
-        # ── 按关键字分流 mAP / precision / recall ──
-        map_data = {k: v for k, v in metrics_dict.items() if "map" in k.lower()}
-        precision_data = {k: v for k, v in metrics_dict.items() if "precision" in k.lower()}
-        recall_data = {k: v for k, v in metrics_dict.items() if "recall" in k.lower()}
-
-        # ── 标量提取 ──
-        def _scalar(d: dict) -> float:
-            if not d:
-                return 0.0
-            return sum(d.values()) / len(d) if d else 0.0
-
-        p = _scalar(precision_data)
-        r = _scalar(recall_data)
-        f1 = 2 * p * r / (p + r) if (p + r) > 0 else 0.0
-
-        return {
-            "epoch":            epoch,
-            "split":            split,
-            "map":              map_data or None,
-            "map_scalar":       _scalar(map_data),
-            "precision":        precision_data or None,
-            "precision_scalar": p,
-            "recall":           recall_data or None,
-            "recall_scalar":    r,
-            "f1":               f1,
-            "overkill_rate":    overkill_rate,
-            "miss_rate":        miss_rate,
-            "confusion":        confusion,
-            "raw":              metrics_dict,
-        }
+        """当前混淆矩阵数据（names + matrix）。"""
+        return self._metrics_model.confusion
 
     # ═══════════════════════════════════════════════════════
     # 抽象接口（子类必须实现）

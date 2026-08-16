@@ -174,56 +174,41 @@ class TrainView(QWidget):
         """从 VM 获取历史指标并初始化各指标图表。
 
         Args:
-            data: {"train_loss": {epoch: {loss}}, "val_metrics": {epoch_str 或 split: {...}}}。
+            data: {"train_loss": {epoch: {loss}}, "val_loss": {...},
+                   "metrics": {"map"/"precision"/"recall"/"rates":
+                               {指标名: [按验证顺序的值]}},
+                   "summary": {最后 epoch 或 split: 完整指标条目}}。
         """
         ui = self.ui
         train_loss: dict = data.get("train_loss", {})
         val_loss: dict = data.get("val_loss", {})
-        val_metrics: dict = data.get("val_metrics", {})
-        # ── 训练损失曲线 ──
+        # ── 训练/验证损失曲线 ──
         ui.metrics_loss_plot.load_data(train_loss)
-        # ── 验证损失曲线 ──
         ui.metrics_val_loss_plot.load_data(val_loss)
 
-        if not val_metrics:
-            self._show_current_confusion()
-            return
-
-        # ── 从 val_metrics 提取各子图数据（epoch 条目进曲线，split 条目单独处理） ──
-        map_all: dict[int, dict] = {}
-        precision_all: dict[int, dict] = {}
-        recall_all: dict[int, dict] = {}
-        rates_all: dict[int, dict] = {}
-        epoch_entries: dict[int, dict] = {}
-        split_entries: dict[str, dict] = {}
-
-        for key_str, entry in val_metrics.items():
-            try:
-                e = int(key_str)
-            except ValueError:
-                # 独立验证条目 —— 按 split 索引，不进入 epoch 曲线
-                split_entries[key_str] = entry
-                continue
-
-            epoch_entries[e] = entry
-            m = entry.get("map")
-            if m:
-                map_all[e] = m
-            p = entry.get("precision")
-            if p:
-                precision_all[e] = p
-            r = entry.get("recall")
-            if r:
-                recall_all[e] = r
-            rates_all[e] = {
-                "过杀率": entry.get("overkill_rate", 0),
-                "漏检率": entry.get("miss_rate", 0),
-            }
-
+        # ── 曲线：嵌套有序列表 → {index: {指标名: 值}} 后加载各子图 ──
+        map_all, precision_all, recall_all, rates_all = self._transpose_metrics(
+            data.get("metrics", {})
+        )
         ui.metrics_map_plot.load_data(map_all)
         ui.metrics_precision_plot.load_data(precision_all)
         ui.metrics_recall_plot.load_data(recall_all)
         ui.metrics_rates_plot.load_data(rates_all)
+
+        # ── 摘要：split 条目单独处理，epoch 条目（仅最后一条）用于卡片回退 ──
+        summary: dict = data.get("summary", {})
+        if not summary:
+            self._show_current_confusion()
+            return
+
+        epoch_entries: dict[int, dict] = {}
+        split_entries: dict[str, dict] = {}
+        for key_str, entry in summary.items():
+            try:
+                epoch_entries[int(key_str)] = entry
+            except ValueError:
+                # 独立验证条目 —— 按 split 索引，不进入 epoch 曲线
+                split_entries[key_str] = entry
 
         # ── 验证结果卡片：优先 split 条目（独立验证最新），回退最后一个 epoch ──
         card_entry: dict | None = None
@@ -273,6 +258,39 @@ class TrainView(QWidget):
             self._val_confusion = val_conf
         self._show_current_confusion()
 
+    @staticmethod
+    def _transpose_metrics(
+        metrics: dict,
+    ) -> tuple[dict[int, dict], dict[int, dict], dict[int, dict], dict[int, dict]]:
+        """将嵌套有序列表转置为 {index: {指标名: 值}}，供各曲线图加载。
+
+        Args:
+            metrics: {"map": {指标名: [值...]}, "precision": {...},
+                      "recall": {...}, "rates": {...}}。
+
+        Returns:
+            (map_all, precision_all, recall_all, rates_all) 四个转置字典；
+            rates 的指标名映射为中文（过杀率/漏检率），None 值跳过。
+        """
+        def _transpose(category: dict, labels: dict | None = None) -> dict[int, dict]:
+            result: dict[int, dict] = {}
+            for name, values in category.items():
+                label = labels.get(name, name) if labels else name
+                for i, value in enumerate(values):
+                    if value is not None:
+                        result.setdefault(i, {})[label] = value
+            return result
+
+        return (
+            _transpose(metrics.get("map", {})),
+            _transpose(metrics.get("precision", {})),
+            _transpose(metrics.get("recall", {})),
+            _transpose(
+                metrics.get("rates", {}),
+                {"overkill_rate": "过杀率", "miss_rate": "漏检率"},
+            ),
+        )
+
     # ═══════════════════════════════════════════════════════
     # VM Signal 槽：训练损失
     # ═══════════════════════════════════════════════════════
@@ -316,10 +334,11 @@ class TrainView(QWidget):
     def _on_metrics_updated(self, data: dict) -> None:
         """统一处理验证完成后的所有指标更新。
 
-        训练和独立验证均触发，通过 ``is_training`` 字段区分行为：
+        训练和独立验证均触发，通过 ``is_training`` 与 ``epoch`` 字段区分行为：
         - 始终更新验证结果卡片
-        - is_training=True → 更新训练曲线
+        - is_training=True 且 epoch≥0 → 更新训练曲线
         - 始终更新混淆矩阵
+        - 独立验证（epoch=-1，含 final_eval）只更新卡片与混淆矩阵
 
         Args:
             data: 统一指标字典，字段见 VM 的 ``metrics_updated`` 信号。
@@ -337,8 +356,9 @@ class TrainView(QWidget):
         ui.val_overkill_l.setText(f"过杀率: {data.get('overkill_rate', 0):.1%}")
         ui.val_miss_l.setText(f"漏检率: {data.get('miss_rate', 0):.1%}")
 
-        # ── 训练曲线（仅训练时更新，损失由 training_loss_updated 独立处理） ──
-        if is_training:
+        # ── 训练曲线（仅训练 epoch 更新；独立验证 epoch=-1 不进入曲线，
+        #    否则训练结束时的 final_eval 会把 -1 点追加到曲线末尾） ──
+        if is_training and epoch >= 0:
             mAP = data.get("map")
             if mAP:
                 ui.metrics_map_plot.add_data(epoch, mAP)
