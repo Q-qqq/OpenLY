@@ -22,6 +22,7 @@ from openly.modules.datasets.contracts import ImageInfo
 from openly.modules.training.models.yolo.ultralytics.data.utils import check_det_dataset
 from openly.modules.training.models.yolo.ultralytics.utils import NUM_THREADS
 from openly.share import IMG_FORMATS, LOGGER
+from openly.share.ops.labels import img2label_paths, read_label_file
 
 
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
@@ -64,10 +65,10 @@ class YoloDetectTaskModel(YoloTaskModel):
         末尾逗号用于 SQL LIKE '%idx,%' 精确匹配。
         """
         im_file = self.get_image_full_path(img_info.filename, img_info.train_val)
-        label_file = self.img2label_paths([str(im_file)])[0]
+        label_file = img2label_paths([str(im_file)])[0]
         if not Path(label_file).exists():
             return ""
-        lb = self.read_label_file(label_file)
+        lb = read_label_file(label_file)
         cls = [int(l[0]) for l in lb]
         return ",".join(str(c) for c in np.unique(cls)) + "," if cls else ""
 
@@ -128,24 +129,6 @@ class YoloDetectTaskModel(YoloTaskModel):
         write_empty_txt(label_file)
 
     @staticmethod
-    def read_label_file(label_file: str | Path) -> list[np.ndarray]:
-        """读取 YOLO 格式的标签文件。
-
-        Args:
-            label_file: 标签文件路径（.txt）。
-
-        Returns:
-            numpy 数组列表，每个数组代表一个标签行。
-            文件不存在时返回空列表。
-        """
-        if not Path(label_file).exists():
-            return []
-        with open(label_file) as f:
-            lb = [x.split() for x in f.read().strip().splitlines() if len(x)]
-            lb = [np.array(b, dtype=np.float32) for b in lb]
-        return lb
-
-    @staticmethod
     def write_label_file(label_file: str | Path, lb: list) -> None:
         """将标签数据写入 YOLO 格式的标签文件。
 
@@ -163,23 +146,6 @@ class YoloDetectTaskModel(YoloTaskModel):
                 line = line.reshape(-1).tolist()
             normalized.append(list(line))
         write_txt(label_file, normalized)
-
-    @staticmethod
-    def img2label_paths(img_paths: list[str]) -> list[str]:
-        """将图像路径列表转换为对应的标签文件路径列表。
-
-        将路径中的 ``/images/`` 替换为 ``/labels/``，
-        并将扩展名替换为 ``.txt``。
-
-        Args:
-            img_paths: 图像文件路径列表。
-
-        Returns:
-            标签文件路径列表。
-        """
-        import os
-        sa, sb = f"{os.sep}images{os.sep}", f"{os.sep}labels{os.sep}"
-        return [sb.join(x.rsplit(sa, 1)).rsplit(".", 1)[0] + ".txt" for x in img_paths]
 
     # ═══════════════════════════════════════════════════════
     # 数据增删改（文件级 I/O）
@@ -249,7 +215,7 @@ class YoloDetectTaskModel(YoloTaskModel):
         )
         if Path(im_file).exists():
             os.remove(im_file)
-        label_file = self.img2label_paths([str(im_file)])[0]
+        label_file = img2label_paths([str(im_file)])[0]
         if Path(label_file).exists():
             os.remove(label_file)
 
@@ -258,8 +224,8 @@ class YoloDetectTaskModel(YoloTaskModel):
     def _copy_label(self, src_im_file: str, dst_im_file: str) -> None:
         """将源图像对应的标签文件复制到目标位置。"""
         import shutil
-        label_file = self.img2label_paths([src_im_file])[0]
-        new_label_file = self.img2label_paths([dst_im_file])[0]
+        label_file = img2label_paths([src_im_file])[0]
+        new_label_file = img2label_paths([dst_im_file])[0]
         if Path(label_file).exists():
             Path(new_label_file).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(label_file, Path(new_label_file).parent)
@@ -270,8 +236,8 @@ class YoloDetectTaskModel(YoloTaskModel):
     def _move_label(self, src_im_file: str, dst_im_file: str) -> None:
         """将源图像对应的标签文件移动到目标位置。"""
         import shutil
-        label_file = self.img2label_paths([src_im_file])[0]
-        new_label_file = self.img2label_paths([dst_im_file])[0]
+        label_file = img2label_paths([src_im_file])[0]
+        new_label_file = img2label_paths([dst_im_file])[0]
         if Path(label_file).exists():
             Path(new_label_file).parent.mkdir(parents=True, exist_ok=True)
             shutil.move(label_file, Path(new_label_file).parent)
@@ -282,7 +248,7 @@ class YoloDetectTaskModel(YoloTaskModel):
     def _delete_label(self, im_file: str) -> None:
         """删除图像对应的标签文件。"""
         import os
-        label_file = self.img2label_paths([im_file])[0]
+        label_file = img2label_paths([im_file])[0]
         if Path(label_file).exists():
             os.remove(label_file)
 
@@ -345,9 +311,9 @@ class YoloDetectTaskModel(YoloTaskModel):
             img_infos: 所有 train/val 图像元数据列表，用于定位标签文件。
         """
         im_files = [str(self.get_image_full_path(i.filename, i.train_val)) for i in img_infos]
-        label_files = self.img2label_paths(im_files)
+        label_files = img2label_paths(im_files)
         with ThreadPool(NUM_THREADS) as pool:
-            results = pool.imap(func=self.read_label_file, iterable=label_files)
+            results = pool.imap(func=read_label_file, iterable=label_files)
             for label_file, lb in zip(label_files, results):
                 new_lb = []
                 changed = False
@@ -398,9 +364,9 @@ class YoloDetectTaskModel(YoloTaskModel):
         self.class_names = names
 
         im_files = [str(self.get_image_full_path(i.filename, i.train_val)) for i in img_infos]
-        label_files = self.img2label_paths(im_files)
+        label_files = img2label_paths(im_files)
         with ThreadPool(NUM_THREADS) as pool:
-            results = pool.imap(func=self.read_label_file, iterable=label_files)
+            results = pool.imap(func=read_label_file, iterable=label_files)
             for label_file, lb in zip(label_files, results):
                 new_lb = []
                 changed = False
@@ -433,9 +399,9 @@ class YoloDetectTaskModel(YoloTaskModel):
         self.class_names = names
 
         im_files = [str(self.get_image_full_path(i.filename, i.train_val)) for i in img_infos]
-        label_files = self.img2label_paths(im_files)
+        label_files = img2label_paths(im_files)
         with ThreadPool(NUM_THREADS) as pool:
-            results = pool.imap(func=self.read_label_file, iterable=label_files)
+            results = pool.imap(func=read_label_file, iterable=label_files)
             for label_file, lb in zip(label_files, results):
                 new_lb = []
                 changed = False

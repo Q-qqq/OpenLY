@@ -8,6 +8,7 @@ import numpy as np
 
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.share import LOGGER
+from openly.share.ops.labels import img2label_paths, read_label_file
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.share.datamodel.LYBox import Box, Bboxes
 from openly.share.datamodel.LYKeyPoint import KeyPoint, KeyPoints
@@ -41,11 +42,11 @@ class KeypointTaskModel(YoloDetectTaskModel):
         真实标签每行：``cls cx cy w h kx1 ky1 kv1 kx2 ky2 kv2 ...``。
         预测标签每行：``cls cx cy w h kx1 ky1 kv1 kx2 ky2 kv2 ... conf``。
         """
-        label_file = im_file if pred else self.img2label_paths([im_file])[0]
+        label_file = im_file if pred else img2label_paths([im_file])[0]
         if not Path(label_file).exists():
             return AnnotationInstances(normalized=True, im_file=im_file)
 
-        lb = self.read_label_file(label_file)
+        lb = read_label_file(label_file)
         if not lb:
             return AnnotationInstances(normalized=True, im_file=im_file)
 
@@ -92,7 +93,7 @@ class KeypointTaskModel(YoloDetectTaskModel):
 
         try:
             im_file = instances.im_file or str(self.get_image_full_path(img_info.filename, img_info.train_val))
-            label_file = self.img2label_paths([im_file])[0]
+            label_file = img2label_paths([im_file])[0]
 
             if instances.keypoints is None or len(instances.keypoints) == 0:
                 write_empty_txt(label_file)

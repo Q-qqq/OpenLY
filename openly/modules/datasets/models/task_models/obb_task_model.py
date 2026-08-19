@@ -9,6 +9,7 @@ import numpy as np
 
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.share import LOGGER
+from openly.share.ops.labels import img2label_paths, read_label_file
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.share.datamodel.LYOBB import OBB, OBBS
 from openly.modules.datasets.models.task_models.yolo_detect_task_model import YoloDetectTaskModel
@@ -84,11 +85,11 @@ class ObbTaskModel(YoloDetectTaskModel):
         真实标签每行：``cls cx cy w h angle``（归一化 xywhr）。
         预测标签每行：``cls cx cy w h angle conf``。
         """
-        label_file = im_file if pred else self.img2label_paths([im_file])[0]
+        label_file = im_file if pred else img2label_paths([im_file])[0]
         if not Path(label_file).exists():
             return AnnotationInstances(normalized=True, im_file=im_file)
 
-        lb = self.read_label_file(label_file)
+        lb = read_label_file(label_file)
         if not lb:
             return AnnotationInstances(normalized=True, im_file=im_file)
 
@@ -121,7 +122,7 @@ class ObbTaskModel(YoloDetectTaskModel):
 
         try:
             im_file = instances.im_file or str(self.get_image_full_path(img_info.filename, img_info.train_val))
-            label_file = self.img2label_paths([im_file])[0]
+            label_file = img2label_paths([im_file])[0]
 
             if instances.obbs is None or len(instances.obbs) == 0:
                 write_empty_txt(label_file)

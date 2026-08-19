@@ -2684,3 +2684,72 @@ def write_results(self, i, p, im, s):
         if on_plot:
             on_plot(plot_fname)
 ```
+## 修改十七：语义分割（semantic）任务支持
+
+vendored ultralytics 原生支持 semantic 端到端（`SemanticSegmentationTrainer` / `SemanticSegmentationPredictor` / `SemanticDataset`），
+本次仅做应用层接入，**未修改任何 vendored 文件**。
+
+### 新增文件
+
+| 文件 | 内容 |
+|---|---|
+| `openly/share/ops/labels.py` | `img2label_paths` + `read_label_file`（从 `YoloDetectTaskModel` 迁移，跨模块共享；task model 内调用点全部改走 share，training 不再跨模块调用 datasets） |
+| `openly/modules/datasets/models/task_models/semantic_task_model.py` | `SemanticTaskModel(SegmentTaskModel)`：默认类 `[background, ignore]`，两者锁定（禁删除/重命名/移动），新增类自动插入 ignore 之前 |
+| `openly/modules/training/models/yolo/yolo_semantic.py` | `YoloSemantic(YoloSegment)` + 模块函数 `rasterize_semantic_masks`（掩膜栅格化复用 `share/ops/labels`） |
+
+### 掩膜像素编码（核心约定）
+
+| 区域 | 掩膜像素 | 训练语义 |
+|---|---|---|
+| background 类（索引 0）多边形 | 0 | 有监督背景类（未覆盖区域也是 0） |
+| 普通类（索引 1..n-2）多边形 | = 类别索引 | 有监督 |
+| ignore 类（最后索引）多边形 | 255 | 无监督（`ignore_index=255`） |
+
+绘制顺序：先 ignore（255）再普通类（索引）→ 重叠时普通类优先；background 多边形不绘制（初始值即 0）。
+背景必须有监督的原因：vendored 推理用 argmax 逐像素分类，若背景无监督，背景像素会被强行分到普通类。
+
+### 训练/验证流程（自动转掩膜）
+
+- `YoloModel.train()` / `val()` 中 `task == "semantic"` 时调用 `_hook_ensure_semantic_masks(configs["data"])`：
+  1. 扫描 `train/images`、`val/images`（`IMG_FORMATS` 过滤）
+  2. `rasterize_semantic_masks` 把 .txt 多边形栅格化为 `<数据集>/masks/*.png`（每次训练/验证重新生成并覆盖 → 免疫类别 CRUD 后的索引过期）
+  3. 写训练专用 `.dataset_semantic.yaml`：names 去掉 ignore（ignore 恒在最后，不影响前面索引 → 训练索引 = 项目索引）、`nc = n+1`、`masks_dir: masks`、train/val 拷贝项目 yaml 修正值
+- **不写 path 字段**：vendored `check_det_dataset` 在无 `path` 时回退到 yaml 所在目录（`YAML.load(append_filename=True)` 注入 `yaml_file`），与 `_hook_resolve_data_path` 移除 path 的既有做法一致；写 `path: "."` 会解析到 CWD 导致找不到数据集
+- `.dataset_semantic.yaml` 点开头命名：避免 `parse_external_dataset` 的 `glob("**/*.yaml")` 将其当作外部数据集
+- 无 .txt 标签的图像不生成掩膜，由 vendored `verify_image_mask` 缓存阶段过滤（不参与训练）
+
+### 推理
+
+- 语义结果只有 `semantic_mask`（无 boxes）：`YoloSemantic._hook_extract_prediction` 返回空实例（校验存在不崩）；`_collect_pred_cls` 取掩膜唯一像素值排除 `{255, 0}` → `pred_cls` 即普通类项目索引
+- `_hook_supports_sahi()` 返回 False（SAHI 切片依赖 boxes 合并）
+- `get_pt_task(ckpt)` 从 `ckpt["train_args"]["task"]` 推导 `"semantic"` → 实例化为 `YoloSemantic`
+
+### 注册
+
+- `TaskType.SEMANTIC = "semantic"`（share/enums/tasks.py）
+- `TASK_MODEL_MAP["semantic"]`（task_models/__init__.py）
+- `_TOOL_MAP["semantic"] = SegmentTool`（annotation_vm.py，多边形绘制复用）
+- `YOLO_TRAINER_MAP["semantic"]`（training/models/__init__.py）
+- 任务列表（start_dialog.py）、`_TASK_ITEMS["semantic"]`、`_collect_train_models` 收集 `*-sem` 配置（yolo_param_schema.py）
+
+### 锁定种类反馈
+
+`dataset_vm.py` 的 delete_class / rename_class / reorder_class 捕获 `ValueError`（SemanticTaskModel 锁定拒绝抛出）
+→ `LOGGER.warning` + `MessageDialog.warning`（业务校验失败，非系统错误）。
+
+### 标注交互（semantic 专用）
+
+- **background 禁止选中**：`EditableListWidget.set_items` 增加 `disabled_rows` 参数（清除
+  `ItemIsEnabled` 标志 + delegate 置灰显示 + `select_item` 拦截）；`AnnotationViewModel` 保存
+  `_task`（semantic 时 `get_disabled_class_indices() == {0}`），`on_class_selected(0)` 拦截拒绝，
+  初始 `tool.cls == 0` 时 `on_classes_changed` 修正为 1 并发射 `class_selection_changed` 同步高亮。
+- **ignore 绘制置灰**：`SemanticTool.load_instances`（新增 `semantic_tool.py`，继承 `SegmentTool`，
+  `task = "semantic"`）在父类基础上把 ignore（最后一个种类）替换为灰色 `[96, 96, 96]`
+  （填充/顶点/光标指示点/铅笔取色），类别列表色块同步。
+- `SemanticTool` 子类化后：`_TOOL_MAP["semantic"] = SemanticTool`，`create_tool` 不再需要实例级
+  覆盖 `task`（类属性天然正确），基类 `AnnotationTool.load_instances` 的 semantic 分支移除
+  （对 detect/segment/classify 等既有判断无影响）。
+
+### 验证
+
+根目录 `test_semantic_flow.py`：默认类别 / 锁定 / 掩膜编码 / hook / SemanticDataset 构建 / 推理钩子 / get_pt_task 全部断言通过。

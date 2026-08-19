@@ -11,6 +11,7 @@ class TaskType(Enum):
 
     DETECT = "detect"  # 目标检测
     SEGMENT = "segment"  # 实例分割
+    SEMANTIC = "semantic"  # 语义分割
     CLASSIFY = "classify"  # 图像分类
     OBB = "obb"  # 有向边界框检测
     KEYPOINTS = "keypoints"  # 关键点检测

@@ -7,6 +7,7 @@ Plugin：自包含的弹窗插件（AnnotationPlugin / Levels / FastSelect / Pen
 from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
 from openly.modules.annotation.views.annotationtools.detect_tool import DetectTool
 from openly.modules.annotation.views.annotationtools.segment_tool import SegmentTool
+from openly.modules.annotation.views.annotationtools.semantic_tool import SemanticTool
 from openly.modules.annotation.views.annotationtools.keypoint_tool import KeypointTool
 from openly.modules.annotation.views.annotationtools.obb_tool import ObbTool
 from openly.modules.annotation.views.annotationtools.classify_tool import ClassifyTool
@@ -19,6 +20,7 @@ __all__ = [
     "AnnotationTool",
     "DetectTool",
     "SegmentTool",
+    "SemanticTool",
     "KeypointTool",
     "ObbTool",
     "ClassifyTool",

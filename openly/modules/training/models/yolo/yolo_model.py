@@ -254,6 +254,19 @@ class YoloModel(TrainModel):
         """是否支持 SAHI 切片预测/训练。"""
         return True
 
+    def _hook_ensure_semantic_masks(self, data_yaml: str) -> str:
+        """确保语义分割训练数据就绪，返回实际使用的数据路径。
+
+        基类默认透传；``YoloSemantic`` 覆写为生成掩膜与训练专用 yaml。
+
+        Args:
+            data_yaml: 当前数据 yaml 路径。
+
+        Returns:
+            实际使用的数据 yaml 路径。
+        """
+        return data_yaml
+
     def _hook_extract_slice_segments(self, result):
         """从 SAHI 切片结果中提取分割多边形（如有）。
 
@@ -1025,6 +1038,10 @@ class YoloModel(TrainModel):
                 self.training_interrupted.emit("训练已被用户中断")
                 return
 
+            # ── 语义分割：训练前把 .txt 转换为掩膜并构造训练专用 yaml ──
+            if configs.get("task", "detect") == "semantic":
+                configs["data"] = self._hook_ensure_semantic_masks(configs["data"])
+
             model.overrides["data"] = configs["data"]
             enable_tqdm_capture()
             model.train(**configs)
@@ -1070,6 +1087,10 @@ class YoloModel(TrainModel):
                     self.params.get("slice_h", 256),
                 )
                 configs["data"] = self._slice_dataset_path
+
+            # ── 语义分割：验证前把 .txt 转换为掩膜并构造训练专用 yaml ──
+            if task == "semantic":
+                configs["data"] = self._hook_ensure_semantic_masks(configs["data"])
 
             model.val(**configs)
 

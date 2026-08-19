@@ -46,6 +46,7 @@ class DatasetViewModel(Observable):
     # ── 选中图像信号 ──
     selection_changed = Signal(AnnotationInstances, AnnotationInstances)
     # true_instances, pred_instances
+    selection_cleared = Signal()  # 选区变为空（全部删除/筛选无结果）→ 下游清空当前标注会话
 
     # ── 筛选相关信号 ──
     total_count_changed = Signal(int)       # 筛选总数变更
@@ -193,6 +194,10 @@ class DatasetViewModel(Observable):
         try:
             await self._model.deleteClass(idx)
             LOGGER.info(f"删除种类成功 idx={idx} name={self.class_names[idx] if idx < len(self.class_names) else '?'}")
+        except ValueError as e:
+            # 业务校验失败（如锁定种类禁止删除）：warning 弹窗，无需 traceback
+            LOGGER.warning(f"删除种类被拒绝 idx={idx} name={self.class_names[idx] if idx < len(self.class_names) else '?'}: {e}")
+            MessageDialog.warning(self.parent(), "删除种类失败", str(e))
         except Exception as e:
             LOGGER.exception(f"删除种类失败 idx={idx} name={self.class_names[idx] if idx < len(self.class_names) else '?'}")
             MessageDialog.critical(self.parent(), "删除种类失败", f"无法删除种类 {self.class_names[idx] if idx < len(self.class_names) else '?'}\n{e}")
@@ -208,6 +213,10 @@ class DatasetViewModel(Observable):
             self._model.renameClass(idx, new_name)
             self.classes_changed.emit(list(self._model.class_names))
             LOGGER.info(f"重命名种类成功 idx={idx} new_name={new_name}")
+        except ValueError as e:
+            # 业务校验失败（如锁定种类禁止重命名）：warning 弹窗，无需 traceback
+            LOGGER.warning(f"重命名种类被拒绝 idx={idx} new_name={new_name}: {e}")
+            MessageDialog.warning(self.parent(), "重命名种类失败", str(e))
         except Exception:
             LOGGER.exception(f"重命名种类失败 idx={idx} new_name={new_name}")
             MessageDialog.critical(self.parent(), "重命名种类失败", f"无法重命名种类到 {new_name}")
@@ -218,6 +227,10 @@ class DatasetViewModel(Observable):
             self._model.changeClass(from_idx, to_idx)
             self.classes_changed.emit(list(self._model.class_names))
             LOGGER.info(f"调整种类排序成功 from={from_idx} to={to_idx}")
+        except ValueError as e:
+            # 业务校验失败（如锁定种类禁止移动）：warning 弹窗，无需 traceback
+            LOGGER.warning(f"调整种类排序被拒绝 from={from_idx} to={to_idx}: {e}")
+            MessageDialog.warning(self.parent(), "调整种类排序失败", str(e))
         except Exception:
             LOGGER.exception(f"调整种类排序失败 from={from_idx} to={to_idx}")
             MessageDialog.critical(self.parent(), "调整种类排序失败", "无法调整种类排序")
@@ -288,6 +301,15 @@ class DatasetViewModel(Observable):
             true_inst = AnnotationInstances()
             pred_inst = None
         self.selection_changed.emit(true_inst, pred_inst)
+
+    def on_selection_cleared(self) -> None:
+        """图像列表选区变为空 → 通知下游清空当前标注会话。
+
+        由 View 在 selectionChanged 得到空选区时调用（全部删除/筛选无结果）。
+        不发射 selection_changed（None 语义模糊），改用专用信号。
+        """
+        self._selected_filename = None
+        self.selection_cleared.emit()
 
     @property
     def selected_filename(self) -> str:

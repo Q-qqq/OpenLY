@@ -437,7 +437,11 @@ class DatasetView(QObject):
         self.vm.batch_operation("设置标签", img_infos, on_completed=self._reselect_image)
 
     def _on_selection_changed(self) -> None:
-        """选中图像变更 → 记录文件名、更新序号并委托 VM 加载标注数据。"""
+        """选中图像变更 → 记录文件名、更新序号并委托 VM 加载标注数据。
+
+        选区为空（全部删除/筛选无结果）时通知 VM 清空当前标注会话，
+        避免 annotation 画布残留上一张图像。
+        """
         indexes = self.ui.images_lv.selectedIndexes()
         if indexes:
             idx = indexes[0]
@@ -445,6 +449,8 @@ class DatasetView(QObject):
             info = idx.data(Qt.ItemDataRole.UserRole)
             if info:
                 self.vm.on_image_selected(info)
+        else:
+            self.vm.on_selection_cleared()
 
     def _on_index_jump(self) -> None:
         """序号输入框回车 → 逐步滚到最右端触发懒加载，直到目标就位。"""

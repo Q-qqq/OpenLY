@@ -137,7 +137,7 @@ class StartDialog(FramelessDialog):
 
         task, ok = InputDialog.get_item(
             self, "检测任务", "选择项目任务",
-            ["classify", "detect", "segment", "pose", "obb"], 0, False,
+            ["classify", "detect", "segment", "semantic", "pose", "obb"], 0, False,
         )
         if not ok:
             return

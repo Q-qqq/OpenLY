@@ -36,13 +36,27 @@ class _EditableListModel(QStandardItemModel):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
 
-    def set_items(self, names: list[str], colors: list[QColor]) -> None:
-        """替换全部数据。"""
+    def set_items(
+        self,
+        names: list[str],
+        colors: list[QColor],
+        disabled_rows: set[int] = frozenset(),
+    ) -> None:
+        """替换全部数据。
+
+        Args:
+            names: 名称列表。
+            colors: 颜色列表。
+            disabled_rows: 禁用的行索引集合（清除 ``ItemIsEnabled`` 标志，
+                对应条目不可点击选中、置灰显示）。
+        """
         self.removeRows(0, self.rowCount())
         for i, name in enumerate(names):
             item = QStandardItem(name)
             if i < len(colors):
                 item.setData(colors[i], Qt.ItemDataRole.UserRole)
+            if i in disabled_rows:
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
             self.appendRow(item)
 
     def get_color(self, row: int) -> QColor | None:
@@ -76,11 +90,22 @@ class _EditableListDelegate(QStyledItemDelegate):
         # 背景（含选中高亮）
         widget = option.widget
         style = widget.style() if widget else QApplication.style()
+        enabled = bool(option.state & QStyle.StateFlag.State_Enabled)
+        if not enabled:
+            # 禁用行：清除选中/聚焦/悬停状态，避免画出高亮背景
+            # （CE_ItemViewItem 不检查 ItemIsEnabled，需在此手动排除）
+            option.state &= ~(
+                QStyle.StateFlag.State_Selected
+                | QStyle.StateFlag.State_HasFocus
+                | QStyle.StateFlag.State_MouseOver
+            )
         style.drawControl(QStyle.CE_ItemViewItem, option, painter, widget)
         palette = option.palette
 
-        # 颜色块
+        # 颜色块（禁用条目置灰）
         color: QColor = index.data(Qt.ItemDataRole.UserRole) or QColor(128, 128, 128)
+        if not enabled:
+            color = color.darker(200)
         color_rect = option.rect.adjusted(5, 5, -option.rect.width() + 45, -5)
         painter.fillRect(color_rect, color)
 
@@ -95,9 +120,12 @@ class _EditableListDelegate(QStyledItemDelegate):
             str(row),
         )
 
-        # 名称
+        # 名称（禁用条目使用灰色文字）
         text_rect = option.rect.adjusted(50, 0, 0, 0)
-        text_color = palette.color(QPalette.ColorRole.Text)
+        text_color = (
+            palette.color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text)
+            if not enabled else palette.color(QPalette.ColorRole.Text)
+        )
         painter.setPen(text_color)
         name = index.data(Qt.ItemDataRole.DisplayRole) or ""
         painter.drawText(
@@ -136,6 +164,7 @@ class EditableListWidget(QWidget):
         super().__init__(parent)
         self._names: list[str] = []
         self._colors: list[QColor] = []
+        self._disabled_rows: set[int] = set()
         self._fixed = False
 
         # ── 布局 ──
@@ -189,14 +218,17 @@ class EditableListWidget(QWidget):
         self,
         names: list[str],
         colors: list[QColor] | None = None,
+        disabled_rows: set[int] | None = None,
     ) -> None:
         """设置全部条目。
 
         Args:
             names: 名称列表。
             colors: 颜色列表，长度应与 names 一致。为 None 时自动生成。
+            disabled_rows: 禁用的行索引集合（不可选中、置灰显示）。
         """
         self._names = list(names)
+        self._disabled_rows = set(disabled_rows or ())
         if colors is None or len(colors) < len(names):
             # 自动生成颜色
             n = max(len(names), 1)
@@ -204,10 +236,20 @@ class EditableListWidget(QWidget):
             self._colors = [QColor(r, g, b) for r, g, b in rgb_list]
         else:
             self._colors = list(colors)
-        self._model.set_items(self._names, self._colors)
+        self._model.set_items(self._names, self._colors, self._disabled_rows)
+        # 填充后 QListView 的 currentIndex 默认落在第 0 行（可能是禁用行），
+        # 移动到第一个可用行，避免高亮停在 background 上
+        current = self._list_view.currentIndex()
+        if not current.isValid() or current.row() in self._disabled_rows:
+            for i in range(self._model.rowCount()):
+                if i not in self._disabled_rows:
+                    self._list_view.setCurrentIndex(self._model.index(i, 0))
+                    break
 
     def select_item(self, row: int) -> None:
-        """选中并滚动到指定行。"""
+        """选中并滚动到指定行（禁用行忽略）。"""
+        if row in self._disabled_rows:
+            return
         index = self._model.index(row, 0)
         if index.isValid():
             self._list_view.setCurrentIndex(index)

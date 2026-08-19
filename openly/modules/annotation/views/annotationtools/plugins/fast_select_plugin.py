@@ -738,9 +738,9 @@ class FastSelectPlugin(AnnotationPlugin):
             bx, by, bw, bh = cv2.boundingRect(best_pre)
             diag = float(np.linalg.norm([bw, bh]))
             # 极小目标（对角线 < 15px）：跳过闭运算，形态学会磨平小轮廓
-            tiny_target = diag < 15
+            tiny_target = diag < 50
             # 小目标（对角线 < 25px）：用最小核 3×3
-            small_target = diag < 25
+            small_target = diag < 100
             if tiny_target:
                 closed = mask  # 跳过形态学
             else:
@@ -786,15 +786,14 @@ class FastSelectPlugin(AnnotationPlugin):
             # ── 小轮廓特征计算 ──
             cbx, cby, cbw, cbh = cv2.boundingRect(c.reshape(-1, 1, 2))
             c_diag = float(np.linalg.norm([cbw, cbh]))
-            c_tiny = c_diag < 15
+            c_tiny = c_diag < 50
 
             # 极小轮廓：跳过栅格化回填（1px 精度损失不可接受），轻量去重
             if c_tiny:
-                c = cls._dedup_contour(c, thresh=1)
+                c = cls._dedup_contour(c, thresh=0.5)  # 极小轮廓去重阈值 0.5px
             else:
                 c = cls._unwrap_spiral(c, *closed.shape[:2])
                 c = cls._dedup_contour(c)
-            # c = cls._simplify_contour(c)
             if len(c) <= 2:
                 continue
             if cv2.contourArea(c.reshape(-1, 1, 2)) < 0.5:
@@ -813,7 +812,7 @@ class FastSelectPlugin(AnnotationPlugin):
                 out2 = np.column_stack([n2[:, 1], -n2[:, 0]])
                 normal = out1 + out2
                 right_mask = (normal[:, 0] > 0) & (np.abs(normal[:, 0]) >= np.abs(normal[:, 1]))
-                bottom_mask = (normal[:, 1] > 0) & (np.abs(normal[:, 1]) > np.abs(normal[:, 0]))
+                bottom_mask = (normal[:, 1] > 0) & (np.abs(normal[:, 1]) >= np.abs(normal[:, 0]))
                 c[right_mask, 0] += 1
                 c[bottom_mask, 1] += 1
             results.append(c)

@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QWidget
 
 from openly.modules.annotation.contracts.enums import AnnotationMode
@@ -148,7 +149,9 @@ class AnnotationPanel(QWidget):
         Args:
             names: 类别名称列表。
         """
-        self._class_widget.set_items(names, None)
+        self._class_widget.set_items(
+            names, self._class_list_colors(names), self.vm.get_disabled_class_indices(),
+        )
 
     def select_class(self, row: int) -> None:
         """选中指定行。
@@ -157,6 +160,25 @@ class AnnotationPanel(QWidget):
             row: 行索引。
         """
         self._class_widget.select_item(row)
+
+    def _class_list_colors(self, names: list[str]) -> list[QColor] | None:
+        """构造类别列表色块颜色。
+
+        语义分割：ignore（最后一个）用灰色，与画布调色板一致；
+        其他任务返回 None 由控件自动生成。
+
+        Args:
+            names: 类别名称列表。
+
+        Returns:
+            颜色列表，或 None（自动生成）。
+        """
+        if not self.vm.is_semantic_task or len(names) < 2:
+            return None
+        from openly.ui.widgets.geometry import generate_distinct_colors
+        colors = [QColor(r, g, b) for r, g, b in generate_distinct_colors(len(names))]
+        colors[-1] = QColor(96, 96, 96)  # ignore 灰色
+        return colors
 
     # ═══════════════════════════════════════════════════════
     # 按钮连接（UI → VM）
@@ -188,8 +210,10 @@ class AnnotationPanel(QWidget):
     def _connect_vm(self) -> None:
         """VM 信号 → View UI 更新。"""
         self.vm.property_changed.connect(self._on_vm_property_changed)
-        # 种类变更 → 刷新类别列表控件
-        self.vm.classes_changed.connect(self._class_widget.set_items)
+        # 种类变更 → 刷新类别列表控件（含禁用项与 ignore 灰色）
+        self.vm.classes_changed.connect(self._on_classes_changed)
+        # VM 修正选中（如语义项目跳过 background）→ 同步列表高亮
+        self.vm.class_selection_changed.connect(self._class_widget.select_item)
         # VM 请求清空画布
         self.vm.clear_requested.connect(self.clear)
         # VM 请求更新 tool UI（canvas.set_tool + 按钮可见性）
@@ -203,6 +227,12 @@ class AnnotationPanel(QWidget):
         """响应 VM 的画布刷新请求。"""
         if self._canvas:
             self._canvas.update()
+
+    def _on_classes_changed(self, names: list[str]) -> None:
+        """类别变更 → 刷新列表（禁用项、ignore 灰色与画布一致）。"""
+        self._class_widget.set_items(
+            names, self._class_list_colors(names), self.vm.get_disabled_class_indices(),
+        )
 
     def _on_vm_property_changed(self, name: str, value: object) -> None:
         """响应 VM 属性变更，更新 UI 控件状态。
@@ -237,7 +267,9 @@ class AnnotationPanel(QWidget):
         elif name == "pencil_active":
             self.ui.Tool_pencil_pb.setChecked(value)
         elif name == "class_names":
-            self._class_widget.set_items(value, None)
+            self._class_widget.set_items(
+                value, self._class_list_colors(value), self.vm.get_disabled_class_indices(),
+            )
 
     # ═══════════════════════════════════════════════════════
     # 按钮槽函数（委托给 VM + UI 操作）

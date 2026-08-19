@@ -44,6 +44,7 @@ from openly.modules.training.contracts.yolo_utils import (
 _TASK_ITEMS: dict[str, list[str]] = {
     "detect": ["detect", "rt-detr"],
     "segment": ["segment", "detect", "rt-detr"],
+    "semantic": ["semantic"],
     "classify": ["classify"],
     "obb": ["obb", "detect", "rt-detr"],
     "pose": ["pose", "detect", "rt-detr"],
@@ -80,6 +81,8 @@ def _collect_train_models() -> dict[str, list[str]]:
     ]
     # segment
     result["segment"] = [f for f in files if "-seg" in Path(f).stem]
+    # semantic
+    result["semantic"] = [f for f in files if "-sem" in Path(f).stem]
     # pose
     result["pose"] = [f for f in files if "-pose" in Path(f).stem]
     # classify

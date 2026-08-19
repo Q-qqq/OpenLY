@@ -13,6 +13,7 @@ from openly.modules.training.models.yolo.yolo_model import YoloModel
 from openly.modules.training.models.yolo.yolo_detect import YoloDetect
 from openly.modules.training.models.yolo.yolo_classify import YoloClassify
 from openly.modules.training.models.yolo.yolo_segment import YoloSegment
+from openly.modules.training.models.yolo.yolo_semantic import YoloSemantic
 from openly.modules.training.models.yolo.yolo_keypoints import YoloKeypoints
 from openly.modules.training.models.yolo.yolo_obb import YoloOBB
 from openly.modules.training.models.slice_results import SliceResults
@@ -22,6 +23,7 @@ YOLO_TRAINER_MAP: dict[str, type[YoloModel]] = {
     "detect": YoloDetect,
     "classify": YoloClassify,
     "segment": YoloSegment,
+    "semantic": YoloSemantic,
     "pose": YoloKeypoints,
     "obb": YoloOBB,
     "rt_detr": YoloDetect,  # TODO: RTDETR 训练器
@@ -47,6 +49,7 @@ __all__ = [
     "YoloDetect",
     "YoloClassify",
     "YoloSegment",
+    "YoloSemantic",
     "YoloKeypoints",
     "YoloOBB",
     "SliceResults",

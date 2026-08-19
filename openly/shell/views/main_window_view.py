@@ -184,6 +184,9 @@ class MainWindowView(MainWindow):
         # ── 图像选中 → 标注面板加载 ──
         dvm.selection_changed.connect(avm.on_image_selected)
 
+        # ── 图像列表清空 → 标注会话清空 ──
+        dvm.selection_cleared.connect(avm.on_selection_cleared)
+
         # ── 标注变更 → 保存标签 ──
         avm.label_changed.connect(dvm.save_label)
 
