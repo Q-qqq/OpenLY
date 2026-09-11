@@ -129,6 +129,8 @@ class DatasetModel:
             task_cls = TASK_MODEL_MAP.get(task, DetectTaskModel)
             self._task_model = task_cls(str(PATHES.project_dir))
             self.db.set_db_path(str(PATHES.get_database_path()))
+            # 分类任务：names 必须与 ultralytics 字母序索引对齐
+            self._sync_classify_class_order()
         except Exception:
             LOGGER.exception(f"数据集 Model 项目加载失败 task={task}")
 
@@ -594,9 +596,81 @@ class DatasetModel:
             "WHERE train_val IN ('train', 'val', 'not_train')")
         return [ImageInfo.from_dict(d) for d in img_dicts]
 
+    def _sync_classify_class_order(self) -> None:
+        """分类任务：将 names 按字母序对齐，并重写数据库 classes 索引。"""
+        if self.task != "classify" or self._task_model is None:
+            return
+        ensure = getattr(self._task_model, "ensure_names_sorted", None)
+        if ensure is None:
+            return
+        old_names = ensure()
+        self._remap_db_classes_by_names(old_names, list(self.class_names))
+
+    def _remap_db_classes_by_names(
+        self,
+        old_names: list[str],
+        new_names: list[str],
+    ) -> None:
+        """按旧/新种类名映射重写数据库 ``classes`` 字段。
+
+        不在新列表中的旧索引（已删除种类）会被移除。
+        ``pred_cls`` 来自模型输出，本身已是字母序索引，不在此重写。
+
+        Args:
+            old_names: 变更前的种类名称列表。
+            new_names: 变更后的种类名称列表。
+        """
+        if old_names == new_names:
+            return
+        old_to_new: dict[int, int] = {}
+        for i, name in enumerate(old_names):
+            if name in new_names:
+                old_to_new[i] = new_names.index(name)
+        # 旧种类全部保留且索引未变（例如在末尾追加且无需插入重排）
+        if len(old_to_new) == len(old_names) and all(
+            old_to_new[i] == i for i in range(len(old_names))
+        ):
+            return
+
+        img_infos = self._get_train_val_img_infos()
+        updates: list[dict] = []
+        for info in img_infos:
+            cats = (info.classes or "").rstrip(",").split(",")
+            new_parts: list[str] = []
+            changed = False
+            for c in cats:
+                c = c.strip()
+                if not c:
+                    continue
+                if c.isdigit():
+                    old_idx = int(c)
+                    if old_idx in old_to_new:
+                        new_idx = old_to_new[old_idx]
+                        if new_idx != old_idx:
+                            changed = True
+                        new_parts.append(str(new_idx))
+                    else:
+                        changed = True  # 种类已删除，丢弃该索引
+                else:
+                    new_parts.append(c)
+            if changed:
+                info.classes = (",".join(new_parts) + ",") if new_parts else ""
+                u = info.to_dict()
+                u["old_filename"] = info.filename
+                updates.append(u)
+        if updates:
+            self.db.update_images_batch(updates)
+            LOGGER.info(
+                f"分类种类索引已重映射 count={len(updates)} "
+                f"old={old_names} new={new_names}"
+            )
+
     def addClass(self, cls_name: str) -> None:
         """添加新类别。委托给 ``_task_model.on_add_class()``。"""
+        old_names = list(self.class_names)
         self._task_model.on_add_class(cls_name)
+        if self.task == "classify":
+            self._remap_db_classes_by_names(old_names, list(self.class_names))
 
     async def deleteClass(self, cls: int) -> None:
         """异步删除指定索引的类别。
@@ -605,9 +679,14 @@ class DatasetModel:
         1. TaskModel 处理标签文件 / 目录（传入 im_files）
         2. 批量更新数据库 classes 字段（单事务，按索引匹配）
         """
+        old_names = list(self.class_names)
         # ── 任务特定操作（标签重写 / 目录清理）──
         img_infos = self._get_train_val_img_infos()
         await _run_in_thread(self._task_model.on_delete_class, cls, img_infos)
+
+        if self.task == "classify":
+            self._remap_db_classes_by_names(old_names, list(self.class_names))
+            return
 
         # ── 批量更新数据库 classes（搜索索引 "cls,"）──
         cls_str = str(cls)
@@ -630,10 +709,13 @@ class DatasetModel:
     def renameClass(self, cls: int, cls_name: str) -> None:
         """重命名指定索引的类别。
 
-        classes 存储索引，重命名只影响名称映射，无需更新数据库。
+        detect 等任务 classes 存储索引，重命名只影响名称映射。
+        分类任务重命名可能导致字母序变化，需同步重写数据库索引。
         """
-        # ── 任务特定操作（更新 data.yaml / 重命名目录）──
+        old_names = list(self.class_names)
         self._task_model.on_rename_class(cls, cls_name)
+        if self.task == "classify":
+            self._remap_db_classes_by_names(old_names, list(self.class_names))
 
     def changeClass(self, cls: int, clsed: int) -> None:
         """调整类别排序。"""

@@ -277,6 +277,17 @@ class ParamSchema:
         # 注入实例级当前值，返回副本不污染类变量
         return dataclasses.replace(result, current_value=self._values.get(key))
 
+    def has_param(self, key: str) -> bool:
+        """参数键是否存在于 schema 中（不解析动态选项、不改写 ``_values``）。"""
+        return isinstance(getattr(type(self), key, None), ParamDef)
+
+    def sync_dynamic_values(self, param_group: str = "train", task: str = "detect") -> None:  # noqa: ARG002
+        """将动态选项的当前值约束到合法 items 内。
+
+        基类默认无操作。子类在打开参数对话框等已知项目任务的时机调用，
+        禁止在 ``get()`` 中调用，以免默认 ``task="detect"`` 误改写 ``_values``。
+        """
+
     def all_paramDefs(self) -> dict[str, ParamDef]:
         """获取所有参数定义的副本（含实例级 current_value）。"""
         result: dict[str, ParamDef] = {}

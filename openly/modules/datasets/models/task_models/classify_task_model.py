@@ -4,7 +4,8 @@
 - 无独立 .txt 标签文件 —— 类别由图像所在目录名决定
 - 图像按类别子目录存放：``train/<class>/``、``val/<class>/``
 - 使用 ``dataset.yaml`` 而非 ``data.yaml``
-- 类别重排和插入不支持
+- 种类索引由程序按名称字母序自动排列，与 ultralytics ``ImageFolder`` /
+  ``check_cls_dataset`` 一致；禁止手动重排或插入
 """
 
 from __future__ import annotations
@@ -84,6 +85,34 @@ class ClassifyTaskModel(YoloTaskModel):
         p.mkdir(parents=True, exist_ok=True)
         return p
 
+    def _resolve_category_name(self, category: str | None) -> str:
+        """将 classes 字段（索引或名称）解析为种类名称。
+
+        DB 中 ``classes`` 存储索引加末尾逗号（如 ``"0,"``），
+        目录结构使用种类名称（如 ``ok``）。调用方可能传入任一格式。
+
+        Args:
+            category: 类别索引（``"0"`` / ``"0,"``）或类别名称。
+
+        Returns:
+            种类名称。
+
+        Raises:
+            ValueError: 未指定类别。
+        """
+        name = (category or "").rstrip(",")
+        if not name:
+            raise ValueError("分类任务需要指定类别名称")
+        if name.isdigit():
+            idx = int(name)
+            names = self.class_names
+            if 0 <= idx < len(names):
+                return names[idx]
+            LOGGER.warning(
+                f"分类任务类别索引无法映射为名称 idx={idx} nc={len(names)}"
+            )
+        return name
+
     def get_image_full_path(self, fileName: str, train_val: str, category: str = None) -> Path:
         """从filename 和 train_val 推导图像全路径。
 
@@ -93,19 +122,12 @@ class ClassifyTaskModel(YoloTaskModel):
         Args:
             fileName: 图像文件名。
             train_val: 训练/验证集标识（"train" | "val" | "not_train"）。
-            category: 类别名称（用于分类任务）。
+            category: 类别索引或名称（用于分类任务）。
 
         Returns:
             图像文件的绝对 Path。
         """
-        if category is None or category == "":
-            raise ValueError("分类任务需要指定类别名称")
-        category = category.rstrip(",")  # 去除 classes 字段末尾逗号（SQL LIKE 匹配用）
-        # 索引 → 名称转换（classes 现在存储索引）
-        if category.isdigit():
-            idx = int(category)
-            if idx < len(self.class_names):
-                category = self.class_names[idx]
+        category = self._resolve_category_name(category)
         if train_val == "not_train":
             return self.get_not_train_images_dir() / category / fileName
         base = self.get_train_dir() if train_val == "train" else self.get_val_dir()
@@ -246,9 +268,10 @@ class ClassifyTaskModel(YoloTaskModel):
         """
         import shutil
 
-        target_cat = category if category is not None else image_info.classes
-        if target_cat is None or target_cat == "":
-            raise ValueError("分类任务需要指定类别名称")
+        # DB 的 classes 存索引（如 "0,"），目录必须用种类名称（如 ok）
+        target_cat = self._resolve_category_name(
+            category if category is not None else image_info.classes,
+        )
 
         if train_val == "not_train":
             target_dir = self.get_not_train_images_dir() / target_cat
@@ -311,15 +334,40 @@ class ClassifyTaskModel(YoloTaskModel):
 
     # ═══════════════════════════════════════════════════════
     # 类别 CRUD（操作目录与 data.yaml，不访问数据库）
+    # 种类索引按名称字母序自动排列，与 ultralytics 训练/预测一致
     # ═══════════════════════════════════════════════════════
 
-    def on_add_class(self, cls_name: str) -> None:
-        """添加类别：更新 names 并在 train/ 下创建子目录。"""
-        self.data["names"] = list(self.data["names"]) + [cls_name]
+    def _commit_names(self, names: list[str]) -> None:
+        """按字母序写入 names，与 ultralytics ImageFolder 索引对齐。
+
+        Args:
+            names: 待提交的类别名称（未排序）。
+        """
+        self.data["names"] = sorted(names)
         self.data["nc"] = len(self.data["names"])
+        self.save_data()
+
+    def ensure_names_sorted(self) -> list[str]:
+        """将 names 按字母序对齐训练侧索引。
+
+        Returns:
+            排序前的名称列表，供调用方重写数据库 classes 索引。
+        """
+        old = list(self.class_names)
+        new = sorted(old)
+        if old != new:
+            self._commit_names(old)
+            LOGGER.info(f"分类种类已按名称自动排序 old={old} new={new}")
+        return old
+
+    def on_add_class(self, cls_name: str) -> None:
+        """添加类别：创建目录并将 names 按字母序重排。"""
+        names = list(self.class_names)
+        if cls_name not in names:
+            names.append(cls_name)
         train_path = self.get_train_dir()
         (train_path / cls_name).mkdir(parents=True, exist_ok=True)
-        self.save_data()
+        self._commit_names(names)
 
     def on_delete_class(self, cls: int, img_infos: list[ImageInfo]) -> None:
         """删除类别：删除该类别下所有图像文件，并清理空目录。
@@ -347,17 +395,21 @@ class ClassifyTaskModel(YoloTaskModel):
             except OSError:
                 pass  # 目录非空时忽略
 
-        self.save_data()
+        names = list(self.class_names)
+        if 0 <= cls < len(names):
+            names.pop(cls)
+        self._commit_names(names)
 
     def on_rename_class(self, cls: int, new_name: str) -> None:
-        """重命名类别：同时重命名 train/<old>/ 和 val/<old>/ 目录。
+        """重命名类别：同时重命名 train/<old>/ 和 val/<old>/ 目录，并按字母序重排。
 
         Args:
             cls: 类别索引。
             new_name: 新类别名称。
         """
         old_name = self.get_class_name(cls)
-        self.data["names"][cls] = new_name
+        names = list(self.class_names)
+        names[cls] = new_name
 
         train_path = self.get_train_dir()
         val_path = self.get_val_dir()
@@ -369,14 +421,27 @@ class ClassifyTaskModel(YoloTaskModel):
             os.rename(val_path / old_name, val_path / new_name)
         except OSError:
             pass
-        self.save_data()
+        self._commit_names(names)
 
     def on_reorder_class(self, cls: int, to: int, img_infos: list[ImageInfo]) -> bool:
-        """分类任务不支持类别重排。"""
-        _ = img_infos  # 接口一致性
-        return False
+        """分类任务不支持手动重排种类。
+
+        Raises:
+            ValueError: 始终抛出，提示种类顺序由程序按名称自动排列。
+        """
+        _ = cls, to, img_infos
+        raise ValueError(
+            "分类任务的种类顺序由程序按名称字母序自动排列，"
+            "与训练/预测索引一致，不支持手动调整"
+        )
 
     def on_insert_class(self, index: int, cls_name: str, img_infos: list[ImageInfo]) -> bool:
-        """分类任务不支持插入类别。"""
-        _ = img_infos  # 接口一致性
-        return False
+        """分类任务不支持在指定位置插入种类。
+
+        Raises:
+            ValueError: 始终抛出，提示应使用添加种类（程序自动排序）。
+        """
+        _ = index, cls_name, img_infos
+        raise ValueError(
+            "分类任务不支持在指定位置插入种类，请使用添加种类（程序将按名称自动排序）"
+        )

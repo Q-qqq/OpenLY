@@ -200,7 +200,7 @@ def test_hook_ensure_masks() -> None:
 
 def test_build_semantic_dataset() -> None:
     """check_det_dataset + build_yolo_dataset → SemanticDataset，无掩膜图被过滤。"""
-    # vendored ultralytics 内部以顶层 `ultralytics` 名导入（__init__ 注入 sys.path），
+    # vendored ultralytics 内部以顶层 `ultralytics` 名导入（yolo 包注入 sys.path），
     # 测试须用同一模块名，避免双份类对象导致 isinstance 失败
     sys.path.insert(0, str(project_root / "openly" / "modules" / "training" / "models" / "yolo"))
     from ultralytics.cfg import get_cfg

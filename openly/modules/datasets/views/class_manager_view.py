@@ -1,13 +1,15 @@
 """种类管理对话框 —— Designer-backed。
 
 提供类别的增删改与排序功能，通过 DatasetViewModel 委托业务逻辑。
-支持拖拽排序和按钮上下移动。
+检测等任务支持拖拽排序和按钮上下移动；分类任务种类顺序由程序按名称字母序排列。
 """
 
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialogButtonBox, QListWidgetItem, QWidget
+from PySide6.QtWidgets import (
+    QAbstractItemView, QDialogButtonBox, QListWidgetItem, QWidget,
+)
 
 from openly.modules.datasets.viewmodels.dataset_vm import DatasetViewModel
 from openly.modules.datasets.views import class_managerQT_ui
@@ -23,8 +25,8 @@ class ClassManagerView(FramelessDialog):
     - 添加新种类
     - 删除选中种类
     - 重命名种类
-    - 上移 / 下移排序
-    - 拖拽排序
+    - 上移 / 下移排序（分类任务禁用，由程序按名称字母序排列）
+    - 拖拽排序（分类任务禁用）
 
     Args:
         view_model: DatasetViewModel 实例。
@@ -39,6 +41,7 @@ class ClassManagerView(FramelessDialog):
         self.ui = class_managerQT_ui.Ui_ClassManager()
         self.ui.setupUi(self)
         self.init_ui()
+        self._apply_classify_order_lock()
 
         # ── 加载当前种类列表 ──
         self._original_names: list[str] = list(self.vm.class_names)
@@ -51,12 +54,29 @@ class ClassManagerView(FramelessDialog):
     # 数据加载
     # ═══════════════════════════════════════════════════════
 
+    def _is_classify(self) -> bool:
+        """分类任务种类顺序由程序锁定，禁止手动重排。"""
+        return self.vm.task == "classify"
+
+    def _apply_classify_order_lock(self) -> None:
+        """分类任务隐藏排序按钮并禁用列表拖拽。"""
+        if not self._is_classify():
+            return
+        self.ui.up_pb.setVisible(False)
+        self.ui.down_pb.setVisible(False)
+        self.ui.class_lw.setDragDropMode(QAbstractItemView.DragDropMode.NoDragDrop)
+        self.ui.class_lw.setDragEnabled(False)
+
     def _load_classes(self) -> None:
         """从 ViewModel 加载种类列表到 QListWidget。"""
         self.ui.class_lw.clear()
+        allow_drag = not self._is_classify()
         for name in self.vm.class_names:
             item = QListWidgetItem(name)
-            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsDragEnabled)
+            if allow_drag:
+                item.setFlags(item.flags() | Qt.ItemFlag.ItemIsDragEnabled)
+            else:
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsDragEnabled)
             self.ui.class_lw.addItem(item)
 
     # ═══════════════════════════════════════════════════════
@@ -68,11 +88,12 @@ class ClassManagerView(FramelessDialog):
         self.ui.add_pb.clicked.connect(self._on_add)
         self.ui.delete_pb.clicked.connect(self._on_delete)
         self.ui.rename_pb.clicked.connect(self._on_rename)
-        self.ui.up_pb.clicked.connect(self._on_move_up)
-        self.ui.down_pb.clicked.connect(self._on_move_down)
         self.ui.ok_pb.clicked.connect(self._on_ok)
         self.ui.cancel_pb.clicked.connect(self.reject)
-
+        if self._is_classify():
+            return
+        self.ui.up_pb.clicked.connect(self._on_move_up)
+        self.ui.down_pb.clicked.connect(self._on_move_down)
         # ── 列表拖拽完成 → 同步到 VM ──
         self.ui.class_lw.model().rowsMoved.connect(self._on_drag_reorder)
 

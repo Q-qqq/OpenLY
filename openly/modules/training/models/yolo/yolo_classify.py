@@ -36,9 +36,39 @@ class YoloClassify(YoloModel):
             im_file=result.path,
         )
 
-    def _hook_resolve_data_path(self, data_parent: Path, split: str = "") -> str:
-        """分类任务数据路径为数据集目录本身，不使用 data.yaml。"""
-        return str(data_parent)
+    def _collect_pred_cls(self, img_path: str, result) -> None:
+        """分类结果无 boxes，从 probs.top1 收集 pred_cls。"""
+        if result.probs is None:
+            return
+        im_name = Path(img_path).name
+        self.pred_labels[im_name] = {
+            "pred_cls": f"{int(result.probs.top1)},"
+        }
+
+    def _hook_resolve_data_path(
+        self, data_parent: Path, split: str, param_group: str,  # noqa: ARG002
+    ) -> tuple[str, str]:
+        """分类任务数据路径为数据集目录本身，不使用 data.yaml。
+
+        Args:
+            data_parent: 数据集根目录。
+            split: 用户选择的分割方式（"train" / "val"）。
+            param_group: 当前操作分组（"train" / "val"）。
+
+        Returns:
+            (data_path, effective_split): 数据集目录和实际生效的 split。
+        """
+        effective_split = split
+        if split == "val":
+            val_path = self._hook_resolve_val_path(str(data_parent))
+            try:
+                self._hook_validate_val_exists(val_path)
+            except AssertionError:
+                LOGGER.exception(f"验证集为空 path={val_path}，回退为 train")
+                effective_split = "train"
+        # 基类按 yaml 父目录下的 train/ 查找图像，分类任务同样适用
+        self._hook_validate_train_exists(data_parent / "dataset.yaml")
+        return str(data_parent), effective_split
 
     def _hook_resolve_val_path(self, data_path: str) -> Path:
         """分类任务验证集在数据集目录下的 val 子目录。"""

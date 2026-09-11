@@ -544,16 +544,20 @@ class YoloModel(TrainModel):
         仅在 ``validator.training=True`` 时调用，
         从 validator 累计的 loss 张量按 batch 数取平均后按分量命名。
 
+        分类任务的 loss 是 0 维标量张量，检测等任务是 1 维多分项张量，
+        统一 ``flatten()`` 后再按 ``_train_loss_names`` 对齐。
+
         Args:
             validator: ultralytics BaseValidator 实例。
         """
         val_loss_dict: dict[str, float] = {}
         if self._train_loss_names:
-            val_loss = getattr(validator, 'loss', None)
-            if val_loss is not None and getattr(validator, 'dataloader', None) is not None:
-                if len(val_loss) == len(self._train_loss_names):
+            val_loss = getattr(validator, "loss", None)
+            if val_loss is not None and getattr(validator, "dataloader", None) is not None:
+                loss_tensor = val_loss.detach().cpu().flatten()
+                if loss_tensor.numel() == len(self._train_loss_names):
                     n_batches = len(validator.dataloader)
-                    loss_tensor = val_loss.detach().cpu() / max(n_batches, 1)
+                    loss_tensor = loss_tensor / max(n_batches, 1)
                     val_loss_dict = {
                         f"val/{name}": round(float(v), 5)
                         for name, v in zip(self._train_loss_names, loss_tensor)
@@ -975,6 +979,8 @@ class YoloModel(TrainModel):
         if not self._train_lock.acquire(blocking=False):
             LOGGER.warning("训练已在运行中，忽略重复调用")
             return
+        configs: dict[str, Any] = {}
+        task = "unknown"
         try:
             configs = self._prepare_configs("train")
             task = configs.get("task", "detect")

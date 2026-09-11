@@ -106,6 +106,9 @@ class ParamSchemaViewModel(Observable):
         if not level or level not in available_levels:
             self._level = available_levels[0] if available_levels else ""
 
+        # 用项目任务校正动态选项（必须在 get() 之前，且只能用正确的 task）
+        self._schema.sync_dynamic_values(self._param_group, self._task)
+
     # ═══════════════════════════════════════════════════════
     # 属性
     # ═══════════════════════════════════════════════════════
@@ -300,6 +303,7 @@ class ParamSchemaViewModel(Observable):
     def reset_all(self) -> None:
         """重置所有参数为默认值并触发重建。"""
         self._schema.reset_values()
+        self._schema.sync_dynamic_values(self._param_group, self._task)
         self.params_rebuild.emit()
 
     # ═══════════════════════════════════════════════════════

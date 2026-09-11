@@ -24,6 +24,7 @@ import dataclasses
 from pathlib import Path
 from typing import Any
 
+from openly.share import LOGGER
 from openly.share.Pathes import PATHES
 from openly.share.file_io import read_yaml
 from openly.modules.training.contracts.param_schema import (
@@ -1123,7 +1124,10 @@ class YOLOParamSchema(ParamSchema):
     # ── 动态选项解析 ──────────────────────────
 
     def get(self, key: str, param_group: str = "train", task: str = "detect") -> ParamDef | None:
-        """获取参数定义，已根据上下文解析动态选项。"""
+        """获取参数定义，已根据上下文解析动态选项。
+
+        只读：仅解析 items，不改写 ``_values``。动态值校正见 ``sync_dynamic_values``。
+        """
         param = super().get(key, param_group, task)
         if param is None:
             return None
@@ -1132,29 +1136,96 @@ class YOLOParamSchema(ParamSchema):
         if key == "task":
             items = _TASK_ITEMS.get(task)
         elif key == "model":
-            if param_group == "train":
-                if self._values.get("resume"):
-                    # resume 选中：显示 weights 目录下所有 PT 文件
-                    weights_dir = PATHES.get_weights_dir()
-                    items = [p.name for p in weights_dir.glob("*.pt")] if weights_dir.exists() else []
-                else:
-                    # 训练模式：从 ultralytics cfg/models/ 遍历获取对应任务的所有模型
-                    train_models = _collect_train_models()
-                    items = train_models.get(self._values.get("task", task), [])
-            else:
-                # 验证/预测/导出：显示 weights 目录下所有 PT 文件
-                weights_dir = PATHES.get_weights_dir()
-                items = [p.name for p in weights_dir.glob("*.pt")] if weights_dir.exists() else []
+            items = self._resolve_model_items(param_group, task)
         elif key == "model_scale":
-            # 读取当前模型 YAML 中定义的 scales
-            model_name = self._values.get("model", "")
-            items = _get_model_scales(model_name) or []
+            items = _get_model_scales(str(self._values.get("model", ""))) or []
         else:
             return param
 
         if items is not None:
             param = dataclasses.replace(param, items=items)
         return param
+
+    def _resolve_model_items(self, param_group: str, task: str) -> list[str]:
+        """按当前 param_group / task / resume 解析 model 下拉选项。"""
+        if param_group == "train":
+            if self._values.get("resume"):
+                # resume 选中：显示 weights 目录下所有 PT 文件
+                weights_dir = PATHES.get_weights_dir()
+                return [p.name for p in weights_dir.glob("*.pt")] if weights_dir.exists() else []
+            # 训练模式：从 ultralytics cfg/models/ 遍历获取对应任务的所有模型
+            train_models = _collect_train_models()
+            return train_models.get(self._values.get("task", task), [])
+        # 验证/预测/导出：显示 weights 目录下所有 PT 文件
+        weights_dir = PATHES.get_weights_dir()
+        return [p.name for p in weights_dir.glob("*.pt")] if weights_dir.exists() else []
+
+    def _coerce_combo_value(self, key: str, items: list[str], preferred: str | None = None) -> bool:
+        """若当前值不在选项中，回退到 preferred 或第一项。
+
+        Args:
+            key: 参数键。
+            items: 合法选项列表。
+            preferred: 优先回退值（须在 items 中）。
+
+        Returns:
+            True 表示发生了回退。
+        """
+        if not items:
+            return False
+        current = self._values.get(key)
+        if current in items:
+            return False
+        fallback = preferred if preferred in items else items[0]
+        LOGGER.warning(
+            f"参数值不在当前选项中 key={key} current={current!r} "
+            f"count={len(items)}，已回退为 {fallback!r}"
+        )
+        self._values[key] = fallback
+        return True
+
+    @staticmethod
+    def _is_custom_model_path(model_name: str) -> bool:
+        """判断 model 是否为用户自定义路径，应保留而不回退。
+
+        裸文件名（如 ``yolo26.yaml``）视为库存选项，不在当前任务列表中则回退；
+        带目录的路径或 weights 目录下实际存在的 PT 文件视为用户指定，予以保留。
+        """
+        if not model_name:
+            return False
+        path = Path(model_name)
+        if path.is_absolute() or len(path.parts) > 1:
+            return True
+        weights_dir = PATHES.get_weights_dir()
+        return bool(weights_dir) and (weights_dir / model_name).is_file()
+
+    def sync_dynamic_values(self, param_group: str = "train", task: str = "detect") -> None:
+        """按依赖链校正动态选项的当前值：task → model → model_scale → imgsz。
+
+        必须由调用方传入**项目任务**（如对话框 VM 的 ``task``），
+        不能在 ``get()`` 中调用：``get()`` 的 ``task`` 常为默认 ``detect``。
+
+        典型场景：分类项目首次打开时 ``_values["task"]`` 仍是默认 ``detect``，
+        不在 ``_TASK_ITEMS["classify"]`` 中，必须连同 model 一起纠正。
+        ``model`` 为可编辑 ComboBox：用户指定的路径予以保留。
+        """
+        task_items = _TASK_ITEMS.get(task)
+        task_changed = False
+        if task_items:
+            task_changed = self._coerce_combo_value("task", task_items, preferred=task)
+
+        model_items = self._resolve_model_items(param_group, task)
+        current_model = str(self._values.get("model", ""))
+        model_changed = False
+        if not self._is_custom_model_path(current_model):
+            model_changed = self._coerce_combo_value("model", model_items)
+
+        scale_items = _get_model_scales(str(self._values.get("model", ""))) or []
+        scale_changed = self._coerce_combo_value("model_scale", scale_items)
+
+        if task_changed or model_changed or scale_changed:
+            updates = ParamUpdates()
+            self._validate_imgsz_for_model(str(self._values.get("model", "")), updates)
 
     # ── 参数变化事件处理 ──────────────────────────
 
@@ -1303,6 +1374,29 @@ if __name__ == "__main__":
     d = s.get("task")
     assert d is not None
     print(f"task.items: {d.items}")
+
+    # ── _values["task"] 不在当前项目 items 中时回退并级联 model ──
+    s_cls = YOLOParamSchema()
+    assert s_cls._values["task"] == "detect"
+    s_cls.sync_dynamic_values("train", "classify")
+    assert s_cls._values["task"] == "classify"
+    d = s_cls.get("task", param_group="train", task="classify")
+    assert d is not None
+    assert d.items == ["classify"]
+    assert d.current_value == "classify"
+    cls_models = _collect_train_models().get("classify", [])
+    if cls_models:
+        assert s_cls._values["model"] in cls_models
+    print(f"✓ classify 回退: task={s_cls._values['task']} model={s_cls._values['model']}")
+
+    # ── get() 只读，默认 task=detect 不得改写 classify 的 _values ──
+    s_ro = YOLOParamSchema()
+    s_ro.set_value("task", "classify")
+    s_ro.set_value("model", "yolo11-cls-resnet18.yaml")
+    s_ro.get("task")  # 默认 task="detect"
+    assert s_ro._values["task"] == "classify"
+    assert s_ro._values["model"] == "yolo11-cls-resnet18.yaml"
+    print("✓ get() 只读，不误回退")
 
     d = s.get("model", param_group="train", task="detect")
     assert d is not None

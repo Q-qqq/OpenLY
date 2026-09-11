@@ -202,7 +202,7 @@ class TrainModel(QObject):
                 data = self._make_default_params()
 
         for k, v in data.get("values", {}).items():
-            if self._params.get(k) is not None:
+            if self._params.has_param(k):
                 self._params.set_value(k, v)
         self._on_params_loaded()
 

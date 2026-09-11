@@ -4,15 +4,7 @@ __version__ = "8.4.95"
 
 import importlib
 import os
-import sys
-from pathlib import Path
 from typing import TYPE_CHECKING
-
-# 将 vendored ultralytics 的父目录加入 sys.path，
-# 使内部 `from ultralytics.xxx` 绝对导入能定位到自身。
-_vendored_parent = str(Path(__file__).resolve().parent.parent)
-if _vendored_parent not in sys.path:
-    sys.path.insert(0, _vendored_parent)
 
 # Set ENV variables (place before imports)
 if not os.environ.get("OMP_NUM_THREADS"):
