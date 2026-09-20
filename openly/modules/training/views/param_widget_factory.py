@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QLineEdit,
+    QSizePolicy,
     QSpinBox,
     QWidget,
 )
@@ -252,7 +253,9 @@ class ParamWidgetFactory:
         )
 
         browse_btn = QPushButton("…")
-        browse_btn.setFixedWidth(30)
+        browse_btn.setObjectName(f"Browse_{param.key}_pb")
+        browse_btn.setFixedWidth(32)
+        browse_btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
         browse_btn.clicked.connect(
             lambda k=param.key, w=line_edit, t=param.param_type: self._on_browse(k, w, t, on_change)
         )

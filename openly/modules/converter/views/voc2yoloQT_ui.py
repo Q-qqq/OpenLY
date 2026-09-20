@@ -100,7 +100,13 @@ class Ui_Dialog(object):
 
         self.Browse_voc_pb = QPushButton(self.pathGroup)
         self.Browse_voc_pb.setObjectName(u"Browse_voc_pb")
-        self.Browse_voc_pb.setMaximumSize(QSize(25, 16777215))
+        sizePolicy = QSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.Browse_voc_pb.sizePolicy().hasHeightForWidth())
+        self.Browse_voc_pb.setSizePolicy(sizePolicy)
+        self.Browse_voc_pb.setMinimumSize(QSize(32, 0))
+        self.Browse_voc_pb.setMaximumSize(QSize(32, 16777215))
         self.Browse_voc_pb.setFont(font1)
         self.Browse_voc_pb.setStyleSheet(u"")
 
@@ -127,7 +133,10 @@ class Ui_Dialog(object):
 
         self.Browse_yolo_pb = QPushButton(self.pathGroup)
         self.Browse_yolo_pb.setObjectName(u"Browse_yolo_pb")
-        self.Browse_yolo_pb.setMaximumSize(QSize(25, 16777215))
+        sizePolicy.setHeightForWidth(self.Browse_yolo_pb.sizePolicy().hasHeightForWidth())
+        self.Browse_yolo_pb.setSizePolicy(sizePolicy)
+        self.Browse_yolo_pb.setMinimumSize(QSize(32, 0))
+        self.Browse_yolo_pb.setMaximumSize(QSize(32, 16777215))
         self.Browse_yolo_pb.setFont(font1)
         self.Browse_yolo_pb.setStyleSheet(u"")
 
@@ -202,6 +211,8 @@ class Ui_Dialog(object):
         self.horizontalLayout_3.setObjectName(u"horizontalLayout_3")
         self.Convert_pb = QPushButton(self.widget)
         self.Convert_pb.setObjectName(u"Convert_pb")
+        self.Convert_pb.setMaximumSize(QSize(72, 32))
+        self.Convert_pb.setMinimumSize(QSize(72, 32))
         font2 = QFont()
         font2.setFamilies([u"Agency FB"])
         font2.setPointSize(11)

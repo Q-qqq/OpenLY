@@ -103,7 +103,8 @@ class Ui_ClassManager(object):
         self.btn_panel.setObjectName(u"btn_panel")
         self.add_pb = QPushButton(self.content_w)
         self.add_pb.setObjectName(u"add_pb")
-        self.add_pb.setMinimumSize(QSize(80, 0))
+        self.add_pb.setMaximumSize(QSize(72, 32))
+        self.add_pb.setMinimumSize(QSize(72, 32))
         font1 = QFont()
         font1.setFamilies([u"Segoe UI"])
         font1.setPointSize(11)
@@ -113,28 +114,32 @@ class Ui_ClassManager(object):
 
         self.delete_pb = QPushButton(self.content_w)
         self.delete_pb.setObjectName(u"delete_pb")
-        self.delete_pb.setMinimumSize(QSize(80, 0))
+        self.delete_pb.setMaximumSize(QSize(72, 32))
+        self.delete_pb.setMinimumSize(QSize(72, 32))
         self.delete_pb.setFont(font1)
 
         self.btn_panel.addWidget(self.delete_pb)
 
         self.rename_pb = QPushButton(self.content_w)
         self.rename_pb.setObjectName(u"rename_pb")
-        self.rename_pb.setMinimumSize(QSize(80, 0))
+        self.rename_pb.setMaximumSize(QSize(96, 32))
+        self.rename_pb.setMinimumSize(QSize(96, 32))
         self.rename_pb.setFont(font1)
 
         self.btn_panel.addWidget(self.rename_pb)
 
         self.up_pb = QPushButton(self.content_w)
         self.up_pb.setObjectName(u"up_pb")
-        self.up_pb.setMinimumSize(QSize(80, 0))
+        self.up_pb.setMaximumSize(QSize(88, 32))
+        self.up_pb.setMinimumSize(QSize(88, 32))
         self.up_pb.setFont(font1)
 
         self.btn_panel.addWidget(self.up_pb)
 
         self.down_pb = QPushButton(self.content_w)
         self.down_pb.setObjectName(u"down_pb")
-        self.down_pb.setMinimumSize(QSize(80, 0))
+        self.down_pb.setMaximumSize(QSize(88, 32))
+        self.down_pb.setMinimumSize(QSize(88, 32))
         self.down_pb.setFont(font1)
 
         self.btn_panel.addWidget(self.down_pb)
@@ -158,14 +163,16 @@ class Ui_ClassManager(object):
 
         self.ok_pb = QPushButton(self.content_w)
         self.ok_pb.setObjectName(u"ok_pb")
-        self.ok_pb.setMinimumSize(QSize(80, 0))
+        self.ok_pb.setMaximumSize(QSize(72, 32))
+        self.ok_pb.setMinimumSize(QSize(72, 32))
         self.ok_pb.setFont(font1)
 
         self.bottom_row.addWidget(self.ok_pb)
 
         self.cancel_pb = QPushButton(self.content_w)
         self.cancel_pb.setObjectName(u"cancel_pb")
-        self.cancel_pb.setMinimumSize(QSize(80, 0))
+        self.cancel_pb.setMaximumSize(QSize(72, 32))
+        self.cancel_pb.setMinimumSize(QSize(72, 32))
         self.cancel_pb.setFont(font1)
 
         self.bottom_row.addWidget(self.cancel_pb)

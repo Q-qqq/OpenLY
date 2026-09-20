@@ -88,11 +88,17 @@ class Ui_Dialog(object):
 
         self.horizontalLayout_4.addWidget(self.Ori_train_p_le)
 
-        self.Ori_train_p_browse_pb = QPushButton(self.widget_4)
-        self.Ori_train_p_browse_pb.setObjectName(u"Ori_train_p_browse_pb")
-        self.Ori_train_p_browse_pb.setMaximumSize(QSize(30, 16777215))
+        self.Browse_ori_train_pb = QPushButton(self.widget_4)
+        self.Browse_ori_train_pb.setObjectName(u"Browse_ori_train_pb")
+        sizePolicy = QSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.Browse_ori_train_pb.sizePolicy().hasHeightForWidth())
+        self.Browse_ori_train_pb.setSizePolicy(sizePolicy)
+        self.Browse_ori_train_pb.setMinimumSize(QSize(32, 0))
+        self.Browse_ori_train_pb.setMaximumSize(QSize(32, 16777215))
 
-        self.horizontalLayout_4.addWidget(self.Ori_train_p_browse_pb)
+        self.horizontalLayout_4.addWidget(self.Browse_ori_train_pb)
 
 
         self.gridLayout_2.addWidget(self.widget_4, 1, 1, 1, 1)
@@ -109,11 +115,14 @@ class Ui_Dialog(object):
 
         self.horizontalLayout.addWidget(self.Ori_val_p_le)
 
-        self.Ori_val_p_browse_pb = QPushButton(self.widget_2)
-        self.Ori_val_p_browse_pb.setObjectName(u"Ori_val_p_browse_pb")
-        self.Ori_val_p_browse_pb.setMaximumSize(QSize(30, 16777215))
+        self.Browse_ori_val_pb = QPushButton(self.widget_2)
+        self.Browse_ori_val_pb.setObjectName(u"Browse_ori_val_pb")
+        sizePolicy.setHeightForWidth(self.Browse_ori_val_pb.sizePolicy().hasHeightForWidth())
+        self.Browse_ori_val_pb.setSizePolicy(sizePolicy)
+        self.Browse_ori_val_pb.setMinimumSize(QSize(32, 0))
+        self.Browse_ori_val_pb.setMaximumSize(QSize(32, 16777215))
 
-        self.horizontalLayout.addWidget(self.Ori_val_p_browse_pb)
+        self.horizontalLayout.addWidget(self.Browse_ori_val_pb)
 
 
         self.gridLayout_2.addWidget(self.widget_2, 2, 1, 1, 1)
@@ -154,7 +163,7 @@ class Ui_Dialog(object):
         self.Dialog_close_pb = QPushButton(self.Dialog_head_f)
         self.Dialog_close_pb.setObjectName(u"Dialog_close_pb")
         self.Dialog_close_pb.setMinimumSize(QSize(32, 32))
-        self.Dialog_close_pb.setMaximumSize(QSize(33, 32))
+        self.Dialog_close_pb.setMaximumSize(QSize(32, 32))
 
         self.Head_layout.addWidget(self.Dialog_close_pb)
 
@@ -208,11 +217,14 @@ class Ui_Dialog(object):
 
         self.horizontalLayout_2.addWidget(self.Seg_train_p_le)
 
-        self.Seg_train_p_browse_pb = QPushButton(self.widget_3)
-        self.Seg_train_p_browse_pb.setObjectName(u"Seg_train_p_browse_pb")
-        self.Seg_train_p_browse_pb.setMaximumSize(QSize(30, 16777215))
+        self.Browse_seg_train_pb = QPushButton(self.widget_3)
+        self.Browse_seg_train_pb.setObjectName(u"Browse_seg_train_pb")
+        sizePolicy.setHeightForWidth(self.Browse_seg_train_pb.sizePolicy().hasHeightForWidth())
+        self.Browse_seg_train_pb.setSizePolicy(sizePolicy)
+        self.Browse_seg_train_pb.setMinimumSize(QSize(32, 0))
+        self.Browse_seg_train_pb.setMaximumSize(QSize(32, 16777215))
 
-        self.horizontalLayout_2.addWidget(self.Seg_train_p_browse_pb)
+        self.horizontalLayout_2.addWidget(self.Browse_seg_train_pb)
 
 
         self.gridLayout_3.addWidget(self.widget_3, 1, 1, 1, 1)
@@ -229,11 +241,14 @@ class Ui_Dialog(object):
 
         self.horizontalLayout_3.addWidget(self.Seg_val_p_le)
 
-        self.Seg_val_p_browse_pb = QPushButton(self.widget_5)
-        self.Seg_val_p_browse_pb.setObjectName(u"Seg_val_p_browse_pb")
-        self.Seg_val_p_browse_pb.setMaximumSize(QSize(30, 16777215))
+        self.Browse_seg_val_pb = QPushButton(self.widget_5)
+        self.Browse_seg_val_pb.setObjectName(u"Browse_seg_val_pb")
+        sizePolicy.setHeightForWidth(self.Browse_seg_val_pb.sizePolicy().hasHeightForWidth())
+        self.Browse_seg_val_pb.setSizePolicy(sizePolicy)
+        self.Browse_seg_val_pb.setMinimumSize(QSize(32, 0))
+        self.Browse_seg_val_pb.setMaximumSize(QSize(32, 16777215))
 
-        self.horizontalLayout_3.addWidget(self.Seg_val_p_browse_pb)
+        self.horizontalLayout_3.addWidget(self.Browse_seg_val_pb)
 
 
         self.gridLayout_3.addWidget(self.widget_5, 2, 1, 1, 1)
@@ -249,6 +264,8 @@ class Ui_Dialog(object):
 
         self.Convert_pb = QPushButton(self.widget)
         self.Convert_pb.setObjectName(u"Convert_pb")
+        self.Convert_pb.setMaximumSize(QSize(72, 32))
+        self.Convert_pb.setMinimumSize(QSize(72, 32))
         font2 = QFont()
         font2.setFamilies([u"Arial"])
         font2.setPointSize(11)
@@ -278,11 +295,14 @@ class Ui_Dialog(object):
 
         self.horizontalLayout_5.addWidget(self.Yolo_p_le)
 
-        self.Yolo_p_browse_pb = QPushButton(self.groupBox_3)
-        self.Yolo_p_browse_pb.setObjectName(u"Yolo_p_browse_pb")
-        self.Yolo_p_browse_pb.setMaximumSize(QSize(30, 16777215))
+        self.Browse_yolo_pb = QPushButton(self.groupBox_3)
+        self.Browse_yolo_pb.setObjectName(u"Browse_yolo_pb")
+        sizePolicy.setHeightForWidth(self.Browse_yolo_pb.sizePolicy().hasHeightForWidth())
+        self.Browse_yolo_pb.setSizePolicy(sizePolicy)
+        self.Browse_yolo_pb.setMinimumSize(QSize(32, 0))
+        self.Browse_yolo_pb.setMaximumSize(QSize(32, 16777215))
 
-        self.horizontalLayout_5.addWidget(self.Yolo_p_browse_pb)
+        self.horizontalLayout_5.addWidget(self.Browse_yolo_pb)
 
 
         self.gridLayout_4.addWidget(self.groupBox_3, 3, 0, 1, 3)
@@ -307,8 +327,8 @@ class Ui_Dialog(object):
 
         self.label_3.setText(QCoreApplication.translate("Dialog", u"\u8bad\u7ec3\u8def\u5f84\uff1a", None))
         self.label_4.setText(QCoreApplication.translate("Dialog", u"\u9a8c\u8bc1\u8def\u5f84\uff1a", None))
-        self.Ori_train_p_browse_pb.setText(QCoreApplication.translate("Dialog", u"...", None))
-        self.Ori_val_p_browse_pb.setText(QCoreApplication.translate("Dialog", u"...", None))
+        self.Browse_ori_train_pb.setText(QCoreApplication.translate("Dialog", u"...", None))
+        self.Browse_ori_val_pb.setText(QCoreApplication.translate("Dialog", u"...", None))
         self.Dialog_logo_l.setText("")
         self.Dialog_title_l.setText(QCoreApplication.translate("Dialog", u"png\u5206\u5272\u56fe\u50cf\u8f6cyolo", None))
         self.Dialog_close_pb.setText("")
@@ -321,11 +341,11 @@ class Ui_Dialog(object):
         self.Seg_suffix_cbb.setItemText(2, QCoreApplication.translate("Dialog", u"bnp", None))
         self.Seg_suffix_cbb.setItemText(3, QCoreApplication.translate("Dialog", u"jpeg", None))
 
-        self.Seg_train_p_browse_pb.setText(QCoreApplication.translate("Dialog", u"...", None))
-        self.Seg_val_p_browse_pb.setText(QCoreApplication.translate("Dialog", u"...", None))
+        self.Browse_seg_train_pb.setText(QCoreApplication.translate("Dialog", u"...", None))
+        self.Browse_seg_val_pb.setText(QCoreApplication.translate("Dialog", u"...", None))
         self.Convert_pb.setText(QCoreApplication.translate("Dialog", u"\u8f6c\u6362", None))
         self.groupBox_3.setTitle(QCoreApplication.translate("Dialog", u"YOLO", None))
         self.label_7.setText(QCoreApplication.translate("Dialog", u"yolo\u8def\u5f84\uff1a", None))
-        self.Yolo_p_browse_pb.setText(QCoreApplication.translate("Dialog", u"...", None))
+        self.Browse_yolo_pb.setText(QCoreApplication.translate("Dialog", u"...", None))
     # retranslateUi
 

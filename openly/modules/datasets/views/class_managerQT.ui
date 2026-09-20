@@ -211,10 +211,16 @@
           </property>
           <item>
            <widget class="QPushButton" name="add_pb">
+            <property name="maximumSize">
+             <size>
+              <width>72</width>
+              <height>32</height>
+             </size>
+            </property>
             <property name="minimumSize">
              <size>
-              <width>80</width>
-              <height>0</height>
+              <width>72</width>
+              <height>32</height>
              </size>
             </property>
             <property name="font">
@@ -230,10 +236,16 @@
           </item>
           <item>
            <widget class="QPushButton" name="delete_pb">
+            <property name="maximumSize">
+             <size>
+              <width>72</width>
+              <height>32</height>
+             </size>
+            </property>
             <property name="minimumSize">
              <size>
-              <width>80</width>
-              <height>0</height>
+              <width>72</width>
+              <height>32</height>
              </size>
             </property>
             <property name="font">
@@ -249,10 +261,16 @@
           </item>
           <item>
            <widget class="QPushButton" name="rename_pb">
+            <property name="maximumSize">
+             <size>
+              <width>96</width>
+              <height>32</height>
+             </size>
+            </property>
             <property name="minimumSize">
              <size>
-              <width>80</width>
-              <height>0</height>
+              <width>96</width>
+              <height>32</height>
              </size>
             </property>
             <property name="font">
@@ -268,10 +286,16 @@
           </item>
           <item>
            <widget class="QPushButton" name="up_pb">
+            <property name="maximumSize">
+             <size>
+              <width>88</width>
+              <height>32</height>
+             </size>
+            </property>
             <property name="minimumSize">
              <size>
-              <width>80</width>
-              <height>0</height>
+              <width>88</width>
+              <height>32</height>
              </size>
             </property>
             <property name="font">
@@ -287,10 +311,16 @@
           </item>
           <item>
            <widget class="QPushButton" name="down_pb">
+            <property name="maximumSize">
+             <size>
+              <width>88</width>
+              <height>32</height>
+             </size>
+            </property>
             <property name="minimumSize">
              <size>
-              <width>80</width>
-              <height>0</height>
+              <width>88</width>
+              <height>32</height>
              </size>
             </property>
             <property name="font">
@@ -341,10 +371,16 @@
         </item>
         <item>
          <widget class="QPushButton" name="ok_pb">
+          <property name="maximumSize">
+           <size>
+            <width>72</width>
+            <height>32</height>
+           </size>
+          </property>
           <property name="minimumSize">
            <size>
-            <width>80</width>
-            <height>0</height>
+            <width>72</width>
+            <height>32</height>
            </size>
           </property>
           <property name="font">
@@ -360,10 +396,16 @@
         </item>
         <item>
          <widget class="QPushButton" name="cancel_pb">
+          <property name="maximumSize">
+           <size>
+            <width>72</width>
+            <height>32</height>
+           </size>
+          </property>
           <property name="minimumSize">
            <size>
-            <width>80</width>
-            <height>0</height>
+            <width>72</width>
+            <height>32</height>
            </size>
           </property>
           <property name="font">

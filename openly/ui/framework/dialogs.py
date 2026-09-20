@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QPainter, QPen, QBrush, QPixmap, QFont, QPolygon, QPaintDevice
 from PySide6.QtWidgets import (
     QDialog,
@@ -17,6 +17,32 @@ from PySide6.QtWidgets import (
 )
 
 from openly.ui.framework.base_dialog import FramelessDialog
+
+
+def _fit_standard_buttons(box: QDialogButtonBox) -> None:
+    """按标准按钮角色锁定宽高。
+
+    Args:
+        box: 对话框按钮盒。
+    """
+    sizes = {
+        QDialogButtonBox.StandardButton.Ok: (72, 32),
+        QDialogButtonBox.StandardButton.Save: (72, 32),
+        QDialogButtonBox.StandardButton.Open: (72, 32),
+        QDialogButtonBox.StandardButton.Cancel: (72, 32),
+        QDialogButtonBox.StandardButton.Close: (72, 32),
+        QDialogButtonBox.StandardButton.Apply: (72, 32),
+        QDialogButtonBox.StandardButton.Reset: (72, 32),
+        QDialogButtonBox.StandardButton.Retry: (72, 32),
+        QDialogButtonBox.StandardButton.Ignore: (72, 32),
+        QDialogButtonBox.StandardButton.Abort: (72, 32),
+        QDialogButtonBox.StandardButton.Yes: (56, 32),
+        QDialogButtonBox.StandardButton.No: (56, 32),
+        QDialogButtonBox.StandardButton.Discard: (80, 32),
+    }
+    for button in box.buttons():
+        width, height = sizes.get(box.standardButton(button), (72, 32))
+        button.setFixedSize(QSize(width, height))
 
 
 class MessageDialog(FramelessDialog):
@@ -69,6 +95,7 @@ class MessageDialog(FramelessDialog):
         self.ui.message_l.setText(message)
         self._set_icon(icon)
         self.ui.buttonBox.setStandardButtons(buttons)
+        _fit_standard_buttons(self.ui.buttonBox)
         self.ui.buttonBox.clicked.connect(self._on_button_clicked)
         self.setMinimumWidth(300)
         self.setMinimumHeight(150)
@@ -204,6 +231,7 @@ class InputDialog(FramelessDialog):
         if self.ui is None:
             return
         super().init_ui()
+        _fit_standard_buttons(self.ui.buttonBox)
 
     def init_menu(self) -> None:
         super().init_menu()

@@ -109,6 +109,18 @@
       </item>
       <item row="2" column="1">
        <widget class="QPushButton" name="Ok_pb">
+        <property name="maximumSize">
+         <size>
+          <width>72</width>
+          <height>32</height>
+         </size>
+        </property>
+        <property name="minimumSize">
+         <size>
+          <width>72</width>
+          <height>32</height>
+         </size>
+        </property>
         <property name="text">
          <string>确定</string>
         </property>
@@ -116,6 +128,18 @@
       </item>
       <item row="2" column="2">
        <widget class="QPushButton" name="Reset_pb">
+        <property name="maximumSize">
+         <size>
+          <width>72</width>
+          <height>32</height>
+         </size>
+        </property>
+        <property name="minimumSize">
+         <size>
+          <width>72</width>
+          <height>32</height>
+         </size>
+        </property>
         <property name="text">
          <string>重置</string>
         </property>
@@ -123,6 +147,18 @@
       </item>
       <item row="2" column="3">
        <widget class="QPushButton" name="Cancel_pb">
+        <property name="maximumSize">
+         <size>
+          <width>72</width>
+          <height>32</height>
+         </size>
+        </property>
+        <property name="minimumSize">
+         <size>
+          <width>72</width>
+          <height>32</height>
+         </size>
+        </property>
         <property name="text">
          <string>取消</string>
         </property>

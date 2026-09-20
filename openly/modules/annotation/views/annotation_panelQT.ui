@@ -61,10 +61,16 @@
       </property>
       <item>
        <widget class="QPushButton" name="Tool_pencil_pb">
+        <property name="maximumSize">
+         <size>
+          <width>64</width>
+          <height>28</height>
+         </size>
+        </property>
         <property name="minimumSize">
          <size>
-          <width>50</width>
-          <height>0</height>
+          <width>64</width>
+          <height>28</height>
          </size>
         </property>
         <property name="font">
@@ -86,10 +92,16 @@
       </item>
       <item>
        <widget class="QPushButton" name="Tool_pen_pb">
+        <property name="maximumSize">
+         <size>
+          <width>64</width>
+          <height>28</height>
+         </size>
+        </property>
         <property name="minimumSize">
          <size>
-          <width>50</width>
-          <height>0</height>
+          <width>64</width>
+          <height>28</height>
          </size>
         </property>
         <property name="font">
@@ -133,10 +145,16 @@
       </item>
       <item>
        <widget class="QPushButton" name="Tool_fast_select_pb">
+        <property name="maximumSize">
+         <size>
+          <width>88</width>
+          <height>28</height>
+         </size>
+        </property>
         <property name="minimumSize">
          <size>
-          <width>68</width>
-          <height>0</height>
+          <width>88</width>
+          <height>28</height>
          </size>
         </property>
         <property name="font">
@@ -155,10 +173,16 @@
       </item>
       <item>
        <widget class="QPushButton" name="Tool_levels_augment_pb">
+        <property name="maximumSize">
+         <size>
+          <width>64</width>
+          <height>28</height>
+         </size>
+        </property>
         <property name="minimumSize">
          <size>
-          <width>50</width>
-          <height>0</height>
+          <width>64</width>
+          <height>28</height>
          </size>
         </property>
         <property name="font">
@@ -201,14 +225,14 @@
        <widget class="QPushButton" name="Tool_show_pred_pb">
         <property name="minimumSize">
          <size>
-          <width>30</width>
-          <height>0</height>
+          <width>32</width>
+          <height>28</height>
          </size>
         </property>
         <property name="maximumSize">
          <size>
-          <width>36</width>
-          <height>16777215</height>
+          <width>32</width>
+          <height>28</height>
          </size>
         </property>
         <property name="font">
@@ -232,14 +256,14 @@
        <widget class="QPushButton" name="Tool_show_true_pb">
         <property name="minimumSize">
          <size>
-          <width>30</width>
-          <height>0</height>
+          <width>32</width>
+          <height>28</height>
          </size>
         </property>
         <property name="maximumSize">
          <size>
-          <width>36</width>
-          <height>16777215</height>
+          <width>32</width>
+          <height>28</height>
          </size>
         </property>
         <property name="font">
@@ -264,10 +288,16 @@
       </item>
       <item>
        <widget class="QPushButton" name="Tool_pred_to_true_pb">
+        <property name="maximumSize">
+         <size>
+          <width>56</width>
+          <height>28</height>
+         </size>
+        </property>
         <property name="minimumSize">
          <size>
-          <width>50</width>
-          <height>0</height>
+          <width>56</width>
+          <height>28</height>
          </size>
         </property>
         <property name="font">

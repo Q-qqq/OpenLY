@@ -78,6 +78,8 @@ class CollapsibleBox(QWidget):
         self._title_btn.setCheckable(True)
         self._title_btn.setChecked(not collapsed)
         self._title_btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        # 标题栏要铺满分组宽度，只锁高度
+        self._title_btn.setFixedHeight(28)
         self._update_title_text()
         self._title_btn.toggled.connect(self._on_toggled)
 

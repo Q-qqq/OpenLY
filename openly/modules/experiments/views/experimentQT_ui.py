@@ -53,6 +53,13 @@ class Ui_Experiment(object):
         self.btn_layout.setObjectName(u"btn_layout")
         self.add_pb = QPushButton(Experiment)
         self.add_pb.setObjectName(u"add_pb")
+        sizePolicy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        sizePolicy.setHorizontalStretch(1)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.add_pb.sizePolicy().hasHeightForWidth())
+        self.add_pb.setSizePolicy(sizePolicy)
+        self.add_pb.setMinimumSize(QSize(0, 28))
+        self.add_pb.setMaximumSize(QSize(16777215, 28))
         self.add_pb.setFont(font)
 
         self.btn_layout.addWidget(self.add_pb)

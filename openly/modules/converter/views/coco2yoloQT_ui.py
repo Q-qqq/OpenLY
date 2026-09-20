@@ -94,7 +94,13 @@ class Ui_Dialog(object):
 
         self.Browse_coco_pb = QPushButton(self.pathsGroupBox)
         self.Browse_coco_pb.setObjectName(u"Browse_coco_pb")
-        self.Browse_coco_pb.setMaximumSize(QSize(25, 16777215))
+        sizePolicy = QSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.Browse_coco_pb.sizePolicy().hasHeightForWidth())
+        self.Browse_coco_pb.setSizePolicy(sizePolicy)
+        self.Browse_coco_pb.setMinimumSize(QSize(32, 0))
+        self.Browse_coco_pb.setMaximumSize(QSize(32, 16777215))
 
         self.horizontalLayout.addWidget(self.Browse_coco_pb)
 
@@ -116,7 +122,10 @@ class Ui_Dialog(object):
 
         self.Browse_yolo_pb = QPushButton(self.pathsGroupBox)
         self.Browse_yolo_pb.setObjectName(u"Browse_yolo_pb")
-        self.Browse_yolo_pb.setMaximumSize(QSize(25, 16777215))
+        sizePolicy.setHeightForWidth(self.Browse_yolo_pb.sizePolicy().hasHeightForWidth())
+        self.Browse_yolo_pb.setSizePolicy(sizePolicy)
+        self.Browse_yolo_pb.setMinimumSize(QSize(32, 0))
+        self.Browse_yolo_pb.setMaximumSize(QSize(32, 16777215))
 
         self.horizontalLayout_2.addWidget(self.Browse_yolo_pb)
 
@@ -213,6 +222,8 @@ class Ui_Dialog(object):
 
         self.Convert_pb = QPushButton(self.widget)
         self.Convert_pb.setObjectName(u"Convert_pb")
+        self.Convert_pb.setMaximumSize(QSize(72, 32))
+        self.Convert_pb.setMinimumSize(QSize(72, 32))
         font1 = QFont()
         font1.setFamilies([u"Agency FB"])
         font1.setPointSize(12)

@@ -286,13 +286,13 @@ class Ui_TrainPanel:
         metrics_btn_layout.setSpacing(2)
         metrics_btn_layout.setContentsMargins(2, 0, 0, 0)
 
-        self.metrics_loss_pb = self._make_metric_toggle("metrics_loss_pb", "▼ TL")
+        self.metrics_loss_pb = self._make_metric_toggle("metrics_loss_pb", "▼ TL", 52)
         self.metrics_loss_pb.setChecked(True)
-        self.metrics_val_loss_pb = self._make_metric_toggle("metrics_val_loss_pb", "▽ VL")
-        self.metrics_precision_pb = self._make_metric_toggle("metrics_precision_pb", "◆ P")
-        self.metrics_recall_pb = self._make_metric_toggle("metrics_recall_pb", "◎ R")
-        self.metrics_map_pb = self._make_metric_toggle("metrics_map_pb", "⊞ M")
-        self.metrics_rates_pb = self._make_metric_toggle("metrics_rates_pb", "☒ F")
+        self.metrics_val_loss_pb = self._make_metric_toggle("metrics_val_loss_pb", "▽ VL", 52)
+        self.metrics_precision_pb = self._make_metric_toggle("metrics_precision_pb", "◆ P", 44)
+        self.metrics_recall_pb = self._make_metric_toggle("metrics_recall_pb", "◎ R", 44)
+        self.metrics_map_pb = self._make_metric_toggle("metrics_map_pb", "⊞ M", 44)
+        self.metrics_rates_pb = self._make_metric_toggle("metrics_rates_pb", "☒ F", 44)
 
         metrics_btn_layout.addWidget(self.metrics_loss_pb)
         metrics_btn_layout.addWidget(self.metrics_val_loss_pb)
@@ -346,9 +346,9 @@ class Ui_TrainPanel:
         self.confusion_btn_layout.setSpacing(2)
         self.confusion_btn_layout.setContentsMargins(2, 0, 0, 0)
 
-        self.ConfTrain_pb = self._make_conf_toggle("ConfTrain_pb", "⚒ T")
+        self.ConfTrain_pb = self._make_conf_toggle("ConfTrain_pb", "⚒ T", 48)
         self.ConfTrain_pb.setChecked(True)
-        self.ConfVal_pb = self._make_conf_toggle("ConfVal_pb", "✓ V")
+        self.ConfVal_pb = self._make_conf_toggle("ConfVal_pb", "✓ V", 48)
 
         self.confusion_btn_layout.addWidget(self.ConfTrain_pb)
         self.confusion_btn_layout.addWidget(self.ConfVal_pb)
@@ -388,12 +388,13 @@ class Ui_TrainPanel:
 
         Args:
             name: objectName。
-            min_width: 最小宽度。
+            min_width: 固定宽度，同时作为最小和最大宽度。
             parent: 父控件。
         """
         btn = QPushButton(parent)
         btn.setObjectName(name)
         btn.setMinimumSize(QSize(min_width, 28))
+        btn.setMaximumSize(QSize(min_width, 28))
         return btn
 
     @staticmethod
@@ -412,12 +413,13 @@ class Ui_TrainPanel:
         return sep
 
     @staticmethod
-    def _make_metric_toggle(name: str, label: str) -> QPushButton:
+    def _make_metric_toggle(name: str, label: str, width: int) -> QPushButton:
         """创建指标切换按钮（可选中）。
 
         Args:
             name: objectName。
             label: 按钮文本。
+            width: 固定宽度。
 
         Returns:
             已配置的 QPushButton。
@@ -426,17 +428,17 @@ class Ui_TrainPanel:
         btn.setObjectName(name)
         btn.setText(label)
         btn.setCheckable(True)
-        btn.setMinimumSize(QSize(40, 22))
-        btn.setMaximumSize(QSize(16777215, 22))
+        btn.setFixedSize(QSize(width, 22))
         return btn
 
     @staticmethod
-    def _make_conf_toggle(name: str, label: str) -> QPushButton:
+    def _make_conf_toggle(name: str, label: str, width: int) -> QPushButton:
         """创建混淆矩阵切换按钮（可选中）。
 
         Args:
             name: objectName。
             label: 按钮文本。
+            width: 固定宽度。
 
         Returns:
             已配置的 QPushButton。
@@ -445,8 +447,7 @@ class Ui_TrainPanel:
         btn.setObjectName(name)
         btn.setText(label)
         btn.setCheckable(True)
-        btn.setMinimumSize(QSize(40, 22))
-        btn.setMaximumSize(QSize(16777215, 22))
+        btn.setFixedSize(QSize(width, 22))
         return btn
 
     # ═════════════════════════════════════════════════

@@ -23,7 +23,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialogButtonBox, QDoubleSpinBox,
     QFileDialog, QFrame, QHBoxLayout, QLabel,
-    QLineEdit, QListWidgetItem, QPushButton, QScrollArea,
+    QLineEdit, QListWidgetItem, QPushButton, QScrollArea, QSizePolicy,
     QSpinBox, QVBoxLayout, QWidget,
 )
 
@@ -243,9 +243,9 @@ class ParamSchemaDialog(FramelessDialog):
         # 浏览按钮（browsable 参数）
         if param_def.browsable:
             browse_btn = QPushButton("…")
-            browse_btn.setObjectName(f"{param_def.key}_browse")
-            browse_btn.setMinimumWidth(30)
-            browse_btn.setMaximumHeight(20)
+            browse_btn.setObjectName(f"Browse_{param_def.key}_pb")
+            browse_btn.setFixedWidth(32)
+            browse_btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
             browse_btn.clicked.connect(
                 lambda checked=None, k=param_def.key, w=widget:
                 self._on_browse(k, w)

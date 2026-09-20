@@ -252,8 +252,10 @@ class FastSelectPlugin(AnnotationPlugin):
         """连接 UI 控件 → 插件逻辑。"""
         # ── 分段控件（替换 QTabWidget） ──
         sc = SegmentedControl(self.ui.segmented_placeholder)
-        sc.add_segment("阈值分割")
-        sc.add_segment("漫水填充")
+        threshold_pb = sc.add_segment("阈值分割")
+        threshold_pb.setFixedSize(96, 28)
+        flood_pb = sc.add_segment("漫水填充")
+        flood_pb.setFixedSize(96, 28)
         sc.currentChanged.connect(self._on_method_clicked)
         self._segmented_control = sc
         # 将 SegmentedControl 填入 placeholder 的布局

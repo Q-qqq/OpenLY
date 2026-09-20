@@ -57,7 +57,8 @@ class Ui_Dialog(object):
 
         self.Init_pb = QPushButton(self.widget)
         self.Init_pb.setObjectName(u"Init_pb")
-        self.Init_pb.setMaximumSize(QSize(50, 16777215))
+        self.Init_pb.setMinimumSize(QSize(80, 28))
+        self.Init_pb.setMaximumSize(QSize(80, 28))
         font1 = QFont()
         font1.setFamilies([u"Arial"])
         font1.setPointSize(10)

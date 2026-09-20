@@ -60,16 +60,22 @@ class Ui_Dialog(object):
 
         self.Ok_pb = QPushButton(self.widget)
         self.Ok_pb.setObjectName(u"Ok_pb")
+        self.Ok_pb.setMaximumSize(QSize(72, 32))
+        self.Ok_pb.setMinimumSize(QSize(72, 32))
 
         self.gridLayout_2.addWidget(self.Ok_pb, 2, 1, 1, 1)
 
         self.Reset_pb = QPushButton(self.widget)
         self.Reset_pb.setObjectName(u"Reset_pb")
+        self.Reset_pb.setMaximumSize(QSize(72, 32))
+        self.Reset_pb.setMinimumSize(QSize(72, 32))
 
         self.gridLayout_2.addWidget(self.Reset_pb, 2, 2, 1, 1)
 
         self.Cancel_pb = QPushButton(self.widget)
         self.Cancel_pb.setObjectName(u"Cancel_pb")
+        self.Cancel_pb.setMaximumSize(QSize(72, 32))
+        self.Cancel_pb.setMinimumSize(QSize(72, 32))
 
         self.gridLayout_2.addWidget(self.Cancel_pb, 2, 3, 1, 1)
 

@@ -38,7 +38,8 @@ class Ui_AnnotationPanel(object):
         self.toolbar_layout.setContentsMargins(6, 2, 6, 2)
         self.Tool_pencil_pb = QPushButton(self.annotation_toolbar)
         self.Tool_pencil_pb.setObjectName(u"Tool_pencil_pb")
-        self.Tool_pencil_pb.setMinimumSize(QSize(50, 0))
+        self.Tool_pencil_pb.setMaximumSize(QSize(64, 28))
+        self.Tool_pencil_pb.setMinimumSize(QSize(64, 28))
         font = QFont()
         font.setFamilies([u"Arial"])
         font.setPointSize(9)
@@ -49,7 +50,8 @@ class Ui_AnnotationPanel(object):
 
         self.Tool_pen_pb = QPushButton(self.annotation_toolbar)
         self.Tool_pen_pb.setObjectName(u"Tool_pen_pb")
-        self.Tool_pen_pb.setMinimumSize(QSize(50, 0))
+        self.Tool_pen_pb.setMaximumSize(QSize(64, 28))
+        self.Tool_pen_pb.setMinimumSize(QSize(64, 28))
         self.Tool_pen_pb.setFont(font)
         self.Tool_pen_pb.setCheckable(True)
 
@@ -66,14 +68,16 @@ class Ui_AnnotationPanel(object):
 
         self.Tool_fast_select_pb = QPushButton(self.annotation_toolbar)
         self.Tool_fast_select_pb.setObjectName(u"Tool_fast_select_pb")
-        self.Tool_fast_select_pb.setMinimumSize(QSize(68, 0))
+        self.Tool_fast_select_pb.setMaximumSize(QSize(88, 28))
+        self.Tool_fast_select_pb.setMinimumSize(QSize(88, 28))
         self.Tool_fast_select_pb.setFont(font)
 
         self.toolbar_layout.addWidget(self.Tool_fast_select_pb)
 
         self.Tool_levels_augment_pb = QPushButton(self.annotation_toolbar)
         self.Tool_levels_augment_pb.setObjectName(u"Tool_levels_augment_pb")
-        self.Tool_levels_augment_pb.setMinimumSize(QSize(50, 0))
+        self.Tool_levels_augment_pb.setMaximumSize(QSize(64, 28))
+        self.Tool_levels_augment_pb.setMinimumSize(QSize(64, 28))
         self.Tool_levels_augment_pb.setFont(font)
 
         self.toolbar_layout.addWidget(self.Tool_levels_augment_pb)
@@ -89,8 +93,8 @@ class Ui_AnnotationPanel(object):
 
         self.Tool_show_pred_pb = QPushButton(self.annotation_toolbar)
         self.Tool_show_pred_pb.setObjectName(u"Tool_show_pred_pb")
-        self.Tool_show_pred_pb.setMinimumSize(QSize(30, 0))
-        self.Tool_show_pred_pb.setMaximumSize(QSize(36, 16777215))
+        self.Tool_show_pred_pb.setMinimumSize(QSize(32, 28))
+        self.Tool_show_pred_pb.setMaximumSize(QSize(32, 28))
         self.Tool_show_pred_pb.setFont(font)
         self.Tool_show_pred_pb.setCheckable(True)
 
@@ -98,8 +102,8 @@ class Ui_AnnotationPanel(object):
 
         self.Tool_show_true_pb = QPushButton(self.annotation_toolbar)
         self.Tool_show_true_pb.setObjectName(u"Tool_show_true_pb")
-        self.Tool_show_true_pb.setMinimumSize(QSize(30, 0))
-        self.Tool_show_true_pb.setMaximumSize(QSize(36, 16777215))
+        self.Tool_show_true_pb.setMinimumSize(QSize(32, 28))
+        self.Tool_show_true_pb.setMaximumSize(QSize(32, 28))
         self.Tool_show_true_pb.setFont(font)
         self.Tool_show_true_pb.setCheckable(True)
         self.Tool_show_true_pb.setChecked(True)
@@ -108,7 +112,8 @@ class Ui_AnnotationPanel(object):
 
         self.Tool_pred_to_true_pb = QPushButton(self.annotation_toolbar)
         self.Tool_pred_to_true_pb.setObjectName(u"Tool_pred_to_true_pb")
-        self.Tool_pred_to_true_pb.setMinimumSize(QSize(50, 0))
+        self.Tool_pred_to_true_pb.setMaximumSize(QSize(56, 28))
+        self.Tool_pred_to_true_pb.setMinimumSize(QSize(56, 28))
         self.Tool_pred_to_true_pb.setFont(font)
 
         self.toolbar_layout.addWidget(self.Tool_pred_to_true_pb)

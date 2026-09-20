@@ -213,7 +213,8 @@ class Ui_Dialog(object):
 
         self.Thre_color_pick_pb = QPushButton(self.threshold_page)
         self.Thre_color_pick_pb.setObjectName(u"Thre_color_pick_pb")
-        self.Thre_color_pick_pb.setMinimumSize(QSize(0, 28))
+        self.Thre_color_pick_pb.setMaximumSize(QSize(88, 28))
+        self.Thre_color_pick_pb.setMinimumSize(QSize(88, 28))
 
         self.thre_buttons_layout.addWidget(self.Thre_color_pick_pb)
 
@@ -293,7 +294,8 @@ class Ui_Dialog(object):
         self.ff_buttons_layout.setObjectName(u"ff_buttons_layout")
         self.FF_sel_seed_pb = QPushButton(self.floodfill_page)
         self.FF_sel_seed_pb.setObjectName(u"FF_sel_seed_pb")
-        self.FF_sel_seed_pb.setMinimumSize(QSize(0, 28))
+        self.FF_sel_seed_pb.setMaximumSize(QSize(104, 28))
+        self.FF_sel_seed_pb.setMinimumSize(QSize(104, 28))
 
         self.ff_buttons_layout.addWidget(self.FF_sel_seed_pb)
 
@@ -348,12 +350,14 @@ class Ui_Dialog(object):
 
         self.Finish_pb = QPushButton(Dialog)
         self.Finish_pb.setObjectName(u"Finish_pb")
+        self.Finish_pb.setMaximumSize(QSize(64, 28))
         self.Finish_pb.setMinimumSize(QSize(64, 28))
 
         self.bottom_layout.addWidget(self.Finish_pb)
 
         self.Cancel_pb = QPushButton(Dialog)
         self.Cancel_pb.setObjectName(u"Cancel_pb")
+        self.Cancel_pb.setMaximumSize(QSize(64, 28))
         self.Cancel_pb.setMinimumSize(QSize(64, 28))
 
         self.bottom_layout.addWidget(self.Cancel_pb)

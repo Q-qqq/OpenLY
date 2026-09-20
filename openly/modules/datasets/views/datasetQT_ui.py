@@ -109,14 +109,16 @@ class Ui_Dataset(object):
 
         self.class_ops_pb = QPushButton(self.filter_bar_f)
         self.class_ops_pb.setObjectName(u"class_ops_pb")
-        self.class_ops_pb.setMinimumSize(QSize(28, 0))
-        self.class_ops_pb.setMaximumSize(QSize(28, 16777215))
+        self.class_ops_pb.setMinimumSize(QSize(28, 28))
+        self.class_ops_pb.setMaximumSize(QSize(28, 28))
         self.class_ops_pb.setFont(font)
 
         self.filter_bar_layout.addWidget(self.class_ops_pb)
 
         self.reset_pb = QPushButton(self.filter_bar_f)
         self.reset_pb.setObjectName(u"reset_pb")
+        self.reset_pb.setMaximumSize(QSize(64, 28))
+        self.reset_pb.setMinimumSize(QSize(64, 28))
         self.reset_pb.setFont(font)
 
         self.filter_bar_layout.addWidget(self.reset_pb)
@@ -131,7 +133,8 @@ class Ui_Dataset(object):
 
         self.toggle_filter_pb = QPushButton(self.filter_bar_f)
         self.toggle_filter_pb.setObjectName(u"toggle_filter_pb")
-        self.toggle_filter_pb.setMinimumSize(QSize(56, 0))
+        self.toggle_filter_pb.setMaximumSize(QSize(80, 28))
+        self.toggle_filter_pb.setMinimumSize(QSize(80, 28))
         self.toggle_filter_pb.setFont(font)
         self.toggle_filter_pb.setCheckable(True)
         self.toggle_filter_pb.setChecked(False)
@@ -299,24 +302,32 @@ class Ui_Dataset(object):
 
         self.del_all_pb = QPushButton(self.filter_body_f)
         self.del_all_pb.setObjectName(u"del_all_pb")
+        self.del_all_pb.setMaximumSize(QSize(64, 28))
+        self.del_all_pb.setMinimumSize(QSize(64, 28))
         self.del_all_pb.setFont(font)
 
         self.batch_layout.addWidget(self.del_all_pb)
 
         self.to_train_all_pb = QPushButton(self.filter_body_f)
         self.to_train_all_pb.setObjectName(u"to_train_all_pb")
+        self.to_train_all_pb.setMaximumSize(QSize(88, 28))
+        self.to_train_all_pb.setMinimumSize(QSize(88, 28))
         self.to_train_all_pb.setFont(font)
 
         self.batch_layout.addWidget(self.to_train_all_pb)
 
         self.to_val_all_pb = QPushButton(self.filter_body_f)
         self.to_val_all_pb.setObjectName(u"to_val_all_pb")
+        self.to_val_all_pb.setMaximumSize(QSize(88, 28))
+        self.to_val_all_pb.setMinimumSize(QSize(88, 28))
         self.to_val_all_pb.setFont(font)
 
         self.batch_layout.addWidget(self.to_val_all_pb)
 
         self.to_not_train_all_pb = QPushButton(self.filter_body_f)
         self.to_not_train_all_pb.setObjectName(u"to_not_train_all_pb")
+        self.to_not_train_all_pb.setMaximumSize(QSize(104, 28))
+        self.to_not_train_all_pb.setMinimumSize(QSize(104, 28))
         self.to_not_train_all_pb.setFont(font)
 
         self.batch_layout.addWidget(self.to_not_train_all_pb)

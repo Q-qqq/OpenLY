@@ -179,9 +179,21 @@
            </item>
            <item>
             <widget class="QPushButton" name="Browse_coco_pb">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Fixed" vsizetype="Expanding">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
+             <property name="minimumSize">
+              <size>
+               <width>32</width>
+               <height>0</height>
+              </size>
+             </property>
              <property name="maximumSize">
               <size>
-               <width>25</width>
+               <width>32</width>
                <height>16777215</height>
               </size>
              </property>
@@ -212,9 +224,21 @@
            </item>
            <item>
             <widget class="QPushButton" name="Browse_yolo_pb">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Fixed" vsizetype="Expanding">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
+             <property name="minimumSize">
+              <size>
+               <width>32</width>
+               <height>0</height>
+              </size>
+             </property>
              <property name="maximumSize">
               <size>
-               <width>25</width>
+               <width>32</width>
                <height>16777215</height>
               </size>
              </property>
@@ -371,6 +395,18 @@
       </item>
       <item>
        <widget class="QPushButton" name="Convert_pb">
+        <property name="maximumSize">
+         <size>
+          <width>72</width>
+          <height>32</height>
+         </size>
+        </property>
+        <property name="minimumSize">
+         <size>
+          <width>72</width>
+          <height>32</height>
+         </size>
+        </property>
         <property name="font">
          <font>
           <family>Agency FB</family>

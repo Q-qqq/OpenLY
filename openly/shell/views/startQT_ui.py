@@ -139,7 +139,12 @@ class Ui_Dialog(object):
 
         self.Browse_proj_dir_pb = QPushButton(self.frame)
         self.Browse_proj_dir_pb.setObjectName(u"Browse_proj_dir_pb")
-        self.Browse_proj_dir_pb.setMinimumSize(QSize(0, 0))
+        sizePolicy = QSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.Browse_proj_dir_pb.sizePolicy().hasHeightForWidth())
+        self.Browse_proj_dir_pb.setSizePolicy(sizePolicy)
+        self.Browse_proj_dir_pb.setMinimumSize(QSize(40, 0))
         self.Browse_proj_dir_pb.setMaximumSize(QSize(40, 16777215))
         self.Browse_proj_dir_pb.setFont(font4)
         self.Browse_proj_dir_pb.setStyleSheet(u"")
@@ -180,8 +185,8 @@ class Ui_Dialog(object):
 
         self.Create_proj_pb = QPushButton(self.frame)
         self.Create_proj_pb.setObjectName(u"Create_proj_pb")
-        self.Create_proj_pb.setMinimumSize(QSize(70, 30))
-        self.Create_proj_pb.setMaximumSize(QSize(600, 16777215))
+        self.Create_proj_pb.setMinimumSize(QSize(80, 32))
+        self.Create_proj_pb.setMaximumSize(QSize(80, 32))
         self.Create_proj_pb.setFont(font4)
         self.Create_proj_pb.setStyleSheet(u"")
 
@@ -189,8 +194,8 @@ class Ui_Dialog(object):
 
         self.load_proj = QPushButton(self.frame)
         self.load_proj.setObjectName(u"load_proj")
-        self.load_proj.setMinimumSize(QSize(70, 30))
-        self.load_proj.setMaximumSize(QSize(600, 16777215))
+        self.load_proj.setMinimumSize(QSize(80, 32))
+        self.load_proj.setMaximumSize(QSize(80, 32))
         self.load_proj.setFont(font4)
         self.load_proj.setStyleSheet(u"")
 
