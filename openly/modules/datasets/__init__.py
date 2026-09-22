@@ -3,7 +3,7 @@
 遵循 MVVM 架构：
 - ``contracts/``: ``ImageInfo`` (图像元数据实体)
 - ``models/``: ``ImageDatabase`` (纯 SQLite), ``DatasetModel`` (纯数据逻辑),
-  ``LRUCache`` (纯工具类)
+  ``DatasetFilterSession`` (筛选条件), ``LRUCache`` (纯工具类)
 - ``views/``: ``DatasetView`` (Designer-backed, 缩略图 + 筛选面板),
   ``ImageListDelegate`` (缩略图缓存 + 绘制)
 - ``viewmodels/``: ``DatasetViewModel`` (Qt 信号桥接 + 筛选逻辑),
@@ -12,7 +12,7 @@
 
 from openly.modules.datasets.contracts import ImageInfo
 from openly.modules.datasets.models import (
-    ImageDatabase, DatasetModel,
+    ImageDatabase, DatasetModel, DatasetFilterSession,
     LRUCache,
 )
 from openly.modules.datasets.viewmodels import DatasetViewModel, ImageListModel
@@ -20,7 +20,7 @@ from openly.modules.datasets.views import DatasetView, ImageListDelegate
 
 __all__ = [
     "ImageInfo",
-    "ImageDatabase", "DatasetModel",
+    "ImageDatabase", "DatasetModel", "DatasetFilterSession",
     "LRUCache", "ImageListModel", "ImageListDelegate",
     "DatasetViewModel",
     "DatasetView",

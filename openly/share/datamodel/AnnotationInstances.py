@@ -601,7 +601,7 @@ class AnnotationInstances:
         """获取用于保存的全部标注数据。
 
         自动调用 getBoundingRect() 确保 bboxes 最新，
-        提取并归一化各类型坐标数据供 ``DatasetModel.Save_label`` 使用。
+        提取并归一化各类型坐标数据供 ``DatasetModel.save_label`` 使用。
 
         分类任务时仅返回 classify 数据，bboxes/segments 等均为空。
 

@@ -14,14 +14,11 @@ import os
 import shutil
 from pathlib import Path
 
-from openly.modules.training.models.yolo.ultralytics.data.utils import check_cls_dataset
-from openly.modules.training.models.yolo.ultralytics.nn.autobackend import check_class_names
-from openly.share import LOGGER
-
+from openly.share import LOGGER, check_class_names, check_cls_dataset
 from openly.share.file_io import read_yaml
 from openly.share.Pathes import PATHES
-from openly.modules.datasets.contracts import ImageInfo
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
+from openly.modules.datasets.contracts import ImageInfo
 from openly.modules.datasets.models.task_models.yolo_task_model import YoloTaskModel
 
 
@@ -168,6 +165,7 @@ class ClassifyTaskModel(YoloTaskModel):
         """获取分类任务的预测标签。
 
         解析 "conf,cls_id" 文本格式。
+        ``im_file`` 始终设为对应图像路径（而非 .txt），以便后续保存/查库。
         """
         pred_path = Path(pred_label_dir) / f"{Path(img_info.filename).stem}.txt"
         if not pred_path.exists():
@@ -178,10 +176,14 @@ class ClassifyTaskModel(YoloTaskModel):
         conf, cls_name = pred_lb.split(",")
         cls_id = int(cls_name) if cls_name else -1
         conf_val = float(conf) if conf else 0.0
+        category = (img_info.classes or "").rstrip(",")
+        im_file = str(self.get_image_full_path(
+            img_info.filename, img_info.train_val, category,
+        ))
         return AnnotationInstances(
             classify=AnnotationInstances._to_classify(cls_id, conf_val),
             class_names=list(check_class_names(self.class_names).values()),
-            im_file=str(pred_path),
+            im_file=im_file,
         )
 
     def save_label(

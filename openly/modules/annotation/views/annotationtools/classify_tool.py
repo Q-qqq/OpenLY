@@ -22,7 +22,7 @@ class ClassifyTool(AnnotationTool):
         Args:
             cls: 类别索引。
         """
-        self._cls = cls
+        super().set_cls(cls)
         if self._true_instances is not None:
             self._true_instances.classify.cls = cls
             self.emit_change()
@@ -40,6 +40,9 @@ class ClassifyTool(AnnotationTool):
         fs = max(8, min(transform.viewport.width(), transform.viewport.height()) // 20)
         painter.setFont(QFont("宋体", fs))
         ty = transform.viewport.y() + fs
+        # 预测标签下移一行，避免与真实标签重叠
+        if pred:
+            ty += painter.fontMetrics().lineSpacing()
         text = f"{cls_val}:{name}"
         if pred and instances.classify.conf > 0:
             text += f"  {instances.classify.conf:3.2f}"

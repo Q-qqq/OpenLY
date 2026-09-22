@@ -107,22 +107,6 @@ class Ui_Dataset(object):
 
         self.filter_bar_layout.addWidget(self.dataset_cbb)
 
-        self.class_ops_pb = QPushButton(self.filter_bar_f)
-        self.class_ops_pb.setObjectName(u"class_ops_pb")
-        self.class_ops_pb.setMinimumSize(QSize(28, 28))
-        self.class_ops_pb.setMaximumSize(QSize(28, 28))
-        self.class_ops_pb.setFont(font)
-
-        self.filter_bar_layout.addWidget(self.class_ops_pb)
-
-        self.reset_pb = QPushButton(self.filter_bar_f)
-        self.reset_pb.setObjectName(u"reset_pb")
-        self.reset_pb.setMaximumSize(QSize(64, 28))
-        self.reset_pb.setMinimumSize(QSize(64, 28))
-        self.reset_pb.setFont(font)
-
-        self.filter_bar_layout.addWidget(self.reset_pb)
-
         self.refresh_pb = QPushButton(self.filter_bar_f)
         self.refresh_pb.setObjectName(u"refresh_pb")
         self.refresh_pb.setMinimumSize(QSize(28, 28))
@@ -133,8 +117,8 @@ class Ui_Dataset(object):
 
         self.toggle_filter_pb = QPushButton(self.filter_bar_f)
         self.toggle_filter_pb.setObjectName(u"toggle_filter_pb")
-        self.toggle_filter_pb.setMaximumSize(QSize(80, 28))
-        self.toggle_filter_pb.setMinimumSize(QSize(80, 28))
+        self.toggle_filter_pb.setMinimumSize(QSize(28, 28))
+        self.toggle_filter_pb.setMaximumSize(QSize(28, 28))
         self.toggle_filter_pb.setFont(font)
         self.toggle_filter_pb.setCheckable(True)
         self.toggle_filter_pb.setChecked(False)
@@ -336,6 +320,14 @@ class Ui_Dataset(object):
 
         self.batch_layout.addItem(self.batch_spacer)
 
+        self.reset_pb = QPushButton(self.filter_body_f)
+        self.reset_pb.setObjectName(u"reset_pb")
+        self.reset_pb.setMaximumSize(QSize(64, 28))
+        self.reset_pb.setMinimumSize(QSize(64, 28))
+        self.reset_pb.setFont(font)
+
+        self.batch_layout.addWidget(self.reset_pb)
+
 
         self.filter_body_layout.addLayout(self.batch_layout)
 
@@ -373,10 +365,14 @@ class Ui_Dataset(object):
         self.dataset_cbb.setItemText(2, QCoreApplication.translate("Dataset", u"\u9a8c\u8bc1\u96c6", None))
         self.dataset_cbb.setItemText(3, QCoreApplication.translate("Dataset", u"\u975e\u8bad\u7ec3\u96c6", None))
 
-        self.class_ops_pb.setText(QCoreApplication.translate("Dataset", u"\u2630", None))
-        self.reset_pb.setText(QCoreApplication.translate("Dataset", u"\u91cd\u7f6e", None))
+#if QT_CONFIG(tooltip)
+        self.refresh_pb.setToolTip(QCoreApplication.translate("Dataset", u"\u5237\u65b0\u56fe\u50cf\u5217\u8868", None))
+#endif // QT_CONFIG(tooltip)
         self.refresh_pb.setText(QCoreApplication.translate("Dataset", u"\u21ba", None))
-        self.toggle_filter_pb.setText(QCoreApplication.translate("Dataset", u"\u7b5b\u9009 \u25b8", None))
+#if QT_CONFIG(tooltip)
+        self.toggle_filter_pb.setToolTip(QCoreApplication.translate("Dataset", u"\u7b5b\u9009", None))
+#endif // QT_CONFIG(tooltip)
+        self.toggle_filter_pb.setText(QCoreApplication.translate("Dataset", u"\u25b8", None))
         self.filter_time_l.setText(QCoreApplication.translate("Dataset", u"\u65f6\u95f4\uff1a", None))
         self.date_start_de.setSpecialValueText(QCoreApplication.translate("Dataset", u"\u8d77\u59cb\u65e5\u671f", None))
         self.date_start_de.setDisplayFormat(QCoreApplication.translate("Dataset", u"yyyy-M-d", None))
@@ -394,9 +390,25 @@ class Ui_Dataset(object):
 
         self.filter_tags_l.setText(QCoreApplication.translate("Dataset", u"\u6807\u7b7e\uff1a", None))
         self.batch_label.setText(QCoreApplication.translate("Dataset", u"ALL:", None))
+#if QT_CONFIG(tooltip)
+        self.del_all_pb.setToolTip(QCoreApplication.translate("Dataset", u"\u5220\u9664\u5f53\u524d\u7b5b\u9009\u7684\u5168\u90e8\u56fe\u50cf", None))
+#endif // QT_CONFIG(tooltip)
         self.del_all_pb.setText(QCoreApplication.translate("Dataset", u"\u5220\u9664", None))
+#if QT_CONFIG(tooltip)
+        self.to_train_all_pb.setToolTip(QCoreApplication.translate("Dataset", u"\u5c06\u5f53\u524d\u7b5b\u9009\u7684\u5168\u90e8\u56fe\u50cf\u8f6c\u4e3a\u8bad\u7ec3\u96c6", None))
+#endif // QT_CONFIG(tooltip)
         self.to_train_all_pb.setText(QCoreApplication.translate("Dataset", u"\u8f6c\u8bad\u7ec3\u96c6", None))
+#if QT_CONFIG(tooltip)
+        self.to_val_all_pb.setToolTip(QCoreApplication.translate("Dataset", u"\u5c06\u5f53\u524d\u7b5b\u9009\u7684\u5168\u90e8\u56fe\u50cf\u8f6c\u4e3a\u9a8c\u8bc1\u96c6", None))
+#endif // QT_CONFIG(tooltip)
         self.to_val_all_pb.setText(QCoreApplication.translate("Dataset", u"\u8f6c\u9a8c\u8bc1\u96c6", None))
+#if QT_CONFIG(tooltip)
+        self.to_not_train_all_pb.setToolTip(QCoreApplication.translate("Dataset", u"\u5c06\u5f53\u524d\u7b5b\u9009\u7684\u5168\u90e8\u56fe\u50cf\u8f6c\u4e3a\u975e\u8bad\u7ec3\u96c6", None))
+#endif // QT_CONFIG(tooltip)
         self.to_not_train_all_pb.setText(QCoreApplication.translate("Dataset", u"\u8f6c\u975e\u8bad\u7ec3\u96c6", None))
+#if QT_CONFIG(tooltip)
+        self.reset_pb.setToolTip(QCoreApplication.translate("Dataset", u"\u91cd\u7f6e\u6240\u6709\u7b5b\u9009\u6761\u4ef6", None))
+#endif // QT_CONFIG(tooltip)
+        self.reset_pb.setText(QCoreApplication.translate("Dataset", u"\u91cd\u7f6e", None))
     # retranslateUi
 

@@ -33,6 +33,7 @@ from openly.modules.annotation.contracts.draw_utils import (
     draw_delete_button,
 )
 from openly.modules.annotation.contracts.enums import AnnotationMode
+from openly.modules.annotation.models.annotation_session import AnnotationSession
 from openly.modules.annotation.views.annotationtools.plugins.base import AnnotationPlugin
 from openly.modules.annotation.views.annotationtools.plugins.levels_plugin import LevelsPlugin
 
@@ -49,7 +50,7 @@ class AnnotationTool(BaseTool, QObject):
     - 右键菜单（build_context_menu → handle_context_action）
 
     === 基类统一管理的状态 ===
-    - mode: AnnotationMode 枚举，控制标注操作模式（DISABLED/EDIT/CREATE）
+    - mode / show_pred / show_true / cls / class_names：绑定 ``AnnotationSession`` 后只读会话
     - _drawing: 内部标志，是否正在绘制新标注
     - active_index: 当前选中/悬停的实例索引，-1 = 无
 
@@ -95,11 +96,12 @@ class AnnotationTool(BaseTool, QObject):
         self._true_instances: AnnotationInstances | None = None
         self._pred_instances: AnnotationInstances | None = None
         self._img: np.ndarray | None = None
-        self._cls: int = 0
+        self._session: AnnotationSession | None = None
+        self._cls: int = 0  # session 未绑定时的回退
         self._colors: list = []
         self._qcolors: list[QColor] = []  # 预缓存的 QColor 列表，避免每帧重复创建
 
-        # 交互状态（基类统一管理）
+        # 交互状态（mode 绑定 session 后只读会话）
         self._mode: AnnotationMode = AnnotationMode.DISABLED
         self._drawing: bool = False
         self._active_index: int = -1
@@ -107,11 +109,9 @@ class AnnotationTool(BaseTool, QObject):
         self._last_mouse_pos: tuple[float, float] | None = None  # 绘制模式光标指示点位置
         self._suppress_context_menu = False  # 右键完成绘制后临时禁止菜单弹出
 
-        # 显示开关
+        # 显示开关（show_pred / show_true 绑定 session 后只读会话）
         self.bounding_rect: bool = False  # 是否显示包围盒（矩形框）
         self.show_cls: bool = True        # 是否显示类别标签
-        self.show_pred: bool = False      # 是否显示预测结果
-        self.show_true: bool = True       # 是否显示真实标注
 
         # ── 屏幕坐标缓存（draw / find_hit 复用，避免每帧渲染深拷贝）──
         self._screen_cache: AnnotationInstances | None = None
@@ -199,30 +199,60 @@ class AnnotationTool(BaseTool, QObject):
     # 状态属性
     # ═══════════════════════════════════════════════════════
 
-    @property
-    def mode(self) -> AnnotationMode:
-        """当前标注操作模式。"""
-        return self._mode
+    def bind_session(self, session: AnnotationSession | None) -> None:
+        """绑定或解绑标注会话。
 
-    @mode.setter
-    def mode(self, v: AnnotationMode) -> None:
-        """设置标注操作模式。
-
-        切换出 CREATE 模式时：先取消正在进行的绘制（删除半成品实例），
-        再关闭快速选择窗口，最后重置选中和删除标志。
+        Args:
+            session: 会话对象；``None`` 表示解绑，属性回退到本地字段。
         """
-        # 切换出 CREATE 模式前先取消绘制，防止半成品实例变成孤例
-        if self._drawing and v != AnnotationMode.CREATE:
+        self._session = session
+
+    def apply_mode(self, mode: AnnotationMode) -> None:
+        """会话已写入 mode 后，同步手势状态。
+
+        切换出 CREATE 时取消半成品绘制并清除选中；不关闭插件弹窗
+        （由 Panel 监听 ``annotation_mode`` 后关闭）。
+
+        Args:
+            mode: 目标标注模式。
+        """
+        if self._drawing and mode != AnnotationMode.CREATE:
             self.cancel_drawing()
-        if v in (AnnotationMode.DISABLED, AnnotationMode.EDIT, AnnotationMode.CREATE):
+        if mode in (AnnotationMode.DISABLED, AnnotationMode.EDIT, AnnotationMode.CREATE):
             self._active_index = -1
             self._hit_delete = False
-        self._mode = v
-        # 切换出 CREATE 模式时关闭快速选择窗口
-        if v != AnnotationMode.CREATE:
-            fast_sel = self.get_plugin("fast_select")
-            if fast_sel is not None and fast_sel.isVisible():
-                fast_sel.close()
+        if self._session is None:
+            self._mode = mode
+
+    def apply_class_names(self, names: list[str]) -> None:
+        """按项目级类别列表重建颜色表，并校正越界的当前类别。
+
+        Args:
+            names: 项目级类别名称列表。
+        """
+        n = len(names)
+        self._colors = generate_distinct_colors(n) if n else []
+        self._qcolors = [QColor(r, g, b) for r, g, b in self._colors]
+        if n and self.cls >= n:
+            if self._session is not None:
+                self._session.current_cls = n - 1
+            else:
+                self._cls = n - 1
+
+    @property
+    def mode(self) -> AnnotationMode:
+        """当前标注操作模式（绑定 session 后只读会话）。"""
+        return self._session.mode if self._session is not None else self._mode
+
+    @property
+    def show_pred(self) -> bool:
+        """是否显示预测标注（绑定 session 后只读会话）。"""
+        return self._session.show_pred if self._session is not None else False
+
+    @property
+    def show_true(self) -> bool:
+        """是否显示真实标注（绑定 session 后只读会话）。"""
+        return self._session.show_true if self._session is not None else True
 
     @property
     def active_index(self) -> int:
@@ -251,7 +281,7 @@ class AnnotationTool(BaseTool, QObject):
     def cancel_drawing(self) -> None:
         """取消当前正在进行的绘制，删除未完成的标注实例。
 
-        由 mode setter 和 fast_select 打开前调用，
+        由 apply_mode 和 fast_select 打开前调用，
         防止半成品标注在 mode 切换时变成孤例。
         """
         if self._drawing and self._active_index >= 0:
@@ -302,7 +332,7 @@ class AnnotationTool(BaseTool, QObject):
             fast_sel is not None
             and fast_sel.isVisible()
             and not fast_sel.is_active
-            and self._mode == AnnotationMode.CREATE
+            and self.mode == AnnotationMode.CREATE
         )
 
     # ═══════════════════════════════════════════════════════
@@ -311,16 +341,19 @@ class AnnotationTool(BaseTool, QObject):
 
     @property
     def cls(self) -> int:
-        """当前类别 ID。"""
-        return self._cls
+        """当前类别 ID（绑定 session 后只读会话）。"""
+        return self._session.current_cls if self._session is not None else self._cls
 
     def set_cls(self, cls: int) -> None:
-        """设置当前类别。
+        """写入当前类别（session 优先，未绑定则写本地回退）。
 
         Args:
             cls: 类别索引。
         """
-        self._cls = cls
+        if self._session is not None:
+            self._session.current_cls = cls
+        else:
+            self._cls = cls
 
     @property
     def colors(self) -> list:
@@ -353,7 +386,9 @@ class AnnotationTool(BaseTool, QObject):
 
     @property
     def class_names(self) -> list[str]:
-        """当前类别列表。"""
+        """当前类别列表（优先项目级 session，否则回退到当前图像 Instances）。"""
+        if self._session is not None and self._session.class_names:
+            return self._session.class_names
         if self._true_instances is not None:
             return self._true_instances.class_names
         return []
@@ -370,7 +405,7 @@ class AnnotationTool(BaseTool, QObject):
         """加载标注实例。
 
         对非分类任务自动调用 denormalize 将归一化坐标转为像素坐标。
-        加载完成后生成颜色表并调用 _on_instances_loaded 钩子。
+        加载完成后按项目级类别列表重建颜色表并调用 _on_instances_loaded 钩子。
 
         Args:
             true_instances: 真实标注实例。
@@ -397,16 +432,8 @@ class AnnotationTool(BaseTool, QObject):
                     ori_shape[1], ori_shape[0], 0, 0,
                     ori_shape[1], ori_shape[0])
 
-        # 修正 cls 索引（防止越界）
-        if self.has_instances and self._cls >= len(self._true_instances.class_names):
-            self._cls = (max(0, len(self._true_instances.class_names) - 1)
-                         if self._true_instances.class_names else 0)
-
-        # 生成类别颜色表
-        self._colors = (generate_distinct_colors(len(self._true_instances.class_names))
-                        if self._true_instances is not None else [])
-        # 预缓存 QColor 对象，避免每帧重复构造
-        self._qcolors = [QColor(r, g, b) for r, g, b in self._colors]
+        # 类别颜色表走项目级 session（无 session / 列表为空时回退到当前图像）
+        self.apply_class_names(self.class_names)
         self._screen_cache = None  # 实例变更后失效屏幕坐标缓存
         self._on_instances_loaded()
 
@@ -589,9 +616,9 @@ class AnnotationTool(BaseTool, QObject):
             plugin.draw_overlay(painter, None, transform, self._colors)
 
         # 新增模式光标指示点（快速选择窗口打开时隐藏，禁止手动新增）
-        if self._mode == AnnotationMode.CREATE and self._last_mouse_pos is not None and not self._is_fast_select_blocking():
-            cls_color = (self._qcolors[self._cls]
-                         if self._cls < len(self._qcolors)
+        if self.mode == AnnotationMode.CREATE and self._last_mouse_pos is not None and not self._is_fast_select_blocking():
+            cls_color = (self._qcolors[self.cls]
+                         if self.cls < len(self._qcolors)
                          else QColor(255, 0, 0))
             painter.save()
             painter.setPen(Qt.PenStyle.NoPen)
@@ -635,7 +662,7 @@ class AnnotationTool(BaseTool, QObject):
                 inst.getBoundingRect()
                 self._draw_bboxes(painter, inst, show_cls, is_pred)
             # 仅在编辑模式下绘制删除按钮（非编辑模式无意义）
-            if not is_pred and self._mode == AnnotationMode.EDIT:
+            if not is_pred and self.mode == AnnotationMode.EDIT:
                 for i in range(len(inst)):
                     single = inst[i]
                     bbox = self._get_instance_bbox(single)
@@ -746,7 +773,7 @@ class AnnotationTool(BaseTool, QObject):
         if self._drawing:
             return Qt.CursorShape.CrossCursor
         # 非 EDIT 模式下不做命中检测
-        if self._mode != AnnotationMode.EDIT:
+        if self.mode != AnnotationMode.EDIT:
             self.deselect()
             return Qt.CursorShape.CrossCursor
         self._hit_delete = False

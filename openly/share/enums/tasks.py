@@ -14,8 +14,54 @@ class TaskType(Enum):
     SEMANTIC = "semantic"  # 语义分割
     CLASSIFY = "classify"  # 图像分类
     OBB = "obb"  # 有向边界框检测
-    KEYPOINTS = "keypoints"  # 关键点检测
+    POSE = "pose"  # 姿态 / 关键点检测
+    KEYPOINTS = "pose"  # 旧成员名，值与 ``POSE`` 相同（Enum 别名）
 
     def __str__(self) -> str:
         """返回任务类型的字符串表示。"""
         return self.value
+
+
+# 项目设置 / 历史别名 → 注册表使用的规范名。
+# ``pose`` 保持为 ``pose``，不映射到其它名；旧枚举值 ``keypoints`` → ``pose``。
+TASK_ALIASES: dict[str, str] = {
+    "v5detect": "detect",
+    "rt-detr": "detect",
+    "rt_detr": "detect",
+    "v5segment": "segment",
+    "keypoints": "pose",
+}
+
+
+def canonical_task(task: str) -> str:
+    """将任务别名规范为注册表使用的规范名。
+
+    Args:
+        task: 任务类型字符串或历史别名。
+
+    Returns:
+        规范任务名；未知别名原样返回。
+    """
+    return TASK_ALIASES.get(task, task)
+
+
+def parse_task_type(task: str) -> TaskType:
+    """将任务字符串规范为 ``TaskType``。
+
+    先走 ``canonical_task``，再构造枚举；无法识别时回退 ``DETECT``。
+
+    Args:
+        task: 任务类型字符串或历史别名。
+
+    Returns:
+        对应的 ``TaskType``；未知值回退 ``TaskType.DETECT``。
+    """
+    name = canonical_task(task)
+    try:
+        return TaskType(name)
+    except ValueError:
+        from openly.share import LOGGER
+        LOGGER.warning(
+            f"无法识别任务类型 task={task} canonical={name}，回退 detect"
+        )
+        return TaskType.DETECT

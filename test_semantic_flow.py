@@ -129,7 +129,7 @@ def test_crud_locked() -> None:
 
 def test_rasterize_masks() -> None:
     """掩膜编码：background=0、普通类=索引、ignore=255、未覆盖=0。"""
-    from openly.modules.training.models.yolo.yolo_semantic import rasterize_semantic_masks
+    from openly.modules.training.models.yolo.taskmodels.yolo_semantic import rasterize_semantic_masks
 
     dataset = PATHES.get_dataset_dir()
     make_image(dataset / "train" / "images" / "img1.jpg")
@@ -171,7 +171,7 @@ def test_rasterize_masks() -> None:
 
 def test_hook_ensure_masks() -> None:
     """hook 生成掩膜 + .dataset_semantic.yaml（names 去 ignore、masks_dir）。"""
-    from openly.modules.training.models.yolo.yolo_semantic import YoloSemantic
+    from openly.modules.training.models.yolo.taskmodels.yolo_semantic import YoloSemantic
 
     sem = YoloSemantic()
     data_yaml = str(PATHES.get_dataset_dir() / "dataset.yaml")
@@ -237,7 +237,7 @@ def test_predict_hooks() -> None:
     """语义结果（无 boxes）：_hook_extract_prediction 不崩，pred_cls 排除 {255, 0}。"""
     from types import SimpleNamespace
 
-    from openly.modules.training.models.yolo.yolo_semantic import YoloSemantic
+    from openly.modules.training.models.yolo.taskmodels.yolo_semantic import YoloSemantic
 
     sem = YoloSemantic()
     mask = np.array([[0, 1], [2, 255]], dtype=np.uint8)

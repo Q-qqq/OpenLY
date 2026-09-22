@@ -11,6 +11,7 @@ from PySide6.QtCore import *
 from PySide6.QtGui import *
 from PySide6.QtWidgets import *
 from openly.share import IMG_FORMATS, LOGGER
+from openly.ui.framework.dialogs import MessageDialog
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 
 if TYPE_CHECKING:
@@ -22,8 +23,11 @@ class _LabelPainterMixin:
         self.setMouseTracking(True); self.setFocusPolicy(Qt.FocusPolicy.WheelFocus)
     def paintEvent(self, event):
         painter = QPainter(self)
-        try: self.draw(painter)
-        except Exception as e: QMessageBox.warning(None, "警告", str(e))
+        try:
+            self.draw(painter)
+        except Exception as e:
+            LOGGER.exception("画布渲染失败")
+            MessageDialog.warning(self, "警告", str(e))
         painter.end()
     def draw(self, painter): pass
 
@@ -37,6 +41,8 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
     status_message = Signal(str)                 # 状态栏: 像素坐标 + BGR 值
     edge_hovered = Signal(str)                   # 鼠标在控件边缘: direction
                                                  # direction ∈ {"top","bottom","left","right"}
+    class_shortcut_requested = Signal(int)       # 数字键选种类 → Panel → VM
+    toggle_pred_requested = Signal()             # 空格切换预测显示 → Panel → VM
 
     EDGE_THRESHOLD: int = 5  # 边缘触发阈值（像素）
 
@@ -306,19 +312,28 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
         super().keyReleaseEvent(ev)
 
     def keyPressEvent(self, ev):
-        if ev.key() in (Qt.Key.Key_Down, Qt.Key.Key_Right): self.next_requested.emit(); return
-        elif ev.key() in (Qt.Key.Key_Up, Qt.Key.Key_Left): self.last_requested.emit(); return
-        if self._tool and self._tool.has_instances:
-            if ev.key() in (Qt.Key.Key_0,Qt.Key.Key_1,Qt.Key.Key_2,Qt.Key.Key_3,Qt.Key.Key_4,
-                             Qt.Key.Key_5,Qt.Key.Key_6,Qt.Key.Key_7,Qt.Key.Key_8,Qt.Key.Key_9):
-                if int(ev.text()) < len(self._tool.class_names):
-                    self._tool.cls = int(ev.text()); return
+        if ev.key() in (Qt.Key.Key_Down, Qt.Key.Key_Right):
+            self.next_requested.emit()
+            return
+        if ev.key() in (Qt.Key.Key_Up, Qt.Key.Key_Left):
+            self.last_requested.emit()
+            return
+        digit_keys = (
+            Qt.Key.Key_0, Qt.Key.Key_1, Qt.Key.Key_2, Qt.Key.Key_3, Qt.Key.Key_4,
+            Qt.Key.Key_5, Qt.Key.Key_6, Qt.Key.Key_7, Qt.Key.Key_8, Qt.Key.Key_9,
+        )
+        if ev.key() in digit_keys:
+            if self._tool and self._tool.has_instances and ev.text().isdigit():
+                self.class_shortcut_requested.emit(int(ev.text()))
+            return
         if ev.key() == Qt.Key.Key_Space:
-            if self._tool: self._tool.show_pred = not self._tool.show_pred
-            self.update(); return
+            if self._tool is not None:
+                self.toggle_pred_requested.emit()
+            return
         if self._tool and not self._should_skip_event(ev):
             if self._tool.on_key_press(ev, self._transform):
-                self.update(); return
+                self.update()
+                return
         self.update()
 
     def contextMenuEvent(self, ev):

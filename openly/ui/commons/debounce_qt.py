@@ -1,7 +1,6 @@
 """Qt 感知的去抖装饰器模块。
 
 使用 ``QTimer`` 实现 GUI 事件的去抖。
-纯 Python 版本请参见 ``openly.foundation.decorators.debounce``。
 """
 
 from __future__ import annotations

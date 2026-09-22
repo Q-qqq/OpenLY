@@ -239,7 +239,7 @@ metrics_init_requested = Signal(dict, str)  # dict + str 类型不同，安全
 | 编译产物 | `<name>QT_ui.py`（勿手动编辑） | `fast_selectQT_ui.py`, `startQT_ui.py` |
 | Widget | `xxx_label.py` / `xxx_widget.py` | `image_label.py`, `detect_label.py`, `plot_widget.py` |
 | Core | 描述性名称 | `constants.py`, `settings.py`, `observable.py` |
-| Foundation | 描述性名称（与 stdlib 冲突时加 `_` 后缀） | `logging_.py`, `paths.py`, `decorators.py` |
+| Share | 描述性名称（与 stdlib 冲突时加 `_` 后缀） | `logging_.py`, `Pathes.py` |
 
 > **注意**: View 的 `<name>` 部分可能使用下划线变体（如 `fastselect_view.py` ↔ `fast_selectQT.ui`），以 Qt Designer 中的命名为准。
 
@@ -389,7 +389,7 @@ from PySide6.QtWidgets import QWidget, QPushButton
 # 4. 本地模块（按层分组）
 from openly.core.constants import ...
 from openly.core.observable import Observable
-from openly.foundation.paths import ...
+from openly.share.Pathes import PATHES
 from openly.ui.widgets.labels import ...
 from openly.modules.xxx.views import ...
 ```
@@ -398,7 +398,7 @@ from openly.modules.xxx.views import ...
 
 - 各组之间 **不** 加空行分隔
 - 多行 import 使用括号分组，而非反斜杠换行
-- 本地模块按 `core` → `foundation` → `ui` → `modules` 顺序排列
+- 本地模块按 `core` → `share` → `ui` → `modules` 顺序排列
 - 避免循环导入：必要时在函数/方法体内延迟 import
 
 ### 弃用标注
@@ -430,7 +430,6 @@ from openly.share import LOGGER
 
 **禁止** 在项目代码中使用以下来源的 logger：
 
-- ~~`from ultralytics_old.utils import LOGGER`~~（已废弃，仅 `ultralytics_old/` 库内部使用）
 - ~~`logging.getLogger(__name__)`~~（分散的 logger 无法接入 SignalLogHandler）
 - ~~`print()`~~（调试输出不应提交）
 

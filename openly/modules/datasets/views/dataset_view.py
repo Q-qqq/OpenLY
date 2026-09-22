@@ -10,15 +10,15 @@ from PySide6.QtCore import QDate, QEvent, QObject, Qt, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QWidget, QListView, QAbstractItemView, QMenu, QDialogButtonBox, QStyle,
+    QFileDialog, QApplication,
 )
 
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.viewmodels.dataset_vm import DatasetViewModel
 from openly.modules.datasets.views import datasetQT_ui
-from openly.modules.datasets.views.class_manager_view import ClassManagerView
 from openly.modules.datasets.viewmodels.image_list_vm import ImageListModel
 from openly.modules.datasets.views.image_list_delegate import ImageListDelegate
-from openly.ui.framework.dialogs import InputDialog, MessageDialog
+from openly.ui.framework.dialogs import InputDialog, MessageDialog, WaitDialog
 
 
 class DatasetView(QObject):
@@ -34,6 +34,7 @@ class DatasetView(QObject):
     def __init__(self, view_model : DatasetViewModel, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self.vm = view_model
+        self._wait_dialog: WaitDialog | None = None
 
         # ── 创建根 widget 并加载 Designer UI ──
         self._widget = QWidget()
@@ -202,7 +203,6 @@ class DatasetView(QObject):
         self.ui.date_end_de.dateChanged.connect(self._on_date_changed)
         self.ui.dataset_cbb.currentTextChanged.connect(self._on_dataset_changed)
         self.ui.class_cbb.currentTextChanged.connect(self.vm.set_class_filter)
-        self.ui.class_ops_pb.clicked.connect(self._on_class_ops)
         self.ui.metric_cbb.currentTextChanged.connect(self.vm.set_metric_filter)
         self.ui.pred_cls_cbb.currentTextChanged.connect(self.vm.set_pred_cls_filter)
         self.ui.tags_cbb.currentTextChanged.connect(self.vm.set_tag_filter)
@@ -228,6 +228,10 @@ class DatasetView(QObject):
 
         # ── 预测完成 → 若当前选中图像在更新列表中则重新选中 ──
         self.vm.reselect_requested.connect(self._reselect_image)
+
+        # ── 耗时操作 → 置顶等待窗 ──
+        self.vm.busy_started.connect(self._on_busy_started)
+        self.vm.busy_finished.connect(self._on_busy_finished)
 
     # ═══════════════════════════════════════════════════════
     # 公开控件填充方法
@@ -322,7 +326,7 @@ class DatasetView(QObject):
     def _on_toggle_filter(self, checked: bool) -> None:
         """切换详细筛选面板的显示/隐藏。"""
         self.ui.filter_body_f.setVisible(checked)
-        self.ui.toggle_filter_pb.setText("筛选 ▾" if checked else "筛选 ▸")
+        self.ui.toggle_filter_pb.setText("▾" if checked else "▸")
 
     def _on_reset(self) -> None:
         """重置所有筛选条件并清空控件。"""
@@ -358,11 +362,6 @@ class DatasetView(QObject):
         if result == QDialogButtonBox.StandardButton.Yes:
             self.vm.batch_operation_all(ops)
 
-    def _on_class_ops(self) -> None:
-        """打开种类管理对话框。"""
-        dialog = ClassManagerView(self.vm, self._widget)
-        dialog.exec_()
-
     def _on_context_menu(self, pos) -> None:
         """右键菜单 —— 上下文批量操作。"""
         img_infos = self.get_selected_images()
@@ -396,7 +395,7 @@ class DatasetView(QObject):
 
         export_a = QAction(text="导出原图", parent=menu)
         export_a.setToolTip("导出所选图像的原图")
-        export_a.triggered.connect(lambda: self.vm.export_images(img_infos))
+        export_a.triggered.connect(lambda: self._on_export_images(img_infos))
 
         menu.addAction(delete_a)
         if dataset == "训练集":
@@ -435,6 +434,12 @@ class DatasetView(QObject):
         for info in img_infos:
             info.tags = tag
         self.vm.batch_operation("设置标签", img_infos, on_completed=self._reselect_image)
+
+    def _on_export_images(self, img_infos: list[ImageInfo]) -> None:
+        """选择导出目录后委托 VM 拷贝原图。"""
+        export_dir = QFileDialog.getExistingDirectory(self._widget, "选择导出目录")
+        if export_dir:
+            self.vm.export_images(img_infos, export_dir)
 
     def _on_selection_changed(self) -> None:
         """选中图像变更 → 记录文件名、更新序号并委托 VM 加载标注数据。
@@ -505,5 +510,44 @@ class DatasetView(QObject):
         self.set_class_options(names)
         self.set_pred_cls_options(names)
         self.vm.set_class_filter(self.ui.class_cbb.currentText())
+
+    def _on_busy_started(self, message: str) -> None:
+        """耗时操作开始 → 弹出置顶等待窗，屏蔽其他界面。"""
+        self._on_busy_finished()
+        parent = QApplication.activeWindow()
+        if parent is None:
+            parent = self._widget.window()
+        self._wait_dialog = WaitDialog.start(parent, "请稍候", message)
+        self._wait_dialog.cancel_requested.connect(self._on_wait_cancel)
+
+    def _on_busy_finished(self) -> None:
+        """耗时操作结束 → 关闭等待窗。"""
+        dialog = self._wait_dialog
+        if dialog is None:
+            return
+        self._wait_dialog = None
+        try:
+            dialog.cancel_requested.disconnect(self._on_wait_cancel)
+        except (RuntimeError, TypeError):
+            pass
+        dialog.finish()
+
+    def _on_wait_cancel(self) -> None:
+        """等待窗取消 → 先暂停写入，二次确认后决定撤回或继续。"""
+        dialog = self._wait_dialog
+        self.vm.begin_cancel_confirm()
+        parent = dialog if dialog is not None else self._widget
+        result = MessageDialog.question(
+            parent,
+            "确认取消",
+            "确定取消并撤回本次已完成的修改？",
+            buttons=QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
+        )
+        if result == QDialogButtonBox.StandardButton.Yes:
+            self.vm.confirm_cancel()
+            return
+        self.vm.revoke_cancel()
+        if dialog is not None:
+            dialog.set_cancel_enabled(True)
 
 

@@ -1,0 +1,197 @@
+"""加载数据集弹窗 —— Designer-backed。
+
+选择路径与格式 → 解析种类 → 配置映射 → 确认后交给 DatasetViewModel 合并。
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFileDialog,
+    QTableWidgetItem,
+    QWidget,
+)
+
+from openly.modules.datasets.viewmodels.dataset_vm import DatasetViewModel
+from openly.modules.datasets.viewmodels.load_dataset_vm import LoadDatasetViewModel
+from openly.modules.datasets.views import load_datasetQT_ui
+from openly.modules.datasets.models.importers.types import ClassAction, ParsedDataset
+from openly.ui.framework.base_dialog import FramelessDialog
+from openly.ui.framework.dialogs import MessageDialog
+
+
+class LoadDatasetView(FramelessDialog):
+    """加载外部数据集并配置种类映射。
+
+    Args:
+        dataset_vm: 当前数据集 ViewModel（提供任务类型、种类列表与导入入口）。
+        parent: 父级 QWidget。
+    """
+
+    def __init__(
+        self,
+        dataset_vm: DatasetViewModel,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._dataset_vm = dataset_vm
+        self.vm = LoadDatasetViewModel(
+            project_task=dataset_vm.task,
+            current_classes=list(dataset_vm.class_names),
+            parent=self,
+        )
+
+        self.ui = load_datasetQT_ui.Ui_LoadDataset()
+        self.ui.setupUi(self)
+        self.init_ui()
+
+        self.ui.mapping_tw.setColumnWidth(0, 160)
+        self.ui.mapping_tw.setColumnWidth(1, 140)
+
+        self._connect()
+
+    def _connect(self) -> None:
+        """连接控件与 VM 信号。"""
+        self.ui.browse_pb.clicked.connect(self._on_browse)
+        self.ui.parse_pb.clicked.connect(self._on_parse)
+        self.ui.ok_pb.clicked.connect(self._on_ok)
+        self.ui.cancel_pb.clicked.connect(self.reject)
+        self.ui.format_cbb.currentTextChanged.connect(self._on_format_changed)
+        self.ui.split_cbb.currentTextChanged.connect(self._on_split_changed)
+        self.ui.path_le.editingFinished.connect(self._on_path_edited)
+
+        self.vm.parse_finished.connect(self._on_parse_finished)
+        self.vm.error_occurred.connect(self._on_error)
+
+    # ═══════════════════════════════════════════════════════
+    # 槽
+    # ═══════════════════════════════════════════════════════
+
+    def _on_browse(self) -> None:
+        """选择数据集文件夹。"""
+        path = QFileDialog.getExistingDirectory(self, "选择数据集文件夹")
+        if path:
+            self.ui.path_le.setText(path)
+            self.vm.dataset_path = path
+            self._clear_mapping_table()
+
+    def _on_path_edited(self) -> None:
+        self.vm.dataset_path = self.ui.path_le.text()
+        self._clear_mapping_table()
+
+    def _on_format_changed(self, label: str) -> None:
+        self.vm.format = LoadDatasetViewModel.format_from_label(label)
+        self._clear_mapping_table()
+
+    def _on_split_changed(self, label: str) -> None:
+        self.vm.split_mode = LoadDatasetViewModel.split_from_label(label)
+
+    def _on_parse(self) -> None:
+        """触发解析。"""
+        self.vm.dataset_path = self.ui.path_le.text()
+        self.vm.format = LoadDatasetViewModel.format_from_label(
+            self.ui.format_cbb.currentText()
+        )
+        self.vm.parse()
+
+    def _on_parse_finished(self, parsed: ParsedDataset) -> None:
+        """填充种类映射表。"""
+        self._fill_mapping_table(parsed)
+
+    def _on_error(self, message: str) -> None:
+        MessageDialog.warning(self, "解析失败", message)
+        self._clear_mapping_table()
+
+    def _on_ok(self) -> None:
+        """确认映射并委托 DatasetViewModel 导入。"""
+        self._sync_mappings_from_table()
+        err = self.vm.validate_for_import()
+        if err:
+            MessageDialog.warning(self, "无法导入", err)
+            return
+        parsed = self.vm.parsed
+        if parsed is None:
+            return
+        # 先关闭弹窗，再由 dataset_vm 弹出等待窗执行
+        mappings = self.vm.mappings
+        split_mode = self.vm.split_mode
+        self.accept()
+        self._dataset_vm.import_external_dataset(parsed, mappings, split_mode)
+
+    # ═══════════════════════════════════════════════════════
+    # 表格
+    # ═══════════════════════════════════════════════════════
+
+    def _clear_mapping_table(self) -> None:
+        self.ui.mapping_tw.setRowCount(0)
+
+    def _fill_mapping_table(self, parsed: ParsedDataset) -> None:
+        """按默认映射填充表格。"""
+        tw = self.ui.mapping_tw
+        tw.setRowCount(0)
+        current = self.vm.current_classes
+
+        for row, src_name in enumerate(parsed.classes):
+            tw.insertRow(row)
+            entry = self.vm.mappings.get(src_name)
+
+            src_item = QTableWidgetItem(src_name)
+            src_item.setFlags(src_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            tw.setItem(row, 0, src_item)
+
+            action_cb = QComboBox()
+            action_labels = self.vm.available_action_labels(src_name)
+            action_cb.addItems(action_labels)
+            if entry:
+                desired = LoadDatasetViewModel.label_from_action(entry.action)
+            elif src_name in current:
+                desired = "合并到现有"
+            else:
+                desired = "新增种类"
+            if desired in action_labels:
+                action_cb.setCurrentText(desired)
+            elif action_labels:
+                action_cb.setCurrentText(action_labels[0])
+            action_cb.currentTextChanged.connect(
+                lambda _t, r=row: self._on_action_changed(r)
+            )
+            tw.setCellWidget(row, 1, action_cb)
+
+            target_cb = QComboBox()
+            target_cb.addItems(current if current else [])
+            if entry and entry.action == ClassAction.MERGE and entry.target_name:
+                target_cb.setCurrentText(entry.target_name)
+            elif current and src_name in current:
+                target_cb.setCurrentText(src_name)
+            tw.setCellWidget(row, 2, target_cb)
+
+            self._update_target_enabled(row)
+
+    def _on_action_changed(self, row: int) -> None:
+        self._update_target_enabled(row)
+
+    def _update_target_enabled(self, row: int) -> None:
+        """仅「合并到现有」时可编辑目标种类。"""
+        action_cb = self.ui.mapping_tw.cellWidget(row, 1)
+        target_cb = self.ui.mapping_tw.cellWidget(row, 2)
+        if not isinstance(action_cb, QComboBox) or not isinstance(target_cb, QComboBox):
+            return
+        is_merge = action_cb.currentText() == "合并到现有"
+        target_cb.setEnabled(is_merge and target_cb.count() > 0)
+
+    def _sync_mappings_from_table(self) -> None:
+        """从表格拉取最新映射写入 VM。"""
+        tw = self.ui.mapping_tw
+        for row in range(tw.rowCount()):
+            src_item = tw.item(row, 0)
+            action_cb = tw.cellWidget(row, 1)
+            target_cb = tw.cellWidget(row, 2)
+            if src_item is None or not isinstance(action_cb, QComboBox):
+                continue
+            src_name = src_item.text()
+            action = LoadDatasetViewModel.action_from_label(action_cb.currentText())
+            target = None
+            if isinstance(target_cb, QComboBox) and target_cb.isEnabled():
+                target = target_cb.currentText() or None
+            self.vm.set_mapping(src_name, action, target)

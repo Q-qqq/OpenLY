@@ -18,14 +18,10 @@ from multiprocessing.pool import ThreadPool
 from pathlib import Path
 import numpy as np
 
-from openly.modules.datasets.contracts import ImageInfo
-from openly.modules.training.models.yolo.ultralytics.data.utils import check_det_dataset
-from openly.modules.training.models.yolo.ultralytics.utils import NUM_THREADS
-from openly.share import IMG_FORMATS, LOGGER
+from openly.share import IMG_FORMATS, LOGGER, NUM_THREADS, check_det_dataset
 from openly.share.ops.labels import img2label_paths, read_label_file
-
-
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
+from openly.modules.datasets.contracts import ImageInfo
 from openly.modules.datasets.models.task_models.yolo_task_model import YoloTaskModel
 
 
@@ -84,11 +80,15 @@ class YoloDetectTaskModel(YoloTaskModel):
         """获取 YOLO 任务的预测标签。
 
         从预测目录读取 .txt 标签文件。
+        ``im_file`` 始终设为对应图像路径（而非 .txt），以便后续保存/查库。
         """
+        im_file = str(self.get_image_full_path(img_info.filename, img_info.train_val))
         pred_path = Path(pred_label_dir) / f"{Path(img_info.filename).stem}.txt"
-        if pred_path.exists():
-            return self._read_label(str(pred_path), pred=True)
-        return None
+        if not pred_path.exists():
+            return None
+        instances = self._read_label(str(pred_path), pred=True)
+        instances.im_file = im_file
+        return instances
 
     def save_label(
         self,

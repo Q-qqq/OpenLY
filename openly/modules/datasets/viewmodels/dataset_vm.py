@@ -13,13 +13,21 @@ import shutil
 
 import qasync
 from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QDialogButtonBox, QFileDialog
+from PySide6.QtWidgets import QDialogButtonBox
 
 from openly.core.observable import Observable
 from openly.data.validation import format_im_files
 from openly.modules.datasets.contracts.DataMutation import DataMutation
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
+from openly.modules.datasets.models.dataset_filter import DatasetFilterSession
 from openly.modules.datasets.models.dataset_model import DatasetModel
+from openly.modules.datasets.models.operation_journal import OperationCancelled
+from openly.modules.datasets.models.importers.types import (
+    ClassAction,
+    ClassMapping,
+    ClassMappingEntry,
+    ParsedDataset,
+)
 from openly.share import LOGGER, _run_in_thread
 from openly.ui.framework.dialogs import InputDialog, MessageDialog
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
@@ -53,26 +61,142 @@ class DatasetViewModel(Observable):
     filter_conditions_changed = Signal(str) # 筛选条件变更，View 连接以刷新图像列表
     metric_totals_changed = Signal(int, int, int)  # TP/FP/FN 总数变更
     reselect_requested = Signal()  # 预测完成 → 当前选中图像在更新列表中需重新选中
+    # ── 耗时操作等待窗 ──
+    busy_started = Signal(str)              # 操作开始，参数为提示文本
+    busy_finished = Signal()                # 操作结束
     # ── 日期哨兵值（等于该值时不筛选） ──
-    DATE_MIN = "2000-01-01"
-    DATE_MAX = "2099-12-31"
+    DATE_MIN = DatasetFilterSession.DATE_MIN
+    DATE_MAX = DatasetFilterSession.DATE_MAX
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._model = DatasetModel()
         self._busy = False  # 防重入
+        self._cancel_requested = False  # 用户确认取消
+        self._paused = False  # 取消确认弹窗期间暂停写入
+        self._filter = DatasetFilterSession()
 
-        # ── 筛选状态 ──
-        self._selected_class: str = ""
-        self._date_start: str = self.DATE_MIN
-        self._date_end: str = self.DATE_MAX
-        self._selected_tags: str = ""
-        self._selected_metric: str = ""  # TP/FP/FN 筛选
-        self._selected_dataset: str = "all"
-        self._search_text: str = ""
-        self._selected_id: str = ""
-        self._selected_filename: str = ""  # 当前选中图像，供预测完成后判断是否需要重新选中
-        self._selected_pred_cls: str = ""  # pred_cls 筛选（逗号分隔的类别 ID）
+        # 当前选中图像，供预测完成后判断是否需要重新选中
+        self._selected_filename: str = ""
+
+    def _begin_busy(self, message: str) -> None:
+        """进入忙碌状态并通知 View 弹出置顶等待窗。
+
+        Args:
+            message: 等待窗显示的操作描述。
+        """
+        self._busy = True
+        self._cancel_requested = False
+        self._paused = False
+        self.busy_started.emit(message)
+
+    def _end_busy(self) -> None:
+        """退出忙碌状态并通知 View 关闭等待窗。"""
+        if not self._busy:
+            return
+        self._busy = False
+        self._cancel_requested = False
+        self._paused = False
+        self.busy_finished.emit()
+
+    @property
+    def is_cancel_requested(self) -> bool:
+        """是否已确认取消当前耗时操作。"""
+        return self._cancel_requested
+
+    @property
+    def is_paused(self) -> bool:
+        """取消确认弹窗期间是否暂停写入。"""
+        return self._paused
+
+    def begin_cancel_confirm(self) -> None:
+        """进入取消确认：暂停写入，但不撤回。"""
+        if not self._busy:
+            return
+        self._paused = True
+
+    def confirm_cancel(self) -> None:
+        """用户确认取消后置位，供 Model 检查点中止。"""
+        if not self._busy:
+            return
+        self._paused = False
+        self._cancel_requested = True
+        LOGGER.info("用户确认取消数据集耗时操作")
+
+    def revoke_cancel(self) -> None:
+        """用户放弃取消，继续当前操作。"""
+        if not self._busy:
+            return
+        self._paused = False
+        self._cancel_requested = False
+
+    async def _run_cancellable(self, op: str, work) -> bool:
+        """执行可取消操作：成功 commit，取消则 rollback。
+
+        Args:
+            op: journal 操作名。
+            work: 无参 async 协程函数。
+
+        Returns:
+            True 表示正常完成；False 表示已取消并撤回。
+        """
+        self._model.begin_cancellable(
+            op,
+            cancel_check=lambda: self.is_cancel_requested,
+            pause_check=lambda: self.is_paused,
+        )
+        try:
+            await work()
+            if self.is_cancel_requested:
+                raise OperationCancelled()
+            await self._model.commit_operation()
+            return True
+        except OperationCancelled:
+            LOGGER.info(f"操作已取消，开始撤回 op={op}")
+            try:
+                await self._model.rollback_operation()
+            except Exception:
+                LOGGER.exception(f"撤回失败 op={op}")
+                self._end_busy()
+                MessageDialog.critical(
+                    self.parent(), "撤回失败",
+                    "操作已中止，但部分修改可能未能完全撤回，请检查数据集。",
+                )
+                return False
+            self._end_busy()
+            MessageDialog.information(
+                self.parent(), "已取消",
+                "操作已取消，并已撤回本次已完成的修改。",
+            )
+            return False
+        except Exception:
+            # 失败时若已有 SoftTrash / journal，尽量撤回避免半成品
+            journal = self._model._journal
+            if journal is not None and (
+                journal.snapshot_dir
+                or journal.trash is not None
+                or journal.added_filenames
+                or journal.imported_filenames
+                or journal.convert_records
+                or journal.exported_paths
+                or journal.added_class_names
+            ):
+                try:
+                    await self._model.rollback_operation()
+                except Exception:
+                    LOGGER.exception(f"失败后撤回失败 op={op}")
+            raise
+        finally:
+            self._model.end_cancellable()
+
+    @property
+    def filter_session(self) -> DatasetFilterSession:
+        """当前筛选会话。"""
+        return self._filter
+
+    def _current_filter_query(self) -> tuple[str, tuple]:
+        """按 session 构建当前筛选的 WHERE 与绑定参数。"""
+        return self._model.build_filter_query(self._filter)
 
     # ═══════════════════════════════════════════════════════
     # ImageListModel 信号槽（供 View 直接连接，View 层无逻辑）
@@ -81,36 +205,19 @@ class DatasetViewModel(Observable):
     def on_count_requested(self, conditions: str) -> None:
         """响应 ImageListModel.CountRequested 信号。
 
-        查询总数后通过 ``total_count_ready`` 信号发出，
-        View 将其连接到 ``ImageListModel.set_total_count()``。
-
-        ``conditions`` 为纯条件表达式（不含 WHERE 关键字），
-        由 ``ImageListModel`` 从 ``filter_conditions_changed`` 信号接收后转发。
-
-        Args:
-            conditions: SQL WHERE 条件表达式（不含 "WHERE" 关键字）。
+        始终按当前 ``DatasetFilterSession`` 查询，忽略列表回传的 conditions 文本。
         """
-        where = f"WHERE {conditions}" if conditions else ""
-        count = self._model.query_count(where)
+        where, params = self._current_filter_query()
+        count = self._model.query_count(where, params)
         self.total_count_ready.emit(count)
 
     def on_data_block_requested(self, offset: int, limit: int, conditions: str) -> None:
         """响应 ImageListModel.DataBlockRequested 信号。
 
-        查询数据库、转换为 ImageInfo、填充 full_path 后
-        通过 ``data_block_ready`` 信号发出，
-        View 将其连接到 ``ImageListModel.append_data()``。
-
-        ``conditions`` 为纯条件表达式（不含 WHERE 关键字），
-        由 ``ImageListModel`` 从 ``filter_conditions_changed`` 信号接收后转发。
-
-        Args:
-            offset: 起始行号。
-            limit: 最大返回行数。
-            conditions: SQL WHERE 条件表达式（不含 "WHERE" 关键字）。
+        始终按当前 ``DatasetFilterSession`` 查询。
         """
-        where = f"WHERE {conditions}" if conditions else ""
-        rows = self._model.query_images(where, offset, limit)
+        where, params = self._current_filter_query()
+        rows = self._model.query_images(where, offset, limit, params)
         infos = [ImageInfo.from_dict(row) for row in rows]
         self.enrich_image_infos(infos)
         self.data_block_ready.emit(infos)
@@ -177,7 +284,7 @@ class DatasetViewModel(Observable):
     def add_class(self, name: str) -> None:
         """添加新种类。"""
         try:
-            self._model.addClass(name)
+            self._model.add_class(name)
             self.classes_changed.emit(list(self._model.class_names))
             LOGGER.info(f"添加种类成功 name={name}")
         except Exception:
@@ -190,27 +297,36 @@ class DatasetViewModel(Observable):
         if self._busy:
             LOGGER.warning(f"delete_class 调用时操作正忙，跳过")
             return
-        self._busy = True
+        name = self.class_names[idx] if idx < len(self.class_names) else "?"
+        self._begin_busy(f"正在删除种类「{name}」...")
+        cancelled = False
         try:
-            await self._model.deleteClass(idx)
-            LOGGER.info(f"删除种类成功 idx={idx} name={self.class_names[idx] if idx < len(self.class_names) else '?'}")
+            async def _work() -> None:
+                await self._model.delete_class(idx)
+
+            ok = await self._run_cancellable("delete_class", _work)
+            cancelled = not ok
+            if ok:
+                LOGGER.info(f"删除种类成功 idx={idx} name={name}")
         except ValueError as e:
             # 业务校验失败（如锁定种类禁止删除）：warning 弹窗，无需 traceback
-            LOGGER.warning(f"删除种类被拒绝 idx={idx} name={self.class_names[idx] if idx < len(self.class_names) else '?'}: {e}")
+            LOGGER.warning(f"删除种类被拒绝 idx={idx} name={name}: {e}")
             MessageDialog.warning(self.parent(), "删除种类失败", str(e))
         except Exception as e:
-            LOGGER.exception(f"删除种类失败 idx={idx} name={self.class_names[idx] if idx < len(self.class_names) else '?'}")
-            MessageDialog.critical(self.parent(), "删除种类失败", f"无法删除种类 {self.class_names[idx] if idx < len(self.class_names) else '?'}\n{e}")
+            LOGGER.exception(f"删除种类失败 idx={idx} name={name}")
+            MessageDialog.critical(self.parent(), "删除种类失败", f"无法删除种类 {name}\n{e}")
         finally:
-            self._busy = False
+            self._end_busy()
             self.classes_changed.emit(list(self._model.class_names))
+            if cancelled:
+                self._apply_filters()
             if on_completed:
                 on_completed()
 
     def rename_class(self, idx: int, new_name: str) -> None:
         """重命名指定索引的种类。"""
         try:
-            self._model.renameClass(idx, new_name)
+            self._model.rename_class(idx, new_name)
             self.classes_changed.emit(list(self._model.class_names))
             LOGGER.info(f"重命名种类成功 idx={idx} new_name={new_name}")
         except ValueError as e:
@@ -224,7 +340,7 @@ class DatasetViewModel(Observable):
     def reorder_class(self, from_idx: int, to_idx: int) -> None:
         """调整种类排序。"""
         try:
-            self._model.changeClass(from_idx, to_idx)
+            self._model.reorder_class(from_idx, to_idx)
             self.classes_changed.emit(list(self._model.class_names))
             LOGGER.info(f"调整种类排序成功 from={from_idx} to={to_idx}")
         except ValueError as e:
@@ -240,7 +356,7 @@ class DatasetViewModel(Observable):
 
     def read_label(self, im_file, width: int, height: int) -> AnnotationInstances:
         info = ImageInfo(filename=Path(im_file).name, width=width, height=height)
-        return self._model.getLabel(info)[0]
+        return self._model.get_label(info)[0]
 
     def get_image_full_path(self, info: ImageInfo) -> Path:
         """从 ImageInfo 推导图像全路径。"""
@@ -264,14 +380,29 @@ class DatasetViewModel(Observable):
             已填充 full_path 和标注数据的同一批 ImageInfo 列表（原地修改）。
         """
         for info in infos:
-            info.full_path = str(self._model.get_image_full_path(info))
+            path = self._model.get_image_full_path(info)
+            if not path.exists():
+                # 取消转换等操作可能导致 DB 划分与磁盘不一致，尝试校正
+                self._model._align_train_val_with_disk(info)
+                path = self._model.get_image_full_path(info)
+                if path.exists():
+                    try:
+                        self._model.db.update_images_batch([{
+                            "old_filename": info.filename,
+                            "train_val": info.train_val,
+                        }])
+                    except Exception:
+                        LOGGER.exception(
+                            f"校正图像划分写库失败 filename={info.filename}"
+                        )
+            info.full_path = str(path)
             self._enrich_single_annotation(info)
         return infos
 
     def _enrich_single_annotation(self, info: ImageInfo) -> None:
         """为单个 ImageInfo 加载标注数据。
 
-        调用 Model 的 getLabel 读取标签文件，将结果挂载到
+        调用 Model 的 get_label 读取标签文件，将结果挂载到
         info.annotations 和 info.pred_annotations。
         空的 AnnotationInstances 也保留（包含 class_names、ori_shape 等信息）。
         失败时两字段保持 None（标签文件缺失是正常情况）。
@@ -280,7 +411,7 @@ class DatasetViewModel(Observable):
             info: 已填充 full_path 的 ImageInfo（原地修改）。
         """
         try:
-            true_inst, pred_inst = self._model.getLabel(info)
+            true_inst, pred_inst = self._model.get_label(info)
             info.annotations = true_inst  # 即使为空也保留（含 class_names 等元信息）
             info.pred_annotations = pred_inst
         except Exception:
@@ -296,7 +427,7 @@ class DatasetViewModel(Observable):
         """
         self._selected_filename = info.filename
         try:
-            true_inst, pred_inst = self._model.getLabel(info)
+            true_inst, pred_inst = self._model.get_label(info)
         except Exception:
             true_inst = AnnotationInstances()
             pred_inst = None
@@ -338,8 +469,8 @@ class DatasetViewModel(Observable):
         所有同步操作（DB 查询、enrich_image_infos 读盘、信号发射）均在
         后台线程执行，完成后主线程通过 queued signal 接收更新。
         """
-        # 在后台线程中运行 async Save_label（asyncio.run 创建临时事件循环）
-        asyncio.run(self._model.Save_label(instances))
+        # 在后台线程中运行 async save_label（asyncio.run 创建临时事件循环）
+        asyncio.run(self._model.save_label(instances))
         filename = Path(instances.im_file).name
         img_info = self._model.get_img_info(filename)
         self.enrich_image_infos([img_info])
@@ -367,7 +498,7 @@ class DatasetViewModel(Observable):
                 val = str(idx)
             except ValueError:
                 val = ""  # 未找到对应名称，不筛选
-        self._selected_class = val
+        self._filter.selected_class = val
         self._apply_filters()
 
     def set_date_range(self, start: str, end: str) -> None:
@@ -377,16 +508,16 @@ class DatasetViewModel(Observable):
             start: 起始日期 "yyyy-MM-dd"，等于 DATE_MIN 时不限制。
             end: 结束日期 "yyyy-MM-dd"，等于 DATE_MAX 时不限制。
         """
-        self._date_start = start
-        self._date_end = end
+        self._filter.date_start = start
+        self._filter.date_end = end
         self._apply_filters()
 
     def set_dataset_filter(self, ds: str) -> None:
-        self._selected_dataset = ds
+        self._filter.selected_dataset = ds
         self._apply_filters()
 
     def set_tag_filter(self, tag: str) -> None:
-        self._selected_tags = tag.strip()
+        self._filter.selected_tags = tag.strip()
         self._apply_filters()
 
     def set_metric_filter(self, value: str) -> None:
@@ -395,15 +526,15 @@ class DatasetViewModel(Observable):
         Args:
             value: 筛选值（"all" / "TP>0" / "FP>0" / "FN>0"）。
         """
-        self._selected_metric = value.strip()
+        self._filter.selected_metric = value.strip()
         self._apply_filters()
 
     def set_search(self, text: str) -> None:
-        self._search_text = text.strip()
+        self._filter.search_text = text.strip()
         self._apply_filters()
 
     def set_id_filter(self, id_text: str) -> None:
-        self._selected_id = id_text.strip()
+        self._filter.selected_id = id_text.strip()
         self._apply_filters()
 
     def set_pred_cls_filter(self, value: str) -> None:
@@ -419,7 +550,7 @@ class DatasetViewModel(Observable):
                 val = str(idx)
             except ValueError:
                 val = ""  # 未找到对应名称，不筛选
-        self._selected_pred_cls = val
+        self._filter.selected_pred_cls = val
         self._apply_filters()
 
     # ═══════════════════════════════════════════════════════
@@ -428,15 +559,7 @@ class DatasetViewModel(Observable):
 
     def reset_filters(self) -> None:
         """重置所有筛选条件。"""
-        self._selected_class = ""
-        self._date_start = self.DATE_MIN
-        self._date_end = self.DATE_MAX
-        self._selected_tags = ""
-        self._selected_metric = ""
-        self._selected_dataset = "all"
-        self._search_text = ""
-        self._selected_id = ""
-        self._selected_pred_cls = ""
+        self._filter.reset()
         self._apply_filters()
 
     def refresh(self) -> None:
@@ -444,93 +567,21 @@ class DatasetViewModel(Observable):
         self._apply_filters()
 
     def _apply_filters(self) -> None:
-        """构建 SQL WHERE 条件并查询数据库。"""
-        if self._model is None:
-            return
-
-        cond_str = self._build_conditions()
-        where = f"WHERE {cond_str}" if cond_str else ""
-        total = self._model.query_count(where)
+        """按 session 查询并通知列表刷新。"""
+        where, params = self._current_filter_query()
+        total = self._model.query_count(where, params)
         self.total_count_changed.emit(total)
-        self.filter_conditions_changed.emit(cond_str)
+        # ImageListModel 只把这段当刷新令牌；实际查询走 session
+        self.filter_conditions_changed.emit(where)
 
-        # ── 查询 TP/FP/FN 总数 ──
-        tp, fp, fn = self._model.query_metric_totals(where)
+        tp, fp, fn = self._model.query_metric_totals(where, params)
         self.metric_totals_changed.emit(tp, fp, fn)
 
     def _refresh_total_count(self) -> None:
         """仅刷新筛选总数，不触发列表重载（数据变更后使用）。"""
-        cond_str = self._build_conditions()
-        where = f"WHERE {cond_str}" if cond_str else ""
-        total = self._model.query_count(where)
+        where, params = self._current_filter_query()
+        total = self._model.query_count(where, params)
         self.total_count_changed.emit(total)
-
-    def _build_conditions(self) -> str:
-        """构建当前筛选条件的 SQL WHERE 表达式（不含 WHERE 关键字）。"""
-        conditions = []
-
-        # id 过滤
-        id_text = self._selected_id
-        if id_text and id_text.isnumeric():
-            conditions.append(f"id = {int(id_text)}")
-
-        # 日期范围过滤
-        if self._date_start and self._date_start != self.DATE_MIN:
-            conditions.append(f"date(datetime(added_date, 'unixepoch')) >= date('{self._date_start}')")
-        if self._date_end and self._date_end != self.DATE_MAX:
-            conditions.append(f"date(datetime(added_date, 'unixepoch')) <= date('{self._date_end}')")
-
-        # 数据集过滤
-        ds = self._selected_dataset
-        if ds and ds != "all" and ds != "总样本集":
-            if ds == "训练集":
-                conditions.append("train_val = 'train'")
-            elif ds == "验证集":
-                conditions.append("train_val = 'val'")
-            elif ds in ("非训练集", "not_train"):
-                conditions.append("train_val = 'not_train'")
-            else:
-                conditions.append(f"train_val = '{ds}'")
-
-        # 类别过滤（classes 存储索引，格式 "0,1," 末尾带逗号，LIKE 精确匹配）
-        cls = self._selected_class
-        if cls and cls != "all":
-            if "," in cls:
-                sub_conditions = [
-                    f"classes LIKE '%{c.strip()},%'"
-                    for c in cls.split(",") if c.strip()
-                ]
-                if sub_conditions:
-                    conditions.append("(" + " OR ".join(sub_conditions) + ")")
-            else:
-                conditions.append(f"classes LIKE '%{cls},%'")
-
-        # TP/FP/FN 指标过滤
-        metric = self._selected_metric
-        if metric and metric != "all":
-            if metric == "TP>0":
-                conditions.append("tp > 0")
-            elif metric == "FP>0":
-                conditions.append("fp > 0")
-            elif metric == "FN>0":
-                conditions.append("fn > 0")
-
-        # pred_cls 过滤（格式 "0,1," 末尾带逗号，LIKE 精确匹配）
-        pred_cls = self._selected_pred_cls
-        if pred_cls and pred_cls != "all":
-            conditions.append(f"pred_cls LIKE '%{pred_cls},%'")
-
-        # 标签过滤
-        tag = self._selected_tags
-        if tag:
-            conditions.append(f"tags LIKE '%{tag}%'")
-
-        # 搜索过滤
-        search = self._search_text
-        if search:
-            conditions.append(f"filename LIKE '%{search}%'")
-
-        return " AND ".join(conditions)
 
     # ═══════════════════════════════════════════════════════
     # 批量操作
@@ -543,7 +594,7 @@ class DatasetViewModel(Observable):
         """执行批量操作（后台执行）。
 
         Args:
-            ops: 操作名称（"删除" / "转训练集" / "转验证集" / "转未标注集" / "设置标签"）。
+            ops: 操作名称（"删除" / "转训练集" / "转验证集" / "转非训练集" / "转未标注集" / "设置标签"）。
             img_infos: 选中的图像信息列表。
             on_completed: 操作完成后的回调（可选，无参数）。
         """
@@ -554,18 +605,24 @@ class DatasetViewModel(Observable):
             return
 
         if ops == "删除":
-            # 删除前确认，提供详细信息
-            detail = f"共 {len(img_infos)} 张图像将被永久删除，此操作不可撤销。"
+            # 删除前确认；执行中可取消并经 SoftTrash 恢复
+            detail = f"共 {len(img_infos)} 张图像将被删除。"
             result = MessageDialog.question(
                 self.parent(), "确认删除", f"确定要删除这些图像吗？\n\n{detail}",
                 buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
             )
             if result != QDialogButtonBox.Yes:
                 return
-            self._busy = True
+            self._begin_busy(f"正在删除图像（{len(img_infos)} 张）...")
             filenames = [info.filename for info in img_infos]
             try:
-                await self._model.delete_image(filenames)
+                async def _work() -> None:
+                    await self._model.delete_image(filenames)
+
+                ok = await self._run_cancellable("delete_images", _work)
+                if not ok:
+                    self._apply_filters()
+                    return
                 LOGGER.info(f"批量删除完成 count={len(img_infos)}")
                 mutation = DataMutation(action="deleted", filenames=filenames)
             except Exception as e:
@@ -573,14 +630,14 @@ class DatasetViewModel(Observable):
                 MessageDialog.critical(self.parent(), "批量操作失败", f"删除失败（{len(img_infos)} 张图像）\n{e}")
                 return
             finally:
-                self._busy = False
+                self._end_busy()
             self.data_mutated.emit(mutation)
             self._refresh_total_count()
             if on_completed:
                 on_completed()
             return
 
-        if ops in ("转训练集", "转验证集", "转未标注集"):
+        if ops in ("转训练集", "转验证集", "转非训练集", "转未标注集"):
             target = {
                 "转训练集": "train", "转验证集": "val",
                 "转非训练集": "not_train",
@@ -607,13 +664,18 @@ class DatasetViewModel(Observable):
             )
             if result != QDialogButtonBox.Yes:
                 return
-            self._busy = True
+            self._begin_busy(f"正在{ops}（{len(to_convert)} 张）...")
             filenames = [info.filename for info in to_convert]
             try:
-                await self._model.change_image(to_convert, target)
+                async def _work() -> None:
+                    await self._model.change_image(to_convert, target)
+
+                ok = await self._run_cancellable("convert", _work)
+                if not ok:
+                    self._apply_filters()
+                    return
                 LOGGER.info(f"批量转换完成 ops={ops} count={len(to_convert)}")
                 infos = [self._model.get_img_info(fn) for fn in filenames]
-                # 填充 full_path 和标注（train_val 变更不影响标注内容）
                 self.enrich_image_infos(infos)
                 mutation = DataMutation(
                     action="modified", filenames=filenames,
@@ -624,7 +686,7 @@ class DatasetViewModel(Observable):
                 MessageDialog.critical(self.parent(), "批量操作失败", f"{ops} 失败（{len(to_convert)} 张图像）\n{e}")
                 return
             finally:
-                self._busy = False
+                self._end_busy()
             self.data_mutated.emit(mutation)
             self._refresh_total_count()
             MessageDialog.information(
@@ -665,13 +727,18 @@ class DatasetViewModel(Observable):
             if result != QDialogButtonBox.Yes:
                 return
 
-            self._busy = True
+            self._begin_busy(f"正在设置标签（{len(to_set)} 张）...")
             filenames = [info.filename for info in to_set]
             try:
-                self._model.setTags(to_set)
+                async def _work() -> None:
+                    await asyncio.to_thread(self._model.set_tags, to_set)
+
+                ok = await self._run_cancellable("tags", _work)
+                if not ok:
+                    self._apply_filters()
+                    return
                 LOGGER.info(f"批量设置标签完成 tag={tag_display} count={len(to_set)}")
                 infos = [self._model.get_img_info(fn) for fn in filenames]
-                # 填充 full_path 和标注（tags 变更不影响标注内容）
                 self.enrich_image_infos(infos)
                 mutation = DataMutation(
                     action="modified", filenames=filenames,
@@ -685,7 +752,7 @@ class DatasetViewModel(Observable):
                 )
                 return
             finally:
-                self._busy = False
+                self._end_busy()
             self.data_mutated.emit(mutation)
             MessageDialog.information(
                 self.parent(), "设置标签",
@@ -702,14 +769,26 @@ class DatasetViewModel(Observable):
         Args:
             ops: 操作名称（"删除" / "转训练集" / "转验证集" / "转非训练集"）。
         """
-        cond_str = self._build_conditions()
-        where = f"WHERE {cond_str}" if cond_str else ""
-        rows = self._model.query_images(where)  # 不限量，查询全部
-        if not rows:
-            MessageDialog.information(self.parent(), "提示", "当前筛选条件下没有图像。")
+        if self._busy:
+            LOGGER.warning(f"batch_operation_all 调用时操作正忙 ops={ops}，跳过")
             return
-        infos = [ImageInfo.from_dict(row) for row in rows]
-        self.enrich_image_infos(infos)
+        self._begin_busy(f"正在查询待{ops}的图像...")
+        try:
+            where, params = self._current_filter_query()
+            rows = self._model.query_images(where, params=params)  # 不限量，查询全部
+            if not rows:
+                self._end_busy()
+                MessageDialog.information(self.parent(), "提示", "当前筛选条件下没有图像。")
+                return
+            infos = [ImageInfo.from_dict(row) for row in rows]
+            self.enrich_image_infos(infos)
+        except Exception:
+            LOGGER.exception(f"查询待{ops}图像失败")
+            self._end_busy()
+            MessageDialog.critical(self.parent(), "批量操作失败", f"查询待{ops}的图像失败")
+            return
+        finally:
+            self._end_busy()
         await self.batch_operation(ops, infos)
 
     @qasync.asyncSlot()
@@ -739,7 +818,7 @@ class DatasetViewModel(Observable):
         valid_files = [f for f in im_files if Path(f).exists()]
         invalid_count = len(im_files) - len(valid_files)
 
-        existing = self._model._batch_check_existing(valid_files)
+        existing = self._model.batch_check_existing(valid_files)
         new_files = [f for f in valid_files if Path(f).name not in existing]
         dup_count = len(valid_files) - len(new_files)
 
@@ -785,15 +864,18 @@ class DatasetViewModel(Observable):
         if reply != QDialogButtonBox.Yes:
             return
 
-        self._busy = True
+        self._begin_busy(f"正在添加图像（{len(new_files)} 张）...")
         try:
-            await self._model.add_image(new_files, train_val, category)
+            async def _work() -> None:
+                await self._model.add_image(new_files, train_val, category)
+
+            ok = await self._run_cancellable("add", _work)
+            if not ok:
+                self._apply_filters()
+                return
             LOGGER.info(f"添加图像完成 count={len(new_files)} train_val={train_val}")
-            # 查询新增记录以构建精准插入的 ImageInfo
             new_filenames = [Path(f).name for f in new_files]
-            placeholders = ", ".join([f"'{fn}'" for fn in new_filenames])
-            rows = self._model.db.query_images(
-                f"WHERE filename IN ({placeholders})")
+            rows = self._model.query_images_by_filenames(new_filenames)
             new_infos = [ImageInfo.from_dict(r) for r in rows]
             self.enrich_image_infos(new_infos)
             mutation = DataMutation(action="added", new_infos=new_infos)
@@ -803,55 +885,289 @@ class DatasetViewModel(Observable):
             LOGGER.exception(f"添加图像失败 count={len(new_files)} train_val={train_val}")
             MessageDialog.critical(self.parent(), "添加图像失败", f"无法添加 {len(new_files)} 张图像\n{e}")
         finally:
-            self._busy = False
+            self._end_busy()
+
+    @qasync.asyncSlot()
+    async def import_external_dataset(
+        self,
+        parsed: ParsedDataset,
+        mappings: ClassMapping,
+        split_mode: str = "keep",
+    ) -> None:
+        """按种类映射将外部数据集合并到当前项目。
+
+        Args:
+            parsed: 解析后的外部数据集。
+            mappings: 源种类 → 操作映射。
+            split_mode: keep / train / val / not_train。
+        """
+        if self._busy:
+            LOGGER.warning("import_external_dataset 调用时操作正忙，跳过")
+            return
+        if not parsed.items:
+            MessageDialog.information(self.parent(), "提示", "外部数据集中没有可导入的图像。")
+            return
+
+        # ── 重复文件名过滤 ──
+        all_paths = [it.path for it in parsed.items]
+        existing = self._model.batch_check_existing(all_paths)
+        to_import = [it for it in parsed.items if Path(it.path).name not in existing]
+        dup_count = len(parsed.items) - len(to_import)
+        if not to_import:
+            MessageDialog.information(
+                self.parent(), "无需导入",
+                f"所选 {len(parsed.items)} 张图像全部已存在，无需导入。",
+            )
+            return
+
+        # 同名已存在不允许新增，强制改为合并
+        current_set = set(self._model.class_names)
+        normalized: ClassMapping = {}
+        for src, entry in mappings.items():
+            name = entry.target_name or entry.src_name
+            if entry.action == ClassAction.ADD and name in current_set:
+                normalized[src] = ClassMappingEntry(
+                    src_name=entry.src_name,
+                    action=ClassAction.MERGE,
+                    target_name=name,
+                )
+            else:
+                normalized[src] = entry
+        mappings = normalized
+
+        # ── 确认 ──
+        add_names = [
+            m.src_name for m in mappings.values() if m.action == ClassAction.ADD
+        ]
+        merge_names = [
+            m.src_name for m in mappings.values() if m.action == ClassAction.MERGE
+        ]
+        skip_names = [
+            m.src_name for m in mappings.values() if m.action == ClassAction.SKIP
+        ]
+        msg_parts = [
+            f"待导入: {len(to_import)} 张",
+            f"新增种类: {len(add_names)}",
+            f"合并种类: {len(merge_names)}",
+            f"跳过种类: {len(skip_names)}",
+        ]
+        if dup_count:
+            msg_parts.append(f"已存在(跳过): {dup_count}")
+        reply = MessageDialog.question(
+            self.parent(), "确认加载数据集",
+            "\n".join(msg_parts) + "\n\n确认导入？",
+            buttons=QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
+        )
+        if reply != QDialogButtonBox.Yes:
+            return
+
+        self._begin_busy(f"正在加载数据集（{len(to_import)} 张）...")
+        imported: list[str] = []
+        try:
+            async def _work() -> None:
+                nonlocal imported
+                # 1. 新增种类（同名已存在则视为合并）
+                for m in mappings.values():
+                    while self.is_paused:
+                        await asyncio.sleep(0.05)
+                    if self.is_cancel_requested:
+                        raise OperationCancelled()
+                    if m.action != ClassAction.ADD:
+                        continue
+                    name = m.target_name or m.src_name
+                    if name not in self._model.class_names:
+                        self._model.add_class(name)
+                        journal = self._model._journal
+                        if journal is not None:
+                            journal.added_class_names.append(name)
+
+                current_names = list(self._model.class_names)
+                name_to_dst = {n: i for i, n in enumerate(current_names)}
+
+                # 2. 源索引 → 目标索引（None = 跳过）
+                src_to_dst: dict[int, int | None] = {}
+                for src_idx, src_name in enumerate(parsed.classes):
+                    entry = mappings.get(src_name)
+                    if entry is None or entry.action == ClassAction.SKIP:
+                        src_to_dst[src_idx] = None
+                        continue
+                    if entry.action == ClassAction.MERGE:
+                        tgt = entry.target_name or src_name
+                        src_to_dst[src_idx] = name_to_dst.get(tgt)
+                    else:  # ADD
+                        tgt = entry.target_name or src_name
+                        if tgt in name_to_dst:
+                            src_to_dst[src_idx] = name_to_dst[tgt]
+                        elif src_name in name_to_dst:
+                            src_to_dst[src_idx] = name_to_dst[src_name]
+                        else:
+                            src_to_dst[src_idx] = None
+
+                # 3. 导入
+                imported = await self._model.import_external_items(
+                    to_import, src_to_dst, current_names, split_mode,
+                )
+
+            ok = await self._run_cancellable("import", _work)
+            if not ok:
+                self.classes_changed.emit(list(self._model.class_names))
+                self._apply_filters()
+                return
+
+            LOGGER.info(
+                f"加载数据集完成 path={parsed.path} format={parsed.format} "
+                f"imported={len(imported)} dup={dup_count}"
+            )
+
+            self.classes_changed.emit(list(self._model.class_names))
+            if imported:
+                rows = self._model.query_images_by_filenames(imported)
+                new_infos = [ImageInfo.from_dict(r) for r in rows]
+                self.enrich_image_infos(new_infos)
+                self.data_mutated.emit(
+                    DataMutation(action="added", new_infos=new_infos)
+                )
+            self._apply_filters()
+        except Exception as e:
+            LOGGER.exception(
+                f"加载数据集失败 path={parsed.path} format={parsed.format}"
+            )
+            MessageDialog.critical(
+                self.parent(), "加载数据集失败",
+                f"导入外部数据集失败\n{e}",
+            )
+            return
+        finally:
+            self._end_busy()
+
+        MessageDialog.information(
+            self.parent(), "加载完成",
+            f"已成功导入 {len(imported)} 张图像。",
+        )
 
     def select_all(self) -> list:
         """返回当前筛选条件下的全部图像信息。"""
-        self._apply_filters()
-        return self._model.query_images()
+        where, params = self._current_filter_query()
+        return self._model.query_images(where, params=params)
 
     @qasync.asyncSlot()
-    async def export_images(self, img_infos: list[ImageInfo]) -> None:
+    async def export_images(
+        self, img_infos: list[ImageInfo], export_dir: str = "",
+    ) -> None:
         """导出选中的图像到指定目录（后台执行）。
 
         Args:
             img_infos: 要导出的图像信息列表。
+            export_dir: 目标目录（由 View 选择后传入）。
         """
         if not img_infos:
+            return
+        if not export_dir:
+            LOGGER.warning("export_images 调用时未指定导出目录")
+            MessageDialog.warning(self.parent(), "操作失败", "请选择导出目录")
             return
         if self._busy:
             LOGGER.warning("export_images 调用时操作正忙，跳过")
             return
-        self._busy = True
-
-        parent_widget = self.parent()
-        export_dir = QFileDialog.getExistingDirectory(
-            parent_widget, "选择导出目录", str(Path.home()),
-        )
-        if not export_dir:
-            self._busy = False
-            return
+        self._begin_busy(f"正在导出图像（{len(img_infos)} 张）...")
 
         export_path = Path(export_dir)
         try:
-            for info in img_infos:
-                src = self._model.get_image_full_path(info)
-                dst = export_path / src.name
-                counter = 1
-                while dst.exists():
-                    dst = export_path / f"{src.stem}_{counter}{src.suffix}"
-                    counter += 1
-                await asyncio.to_thread(shutil.copy2, src, dst)
+            async def _work() -> None:
+                for info in img_infos:
+                    while self.is_paused:
+                        await asyncio.sleep(0.05)
+                    if self.is_cancel_requested:
+                        raise OperationCancelled()
+                    src = self._model.get_image_full_path(info)
+                    dst = export_path / src.name
+                    counter = 1
+                    while dst.exists():
+                        dst = export_path / f"{src.stem}_{counter}{src.suffix}"
+                        counter += 1
+                    await asyncio.to_thread(shutil.copy2, src, dst)
+                    journal = self._model._journal
+                    if journal is not None:
+                        journal.exported_paths.append(str(dst))
+
+            ok = await self._run_cancellable("export", _work)
+            if not ok:
+                return
             LOGGER.info(f"导出图像完成 count={len(img_infos)} dir={export_dir}")
-            MessageDialog.information(
-                self.parent(), "导出图像",
-                f"已导出 {len(img_infos)} 张图像到 {export_dir}",
-            )
         except Exception as e:
             LOGGER.exception(f"导出图像失败 count={len(img_infos)} dir={export_dir}")
             MessageDialog.critical(self.parent(), "导出图像失败", f"导出 {len(img_infos)} 张图像到 {export_dir} 失败\n{e}")
+            return
         finally:
-            self._busy = False
+            self._end_busy()
+        MessageDialog.information(
+            self.parent(), "导出图像",
+            f"已导出 {len(img_infos)} 张图像到 {export_dir}",
+        )
+
+    @qasync.asyncSlot()
+    async def export_dataset(self, export_dir: str, fmt: str) -> None:
+        """将当前数据集的 train+val 导出为指定格式。
+
+        Args:
+            export_dir: 用户选择的导出目录。
+            fmt: 格式标识（yolo / coco / voc / png / hk）。
+        """
+        if not export_dir:
+            LOGGER.warning("export_dataset 调用时未指定导出目录")
+            MessageDialog.warning(self.parent(), "操作失败", "请选择导出目录")
+            return
+        if not fmt:
+            LOGGER.warning("export_dataset 调用时未指定格式")
+            MessageDialog.warning(self.parent(), "操作失败", "请选择导出格式")
+            return
+        if self._busy:
+            LOGGER.warning("export_dataset 调用时操作正忙，跳过")
+            return
+
+        rows = self._model.query_images(
+            "WHERE train_val IN ('train', 'val')",
+        )
+        img_infos = [ImageInfo.from_dict(r) for r in rows]
+        if not img_infos:
+            LOGGER.warning("export_dataset 无 train/val 图像可导出")
+            MessageDialog.warning(
+                self.parent(), "无法导出",
+                "当前数据集没有训练集或验证集图像。",
+            )
+            return
+
+        self._begin_busy(f"正在导出数据集（{len(img_infos)} 张）...")
+        exported = 0
+        try:
+            async def _work() -> None:
+                nonlocal exported
+                exported = await self._model.export_dataset(
+                    export_dir, fmt, img_infos,
+                )
+
+            ok = await self._run_cancellable("export", _work)
+            if not ok:
+                return
+            LOGGER.info(
+                f"导出数据集完成 format={fmt} dir={export_dir} count={exported}"
+            )
+        except Exception as e:
+            LOGGER.exception(
+                f"导出数据集失败 format={fmt} dir={export_dir}"
+            )
+            MessageDialog.critical(
+                self.parent(), "导出数据集失败",
+                f"导出到 {export_dir} 失败\n{e}",
+            )
+            return
+        finally:
+            self._end_busy()
+
+        MessageDialog.information(
+            self.parent(), "导出完成",
+            f"已导出 {exported} 张图像（格式 {fmt}）到\n{export_dir}",
+        )
 
     def on_image_metrics_updated(self, metrics: dict[str, dict[str, int]]) -> None:
         """响应训练/验证的 per-image TP/FP/FN 更新。
@@ -869,7 +1185,7 @@ class DatasetViewModel(Observable):
             if not updated_filenames:
                 return
             # 查询更新后的 ImageInfo 以构建 DataMutation
-            rows = self._model.db.query_images_by_filenames(list(updated_filenames))
+            rows = self._model.query_images_by_filenames(list(updated_filenames))
             new_infos = [ImageInfo.from_dict(r) for r in rows]
             self.enrich_image_infos(new_infos)
             mutation = DataMutation(
@@ -878,10 +1194,8 @@ class DatasetViewModel(Observable):
                 new_infos=new_infos,
             )
             self.data_mutated.emit(mutation)
-            # ── 刷新 TP/FP/FN 总数标签 ──
-            cond_str = self._build_conditions()
-            where = f"WHERE {cond_str}" if cond_str else ""
-            tp, fp, fn = self._model.query_metric_totals(where)
+            where, params = self._current_filter_query()
+            tp, fp, fn = self._model.query_metric_totals(where, params)
             self.metric_totals_changed.emit(tp, fp, fn)
             LOGGER.info(
                 f"图像 TP/FP/FN 指标已同步到数据库 count={len(updated_filenames)}"
@@ -905,7 +1219,7 @@ class DatasetViewModel(Observable):
             self._model.update_image_pred_cls(pred_cls_map)
             # ── 再查询更新后的完整 ImageInfo ──
             filenames = list(pred_cls_map.keys())
-            rows = self._model.db.query_images_by_filenames(filenames)
+            rows = self._model.query_images_by_filenames(filenames)
             if not rows:
                 return
             new_infos = [ImageInfo.from_dict(r) for r in rows]

@@ -26,13 +26,24 @@ app = QApplication.instance() or QApplication([])
 
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.modules.annotation.viewmodels.annotation_vm import AnnotationViewModel
+from openly.modules.annotation.views.annotationtools.registry import (
+    create_annotation_tool,
+)
 from openly.modules.annotation.views.annotationtools import SemanticTool
 from openly.ui.widgets.editable_list import EditableListWidget
+
+
+def _attach_tool_factory(vm: AnnotationViewModel) -> None:
+    """测试里没有 Panel，把工厂接到 ``tool_create_requested``。"""
+    def _on_create(task: str) -> None:
+        vm.set_tool(create_annotation_tool(task, None))
+    vm.tool_create_requested.connect(_on_create)
 
 
 def test_vm_semantic() -> None:
     """VM 语义任务：task 存储、禁选、默认索引、拦截与修正。"""
     vm = AnnotationViewModel()
+    _attach_tool_factory(vm)
     assert vm.get_disabled_class_indices() == set(), "非语义任务无禁用项"
 
     vm.on_project_loaded("semantic")
@@ -64,6 +75,7 @@ def test_project_load_sequence() -> None:
     on_project_loaded 创建 tool 后必须自行兜底修正默认类别。
     """
     vm = AnnotationViewModel()
+    _attach_tool_factory(vm)
     received: list[list[str]] = []
     vm.classes_changed.connect(lambda names: received.append(list(names)))
     # ① dataset_vm.on_project_loaded → classes_changed 发射（tool 尚未创建）
@@ -86,6 +98,7 @@ def test_project_load_sequence() -> None:
 def test_tool_ignore_color() -> None:
     """Tool：load_instances 后 ignore 调色板置灰。"""
     vm = AnnotationViewModel()
+    _attach_tool_factory(vm)
     vm.on_project_loaded("semantic")
     inst = AnnotationInstances(normalized=True, im_file="x.jpg",
                                class_names=["background", "A", "B", "ignore"])
@@ -98,6 +111,7 @@ def test_tool_ignore_color() -> None:
 
     # 非语义任务不受影响
     vm2 = AnnotationViewModel()
+    _attach_tool_factory(vm2)
     vm2.on_project_loaded("segment")
     inst2 = AnnotationInstances(normalized=True, im_file="x.jpg",
                                 class_names=["a", "b", "c"])

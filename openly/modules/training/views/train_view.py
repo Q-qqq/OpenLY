@@ -13,6 +13,8 @@ from __future__ import annotations
 from PySide6.QtWidgets import QButtonGroup, QPushButton, QWidget
 
 from openly.modules.training.views import trainQT_ui
+from openly.modules.training.views.param_schema_dialog import ParamSchemaDialog
+from openly.modules.training.viewmodels.param_schema_vm import ParamSchemaViewModel
 from openly.modules.training.viewmodels.training_vm import TrainingViewModel
 
 
@@ -64,11 +66,11 @@ class TrainView(QWidget):
         ui = self.ui
         vm = self.vm
 
-        # ── 操作按钮 → VM ──
+        # ── 操作按钮 → View 弹参数框后委托 VM ──
         ui.Train_pb.clicked.connect(self._on_train_clicked)
-        ui.Val_pb.clicked.connect(vm.val)
-        ui.Predict_pb.clicked.connect(vm.predict)
-        ui.Export_pb.clicked.connect(vm.export)
+        ui.Val_pb.clicked.connect(lambda: self._run_with_params("val"))
+        ui.Predict_pb.clicked.connect(lambda: self._run_with_params("predict"))
+        ui.Export_pb.clicked.connect(lambda: self._run_with_params("export"))
 
         # ── 操作进行中 → 禁用按钮，防止重复点击 ──
         vm.busy_changed.connect(self._set_actions_enabled)
@@ -88,12 +90,10 @@ class TrainView(QWidget):
 
         # ── ViewModel Signal → 进度条 ──
         vm.progress_updated.connect(self._on_train_progress)
-        if hasattr(vm, 'val_progress_updated'):
-            vm.val_progress_updated.connect(self._on_val_progress)
+        vm.val_progress_updated.connect(self._on_val_progress)
 
         # ── ViewModel Signal → 日志 ──
-        if hasattr(vm, 'log_message'):
-            vm.log_message.connect(self._on_log_message)
+        vm.log_message.connect(self._on_log_message)
 
         # ── 混淆矩阵切换按钮 ──
         ui.ConfTrain_pb.toggled.connect(self._on_conf_nav_toggled)
@@ -151,7 +151,27 @@ class TrainView(QWidget):
             self.ui.Train_pb.setEnabled(False)
             self.vm.stop_training()
         else:
-            self.vm.train()
+            self._run_with_params("train")
+
+    def _run_with_params(self, param_group: str) -> None:
+        """弹出参数配置对话框，确认后委托 VM 保存并启动操作。
+
+        Args:
+            param_group: 参数分组（train/val/predict/export）。
+        """
+        if not self.vm.prepare_param_dialog(param_group):
+            return
+        pvm = ParamSchemaViewModel(
+            self.vm.param_schema,
+            param_group=param_group,
+            task=self.vm.task,
+            level=self.vm.level,
+        )
+        dialog = ParamSchemaDialog(pvm, parent=self)
+        if dialog.exec():
+            self.vm.on_params_confirmed(param_group, pvm.level, save_only=False)
+        elif dialog.save_on_cancel:
+            self.vm.on_params_confirmed(param_group, pvm.level, save_only=True)
 
     # ═══════════════════════════════════════════════════════
     # 指标切换
@@ -388,28 +408,38 @@ class TrainView(QWidget):
     # VM Signal 槽：进度条
     # ═══════════════════════════════════════════════════════
 
-    def _on_train_progress(
-        self, current: int, total: int, remaining: str,
-    ) -> None:
+    def _on_train_progress(self, data: dict) -> None:
         """训练进度更新 → 训练进度条。
 
         训练实际开始时 VM 发射 current=0，此时清空旧图表。
+        文本同时显示 epochIndex/epochNum 与 batch 进度。
         """
+        current = data.get("current", 0)
+        total = data.get("total", 0)
+        remaining = data.get("remaining", "-:-:-")
+        epoch = data.get("epoch", 0)
+        epoch_num = data.get("epoch_num", 0)
         if current == 0:
             self._reset_val_card()
         bar = self.ui.Train_progressbar
         bar.setMaximum(max(total, 1))
         bar.setValue(current)
 
+        epoch_text = f"{epoch + 1}/{epoch_num}" if epoch_num > 0 else ""
+        batch_text = f"{current}/{total}" if total > 0 else ""
         suffix = f"  剩余 {remaining}" if remaining and remaining != "-:-:-" else ""
-        bar.setFormat(f"{current}/{total}{suffix}  %p%")
+        prefix = "  ".join(part for part in (epoch_text, batch_text) if part)
+        bar.setFormat(f"{prefix}{suffix}  %p%" if prefix else "%p%")
 
     def _on_val_progress(self, current: int, total: int) -> None:
-        """验证进度更新 → 验证进度条。"""
+        """验证/预测进度更新 → 验证进度条。"""
         bar = self.ui.Val_progressbar
         bar.setMaximum(max(total, 1))
         bar.setValue(current)
-        bar.setFormat(f"{current}/{total}  %p%")
+        if total <= 0:
+            bar.setFormat("%p%")
+        else:
+            bar.setFormat(f"{current}/{total}  %p%")
 
     def _show_current_confusion(self) -> None:
         """根据当前选中的 tab 加载对应的混淆矩阵。"""
@@ -423,7 +453,7 @@ class TrainView(QWidget):
                 conf.get("names", []),
             )
         else:
-            self.ui.confusion_label.setText("")
+            self.ui.confusion_label.clear()
 
     def _reset_val_card(self) -> None:
         """训练开始时重置验证结果卡片 + 清空所有图表。"""
@@ -447,7 +477,7 @@ class TrainView(QWidget):
         # ── 清空混淆矩阵 ──
         self._train_confusion = None
         self._val_confusion = None
-        ui.confusion_label.setText("")
+        ui.confusion_label.clear()
 
     def _on_conf_nav_toggled(self, checked: bool = True) -> None:
         """混淆矩阵训练集/验证集切换按钮互斥，并加载对应矩阵。

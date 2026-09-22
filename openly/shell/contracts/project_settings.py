@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from openly.share.enums.models import ModelType
-from openly.share.enums.tasks import TaskType
+from openly.share.enums.tasks import TaskType, parse_task_type
 
 
 @dataclass
@@ -104,7 +104,7 @@ class ProjectSettings:
                 if k == "model" and isinstance(v, str):
                     v = ModelType(v)
                 elif k == "task" and isinstance(v, str):
-                    v = TaskType(v)
+                    v = parse_task_type(v)
                 setattr(settings, k, v)
         settings.name = str(project_path)
         return settings

@@ -4,21 +4,28 @@
 
 类层次：
 - ``TrainModel`` — 训练模型抽象基类（路径、配置、信号桥接）
-- ``YoloModel`` — YOLO 模型基类（train/val/predict/export 共用逻辑）
-- ``YoloDetect`` / ``YoloClassify`` / ``YoloSegment`` / ``YoloKeypoints`` / ``YoloOBB`` / ``YoloRTDETR`` — 任务训练器
+- ``YoloModel`` — YOLO 编排基类（``yolo/model.py`` + ``yolo/mixins/``）
+- ``YoloDetect`` / ``YoloClassify`` / ``YoloSegment`` / ``YoloSemantic`` /
+  ``YoloKeypoints`` / ``YoloOBB`` — 任务训练器（``yolo/taskmodels/``）
 """
 
+from __future__ import annotations
+
+from openly.share.enums.tasks import canonical_task
 from openly.modules.training.models.train_model import TrainModel
-from openly.modules.training.models.yolo.yolo_model import YoloModel
-from openly.modules.training.models.yolo.yolo_detect import YoloDetect
-from openly.modules.training.models.yolo.yolo_classify import YoloClassify
-from openly.modules.training.models.yolo.yolo_segment import YoloSegment
-from openly.modules.training.models.yolo.yolo_semantic import YoloSemantic
-from openly.modules.training.models.yolo.yolo_keypoints import YoloKeypoints
-from openly.modules.training.models.yolo.yolo_obb import YoloOBB
+from openly.modules.training.models.training_session import TrainingRunSession
+from openly.modules.training.models.yolo.model import YoloModel
+from openly.modules.training.models.yolo.taskmodels import (
+    YoloClassify,
+    YoloDetect,
+    YoloKeypoints,
+    YoloOBB,
+    YoloSegment,
+    YoloSemantic,
+)
 from openly.modules.training.models.slice_results import SliceResults
 
-# 任务名 → 训练器类的映射
+# 规范任务名 → 训练器类（别名由 canonical_task 收口）
 YOLO_TRAINER_MAP: dict[str, type[YoloModel]] = {
     "detect": YoloDetect,
     "classify": YoloClassify,
@@ -26,7 +33,6 @@ YOLO_TRAINER_MAP: dict[str, type[YoloModel]] = {
     "semantic": YoloSemantic,
     "pose": YoloKeypoints,
     "obb": YoloOBB,
-    "rt_detr": YoloDetect,  # TODO: RTDETR 训练器
 }
 
 
@@ -34,17 +40,18 @@ def create_yolo_trainer(task: str = "detect") -> YoloModel:
     """根据任务类型创建对应的 YOLO 训练器。
 
     Args:
-        task: 任务类型（detect / classify / segment / pose / obb / rt_detr）。
+        task: 任务类型或历史别名（detect / classify / segment / pose / obb 等）。
 
     Returns:
         对应任务的 YoloModel 子类实例。
     """
-    trainer_cls = YOLO_TRAINER_MAP.get(task, YoloDetect)
+    trainer_cls = YOLO_TRAINER_MAP.get(canonical_task(task), YoloDetect)
     return trainer_cls()
 
 
 __all__ = [
     "TrainModel",
+    "TrainingRunSession",
     "YoloModel",
     "YoloDetect",
     "YoloClassify",

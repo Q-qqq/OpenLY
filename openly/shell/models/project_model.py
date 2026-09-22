@@ -116,14 +116,11 @@ class SettingsModel:
         # 创建目录结构
         project_path.mkdir(parents=True, exist_ok=True)
 
-        # 解析枚举
-        from openly.share.enums.tasks import TaskType
+        # 解析枚举（pose 等经 canonical_task 收口，不再静默变成 detect）
+        from openly.share.enums.tasks import parse_task_type
         from openly.share.enums.models import ModelType
 
-        try:
-            task_enum = TaskType(task)
-        except ValueError:
-            task_enum = TaskType.DETECT
+        task_enum = parse_task_type(task)
 
         try:
             model_enum = ModelType(model)
@@ -224,11 +221,8 @@ class SettingsModel:
         proj = ProjectSettings.load(project_path_str)
 
         if task is not None:
-            from openly.share.enums.tasks import TaskType
-            try:
-                proj.task = TaskType(task)
-            except ValueError:
-                pass
+            from openly.share.enums.tasks import parse_task_type
+            proj.task = parse_task_type(task)
 
         if model is not None:
             from openly.share.enums.models import ModelType

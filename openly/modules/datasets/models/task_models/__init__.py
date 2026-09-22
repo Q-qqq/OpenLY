@@ -1,6 +1,7 @@
 """任务模型注册表与导出。
 
-模式对齐 ``annotation_vm.py`` 中的 ``_TOOL_MAP``。
+任务别名与 ``openly.share.enums.tasks.TASK_ALIASES`` /
+``annotationtools.registry.TOOL_MAP`` 对齐。
 通过 ``TASK_MODEL_MAP`` 将任务类型字符串映射到对应的模型类。
 """
 
@@ -16,13 +17,10 @@ from openly.modules.datasets.models.task_models.keypoint_task_model import Keypo
 from openly.modules.datasets.models.task_models.obb_task_model import ObbTaskModel
 from openly.modules.datasets.models.task_models.classify_task_model import ClassifyTaskModel
 
-# ── 任务类型 → 模型类注册表 ──
+# 规范任务名 → 模型类（别名由 canonical_task 收口）
 TASK_MODEL_MAP: dict[str, type[BaseTaskModel]] = {
     "detect": DetectTaskModel,
-    "v5detect": DetectTaskModel,
-    "rt-detr": DetectTaskModel,
     "segment": SegmentTaskModel,
-    "v5segment": SegmentTaskModel,
     "semantic": SemanticTaskModel,
     "obb": ObbTaskModel,
     "pose": KeypointTaskModel,

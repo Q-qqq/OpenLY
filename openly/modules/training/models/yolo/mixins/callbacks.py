@@ -1,0 +1,343 @@
+"""YoloModel ultralytics 回调桥接 —— callback → Qt Signal / MetricsModel。"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from openly.share import LOGGER
+
+if TYPE_CHECKING:
+    from openly.modules.training.models.yolo.ultralytics import YOLO, RTDETR
+    from openly.modules.training.models.yolo.ultralytics.engine.exporter import Exporter
+    from openly.modules.training.models.yolo.ultralytics.engine.predictor import BasePredictor
+    from openly.modules.training.models.yolo.ultralytics.engine.trainer import BaseTrainer
+    from openly.modules.training.models.yolo.ultralytics.engine.validator import BaseValidator
+
+
+class YoloCallbackMixin:
+    """将 ultralytics 引擎阶段性事件转发为 ``TrainModel`` 信号。"""
+
+    @staticmethod
+    def _metrics_obj_to_dict(metrics_obj: Any) -> dict[str, Any]:
+        """将 ultralytics 指标对象转换为普通字典。
+
+        ultralytics 的 validator.metrics 是 DetMetrics /
+        SegmentMetrics / PoseMetrics / ClassifyMetrics 等对象，
+        并非普通 dict。此方法通过 results_dict 属性统一提取为 dict。
+
+        Args:
+            metrics_obj: ultralytics 指标对象或普通字典。
+
+        Returns:
+            指标名 → 值的字典。入参为空时返回空字典。
+        """
+        if metrics_obj is None:
+            return {}
+        if isinstance(metrics_obj, dict):
+            return metrics_obj
+        if hasattr(metrics_obj, "results_dict"):
+            return metrics_obj.results_dict
+        return {}
+
+    def _wire_callbacks(self, model: YOLO | RTDETR) -> None:
+        """将 ultralytics 回调桥接到 TrainModel 信号。
+
+        在每次 train/val/predict/export 前调用，
+        将 ultralytics 引擎的阶段性事件转发为 Qt 信号。
+
+        Args:
+            model: 已加载的 YOLO/RTDETR 模型实例。
+        """
+        # ── 训练 ──
+        model.add_callback("on_train_start", self._cb_train_start)
+        model.add_callback("on_train_epoch_start", self._cb_train_epoch_start)
+        model.add_callback("on_train_epoch_end", self._cb_train_epoch_end)
+        model.add_callback("on_train_batch_start", self._cb_train_batch_start)
+        model.add_callback("on_train_batch_end", self._cb_train_batch_end)
+        model.add_callback("on_train_end", self._cb_train_end)
+        # ── fit（train+val 循环级别，训练中验证指标在此更新） ──
+        model.add_callback("on_fit_epoch_end", self._cb_fit_epoch_end)
+        # ── 验证 ──
+        model.add_callback("on_val_start", self._cb_val_start)
+        model.add_callback("on_val_batch_start", self._cb_val_batch_start)
+        model.add_callback("on_val_batch_end", self._cb_val_batch_end)
+        model.add_callback("on_val_end", self._cb_val_end)
+        # ── 预测 ──
+        model.add_callback("on_predict_start", self._cb_predict_start)
+        model.add_callback("on_predict_end", self._cb_predict_end)
+        # ── 导出 ──
+        model.add_callback("on_export_start", self._cb_export_start)
+        model.add_callback("on_export_end", self._cb_export_end)
+
+    # ── 训练回调 ──────────────────────────────────
+
+    def _cb_train_start(self, trainer: BaseTrainer) -> None:
+        if self._stop_requested:
+            trainer.stop = True  # interrupt() 在 on_train_start 之前被调用，补设 stop
+        self._train_loss_names = tuple(trainer.loss_names)
+        self._metrics_model.clear()
+        self.training_started.emit(trainer.epochs)
+
+    def _cb_train_epoch_start(self, trainer: BaseTrainer) -> None:
+        self._batch_idx = -1
+        self.training_epoch_started.emit(trainer.epoch)
+
+    def _cb_train_epoch_end(self, trainer: BaseTrainer) -> None:
+        if self._stop_requested:
+            trainer.stop = True
+        self._current_epoch = trainer.epoch
+        loss_dict = trainer.label_loss_items(trainer.loss_items)
+        if loss_dict and isinstance(loss_dict, dict):
+            self._metrics_model.update_loss(trainer.epoch, loss_dict)
+            self.training_loss_updated.emit({"epoch": trainer.epoch, "loss": loss_dict})
+        self.training_epoch_finished.emit(trainer.epoch)
+
+    def _cb_train_batch_start(self, trainer: BaseTrainer) -> None:
+        self._batch_idx += 1
+        self.training_batch_started.emit(trainer.epoch, self._batch_idx)
+
+    def _cb_train_batch_end(self, trainer: BaseTrainer) -> None:
+        loss_dict = trainer.label_loss_items(trainer.loss_items)
+        losses: dict[str, float] = loss_dict if isinstance(loss_dict, dict) else {}
+        self.training_batch_finished.emit(trainer.epoch, self._batch_idx, losses)
+
+    def _cb_train_end(self, trainer: BaseTrainer) -> None:
+        self._trainer = None
+        if self._stop_requested:
+            return
+        self.training_finished.emit()
+
+    # ── fit 回调（train + val 循环级别） ──────────────
+
+    def _cb_fit_epoch_end(self, trainer: BaseTrainer) -> None:
+        """fit epoch 结束 → 用 trainer.metrics 更新训练中验证的指标与摘要。
+
+        ``trainer.metrics`` 是 ``trainer.validate()`` 的返回值，
+        即 validator.metrics.results_dict（含 mAP / precision / recall 等键），
+        作为训练中验证的权威数据源，在此统一更新曲线、混淆矩阵、
+        持久化摘要（val_metrics.json）并发射 val_finished。
+
+        - ``trainer.metrics`` 为空 → 本 epoch 未执行验证（val=False 或 DDP 非主进程）
+        - ``validator.training`` 为 False → final_eval 的独立验证，无 epoch 概念
+        """
+        metrics_dict = trainer.metrics
+        if not metrics_dict:
+            return
+        validator = getattr(trainer, "validator", None)
+        if validator is None or not getattr(validator, "training", False):
+            return
+        overkill_rate, miss_rate, merged_metrics = self._compute_val_rates(validator)
+        confusion = self._extract_confusion(validator)
+
+        split = validator.args.split
+        data = self._metrics_model.build_val_metrics_dict(
+            epoch=trainer.epoch,
+            split=split,
+            metrics_dict=metrics_dict,
+            confusion=confusion,
+            overkill_rate=overkill_rate,
+            miss_rate=miss_rate,
+        )
+
+        self._metrics_model.update_metrics(metrics_dict, overkill_rate, miss_rate)
+        self._metrics_model.save_val_metrics(trainer.epoch, data)
+
+        if merged_metrics:
+            self.image_metrics_updated.emit(merged_metrics)
+
+        self.val_finished.emit(data)
+
+    # ── 验证回调 ──────────────────────────────────
+
+    def _cb_val_start(self, validator: BaseValidator) -> None:
+        self.val_started.emit(len(validator.dataloader))
+
+    def _cb_val_batch_start(self, validator: BaseValidator) -> None:
+        self.val_batch_started.emit(validator.batch_i)
+
+    def _cb_val_batch_end(self, validator: BaseValidator) -> None:
+        self.val_batch_finished.emit(validator.batch_i, {})
+
+    def _cb_val_end(self, validator: BaseValidator) -> None:
+        """验证结束 → 训练中仅更新 val_loss，独立验证构建完整摘要并发射。
+
+        训练中的验证指标（曲线/摘要/val_finished）统一由
+        ``_cb_fit_epoch_end`` 处理 —— trainer.metrics 才是训练验证的权威数据源。
+        """
+        if getattr(validator, "training", False):
+            self._update_val_loss(validator)
+            return
+
+        metrics_dict = self._metrics_obj_to_dict(getattr(validator, "metrics", None))
+        overkill_rate, miss_rate, merged_metrics = self._compute_val_rates(validator)
+        confusion = self._extract_confusion(validator)
+
+        split = validator.args.split
+        data = self._metrics_model.build_val_metrics_dict(
+            epoch=-1,
+            split=split,
+            metrics_dict=metrics_dict,
+            confusion=confusion,
+            overkill_rate=overkill_rate,
+            miss_rate=miss_rate,
+        )
+
+        self._metrics_model.save_val_metrics(split, data)
+
+        if merged_metrics:
+            self.image_metrics_updated.emit(merged_metrics)
+
+        self.val_finished.emit(data)
+
+    def _update_val_loss(self, validator: BaseValidator) -> None:
+        """训练中验证结束 → 提取验证损失，持久化（val_loss.csv）并发独立曲线信号。
+
+        仅在 ``validator.training=True`` 时调用，
+        从 validator 累计的 loss 张量按 batch 数取平均后按分量命名。
+
+        分类任务的 loss 是 0 维标量张量，检测等任务是 1 维多分项张量，
+        统一 ``flatten()`` 后再按 ``_train_loss_names`` 对齐。
+
+        Args:
+            validator: ultralytics BaseValidator 实例。
+        """
+        val_loss_dict: dict[str, float] = {}
+        if self._train_loss_names:
+            val_loss = getattr(validator, "loss", None)
+            if val_loss is not None and getattr(validator, "dataloader", None) is not None:
+                loss_tensor = val_loss.detach().cpu().flatten()
+                if loss_tensor.numel() == len(self._train_loss_names):
+                    n_batches = len(validator.dataloader)
+                    loss_tensor = loss_tensor / max(n_batches, 1)
+                    val_loss_dict = {
+                        f"val/{name}": round(float(v), 5)
+                        for name, v in zip(self._train_loss_names, loss_tensor)
+                    }
+        if not val_loss_dict:
+            return
+        self._metrics_model.update_val_loss(self._current_epoch, val_loss_dict)
+        self.validation_loss_updated.emit({
+            "epoch": self._current_epoch,
+            "loss": val_loss_dict,
+        })
+
+    def _extract_confusion(self, validator: BaseValidator) -> dict | None:
+        """从 validator 提取混淆矩阵，更新内存并返回摘要条目。
+
+        Args:
+            validator: ultralytics BaseValidator 实例。
+
+        Returns:
+            {"names": [...], "matrix": [[...]]} 或 None（无混淆矩阵时）。
+        """
+        conf_matrix = getattr(validator, "confusion_matrix", None)
+        if conf_matrix is None:
+            return None
+        matrix = conf_matrix.matrix
+        if hasattr(matrix, "tolist"):
+            matrix = matrix.tolist()
+        names_dict = getattr(conf_matrix, "names", None) or {}
+        names = list(names_dict.values())
+        task = getattr(conf_matrix, "task", "detect")
+        if task not in {"classify", "semantic"}:
+            names = [*names, "background"]
+        self._metrics_model.update_confusion(names, matrix)
+        return {"names": names, "matrix": matrix}
+
+    def _get_task_metric_attrs(self, task: str) -> tuple[str, ...]:
+        """返回指定任务类型对应的 Metric 子对象属性名。
+
+        子类可重写此方法来扩展或覆盖映射（例如新增自定义任务类型）。
+
+        ==========  ====================  ==========================================
+        任务         Metrics 类             image_metrics 来源
+        ==========  ====================  ==========================================
+        detect      DetMetrics            box.image_metrics
+        obb         OBBMetrics            box.image_metrics
+        segment     SegmentMetrics        box + seg.image_metrics 合并
+        pose        PoseMetrics           box + pose.image_metrics 合并
+        classify    ClassifyMetrics       无 → 返回空 tuple
+        semantic    SemanticMetrics       无 → 返回空 tuple
+        ==========  ====================  ==========================================
+
+        Args:
+            task: 任务类型字符串（detect / obb / segment / pose / classify / semantic）。
+
+        Returns:
+            Metric 子对象属性名 tuple，如 ``("box", "seg")``。空 tuple 表示跳过。
+        """
+        return {
+            "detect": ("box",),
+            "obb": ("box",),
+            "segment": ("box", "seg"),
+            "pose": ("box", "pose"),
+        }.get(task, ())
+
+    def _compute_val_rates(
+        self, validator: BaseValidator,
+    ) -> tuple[float, float, dict | None]:
+        """从 validator.metrics 实时计算过杀率/漏检率。
+
+        仅在主进程（RANK ∈ {-1, 0}）执行，避免 DDP 重复。
+
+        Args:
+            validator: ultralytics BaseValidator 实例。
+
+        Returns:
+            (overkill_rate, miss_rate, merged_metrics):
+            - overkill_rate: FP>0 的图像占比 (0~1)
+            - miss_rate: FN>0 的图像占比 (0~1)
+            - merged_metrics: {filename: {tp, fp, fn}} 或 None
+        """
+        from openly.modules.training.models.yolo.ultralytics.utils import RANK
+        if RANK not in {-1, 0}:
+            return 0.0, 0.0, None
+
+        metrics_obj = getattr(validator, "metrics", None)
+        if metrics_obj is None:
+            return 0.0, 0.0, None
+
+        task = getattr(
+            getattr(validator, "confusion_matrix", None), "task", None,
+        ) or getattr(validator, "args", type("_Args", (), {"task": "detect"})()).task
+        attr_names = self._get_task_metric_attrs(task)
+
+        if not attr_names:
+            return 0.0, 0.0, None
+
+        merged: dict[str, dict[str, int]] = {}
+        for attr in attr_names:
+            metric = getattr(metrics_obj, attr, None)
+            if metric is None:
+                continue
+            im_metrics: dict = getattr(metric, "image_metrics", None) or {}
+            for im_name, m in im_metrics.items():
+                if im_name not in merged:
+                    merged[im_name] = {"tp": 0, "fp": 0, "fn": 0}
+                merged[im_name]["tp"] += m.get("tp", 0)
+                merged[im_name]["fp"] += m.get("fp", 0)
+                merged[im_name]["fn"] += m.get("fn", 0)
+
+        if not merged:
+            return 0.0, 0.0, None
+
+        total = len(merged)
+        fp_count = sum(1 for m in merged.values() if m.get("fp", 0) > 0)
+        fn_count = sum(1 for m in merged.values() if m.get("fn", 0) > 0)
+        overkill_rate = fp_count / total if total > 0 else 0.0
+        miss_rate = fn_count / total if total > 0 else 0.0
+        return overkill_rate, miss_rate, merged
+
+    def _cb_predict_start(self, predictor: BasePredictor) -> None:
+        """预测引擎启动 → 记录日志。"""
+        LOGGER.info("ultralytics 预测引擎启动")
+
+    def _cb_predict_end(self, predictor: BasePredictor) -> None:
+        """预测引擎结束 → 记录日志。"""
+        LOGGER.info("ultralytics 预测引擎结束")
+
+    def _cb_export_start(self, exporter: Exporter) -> None:
+        self.export_started.emit()
+
+    def _cb_export_end(self, exporter: Exporter) -> None:
+        self.export_finished.emit(str(exporter.file))

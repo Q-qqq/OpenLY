@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from PySide6.QtGui import QColor
 
-from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.modules.annotation.views.annotationtools.segment_tool import SegmentTool
 
 
@@ -26,24 +25,16 @@ class SemanticTool(SegmentTool):
     task: str = "semantic"
 
     # ═══════════════════════════════════════════════════════
-    # Instances 加载
+    # Instances 加载 / 颜色表
     # ═══════════════════════════════════════════════════════
 
-    def load_instances(
-        self,
-        true_instances: AnnotationInstances | None = None,
-        pred_instances: AnnotationInstances | None = None,
-    ) -> None:
-        """加载标注实例。
-
-        在父类基础上将 ignore（最后一个种类）调色板置灰，
-        使 ignore 多边形的填充/顶点/光标/铅笔取色与普通种类区分。
+    def apply_class_names(self, names: list[str]) -> None:
+        """重建颜色表，并将 ignore（最后一个种类）置灰。
 
         Args:
-            true_instances: 真实标注实例。
-            pred_instances: 预测标注实例。
+            names: 项目级类别名称列表。
         """
-        super().load_instances(true_instances, pred_instances)
+        super().apply_class_names(names)
         if len(self._qcolors) >= 2:
             self._colors[-1] = [96, 96, 96]
             self._qcolors[-1] = QColor(96, 96, 96)

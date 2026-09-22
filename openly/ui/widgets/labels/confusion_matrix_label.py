@@ -111,6 +111,20 @@ class ConfusionMatrixLabel(LabelPainterMixin, QLabel):
             self.min_value = min(flat_data) if flat_data else 0
         self.update()
 
+    def clear(self) -> None:
+        """清空矩阵数据并重绘，避免仍显示上一轮热力图。"""
+        self.nc = 0
+        self.rects = None
+        self.matrix_data = None
+        self.select_rect = None
+        self.pred_i = -1
+        self.gt_i = -1
+        self.cls_names = []
+        self.max_value = 1
+        self.min_value = 0
+        self.setToolTip("")
+        self.update()
+
     # ── 交互 ──────────────────────────────────────────────────
 
     def mouseMoveEvent(self, ev: QMouseEvent):

@@ -166,6 +166,9 @@ class MainWindowView(MainWindow):
 
         # ── 菜单 → 数据集操作 ──
         mnu.add_not_train_requested.connect(dvm.add_images)
+        mnu.load_dataset_requested.connect(self._show_load_dataset_dialog)
+        mnu.export_dataset_requested.connect(self._show_export_dataset_dialog)
+        mnu.manage_classes_requested.connect(self._show_class_manager_dialog)
 
         # ── 菜单 → 转换器 ──
         mnu.coco_to_yolo_requested.connect(self._show_coco_converter)
@@ -277,8 +280,29 @@ class MainWindowView(MainWindow):
             self.close()
 
     # ═══════════════════════════════════════════════════════
-    # 转换器对话框
+    # 数据集 / 转换器对话框
     # ═══════════════════════════════════════════════════════
+
+    def _show_load_dataset_dialog(self) -> None:
+        """打开加载数据集弹窗。"""
+        from openly.modules.datasets.views.load_dataset_view import LoadDatasetView
+
+        dialog = LoadDatasetView(self._dataset_vm, self)
+        dialog.exec()
+
+    def _show_export_dataset_dialog(self) -> None:
+        """打开导出数据集弹窗。"""
+        from openly.modules.datasets.views.export_dataset_view import ExportDatasetView
+
+        dialog = ExportDatasetView(self._dataset_vm, self)
+        dialog.exec()
+
+    def _show_class_manager_dialog(self) -> None:
+        """打开种类管理弹窗。"""
+        from openly.modules.datasets.views.class_manager_view import ClassManagerView
+
+        dialog = ClassManagerView(self._dataset_vm, self)
+        dialog.exec()
 
     def _show_coco_converter(self) -> None:
         from openly.modules.converter.viewmodels.coco_to_yolo_vm import (

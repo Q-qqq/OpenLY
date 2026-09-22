@@ -1,6 +1,6 @@
 """无边框对话框组件模块。
 
-提供 ``MessageDialog`` 和 ``InputDialog`` —— 常用对话框，
+提供 ``MessageDialog``、``InputDialog`` 和 ``WaitDialog`` —— 常用对话框，
 基于 ``FramelessDialog``，接受 Qt Designer UI 类作为依赖注入。
 """
 
@@ -8,12 +8,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QPainter, QPen, QBrush, QPixmap, QFont, QPolygon, QPaintDevice
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QPainter, QPen, QBrush, QPixmap, QFont, QPolygon, QPaintDevice, QCloseEvent, QKeyEvent
 from PySide6.QtWidgets import (
+    QApplication,
     QDialog,
     QDialogButtonBox,
     QMessageBox,
+    QWidget,
 )
 
 from openly.ui.framework.base_dialog import FramelessDialog
@@ -475,3 +477,107 @@ class InputDialog(FramelessDialog):
         dialog.setup_multiline_ui(title, label, text)
         result = dialog.exec()
         return dialog.input_text, result == QDialog.DialogCode.Accepted
+
+
+class WaitDialog(FramelessDialog):
+    """置顶等待对话框，可选「取消」按钮。
+
+    用于耗时操作期间提示用户并屏蔽其他界面。
+    使用 ``show()`` 而非 ``exec()``，避免嵌套事件循环阻塞异步任务。
+    标题栏关闭与 Esc 无效；用户可通过「取消」发射 ``cancel_requested``，
+    操作完成后由调用方 ``finish()`` 关闭。
+    """
+
+    cancel_requested = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        from openly.ui.framework.wait_dialog_ui import Ui_WaitDialog
+
+        self._allow_close = False
+        self.ui = Ui_WaitDialog()
+        self.ui.setupUi(self)
+        self.init_ui()
+        self.ui.Dialog_close_pb.hide()
+        self.ui.cancel_pb.clicked.connect(self._on_cancel_clicked)
+        self.setWindowFlags(
+            Qt.WindowType.Dialog
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+        )
+        self.setWindowModality(Qt.WindowModality.ApplicationModal)
+        self.setFixedSize(QSize(360, 160))
+
+    def init_menu(self) -> None:
+        """隐藏关闭按钮，禁止用户主动退出。"""
+        super().init_menu()
+        if self.ui:
+            self.ui.Dialog_close_pb.hide()
+            self.ui.Dialog_close_pb.setEnabled(False)
+
+    def on_exit(self) -> None:
+        """忽略标题栏关闭（等待窗不允许用户关闭）。"""
+        if self._allow_close:
+            super().on_exit()
+
+    def set_message(self, message: str) -> None:
+        """更新提示文本。"""
+        if self.ui:
+            self.ui.message_l.setText(message)
+
+    def set_cancel_enabled(self, enabled: bool) -> None:
+        """启用或禁用取消按钮。"""
+        if self.ui:
+            self.ui.cancel_pb.setEnabled(enabled)
+
+    def _on_cancel_clicked(self) -> None:
+        """取消按钮 → 仅发射信号，不关闭窗口。"""
+        self.ui.cancel_pb.setEnabled(False)
+        self.cancel_requested.emit()
+
+    def finish(self) -> None:
+        """允许关闭并关闭窗口。"""
+        self._allow_close = True
+        self.close()
+        self.deleteLater()
+
+    def reject(self) -> None:
+        """忽略 Esc 触发的 reject，除非已允许关闭。"""
+        if self._allow_close:
+            super().reject()
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        """拦截关闭事件，操作未完成时禁止关闭。"""
+        if self._allow_close:
+            super().closeEvent(event)
+            return
+        event.ignore()
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        """忽略 Esc，避免用户中断等待。"""
+        if event.key() == Qt.Key.Key_Escape:
+            event.ignore()
+            return
+        super().keyPressEvent(event)
+
+    @staticmethod
+    def start(parent: QWidget | None, title: str, message: str) -> WaitDialog:
+        """创建、显示置顶等待窗，并立即刷新界面。
+
+        Args:
+            parent: 父窗口（建议传入当前活动窗口）。
+            title: 标题栏文本。
+            message: 操作提示文本。
+
+        Returns:
+            已显示的 ``WaitDialog`` 实例。
+        """
+        dialog = WaitDialog(parent)
+        dialog.set_title(title)
+        dialog.setWindowTitle(title)
+        dialog.set_message(message)
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
+        QApplication.processEvents()
+        return dialog

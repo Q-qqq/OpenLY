@@ -1,0 +1,274 @@
+"""YoloModel 参数准备 —— imgsz / stride / model 路径 / 按操作过滤。"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from openly.share import LOGGER
+from openly.share.file_io import read_json, read_yaml, write_yaml
+from openly.share.Pathes import PATHES
+from openly.modules.training.contracts.yolo_utils import (
+    get_pt_model_info,
+    get_model_stride,
+    round_to_stride,
+)
+
+if TYPE_CHECKING:
+    from openly.modules.training.models.yolo.ultralytics import YOLO, RTDETR
+
+
+class YoloParamMixin:
+    """参数加载、迁移与 train/val/predict/export 共用的配置组装。"""
+
+    def _make_default_params(self) -> dict:
+        """首次运行时自动填入 project/name 的默认参数（重写 TrainModel）。"""
+        result = super()._make_default_params()
+        result["values"]["project"] = str(PATHES.get_experiments_root())
+        result["values"]["name"] = PATHES.experiment_dir.name
+        return result
+
+    def load_params(self, param_group: str = "train") -> None:
+        """加载参数，并将旧版单参数 imgsz 迁移到 imgsz_w / imgsz_h（重写 TrainModel）。"""
+        super().load_params(param_group)
+        try:
+            self._migrate_legacy_imgsz(param_group)
+        except Exception:
+            LOGGER.exception(f"imgsz 参数迁移失败 group={param_group}")
+
+    def _migrate_legacy_imgsz(self, param_group: str) -> None:
+        """旧版 imgsz 单参数 → imgsz_w / imgsz_h。
+
+        仅当参数文件中存在旧键 ``imgsz`` 且新键尚未写入时执行，
+        保证升级后用户自定义的图像尺寸不丢失。
+
+        Args:
+            param_group: 操作分组（train/val/predict/export）。
+        """
+        params_path = PATHES.get_params_path(param_group)
+        data = read_json(params_path)
+        values = data.get("values", {}) if data else {}
+        if "imgsz" not in values or "imgsz_w" in values or "imgsz_h" in values:
+            return
+        legacy = values["imgsz"]
+        if isinstance(legacy, int):
+            imgsz_w = imgsz_h = legacy
+        elif isinstance(legacy, (list, tuple)) and len(legacy) >= 2:
+            imgsz_w, imgsz_h = legacy[0], legacy[1]
+        else:
+            return
+        self._params.set_value("imgsz_w", imgsz_w)
+        self._params.set_value("imgsz_h", imgsz_h)
+        LOGGER.info(f"旧版 imgsz 参数已迁移 group={param_group} w={imgsz_w} h={imgsz_h}")
+
+    def update_params(self, **kwargs) -> None:
+        """更新训练参数（重写 TrainModel）。
+
+        将 kwargs 中与 YOLOParamSchema 参数匹配的键值对写入 self._params。
+
+        Args:
+            **kwargs: 要更新的参数键值对，未知键会被忽略。
+        """
+        for k, v in kwargs.items():
+            task = self._params._values.get("task") or "detect"
+            self._params.on_value_changed(k, v, "train", task)
+
+    def _get_operation_param_keys(self, operation: str) -> set[str]:
+        """获取指定操作相关的参数键名集合。
+
+        根据每个 ParamDef 的 ``operations`` 字段过滤：
+        - ``"All"`` → 所有操作均包含
+        - ``"train,val"`` → 仅 train 和 val 包含
+        - 空字符串 → 不包含在任何操作中
+
+        Args:
+            operation: 操作名（train/val/predict/export）。
+
+        Returns:
+            该操作相关的参数键名集合。
+        """
+        keys: set[str] = set()
+        for key, param_def in type(self._params)._iter_params():
+            ops = param_def.operations
+            if not ops:
+                continue
+            if ops == "All":
+                keys.add(key)
+            else:
+                op_list = [o.strip() for o in ops.split(",")]
+                if operation in op_list:
+                    keys.add(key)
+        return keys
+
+    def _prepare_configs(self, param_group: str = "train") -> dict[str, Any]:
+        """准备并清理参数字典（所有操作共用）。
+
+        自动解析 data 数据集路径和 model 模型路径，
+        并仅保留当前操作（train/val/predict/export）相关的参数。
+
+        Args:
+            param_group: 当前操作分组（train/val/predict/export）。
+
+        Returns:
+            已清理且设置 exist_ok=True 的参数字典。
+        """
+        configs = self._clean_params(self._params.get_values())
+        op_keys = self._get_operation_param_keys(param_group)
+        configs = {k: v for k, v in configs.items() if k in op_keys}
+        configs["project"] = str(PATHES.get_experiments_root())
+        configs["name"] = PATHES.experiment_dir.name
+        configs["exist_ok"] = True
+        if param_group in ("train", "val"):
+            configs["data"], effective_split = self._hook_resolve_data_path(
+                PATHES.get_dataset_dir(), configs.get("split", "val"), param_group,
+            )
+            configs["split"] = effective_split
+        self._resolve_model_path(configs)
+        configs["imgsz"] = self._compose_imgsz(configs, param_group)
+        configs.pop("imgsz_w", None)
+        configs.pop("imgsz_h", None)
+        configs.pop("model_scale", None)
+        return configs
+
+    def _compose_imgsz(self, configs: dict[str, Any], param_group: str) -> int | list[int]:
+        """将 imgsz_w / imgsz_h 组合为 ultralytics 的 imgsz 参数。
+
+        宽高均取整到模型 stride 的最近倍数（保证可被 stride 整除）：
+        - train/val：取最大边长（ultralytics 训练要求整数方形）
+        - predict/export：使用 [高, 宽] 列表（ultralytics 的 imgsz 列表按 [h, w] 顺序解析）
+
+        Args:
+            configs: 已解析 model 路径的参数字典。
+            param_group: 当前操作分组（train/val/predict/export）。
+
+        Returns:
+            组合后的 imgsz 值。
+        """
+        imgsz_w = int(configs.get("imgsz_w") or 640)
+        imgsz_h = int(configs.get("imgsz_h") or 640)
+        stride = self._resolve_stride(configs.get("model", ""))
+
+        imgsz_w = round_to_stride(imgsz_w, stride)
+        imgsz_h = round_to_stride(imgsz_h, stride)
+        if param_group in ("train", "val"):
+            return max(imgsz_w, imgsz_h)
+        return [imgsz_h, imgsz_w]
+
+    def _resolve_stride(self, model_path: str) -> int:
+        """从模型路径推导 stride。
+
+        .pt/.pth 从 checkpoint 提取；.yaml 通过解析网络结构推导；
+        推导失败时回退为默认值 32。
+
+        Args:
+            model_path: 已解析为绝对路径的模型路径。
+
+        Returns:
+            模型的最大 stride 值。
+        """
+        if model_path.endswith((".pt", ".pth")):
+            info = get_pt_model_info(model_path)
+            if info is not None:
+                return info["stride"]
+            return 32
+        return get_model_stride(Path(model_path).name)
+
+    def _clean_params(self, configs: dict[str, Any]) -> dict[str, Any]:
+        """清理参数：移除默认值为空字符串且当前值也为空的 string 参数。
+
+        YOLO trainer 对空字符串参数与不传该参数的处理不同
+        （如 ``distill_model=""`` 不等于未设置），
+        因此需要移除用户未主动设置的字符串参数，让 trainer 使用内置默认值。
+        """
+        for key, param_def in type(self._params)._iter_params():
+            if (
+                param_def.param_type == "string"
+                and param_def.default == ""
+                and configs.get(key) == ""
+            ):
+                del configs[key]
+        return configs
+
+    def _resolve_model_path(self, configs: dict[str, Any]) -> None:
+        """原地解析 configs 中的 model 路径为绝对路径。
+
+        .yaml/.yml/.yam → 解析模型尺度并写入 configs["model"]，
+        .pt/.pth 相对文件名 → weights 目录绝对路径。
+
+        Raises:
+            ValueError: 未选择模型路径。
+            FileNotFoundError: 模型文件不存在。
+        """
+        model_path = configs.get("model", "")
+        if not model_path:
+            raise ValueError("未选择模型路径")
+        if model_path.endswith((".yaml", ".yml", ".yam")):
+            configs["model"] = self._resolve_scale_model_path(
+                model_path, configs.get("model_scale", "n"),
+            )
+            return
+        if model_path.endswith((".pt", ".pth")):
+            model_path = str(PATHES.get_weights_dir() / model_path)
+        if not Path(model_path).exists():
+            raise FileNotFoundError(f"模型文件 {model_path} 不存在")
+        configs["model"] = model_path
+
+    def _resolve_scale_model_path(self, model: str, scale: str) -> str:
+        """解析模型路径，支持 yaml 配置复制和模型尺度选择 (n/s/m/l/x)。
+
+        若 model 为 yaml 配置，复制到实验路径下并重命名。
+
+        Args:
+            model: 模型路径或配置名。
+            scale: 模型尺度。
+
+        Returns:
+            最终模型路径。
+        """
+        from openly.modules.training.models.yolo.ultralytics.nn.tasks import guess_model_scale
+        from openly.modules.training.models.yolo.ultralytics.utils.checks import check_yaml
+
+        model = str(model)
+        if Path(model).suffix in (".yaml", ".yam"):
+            try:
+                model_path = check_yaml(model)
+                s = guess_model_scale(model_path)
+                model_cfg = read_yaml(model_path)
+                scales = model_cfg.get("scales", {})
+                if s != "":
+                    LOGGER.info(f"模型 {model} 已指定模型尺寸 {s}，无法更改")
+                    return model
+                if scales and scale not in scales:
+                    LOGGER.info(f"模型 {model} 不存在尺寸 {scale}，请在 {list(scales.keys())} 中选择")
+                    return model
+
+                new_model = Path(model)
+                if s == "" and scale in scales:
+                    model_name = Path(model).stem
+                    names = model_name.split("-")
+                    names[0] += scale
+                    new_model = Path(model).with_stem("-".join(names))
+
+                new_model_path = PATHES.get_models_dir() / new_model.name
+                if not new_model_path.parent.exists():
+                    new_model_path.parent.mkdir(parents=True, exist_ok=True)
+                write_yaml(new_model_path, model_cfg)
+                return str(new_model_path)
+            except Exception:
+                LOGGER.exception(f"解析scale模型路径失败 model={model} scale={scale}")
+                return model
+        return model
+
+    def _load_model_with_callbacks(self, model_path: str, task: str) -> YOLO | RTDETR:
+        """创建模型实例并连接回调（所有操作共用）。
+
+        Args:
+            model_path: 模型权重路径。
+            task: 任务类型。
+
+        Returns:
+            已连接回调的 YOLO/RTDETR 模型实例。
+        """
+        model = self._hook_create_model(model_path, task)
+        self._wire_callbacks(model)
+        return model

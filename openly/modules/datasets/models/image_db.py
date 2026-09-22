@@ -199,26 +199,40 @@ class ImageDatabase:
     # ── 查询 ──
 
     def query_images(
-        self, conditions: str = "", start_row: int = 0, load_count: int = 1_000_000_000
+        self,
+        conditions: str = "",
+        start_row: int = 0,
+        load_count: int = 1_000_000_000,
+        params: tuple = (),
     ) -> list[dict]:
-        """查询图像记录，返回字典列表。"""
+        """查询图像记录，返回字典列表。
+
+        Args:
+            conditions: SQL WHERE 片段（含 ``WHERE`` 关键字，可为空）。
+            start_row: 分页起始行。
+            load_count: 最大返回行数。
+            params: 与 ``conditions`` 中 ``?`` 对应的绑定参数。
+        """
         conn = self._connect()
         c = conn.cursor()
         c.execute("PRAGMA table_info(images)")
         col_names = [col[1] for col in c.fetchall()]
-        query = f"SELECT {', '.join(col_names)} FROM images {conditions} ORDER BY added_date DESC LIMIT {load_count} OFFSET {start_row}"
-        c.execute(query)
+        query = (
+            f"SELECT {', '.join(col_names)} FROM images {conditions} "
+            f"ORDER BY added_date DESC LIMIT ? OFFSET ?"
+        )
+        c.execute(query, (*params, load_count, start_row))
         rows = []
         for row in c.fetchall():
             rows.append({col_names[i]: row[i] for i in range(len(col_names))})
         conn.close()
         return rows
 
-    def query_count(self, conditions: str = "") -> int:
+    def query_count(self, conditions: str = "", params: tuple = ()) -> int:
         """查询符合条件的记录总数。"""
         conn = self._connect()
         c = conn.cursor()
-        c.execute(f"SELECT COUNT(*) FROM images {conditions}")
+        c.execute(f"SELECT COUNT(*) FROM images {conditions}", params)
         count = c.fetchone()[0]
         conn.close()
         return count
@@ -374,9 +388,9 @@ class ImageDatabase:
             batch_size = 500
             for i in range(0, len(filenames), batch_size):
                 batch = filenames[i:i + batch_size]
-                placeholders = "','".join(batch)
-                sql = f"SELECT {cols_str} FROM images WHERE filename IN ('{placeholders}')"
-                c.execute(sql)
+                placeholders = ",".join("?" * len(batch))
+                sql = f"SELECT {cols_str} FROM images WHERE filename IN ({placeholders})"
+                c.execute(sql, batch)
                 for row in c.fetchall():
                     results.append({col_names[j]: row[j] for j in range(len(col_names))})
             return results
@@ -457,11 +471,14 @@ class ImageDatabase:
             finally:
                 conn.close()
 
-    def query_metric_totals(self, conditions: str = "") -> tuple[int, int, int]:
+    def query_metric_totals(
+        self, conditions: str = "", params: tuple = (),
+    ) -> tuple[int, int, int]:
         """查询 TP/FP/FN 的总和。
 
         Args:
             conditions: SQL WHERE 条件字符串（含 "WHERE" 关键字）。
+            params: 与 ``conditions`` 中 ``?`` 对应的绑定参数。
 
         Returns:
             (tp_sum, fp_sum, fn_sum) 三元组。
@@ -469,8 +486,11 @@ class ImageDatabase:
         conn = self._connect()
         try:
             c = conn.cursor()
-            sql = f"SELECT COALESCE(SUM(tp), 0), COALESCE(SUM(fp), 0), COALESCE(SUM(fn), 0) FROM images {conditions}"
-            c.execute(sql)
+            sql = (
+                "SELECT COALESCE(SUM(tp), 0), COALESCE(SUM(fp), 0), "
+                f"COALESCE(SUM(fn), 0) FROM images {conditions}"
+            )
+            c.execute(sql, params)
             row = c.fetchone()
             return (row[0], row[1], row[2]) if row else (0, 0, 0)
         except sqlite3.Error:

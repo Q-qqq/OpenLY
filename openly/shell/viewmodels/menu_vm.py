@@ -20,7 +20,9 @@ class MenuToolViewModel(Observable):
         new_project_requested: 请求新建项目 (project_path).
         open_project_requested: 请求打开项目 (project_path).
         open_experiment_requested: 请求打开实验 (experiment_name).
-        load_dataset_requested: 请求加载数据集 (dataset_path).
+        load_dataset_requested: 请求打开加载数据集弹窗.
+        export_dataset_requested: 请求打开导出数据集弹窗.
+        manage_classes_requested: 请求打开种类管理弹窗.
         add_not_train_requested: 请求添加非训练图像 (file_paths).
         style_changed: 请求切换主题 (style_name).
         voc_to_yolo_requested: 请求打开 VOC→YOLO 转换器.
@@ -33,7 +35,9 @@ class MenuToolViewModel(Observable):
     new_project_requested = Signal(str)
     open_project_requested = Signal(str)
     open_experiment_requested = Signal(str)
-    load_dataset_requested = Signal(str)
+    load_dataset_requested = Signal()
+    export_dataset_requested = Signal()
+    manage_classes_requested = Signal()
     add_not_train_requested = Signal(list)
     style_changed = Signal(str)
     voc_to_yolo_requested = Signal()
@@ -74,7 +78,9 @@ class MenuToolViewModel(Observable):
         dataset_menu = QMenu("数据集", parent=edit_menu)
         self.add_not_train_a = dataset_menu.addAction("添加")
         self.load_dataset_a = dataset_menu.addAction("加载")
+        self.export_dataset_a = dataset_menu.addAction("导出")
         edit_menu.addMenu(dataset_menu)
+        self.manage_classes_a = edit_menu.addAction("种类")
 
         # 视图
         view_menu = QMenu("视图", parent=parent)
@@ -121,6 +127,8 @@ class MenuToolViewModel(Observable):
         self.new_project_a.triggered.connect(self._on_new_project)
         self.open_project_a.triggered.connect(self._on_open_project)
         self.load_dataset_a.triggered.connect(self._on_load_dataset)
+        self.export_dataset_a.triggered.connect(self._on_export_dataset)
+        self.manage_classes_a.triggered.connect(self._on_manage_classes)
         self.exit_a.triggered.connect(lambda: self.exit_requested.emit())
         self.back_start_a.triggered.connect(lambda: self.show_start_requested.emit())
         self.voc_to_yolo_a.triggered.connect(lambda: self.voc_to_yolo_requested.emit())
@@ -147,10 +155,16 @@ class MenuToolViewModel(Observable):
             self.open_project_requested.emit(proj)
 
     def _on_load_dataset(self) -> None:
-        from PySide6.QtWidgets import QFileDialog
-        data = QFileDialog.getExistingDirectory(self.parent(), "选择数据集文件夹")
-        if data:
-            self.load_dataset_requested.emit(data)
+        """打开加载数据集弹窗（路径在弹窗内选择）。"""
+        self.load_dataset_requested.emit()
+
+    def _on_export_dataset(self) -> None:
+        """打开导出数据集弹窗（路径与格式在弹窗内选择）。"""
+        self.export_dataset_requested.emit()
+
+    def _on_manage_classes(self) -> None:
+        """打开种类管理弹窗。"""
+        self.manage_classes_requested.emit()
 
     def _on_style_changed(self, style: str) -> None:
         self._style = style

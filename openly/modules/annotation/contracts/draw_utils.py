@@ -446,14 +446,14 @@ def draw_classify(
     """绘制分类标签 —— 提取自 ClassifyTool._draw_task。
 
     在指定位置绘制分类文本 "cls_id:class_name"，
-    预测模式时附加置信度。
+    预测模式时附加置信度，并下移一行以免与真实标签重叠。
 
     Args:
         painter: Qt 绘制器。
         instances: 标注实例（坐标任意，分类不依赖坐标）。
-        pred: True 表示预测模式（红色文字）。
+        pred: True 表示预测模式（红色文字，绘制在下一行）。
         x: 文本绘制 x 坐标。
-        y: 文本绘制 y 坐标（基线）。
+        y: 真实标签的文本基线 y；预测模式会再下移一行。
         font_size: 字体大小（缩略图建议 8）。
     """
     cls_val = instances.classify.cls
@@ -466,4 +466,7 @@ def draw_classify(
     text = f"{cls_val}:{name}"
     if pred and instances.classify.conf > 0:
         text += f" {instances.classify.conf:3.2f}"
+    # 预测标签下移一行，避免与真实标签重叠
+    if pred:
+        y += painter.fontMetrics().lineSpacing()
     painter.drawText(QPointF(x, y), text)

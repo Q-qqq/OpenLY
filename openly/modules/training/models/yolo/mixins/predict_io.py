@@ -1,0 +1,109 @@
+"""YoloModel 预测 I/O —— 预测源、结果转标签、pred_cls 收集。"""
+
+from __future__ import annotations
+
+import glob as glob_module
+from pathlib import Path
+from typing import Any
+
+from openly.share import LOGGER
+from openly.share.Pathes import PATHES
+
+
+class YoloPredictIoMixin:
+    """预测图像收集与 ultralytics Results → 标签文件。"""
+
+    def _resolve_predict_source(self, source_key: str) -> list[str]:
+        """根据预测源选项从数据集中收集图像路径。
+
+        Args:
+            source_key: 预测源选项（train/val/not_train/all）。
+
+        Returns:
+            排序后的图像路径列表。
+        """
+        from openly.share import IMG_FORMATS
+
+        dataset_dir = PATHES.get_dataset_dir()
+        splits: list[str] = []
+
+        if source_key == "train":
+            splits = ["train"]
+        elif source_key == "val":
+            splits = ["val"]
+        elif source_key == "not_train":
+            splits = ["val"]
+        elif source_key == "all":
+            splits = ["train", "val"]
+
+        img_paths: list[str] = []
+        for split in splits:
+            split_dir = dataset_dir / split
+            if split_dir.exists():
+                for ext in IMG_FORMATS:
+                    img_paths.extend(
+                        glob_module.glob(str(split_dir / "**" / f"*.{ext}"), recursive=True),
+                    )
+            else:
+                LOGGER.warning(f"数据集分片目录不存在 split={split} path={split_dir}")
+
+        if not img_paths:
+            LOGGER.warning(
+                f"未找到任何图像 source={source_key} "
+                f"dataset_dir={dataset_dir} splits={splits}"
+            )
+
+        return sorted(img_paths)
+
+    def _results2labels(
+        self,
+        results: Any,
+        source: str | list[str],
+    ) -> list[str]:
+        """将 ultralytics 预测结果转换为标签格式并保存。
+
+        Args:
+            results: ultralytics Results 生成器。
+            source: 图像源路径列表。
+
+        Returns:
+            已预测的图像路径列表。
+        """
+        predict_ims = []
+        source_list = source if isinstance(source, (list, tuple)) else [source]
+
+        for i, result in enumerate(results):
+            if self._stop_requested:
+                break
+            img_path = source_list[i] if i < len(source_list) else str(result.path)
+
+            self.predict_image_started.emit(i, img_path)
+
+            pred = self._hook_extract_prediction(result)
+            pred.im_file = img_path
+
+            self._hook_save_pred_label(pred)
+            self._collect_pred_cls(img_path, result)
+
+            predict_ims.append(img_path)
+            self.predict_image_finished.emit(i, img_path, result)
+
+        return predict_ims
+
+    def _collect_pred_cls(self, img_path: str, result: Any) -> None:
+        """从预测结果中提取 per-image pred_cls 并存入 self.pred_labels。
+
+        Args:
+            img_path: 图像文件路径。
+            result: ultralytics Results 对象。
+        """
+        if result.boxes is None:
+            return
+        cls_tensor = getattr(result.boxes, "cls", None)
+        if cls_tensor is None or not len(cls_tensor):
+            return
+        unique_cls = cls_tensor.unique().cpu().int().tolist()
+        im_name = Path(img_path).name
+        self.pred_labels[im_name] = {
+            "pred_cls": ",".join(str(c) for c in sorted(unique_cls)) + ",",
+        }

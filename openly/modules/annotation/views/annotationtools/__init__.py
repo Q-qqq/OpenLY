@@ -15,6 +15,10 @@ from openly.modules.annotation.views.annotationtools.plugins.base import Annotat
 from openly.modules.annotation.views.annotationtools.plugins.levels_plugin import LevelsPlugin
 from openly.modules.annotation.views.annotationtools.plugins.fast_select_plugin import FastSelectPlugin
 from openly.modules.annotation.views.annotationtools.plugins.pencil_plugin import PencilPlugin
+from openly.modules.annotation.views.annotationtools.registry import (
+    TOOL_MAP,
+    create_annotation_tool,
+)
 
 __all__ = [
     "AnnotationTool",
@@ -28,4 +32,6 @@ __all__ = [
     "LevelsPlugin",
     "FastSelectPlugin",
     "PencilPlugin",
+    "TOOL_MAP",
+    "create_annotation_tool",
 ]

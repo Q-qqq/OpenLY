@@ -238,58 +238,7 @@
         </item>
        </widget>
       </item>
-      <!-- 种类管理（从 filter_body_f 移入） -->
-      <item>
-       <widget class="QPushButton" name="class_ops_pb">
-        <property name="minimumSize">
-         <size>
-          <width>28</width>
-          <height>28</height>
-         </size>
-        </property>
-        <property name="maximumSize">
-         <size>
-          <width>28</width>
-          <height>28</height>
-         </size>
-        </property>
-        <property name="font">
-         <font>
-          <family>Microsoft YaHei UI</family>
-          <pointsize>9</pointsize>
-         </font>
-        </property>
-        <property name="text">
-         <string>☰</string>
-        </property>
-       </widget>
-      </item>
-      <!-- 重置 / 刷新 -->
-      <item>
-       <widget class="QPushButton" name="reset_pb">
-        <property name="maximumSize">
-         <size>
-          <width>64</width>
-          <height>28</height>
-         </size>
-        </property>
-        <property name="minimumSize">
-         <size>
-          <width>64</width>
-          <height>28</height>
-         </size>
-        </property>
-        <property name="font">
-         <font>
-          <family>Microsoft YaHei UI</family>
-          <pointsize>9</pointsize>
-         </font>
-        </property>
-        <property name="text">
-         <string>重置</string>
-        </property>
-       </widget>
-      </item>
+      <!-- 刷新 -->
       <item>
        <widget class="QPushButton" name="refresh_pb">
         <property name="minimumSize">
@@ -310,6 +259,9 @@
           <pointsize>9</pointsize>
          </font>
         </property>
+        <property name="toolTip">
+         <string>刷新图像列表</string>
+        </property>
         <property name="text">
          <string>↺</string>
         </property>
@@ -318,15 +270,15 @@
       <!-- 筛选展开/收起 -->
       <item>
        <widget class="QPushButton" name="toggle_filter_pb">
-        <property name="maximumSize">
+        <property name="minimumSize">
          <size>
-          <width>80</width>
+          <width>28</width>
           <height>28</height>
          </size>
         </property>
-        <property name="minimumSize">
+        <property name="maximumSize">
          <size>
-          <width>80</width>
+          <width>28</width>
           <height>28</height>
          </size>
         </property>
@@ -336,8 +288,11 @@
           <pointsize>9</pointsize>
          </font>
         </property>
+        <property name="toolTip">
+         <string>筛选</string>
+        </property>
         <property name="text">
-         <string>筛选 ▸</string>
+         <string>▸</string>
         </property>
         <property name="checkable">
          <bool>true</bool>
@@ -785,6 +740,9 @@
             <pointsize>9</pointsize>
            </font>
           </property>
+          <property name="toolTip">
+           <string>删除当前筛选的全部图像</string>
+          </property>
           <property name="text">
            <string>删除</string>
           </property>
@@ -809,6 +767,9 @@
             <family>Microsoft YaHei UI</family>
             <pointsize>9</pointsize>
            </font>
+          </property>
+          <property name="toolTip">
+           <string>将当前筛选的全部图像转为训练集</string>
           </property>
           <property name="text">
            <string>转训练集</string>
@@ -835,6 +796,9 @@
             <pointsize>9</pointsize>
            </font>
           </property>
+          <property name="toolTip">
+           <string>将当前筛选的全部图像转为验证集</string>
+          </property>
           <property name="text">
            <string>转验证集</string>
           </property>
@@ -860,6 +824,9 @@
             <pointsize>9</pointsize>
            </font>
           </property>
+          <property name="toolTip">
+           <string>将当前筛选的全部图像转为非训练集</string>
+          </property>
           <property name="text">
            <string>转非训练集</string>
           </property>
@@ -877,6 +844,34 @@
            </size>
           </property>
          </spacer>
+        </item>
+        <item>
+         <widget class="QPushButton" name="reset_pb">
+          <property name="maximumSize">
+           <size>
+            <width>64</width>
+            <height>28</height>
+           </size>
+          </property>
+          <property name="minimumSize">
+           <size>
+            <width>64</width>
+            <height>28</height>
+           </size>
+          </property>
+          <property name="font">
+           <font>
+            <family>Microsoft YaHei UI</family>
+            <pointsize>9</pointsize>
+           </font>
+          </property>
+          <property name="toolTip">
+           <string>重置所有筛选条件</string>
+          </property>
+          <property name="text">
+           <string>重置</string>
+          </property>
+         </widget>
         </item>
        </layout>
       </item>

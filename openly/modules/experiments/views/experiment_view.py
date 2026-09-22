@@ -128,10 +128,6 @@ class ExperimentView(QObject):
         if not name or name not in self.vm.experiment_names:
             return False
 
-        if self.vm.is_training:
-            self.status_message.emit("训练正在进行中，无法切换实验！")
-            return False
-
         row = self.vm.experiment_names.index(name)
         index = self._list_model.index(row)
         self.ui.experiments_lv.setCurrentIndex(index)
