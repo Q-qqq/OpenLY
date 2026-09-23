@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import numpy as np
+from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QGridLayout
 from PySide6.QtGui import QPainter
 
@@ -32,6 +33,9 @@ class LevelsPlugin(AnnotationPlugin):
     """
 
     plugin_id: str = "levels"
+    refresh_requested = Signal()  # 色阶预览变更，通知 Tool 刷新标注画布
+
+    _DEFAULT_LEVELS = (0, 1.0, 255, 0, 255)
 
     def __init__(self, tool: AnnotationTool | None = None, parent=None) -> None:
         """初始化色阶增强插件。
@@ -43,7 +47,11 @@ class LevelsPlugin(AnnotationPlugin):
         super().__init__(tool, parent)
 
         # ── Mixin 状态 ──
-        self.levels_img: np.ndarray | None = None
+        self._levels_img: np.ndarray | None = None
+        self._levels_pix = None  # 缓存 QPixmap，避免每帧从 numpy 转换
+        self._hidden: bool = False  # 勾选「隐藏」后标注窗口显示原图
+        self._block_ui: bool = False  # 滑块与数值框互相同步时阻断重入
+        self._render_pending: bool = False
 
         # ── VM 状态 ──
         self._channel: str = "RGB"
@@ -52,13 +60,21 @@ class LevelsPlugin(AnnotationPlugin):
         self._g_levels = [0, 1.0, 255, 0, 255]
         self._b_levels = [0, 1.0, 255, 0, 255]
 
+        # 拖动时合并重算：立刻画一帧，之后最多约 60fps，松手后再补最后一帧
+        self._render_timer = QTimer(self)
+        self._render_timer.setSingleShot(True)
+        self._render_timer.timeout.connect(self._on_render_tick)
+
         # ── UI 加载 ──
         self.ui = levels_augmentQT_ui.Ui_Dialog()
         self.ui.setupUi(self)
         self.init_ui()
+        self.ui.Hide_augment_cb.setToolTip("隐藏色阶增强，标注窗口恢复显示原图")
         self._hist: HistFigure | None = None
         self._setup_hist()
         self._connect()
+        # 设计器里灰场滑块默认是 128，先对齐到模型默认值 1.0，避免第一次拖动带上错误 gamma
+        self._load_levels_to_ui()
 
     # ═══════════════════════════════════════════════════════
     # Plugin 钩子
@@ -66,7 +82,27 @@ class LevelsPlugin(AnnotationPlugin):
 
     def on_init(self) -> None:
         """Tool 初始化后清空色阶图像。"""
+        self._render_timer.stop()
+        self._render_pending = False
         self.levels_img = None
+
+    def on_load_image(self) -> None:
+        """换图后按当前参数重算预览，避免上一张的色阶图盖到新图上。"""
+        self._render_timer.stop()
+        self._render_pending = False
+        if self.isVisible() and self._hist is not None and self.img is not None:
+            self._hist.plot(self.img, self._channel)
+        self._render_levels()
+
+    @property
+    def levels_img(self) -> np.ndarray | None:
+        """色阶结果图。为 None 时标注窗口显示原图。"""
+        return self._levels_img
+
+    @levels_img.setter
+    def levels_img(self, value: np.ndarray | None) -> None:
+        self._levels_img = value
+        self._levels_pix = None if value is None else self._to_pixmap(value)
 
     def draw_overlay(
         self,
@@ -77,7 +113,7 @@ class LevelsPlugin(AnnotationPlugin):
     ) -> None:
         """绘制色阶图像覆盖层（在标注绘制之前）。
 
-        若 levels_img 有效，则覆盖原始图像绘制色阶版本。
+        勾选隐藏或尚未生成预览时不绘制，标注窗口保持原图。
 
         Args:
             painter: Qt 绘制器。
@@ -85,13 +121,11 @@ class LevelsPlugin(AnnotationPlugin):
             transform: 坐标变换器。
             colors: 颜色表。
         """
-        if self.levels_img is None:
+        if self._hidden or self._levels_pix is None:
             return
-        from openly.ui.widgets.geometry import cvImg2Qpix
-
         viewport = transform.viewport
         if viewport:
-            painter.drawPixmap(viewport, cvImg2Qpix(self.levels_img))
+            painter.drawPixmap(viewport, self._levels_pix)
 
     @property
     def is_active(self) -> bool:
@@ -115,12 +149,18 @@ class LevelsPlugin(AnnotationPlugin):
 
     def _connect(self) -> None:
         """建立 UI 控件信号 → 槽函数的连接。"""
-        self.ui.In_shadow_hs.valueChanged.connect(self._sync_levels)
-        self.ui.In_gray_hs.valueChanged.connect(self._sync_levels)
-        self.ui.In_light_hs.valueChanged.connect(self._sync_levels)
-        self.ui.Out_shadow_hs.valueChanged.connect(self._sync_levels)
-        self.ui.Out_light_hs.valueChanged.connect(self._sync_levels)
+        self.ui.In_shadow_hs.valueChanged.connect(self._on_slider_changed)
+        self.ui.In_gray_hs.valueChanged.connect(self._on_slider_changed)
+        self.ui.In_light_hs.valueChanged.connect(self._on_slider_changed)
+        self.ui.Out_shadow_hs.valueChanged.connect(self._on_slider_changed)
+        self.ui.Out_light_hs.valueChanged.connect(self._on_slider_changed)
+        self.ui.In_shadow_sb.valueChanged.connect(self._on_spin_changed)
+        self.ui.In_gray_dsb.valueChanged.connect(self._on_spin_changed)
+        self.ui.In_light_sb.valueChanged.connect(self._on_spin_changed)
+        self.ui.Out_shadow_sb.valueChanged.connect(self._on_spin_changed)
+        self.ui.Out_light_sb.valueChanged.connect(self._on_spin_changed)
         self.ui.Channels_cbb.currentTextChanged.connect(self._on_channel_changed)
+        self.ui.Hide_augment_cb.toggled.connect(self._on_hide_toggled)
         self.ui.Init_pb.clicked.connect(self._on_reset)
 
     # ═══════════════════════════════════════════════════════
@@ -181,28 +221,55 @@ class LevelsPlugin(AnnotationPlugin):
     # ═══════════════════════════════════════════════════════
 
     def compute_levels(self) -> None:
-        """对当前图像应用色阶调整，直接写回 ``levels_img``。
+        """对当前图像应用全部通道色阶，并刷新标注窗口。
 
-        源图像从 ``tool.img`` 读取。
+        先套用 RGB 主色阶，再分别套用 B/G/R，与当前下拉选中的通道无关。
+        勾选隐藏时不生成预览图。
         """
-        if self._tool is None or self._tool.img is None:
-            return
+        self._render_timer.stop()
+        self._render_pending = False
+        self._render_levels()
 
-        img = self._tool.img
-        levels = self.get_levels()
+    @classmethod
+    def _is_default(cls, levels: list[float]) -> bool:
+        """判断色阶是否为无变化的默认值。"""
+        d = cls._DEFAULT_LEVELS
+        return (
+            int(levels[0]) == d[0]
+            and abs(float(levels[1]) - d[1]) < 1e-6
+            and int(levels[2]) == d[2]
+            and int(levels[3]) == d[3]
+            and int(levels[4]) == d[4]
+        )
 
-        if self.channel == "RGB":
-            result = self._apply_levels(img, levels)
-        else:
-            result = img.copy()
-            ch_map = {"R": 2, "G": 1, "B": 0}
-            ch_idx = ch_map.get(self.channel, -1)
-            if ch_idx >= 0 and img.ndim >= 3:
-                result[:, :, ch_idx] = self._apply_levels(
-                    img[:, :, ch_idx], levels,
-                )
+    def _compose_levels(self, img: np.ndarray) -> np.ndarray | None:
+        """把 RGB 与单通道色阶合成到一张图上。
 
-        self.levels_img = result
+        全部为默认值时返回 None，标注窗口直接画原图。
+
+        Args:
+            img: 源图像（BGR 或单通道）。
+
+        Returns:
+            调整后的 uint8 图像；无需调整时返回 None。
+        """
+        rgb = self.get_levels("RGB")
+        result = img
+        if not self._is_default(rgb):
+            result = self._apply_levels(img, rgb)
+
+        if result.ndim >= 3 and result.shape[2] >= 3:
+            for name, idx in (("B", 0), ("G", 1), ("R", 2)):
+                levels = self.get_levels(name)
+                if self._is_default(levels):
+                    continue
+                if result is img:
+                    result = img.copy()
+                result[:, :, idx] = self._apply_levels(result[:, :, idx], levels)
+
+        if result is img:
+            return None
+        return result
 
     @staticmethod
     def _apply_levels(
@@ -211,7 +278,9 @@ class LevelsPlugin(AnnotationPlugin):
     ) -> np.ndarray:
         """对单通道或 RGB 图像应用色阶映射。
 
-        公式: output = (input - in_black) / (in_white - in_black) ^ gamma
+        用 256 项查找表完成映射，拖动滑块时避免逐像素幂运算。
+
+        公式: output = (input - in_black) / (in_white - in_black) ^ (1/gamma)
                      * (out_white - out_black) + out_black。
 
         Args:
@@ -222,53 +291,91 @@ class LevelsPlugin(AnnotationPlugin):
             色阶调整后的图像，uint8 类型。
         """
         in_black, in_gamma, in_white, out_black, out_white = levels
-
-        # 防止除零
         if in_white <= in_black:
             in_white = in_black + 1
+        gamma = max(float(in_gamma), 0.01)
 
-        # 归一化到 [0, 1]
-        img_f = img.astype(np.float32)
-        img_f = (img_f - in_black) / (in_white - in_black)
-        img_f = np.clip(img_f, 0.0, 1.0)
-
-        # Gamma 校正
-        if in_gamma != 1.0:
-            img_f = np.power(img_f, 1.0 / in_gamma)
-
-        # 映射到输出范围
-        img_f = img_f * (out_white - out_black) + out_black
-        return np.clip(img_f, 0, 255).astype(np.uint8)
+        xs = np.arange(256, dtype=np.float32)
+        xs = np.clip((xs - in_black) / (in_white - in_black), 0.0, 1.0)
+        if gamma != 1.0:
+            xs = np.power(xs, 1.0 / gamma)
+        xs = xs * (out_white - out_black) + out_black
+        lut = np.clip(xs, 0, 255).astype(np.uint8)
+        return lut[img]
 
     # ═══════════════════════════════════════════════════════
     # UI：显示 / 刷新
     # ═══════════════════════════════════════════════════════
 
     def show(self) -> None:
-        """显示对话框前刷新直方图并同步色阶参数到滑块。"""
-        if self._tool is not None and self._tool.img is not None:
-            self._hist.plot(self._tool.img, self._channel)
+        """显示对话框前刷新直方图、同步参数，并把当前色阶画到标注窗口。"""
+        if self.img is not None and self._hist is not None:
+            self._hist.plot(self.img, self._channel)
         self._load_levels_to_ui()
+        self._render_levels()
         super().show()
 
     def _load_levels_to_ui(self) -> None:
-        """将当前通道的色阶参数同步到 UI 滑块。
+        """将当前通道的色阶参数同步到滑块和数值框。
 
-        Gamma 值在模型中为 0.01–10.0，UI 显示为 1–1000，因此乘以 100。
+        Gamma 值在模型中为 0.01–9.99，滑块为 1–999，因此乘以 100。
         """
         lv = self.get_levels()
-        self.ui.In_shadow_hs.setValue(int(lv[0]))
-        self.ui.In_gray_hs.setValue(int(lv[1] * 100))
-        self.ui.In_light_hs.setValue(int(lv[2]))
-        self.ui.Out_shadow_hs.setValue(int(lv[3]))
-        self.ui.Out_light_hs.setValue(int(lv[4]))
+        gamma_slider = int(round(float(lv[1]) * 100))
+        gamma_slider = min(999, max(1, gamma_slider))
+        self._block_ui = True
+        try:
+            self.ui.In_shadow_hs.setValue(int(lv[0]))
+            self.ui.In_gray_hs.setValue(gamma_slider)
+            self.ui.In_light_hs.setValue(int(lv[2]))
+            self.ui.Out_shadow_hs.setValue(int(lv[3]))
+            self.ui.Out_light_hs.setValue(int(lv[4]))
+            self.ui.In_shadow_sb.setValue(int(lv[0]))
+            self.ui.In_gray_dsb.setValue(float(lv[1]))
+            self.ui.In_light_sb.setValue(int(lv[2]))
+            self.ui.Out_shadow_sb.setValue(int(lv[3]))
+            self.ui.Out_light_sb.setValue(int(lv[4]))
+        finally:
+            self._block_ui = False
 
     # ═══════════════════════════════════════════════════════
     # UI：事件响应
     # ═══════════════════════════════════════════════════════
 
-    def _sync_levels(self) -> None:
-        """滑块值变更 → 写参数 → 计算色阶。"""
+    def _on_slider_changed(self) -> None:
+        """滑块拖动 → 同步数值框 → 写参数 → 刷新标注窗口。"""
+        if self._block_ui:
+            return
+        self._block_ui = True
+        try:
+            self.ui.In_shadow_sb.setValue(self.ui.In_shadow_hs.value())
+            self.ui.In_gray_dsb.setValue(self.ui.In_gray_hs.value() / 100)
+            self.ui.In_light_sb.setValue(self.ui.In_light_hs.value())
+            self.ui.Out_shadow_sb.setValue(self.ui.Out_shadow_hs.value())
+            self.ui.Out_light_sb.setValue(self.ui.Out_light_hs.value())
+        finally:
+            self._block_ui = False
+        self._commit_from_sliders()
+
+    def _on_spin_changed(self) -> None:
+        """数值框变更 → 同步滑块 → 写参数 → 刷新标注窗口。"""
+        if self._block_ui:
+            return
+        gamma_slider = int(round(self.ui.In_gray_dsb.value() * 100))
+        gamma_slider = min(999, max(1, gamma_slider))
+        self._block_ui = True
+        try:
+            self.ui.In_shadow_hs.setValue(self.ui.In_shadow_sb.value())
+            self.ui.In_gray_hs.setValue(gamma_slider)
+            self.ui.In_light_hs.setValue(self.ui.In_light_sb.value())
+            self.ui.Out_shadow_hs.setValue(self.ui.Out_shadow_sb.value())
+            self.ui.Out_light_hs.setValue(self.ui.Out_light_sb.value())
+        finally:
+            self._block_ui = False
+        self._commit_from_sliders()
+
+    def _commit_from_sliders(self) -> None:
+        """把当前滑块写入色阶参数，并安排一帧预览。"""
         lv = [
             self.ui.In_shadow_hs.value(),
             self.ui.In_gray_hs.value() / 100,
@@ -277,21 +384,96 @@ class LevelsPlugin(AnnotationPlugin):
             self.ui.Out_light_hs.value(),
         ]
         self.set_levels(lv)
-        self.compute_levels()
+        self._schedule_render()
+
+    def _on_hide_toggled(self, checked: bool) -> None:
+        """隐藏勾选：标注窗口立刻恢复原图；取消勾选则重新套用色阶。
+
+        Args:
+            checked: 勾选为隐藏增强效果。
+        """
+        self._hidden = checked
+        self._render_timer.stop()
+        self._render_pending = False
+        if checked:
+            self.levels_img = None
+            self.refresh_requested.emit()
+            return
+        self._render_levels()
 
     def _on_channel_changed(self, ch: str) -> None:
         """通道下拉切换 → 更新选中通道 + 滑块 + 直方图。
+
+        图像预览始终由四个通道共同决定，切换通道只更换正在编辑的参数。
 
         Args:
             ch: 通道名（"RGB" / "R" / "G" / "B"）。
         """
         self._channel = ch
         self._load_levels_to_ui()
-        if self._tool is not None and self._tool.img is not None:
-            self._hist.plot(self._tool.img, ch)
+        if self.img is not None and self._hist is not None:
+            self._hist.plot(self.img, ch)
 
     def _on_reset(self) -> None:
         """重置按钮 → 恢复默认色阶参数 + 清除色阶图像。"""
+        self._render_timer.stop()
+        self._render_pending = False
         self.reset_levels()
         self._load_levels_to_ui()
-        self.levels_img = None
+        self._render_levels()
+
+    # ═══════════════════════════════════════════════════════
+    # 预览刷新
+    # ═══════════════════════════════════════════════════════
+
+    def _schedule_render(self) -> None:
+        """拖动过程中刷新预览。
+
+        第一次变更立即绘制；16ms 内的后续变更合并，定时器到点再画最新参数。
+        """
+        if self._render_timer.isActive():
+            self._render_pending = True
+            return
+        self._render_levels()
+        self._render_timer.start(16)
+
+    def _on_render_tick(self) -> None:
+        """补画拖动过程中合并掉的最后一帧。"""
+        if not self._render_pending:
+            return
+        self._render_pending = False
+        self._render_levels()
+        self._render_timer.start(16)
+
+    def _render_levels(self) -> None:
+        """按当前参数生成预览图，并通知标注窗口重绘。"""
+        if self._hidden or self._tool is None or self._tool.img is None:
+            if self._levels_img is not None:
+                self.levels_img = None
+                self.refresh_requested.emit()
+            return
+
+        result = self._compose_levels(self._tool.img)
+        if result is None and self._levels_img is None:
+            return
+        self.levels_img = result
+        self.refresh_requested.emit()
+
+    @staticmethod
+    def _to_pixmap(img: np.ndarray):
+        """把色阶结果转成可绘制的 QPixmap。
+
+        Args:
+            img: uint8 图像，BGR 或单通道。
+
+        Returns:
+            对应的 QPixmap。
+        """
+        from openly.ui.widgets.geometry import cvImg2Qpix
+
+        src = img
+        if img.ndim == 2:
+            src = np.stack((img, img, img), axis=-1)
+        elif img.ndim == 3 and img.shape[2] == 4:
+            src = img[:, :, :3]
+        return cvImg2Qpix(np.ascontiguousarray(src))

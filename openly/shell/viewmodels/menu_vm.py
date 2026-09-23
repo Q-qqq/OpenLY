@@ -1,4 +1,4 @@
-"""菜单栏 ViewModel —— 文件/编辑/视图/工具/设置菜单。
+"""菜单栏 ViewModel —— 文件/编辑/视图/管理菜单。
 
 从 ``APP.Ops.menubar.MenuTool(QObject)`` 迁移。
 """
@@ -25,9 +25,8 @@ class MenuToolViewModel(Observable):
         manage_classes_requested: 请求打开种类管理弹窗.
         add_not_train_requested: 请求添加非训练图像 (file_paths).
         style_changed: 请求切换主题 (style_name).
-        voc_to_yolo_requested: 请求打开 VOC→YOLO 转换器.
-        coco_to_yolo_requested: 请求打开 COCO→YOLO 转换器.
-        png_to_yolo_requested: 请求打开 PNG→YOLO 转换器.
+        view_panel_toggled: 视图菜单切换面板显隐 (panel_key, visible)。
+            panel_key 为 experiment / train / sift。
         show_start_requested: 请求显示开始界面.
         exit_requested: 请求退出应用.
     """
@@ -40,9 +39,7 @@ class MenuToolViewModel(Observable):
     manage_classes_requested = Signal()
     add_not_train_requested = Signal(list)
     style_changed = Signal(str)
-    voc_to_yolo_requested = Signal()
-    coco_to_yolo_requested = Signal()
-    png_to_yolo_requested = Signal()
+    view_panel_toggled = Signal(str, bool)
     show_start_requested = Signal()
     exit_requested = Signal()
 
@@ -82,21 +79,21 @@ class MenuToolViewModel(Observable):
         edit_menu.addMenu(dataset_menu)
         self.manage_classes_a = edit_menu.addAction("种类")
 
-        # 视图
+        # 视图（可勾选，与面板当前显隐同步）
         view_menu = QMenu("视图", parent=parent)
         self.open_experiment_a = view_menu.addAction("实验操作面板")
-        self.open_plot_a = view_menu.addAction("结果绘图面板")
+        self.open_train_a = view_menu.addAction("训练面板")
         view_menu.addSeparator()
         self.open_sift_images_a = view_menu.addAction("筛选图像面板")
-        self.open_output_a = view_menu.addAction("输出面板")
+        for action in (
+            self.open_experiment_a,
+            self.open_train_a,
+            self.open_sift_images_a,
+        ):
+            action.setCheckable(True)
+            action.setChecked(True)
 
-        # 工具
-        tool_menu = QMenu("工具", parent=parent)
-        self.voc_to_yolo_a = tool_menu.addAction("VOC转YOLO")
-        self.coco_to_yolo_a = tool_menu.addAction("COCO转YOLO")
-        self.png_to_yolo_a = tool_menu.addAction("PNG转YOLO")
-
-        # 设置
+        # 管理
         set_menu = QMenu("管理", parent=parent)
         styles_menu = QMenu("主题", parent=set_menu)
         self.style_cute_a = styles_menu.addAction("Cute")
@@ -117,7 +114,6 @@ class MenuToolViewModel(Observable):
         menubar.addMenu(file_menu)
         menubar.addMenu(edit_menu)
         menubar.addMenu(view_menu)
-        menubar.addMenu(tool_menu)
         menubar.addMenu(set_menu)
         menubar.setMinimumHeight(30)
 
@@ -131,12 +127,18 @@ class MenuToolViewModel(Observable):
         self.manage_classes_a.triggered.connect(self._on_manage_classes)
         self.exit_a.triggered.connect(lambda: self.exit_requested.emit())
         self.back_start_a.triggered.connect(lambda: self.show_start_requested.emit())
-        self.voc_to_yolo_a.triggered.connect(lambda: self.voc_to_yolo_requested.emit())
-        self.coco_to_yolo_a.triggered.connect(lambda: self.coco_to_yolo_requested.emit())
-        self.png_to_yolo_a.triggered.connect(lambda: self.png_to_yolo_requested.emit())
         self.style_cute_a.triggered.connect(lambda: self._on_style_changed("cute"))
         self.style_technology_a.triggered.connect(lambda: self._on_style_changed("technology"))
         self.add_not_train_a.triggered.connect(self._on_add_not_train)
+        self.open_experiment_a.triggered.connect(
+            lambda checked: self.view_panel_toggled.emit("experiment", checked)
+        )
+        self.open_train_a.triggered.connect(
+            lambda checked: self.view_panel_toggled.emit("train", checked)
+        )
+        self.open_sift_images_a.triggered.connect(
+            lambda checked: self.view_panel_toggled.emit("sift", checked)
+        )
 
         return menubar
 

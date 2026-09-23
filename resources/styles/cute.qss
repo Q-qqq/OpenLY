@@ -448,6 +448,23 @@ QPushButton:checked {
     border-bottom: 3px solid #FFD700;
 }
 
+QPushButton[objectName^="Panel_"],
+QPushButton#Train_close_pb {
+    background: transparent;
+    border: none;
+    border-radius: 4px;
+    min-width: 0px;
+    padding: 0px;
+    margin-right: 2px;
+}
+
+QPushButton:hover[objectName^="Panel_"],
+QPushButton#Train_close_pb:hover {
+    background-color: rgba(205, 127, 50, 0.35);
+    margin-top: 0px;
+    border-bottom: none;
+}
+
 QPushButton#Tool_fast_welect_pb {
     background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,
                                       stop:0 #C8A2C8, stop:1 #B19CD9);
@@ -465,14 +482,91 @@ QRadioButton::indicator:checked {
 	border-radius: 6px;
 }
 
+QComboBox {
+    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                              stop:0 #F8F4FF, stop:1 #E4D4FF);
+    color: #4A4453;
+    border: 2px solid #CD7F32;
+    border-radius: 10px;
+    padding: 0 24px 0 10px;
+    outline: none;
+    selection-background-color: #E6E0FF;
+    selection-color: #4A4453;
+}
+
+QComboBox:hover {
+    border-color: #CD7F32;
+    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                              stop:0 #F8F4FF, stop:1 #E4D4FF);
+}
+
+QComboBox:focus,
+QComboBox:on {
+    border-color: #9B72C5;
+    background-color: #FFFFFF;
+}
+
+QComboBox:disabled {
+    color: #B0A8B8;
+    border-color: #E0D4EA;
+    background-color: #F8F4FF;
+}
+
 QComboBox::drop-down {
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                              stop:0 #D8BFD8, stop:1 #B19CD9);
-    border-left: 2px solid #CD7F32;
+    subcontrol-origin: padding;
+    subcontrol-position: center right;
+    width: 24px;
+    border: none;
+    border-top-right-radius: 8px;
+    border-bottom-right-radius: 8px;
+    background: transparent;
+}
+
+QComboBox::down-arrow {
+    image: url(../icons/table_chevron_cute.svg);
+    width: 10px;
+    height: 8px;
+}
+
+QComboBox::down-arrow:disabled {
+    image: url(../icons/table_chevron_cute_muted.svg);
+}
+
+QComboBox QLineEdit {
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: #4A4453;
+    selection-background-color: #E6E0FF;
 }
 
 QComboBox QAbstractItemView {
+    background-color: #FFFFFF;
+    color: #4A4453;
+    border: 1px solid #C8A2C8;
+    border-radius: 8px;
+    outline: none;
+    padding: 4px;
     selection-background-color: #E6E0FF;
+    selection-color: #4A4453;
+}
+
+QComboBox QAbstractItemView::item {
+    padding: 2px 8px;
+    margin: 1px 2px;
+    border: none;
+    border-radius: 4px;
+    color: #4A4453;
+    background-color: #FFFFFF;
+}
+
+QComboBox QAbstractItemView::item:hover {
+    background-color: #EDE7F6;
+}
+
+QComboBox QAbstractItemView::item:selected {
+    background-color: #E6E0FF;
+    color: #4A4453;
 }
 
 QScrollBar:vertical {
@@ -549,6 +643,100 @@ QTreeWidget::branch:closed:has-children {
 
 QTreeWidget::branch:open:has-children {
     background-image: url(:/icons/tree-line-horizontal.svg);
+}
+
+/* ===== 表格 ===== */
+QTableView {
+    background-color: #FFFFFF;
+    alternate-background-color: #F8F4FF;
+    gridline-color: #C8A2C8;
+    border: 1px solid #C8A2C8;
+    border-radius: 8px;
+    outline: none;
+    selection-background-color: #E6E0FF;
+    selection-color: #4A4453;
+}
+
+QTableView::item {
+    padding: 6px 12px;
+    border: none;
+    color: #4A4453;
+}
+
+QTableView::item:hover {
+    background-color: #EDE7F6;
+}
+
+QTableView::item:selected {
+    background-color: #E6E0FF;
+    color: #4A4453;
+}
+
+QTableView QHeaderView {
+    background-color: transparent;
+    border: none;
+}
+
+QTableView QHeaderView::section {
+    background-color: #EDE7F6;
+    color: #4A4453;
+    border: none;
+    border-bottom: 2px solid #CD7F32;
+    border-right: 1px solid #E0D4EA;
+    padding: 8px 12px;
+    font-weight: bold;
+}
+
+QTableView QHeaderView::section:last {
+    border-right: none;
+}
+
+QTableView QHeaderView::section:hover {
+    background-color: #E6E0FF;
+}
+
+QTableView QTableCornerButton::section {
+    background-color: #EDE7F6;
+    border: none;
+    border-bottom: 2px solid #CD7F32;
+}
+
+QTableWidget QComboBox {
+    background: transparent;
+    color: #4A4453;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 2px 18px 2px 8px;
+    min-height: 26px;
+}
+
+QTableWidget QComboBox:hover {
+    background: transparent;
+    border: 1px solid transparent;
+}
+
+QTableWidget QComboBox:disabled {
+    color: #B0A8B8;
+    background: transparent;
+    border: 1px solid transparent;
+}
+
+QTableWidget QComboBox::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: center right;
+    width: 16px;
+    border: none;
+    background: transparent;
+}
+
+QTableWidget QComboBox::down-arrow {
+    image: url(../icons/table_chevron_cute.svg);
+    width: 10px;
+    height: 8px;
+}
+
+QTableWidget QComboBox::down-arrow:disabled {
+    image: url(../icons/table_chevron_cute_muted.svg);
 }
 
 /* ===== 表头样式 ===== */
@@ -767,4 +955,20 @@ SegmentedControl QPushButton[position="last"] {
 }
 SegmentedControl QPushButton[position="only"] {
     border-radius: 8px;
+}
+
+/* 日历内部是 QTableView。全局 item 左右 padding 后，
+   剩余宽度只够画一位数，10 及以后的日期文字不会绘制。 */
+QCalendarWidget QTableView {
+    border-radius: 0px;
+    outline: none;
+}
+QCalendarWidget QTableView::item {
+    padding: 0px;
+    margin: 0px;
+    border: none;
+}
+QCalendarWidget QHeaderView::section,
+QCalendarWidget QTableView QHeaderView::section {
+    padding: 2px 0px;
 }

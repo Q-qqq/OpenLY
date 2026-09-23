@@ -504,10 +504,15 @@ class DatasetViewModel(Observable):
     def set_date_range(self, start: str, end: str) -> None:
         """设置日期筛选范围。
 
+        结束日期控件的占位文字显示在 minimumDate（``DATE_MIN``）上，
+        该值表示不限制结束日期，需映射为 ``DATE_MAX``。
+
         Args:
             start: 起始日期 "yyyy-MM-dd"，等于 DATE_MIN 时不限制。
-            end: 结束日期 "yyyy-MM-dd"，等于 DATE_MAX 时不限制。
+            end: 结束日期 "yyyy-MM-dd"，等于 DATE_MIN 或 DATE_MAX 时不限制。
         """
+        if end == DatasetFilterSession.DATE_MIN:
+            end = DatasetFilterSession.DATE_MAX
         self._filter.date_start = start
         self._filter.date_end = end
         self._apply_filters()
@@ -535,6 +540,21 @@ class DatasetViewModel(Observable):
 
     def set_id_filter(self, id_text: str) -> None:
         self._filter.selected_id = id_text.strip()
+        self._apply_filters()
+
+    def set_annotated_filter(self, value: str) -> None:
+        """按是否存在种类筛选已标注 / 未标注图像。
+
+        Args:
+            value: 筛选值（"all" / "已标注" / "未标注"）。
+        """
+        text = value.strip()
+        if text == "已标注":
+            self._filter.selected_annotated = "annotated"
+        elif text == "未标注":
+            self._filter.selected_annotated = "unannotated"
+        else:
+            self._filter.selected_annotated = ""
         self._apply_filters()
 
     def set_pred_cls_filter(self, value: str) -> None:

@@ -82,6 +82,11 @@ class DatasetView(QObject):
         # ── 初始化静态下拉框 ──
         self._init_metric_cbb()
 
+        # 日期停在 minimumDate 才显示「起始日期 / 结束日期」占位，
+        # 必须在连接 dateChanged 之前设置，避免把默认的“今天”写进筛选。
+        self.ui.date_start_de.setDate(self.ui.date_start_de.minimumDate())
+        self.ui.date_end_de.setDate(self.ui.date_end_de.minimumDate())
+
         # ── 连接控件信号 ──
         self._connect()
 
@@ -205,6 +210,7 @@ class DatasetView(QObject):
         self.ui.class_cbb.currentTextChanged.connect(self.vm.set_class_filter)
         self.ui.metric_cbb.currentTextChanged.connect(self.vm.set_metric_filter)
         self.ui.pred_cls_cbb.currentTextChanged.connect(self.vm.set_pred_cls_filter)
+        self.ui.annotated_cbb.currentTextChanged.connect(self.vm.set_annotated_filter)
         self.ui.tags_cbb.currentTextChanged.connect(self.vm.set_tag_filter)
         self.ui.search_le.textChanged.connect(self.vm.set_search)
         self.ui.toggle_filter_pb.toggled.connect(self._on_toggle_filter)
@@ -336,6 +342,7 @@ class DatasetView(QObject):
         self.ui.class_cbb.setCurrentText("all")
         self.ui.metric_cbb.setCurrentText("all")
         self.ui.pred_cls_cbb.setCurrentText("all")
+        self.ui.annotated_cbb.setCurrentText("all")
         self.ui.tags_cbb.setCurrentText("")
         self.ui.search_le.setText("")
         self.vm.reset_filters()

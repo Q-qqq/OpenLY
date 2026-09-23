@@ -9,7 +9,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QGridLayout, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QGridLayout, QSplitter, QVBoxLayout, QWidget
 
 from openly.ui.framework.base_window import MainWindow
 
@@ -71,8 +72,9 @@ class MainWindowView(MainWindow):
         # 跨模块信号连线
         self._wire_all()
 
-        # 构建菜单栏
+        # 构建菜单栏（视图项在此创建，面板显隐接线须在其后）
         self.build_menubar()
+        self._setup_view_panels()
 
     # ═══════════════════════════════════════════════════════
     # 模块 View 创建
@@ -164,16 +166,14 @@ class MainWindowView(MainWindow):
         # ── 菜单 → 主题切换 ──
         mnu.style_changed.connect(mvm.on_style_changed)
 
+        # ── 菜单 → 视图面板显隐 ──
+        mnu.view_panel_toggled.connect(self._on_view_panel_toggled)
+
         # ── 菜单 → 数据集操作 ──
         mnu.add_not_train_requested.connect(dvm.add_images)
         mnu.load_dataset_requested.connect(self._show_load_dataset_dialog)
         mnu.export_dataset_requested.connect(self._show_export_dataset_dialog)
         mnu.manage_classes_requested.connect(self._show_class_manager_dialog)
-
-        # ── 菜单 → 转换器 ──
-        mnu.coco_to_yolo_requested.connect(self._show_coco_converter)
-        mnu.voc_to_yolo_requested.connect(self._show_voc_converter)
-        mnu.png_to_yolo_requested.connect(self._show_png_converter)
 
         # ── 实验切换 → 重新加载实验 ──
         evm.experiment_selected.connect(self._on_experiment_changed)
@@ -266,6 +266,118 @@ class MainWindowView(MainWindow):
         self._menu_vm.build_menubar(head_layout)
 
     # ═══════════════════════════════════════════════════════
+    # 视图面板显隐
+    # ═══════════════════════════════════════════════════════
+
+    def _setup_view_panels(self) -> None:
+        """记住分割条初始宽度，并接上实验/训练面板的关闭按钮。"""
+        ui = self.ui
+        menu = self._menu_vm
+        self._splitter_panels = {
+            "experiment": (ui.Panel_expriments_f, ui.top_hsplitter, menu.open_experiment_a),
+            "train": (ui.train_container_f, ui.Main_hsplitter, menu.open_train_a),
+            "sift": (ui.Dataset_f, ui.left_vsplitter, menu.open_sift_images_a),
+        }
+        self._panel_sizes: dict[str, int] = {}
+        for key, (widget, splitter, _action) in self._splitter_panels.items():
+            index = splitter.indexOf(widget)
+            sizes = splitter.sizes()
+            saved = sizes[index] if 0 <= index < len(sizes) else 0
+            self._panel_sizes[key] = saved if saved > 40 else 240
+
+        for btn, tip in (
+            (ui.Panel_experiments_close_pb, "关闭实验面板"),
+            (ui.Train_close_pb, "关闭训练面板"),
+        ):
+            btn.setFlat(True)
+            btn.setAutoDefault(False)
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn.setToolTip(tip)
+
+        ui.Panel_experiments_close_pb.clicked.connect(
+            lambda: self._set_splitter_panel("experiment", False)
+        )
+        ui.Train_close_pb.clicked.connect(
+            lambda: self._set_splitter_panel("train", False)
+        )
+
+    def _on_view_panel_toggled(self, key: str, visible: bool) -> None:
+        """视图菜单勾选变化 → 显示或隐藏对应面板。
+
+        Args:
+            key: experiment / train / sift。
+            visible: True 显示，False 隐藏。
+        """
+        self._set_splitter_panel(key, visible)
+
+    def _set_splitter_panel(self, key: str, visible: bool) -> None:
+        """显示或隐藏分割条中的一块面板，并同步菜单勾选。
+
+        隐藏前记下宽度。QSplitter 重新显示子控件时不会恢复原宽度，
+        这里按记下的宽度从相邻面板匀出空间。
+
+        用 ``isHidden`` 判断显式隐藏。窗口尚未 show 时 ``isVisible`` 也为 False，
+        不能用来区分「被关掉」和「还没显示」。
+
+        Args:
+            key: experiment / train / sift。
+            visible: True 显示，False 隐藏。
+        """
+        widget, splitter, action = self._splitter_panels[key]
+        self._sync_check(action, visible)
+        if (not widget.isHidden()) == visible:
+            return
+
+        index = splitter.indexOf(widget)
+        if index < 0:
+            return
+
+        if not visible:
+            sizes = splitter.sizes()
+            if index < len(sizes) and sizes[index] > 40:
+                self._panel_sizes[key] = sizes[index]
+            widget.setVisible(False)
+            return
+
+        widget.setVisible(True)
+        self._restore_splitter_size(
+            splitter, index, self._panel_sizes.get(key, 240),
+        )
+
+    def _restore_splitter_size(self, splitter: QSplitter, index: int, target: int) -> None:
+        """把分割条子控件恢复到目标宽度，空间从当前最宽的相邻块匀出。"""
+        sizes = list(splitter.sizes())
+        if index < 0 or index >= len(sizes):
+            return
+        target = max(int(target), 120)
+        current = sizes[index]
+        if current >= target:
+            return
+        donors = [i for i in range(len(sizes)) if i != index]
+        if not donors:
+            sizes[index] = target
+            splitter.setSizes(sizes)
+            return
+        donor = max(donors, key=lambda i: sizes[i])
+        floor = 80
+        available = max(0, sizes[donor] - floor)
+        give = min(target - current, available) if available else min(target, sizes[donor])
+        if give <= 0:
+            give = max(target - current, 0)
+        sizes[donor] = max(0, sizes[donor] - give)
+        sizes[index] = current + give
+        splitter.setSizes(sizes)
+
+    @staticmethod
+    def _sync_check(action, checked: bool) -> None:
+        """同步菜单勾选，不重复触发 triggered。"""
+        if action.isChecked() == checked:
+            return
+        action.blockSignals(True)
+        action.setChecked(checked)
+        action.blockSignals(False)
+
+    # ═══════════════════════════════════════════════════════
     # 启动对话框
     # ═══════════════════════════════════════════════════════
 
@@ -280,7 +392,7 @@ class MainWindowView(MainWindow):
             self.close()
 
     # ═══════════════════════════════════════════════════════
-    # 数据集 / 转换器对话框
+    # 数据集对话框
     # ═══════════════════════════════════════════════════════
 
     def _show_load_dataset_dialog(self) -> None:
@@ -303,36 +415,6 @@ class MainWindowView(MainWindow):
 
         dialog = ClassManagerView(self._dataset_vm, self)
         dialog.exec()
-
-    def _show_coco_converter(self) -> None:
-        from openly.modules.converter.viewmodels.coco_to_yolo_vm import (
-            CocoToYoloViewModel,
-        )
-        from openly.modules.converter.views.coco_to_yolo_view import CocoToYoloView
-
-        vm = CocoToYoloViewModel(self)
-        view = CocoToYoloView(vm, self)
-        view.exec()
-
-    def _show_voc_converter(self) -> None:
-        from openly.modules.converter.viewmodels.voc_to_yolo_vm import (
-            VocToYoloViewModel,
-        )
-        from openly.modules.converter.views.voc_to_yolo_view import VocToYoloView
-
-        vm = VocToYoloViewModel(self)
-        view = VocToYoloView(vm, self)
-        view.exec()
-
-    def _show_png_converter(self) -> None:
-        from openly.modules.converter.viewmodels.png_to_yolo_vm import (
-            PngToYoloViewModel,
-        )
-        from openly.modules.converter.views.png_to_yolo_view import PngToYoloView
-
-        vm = PngToYoloViewModel(self)
-        view = PngToYoloView(vm, self)
-        view.exec()
 
     # ═══════════════════════════════════════════════════════
     # 嵌入式面板（内部使用）

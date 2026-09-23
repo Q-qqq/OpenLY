@@ -9,6 +9,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
+    QHeaderView,
+    QSizePolicy,
     QTableWidgetItem,
     QWidget,
 )
@@ -45,9 +47,7 @@ class LoadDatasetView(FramelessDialog):
         self.ui = load_datasetQT_ui.Ui_LoadDataset()
         self.ui.setupUi(self)
         self.init_ui()
-
-        self.ui.mapping_tw.setColumnWidth(0, 160)
-        self.ui.mapping_tw.setColumnWidth(1, 140)
+        self._setup_mapping_table()
 
         self._connect()
 
@@ -123,6 +123,30 @@ class LoadDatasetView(FramelessDialog):
     # 表格
     # ═══════════════════════════════════════════════════════
 
+    def _setup_mapping_table(self) -> None:
+        """配置种类映射表的列宽与表头。"""
+        tw = self.ui.mapping_tw
+        header = tw.horizontalHeader()
+        header.setDefaultAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
+        header.setHighlightSections(False)
+        header.setSectionsClickable(False)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        tw.setColumnWidth(1, 156)
+
+    @staticmethod
+    def _prepare_cell_combo(combo: QComboBox) -> QComboBox:
+        """单元格下拉框撑满行高，样式由表格专用 QSS 控制。"""
+        combo.setMinimumHeight(28)
+        combo.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Fixed,
+        )
+        return combo
+
     def _clear_mapping_table(self) -> None:
         self.ui.mapping_tw.setRowCount(0)
 
@@ -138,9 +162,12 @@ class LoadDatasetView(FramelessDialog):
 
             src_item = QTableWidgetItem(src_name)
             src_item.setFlags(src_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+            src_item.setTextAlignment(
+                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
+            )
             tw.setItem(row, 0, src_item)
 
-            action_cb = QComboBox()
+            action_cb = self._prepare_cell_combo(QComboBox())
             action_labels = self.vm.available_action_labels(src_name)
             action_cb.addItems(action_labels)
             if entry:
@@ -158,7 +185,7 @@ class LoadDatasetView(FramelessDialog):
             )
             tw.setCellWidget(row, 1, action_cb)
 
-            target_cb = QComboBox()
+            target_cb = self._prepare_cell_combo(QComboBox())
             target_cb.addItems(current if current else [])
             if entry and entry.action == ClassAction.MERGE and entry.target_name:
                 target_cb.setCurrentText(entry.target_name)

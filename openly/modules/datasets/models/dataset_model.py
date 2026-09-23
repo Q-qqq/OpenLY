@@ -1149,6 +1149,18 @@ class DatasetModel(CancellableOperationMixin):
             conditions.append("pred_cls LIKE ?")
             params.append(f"%{pred_cls},%")
 
+        # 有种类（去掉逗号后非空，且不是旧数据占位 not_train）视为已标注
+        annotated = session.selected_annotated
+        if annotated in ("annotated", "unannotated"):
+            has_class = (
+                "TRIM(REPLACE(IFNULL(classes, ''), ',', '')) "
+                "NOT IN ('', 'not_train')"
+            )
+            if annotated == "annotated":
+                conditions.append(has_class)
+            else:
+                conditions.append(f"NOT ({has_class})")
+
         tag = session.selected_tags
         if tag:
             conditions.append("tags LIKE ?")

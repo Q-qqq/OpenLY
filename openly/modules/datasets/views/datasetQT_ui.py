@@ -16,9 +16,9 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
 from PySide6.QtWidgets import (QApplication, QComboBox, QDateEdit, QFrame,
-    QHBoxLayout, QLabel, QLineEdit, QListView,
-    QPushButton, QSizePolicy, QSpacerItem, QVBoxLayout,
-    QWidget)
+    QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+    QListView, QPushButton, QSizePolicy, QSpacerItem,
+    QVBoxLayout, QWidget)
 
 class Ui_Dataset(object):
     def setupUi(self, Dataset):
@@ -107,6 +107,23 @@ class Ui_Dataset(object):
 
         self.filter_bar_layout.addWidget(self.dataset_cbb)
 
+        self.filter_annotated_l = QLabel(self.filter_bar_f)
+        self.filter_annotated_l.setObjectName(u"filter_annotated_l")
+        self.filter_annotated_l.setFont(font)
+        self.filter_annotated_l.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
+
+        self.filter_bar_layout.addWidget(self.filter_annotated_l)
+
+        self.annotated_cbb = QComboBox(self.filter_bar_f)
+        self.annotated_cbb.addItem("")
+        self.annotated_cbb.addItem("")
+        self.annotated_cbb.addItem("")
+        self.annotated_cbb.setObjectName(u"annotated_cbb")
+        self.annotated_cbb.setMinimumSize(QSize(90, 0))
+        self.annotated_cbb.setFont(font)
+
+        self.filter_bar_layout.addWidget(self.annotated_cbb)
+
         self.refresh_pb = QPushButton(self.filter_bar_f)
         self.refresh_pb.setObjectName(u"refresh_pb")
         self.refresh_pb.setMinimumSize(QSize(28, 28))
@@ -132,24 +149,27 @@ class Ui_Dataset(object):
         self.filter_body_f.setObjectName(u"filter_body_f")
         self.filter_body_f.setFrameShape(QFrame.Shape.NoFrame)
         self.filter_body_f.setVisible(False)
-        self.filter_body_layout = QVBoxLayout(self.filter_body_f)
-        self.filter_body_layout.setSpacing(5)
+        self.filter_body_layout = QGridLayout(self.filter_body_f)
+        self.filter_body_layout.setSpacing(6)
         self.filter_body_layout.setObjectName(u"filter_body_layout")
-        self.filter_body_layout.setContentsMargins(6, 4, 6, 4)
-        self.date_row = QHBoxLayout()
-        self.date_row.setSpacing(4)
-        self.date_row.setObjectName(u"date_row")
+        self.filter_body_layout.setContentsMargins(8, 6, 8, 6)
         self.filter_time_l = QLabel(self.filter_body_f)
         self.filter_time_l.setObjectName(u"filter_time_l")
-        self.filter_time_l.setMinimumSize(QSize(50, 0))
-        self.filter_time_l.setMaximumSize(QSize(50, 16777215))
+        self.filter_time_l.setMinimumSize(QSize(72, 0))
+        self.filter_time_l.setMaximumSize(QSize(72, 16777215))
         self.filter_time_l.setFont(font)
         self.filter_time_l.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
 
-        self.date_row.addWidget(self.filter_time_l)
+        self.filter_body_layout.addWidget(self.filter_time_l, 0, 0, 1, 1)
 
+        self.date_row = QHBoxLayout()
+        self.date_row.setSpacing(6)
+        self.date_row.setObjectName(u"date_row")
+        self.date_row.setContentsMargins(0, 0, 0, 0)
         self.date_start_de = QDateEdit(self.filter_body_f)
         self.date_start_de.setObjectName(u"date_start_de")
+        self.date_start_de.setMinimumSize(QSize(128, 0))
+        self.date_start_de.setMaximumSize(QSize(168, 16777215))
         self.date_start_de.setFont(font)
         self.date_start_de.setMinimumDate(QDate(2000, 1, 1))
         self.date_start_de.setCalendarPopup(True)
@@ -159,11 +179,14 @@ class Ui_Dataset(object):
         self.date_to_l = QLabel(self.filter_body_f)
         self.date_to_l.setObjectName(u"date_to_l")
         self.date_to_l.setFont(font)
+        self.date_to_l.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.date_row.addWidget(self.date_to_l)
 
         self.date_end_de = QDateEdit(self.filter_body_f)
         self.date_end_de.setObjectName(u"date_end_de")
+        self.date_end_de.setMinimumSize(QSize(128, 0))
+        self.date_end_de.setMaximumSize(QSize(168, 16777215))
         self.date_end_de.setFont(font)
         self.date_end_de.setMaximumDate(QDate(2099, 12, 31))
         self.date_end_de.setMinimumDate(QDate(2000, 1, 1))
@@ -176,19 +199,16 @@ class Ui_Dataset(object):
         self.date_row.addItem(self.date_row_spacer)
 
 
-        self.filter_body_layout.addLayout(self.date_row)
+        self.filter_body_layout.addLayout(self.date_row, 0, 1, 1, 3)
 
-        self.class_row = QHBoxLayout()
-        self.class_row.setSpacing(4)
-        self.class_row.setObjectName(u"class_row")
         self.filter_class_l = QLabel(self.filter_body_f)
         self.filter_class_l.setObjectName(u"filter_class_l")
-        self.filter_class_l.setMinimumSize(QSize(50, 0))
-        self.filter_class_l.setMaximumSize(QSize(50, 16777215))
+        self.filter_class_l.setMinimumSize(QSize(72, 0))
+        self.filter_class_l.setMaximumSize(QSize(72, 16777215))
         self.filter_class_l.setFont(font)
         self.filter_class_l.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
 
-        self.class_row.addWidget(self.filter_class_l)
+        self.filter_body_layout.addWidget(self.filter_class_l, 1, 0, 1, 1)
 
         self.class_cbb = QComboBox(self.filter_body_f)
         self.class_cbb.addItem("")
@@ -200,16 +220,16 @@ class Ui_Dataset(object):
         self.class_cbb.setSizePolicy(sizePolicy)
         self.class_cbb.setFont(font)
 
-        self.class_row.addWidget(self.class_cbb)
+        self.filter_body_layout.addWidget(self.class_cbb, 1, 1, 1, 1)
 
         self.filter_pred_cls_l = QLabel(self.filter_body_f)
         self.filter_pred_cls_l.setObjectName(u"filter_pred_cls_l")
-        self.filter_pred_cls_l.setMinimumSize(QSize(70, 0))
-        self.filter_pred_cls_l.setMaximumSize(QSize(70, 16777215))
+        self.filter_pred_cls_l.setMinimumSize(QSize(72, 0))
+        self.filter_pred_cls_l.setMaximumSize(QSize(72, 16777215))
         self.filter_pred_cls_l.setFont(font)
         self.filter_pred_cls_l.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
 
-        self.class_row.addWidget(self.filter_pred_cls_l)
+        self.filter_body_layout.addWidget(self.filter_pred_cls_l, 1, 2, 1, 1)
 
         self.pred_cls_cbb = QComboBox(self.filter_body_f)
         self.pred_cls_cbb.addItem("")
@@ -218,26 +238,16 @@ class Ui_Dataset(object):
         self.pred_cls_cbb.setSizePolicy(sizePolicy)
         self.pred_cls_cbb.setFont(font)
 
-        self.class_row.addWidget(self.pred_cls_cbb)
+        self.filter_body_layout.addWidget(self.pred_cls_cbb, 1, 3, 1, 1)
 
-        self.class_row_spacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.class_row.addItem(self.class_row_spacer)
-
-
-        self.filter_body_layout.addLayout(self.class_row)
-
-        self.confusion_tags_row = QHBoxLayout()
-        self.confusion_tags_row.setSpacing(4)
-        self.confusion_tags_row.setObjectName(u"confusion_tags_row")
         self.filter_metric_l = QLabel(self.filter_body_f)
         self.filter_metric_l.setObjectName(u"filter_metric_l")
-        self.filter_metric_l.setMinimumSize(QSize(70, 0))
-        self.filter_metric_l.setMaximumSize(QSize(70, 16777215))
+        self.filter_metric_l.setMinimumSize(QSize(72, 0))
+        self.filter_metric_l.setMaximumSize(QSize(72, 16777215))
         self.filter_metric_l.setFont(font)
         self.filter_metric_l.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
 
-        self.confusion_tags_row.addWidget(self.filter_metric_l)
+        self.filter_body_layout.addWidget(self.filter_metric_l, 2, 0, 1, 1)
 
         self.metric_cbb = QComboBox(self.filter_body_f)
         self.metric_cbb.addItem("")
@@ -246,20 +256,16 @@ class Ui_Dataset(object):
         self.metric_cbb.setSizePolicy(sizePolicy)
         self.metric_cbb.setFont(font)
 
-        self.confusion_tags_row.addWidget(self.metric_cbb)
-
-        self.confusion_tags_gap = QSpacerItem(20, 20, QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Minimum)
-
-        self.confusion_tags_row.addItem(self.confusion_tags_gap)
+        self.filter_body_layout.addWidget(self.metric_cbb, 2, 1, 1, 1)
 
         self.filter_tags_l = QLabel(self.filter_body_f)
         self.filter_tags_l.setObjectName(u"filter_tags_l")
-        self.filter_tags_l.setMinimumSize(QSize(40, 0))
-        self.filter_tags_l.setMaximumSize(QSize(40, 16777215))
+        self.filter_tags_l.setMinimumSize(QSize(72, 0))
+        self.filter_tags_l.setMaximumSize(QSize(72, 16777215))
         self.filter_tags_l.setFont(font)
         self.filter_tags_l.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
 
-        self.confusion_tags_row.addWidget(self.filter_tags_l)
+        self.filter_body_layout.addWidget(self.filter_tags_l, 2, 2, 1, 1)
 
         self.tags_cbb = QComboBox(self.filter_body_f)
         self.tags_cbb.setObjectName(u"tags_cbb")
@@ -268,50 +274,49 @@ class Ui_Dataset(object):
         self.tags_cbb.setFont(font)
         self.tags_cbb.setEditable(True)
 
-        self.confusion_tags_row.addWidget(self.tags_cbb)
-
-
-        self.filter_body_layout.addLayout(self.confusion_tags_row)
+        self.filter_body_layout.addWidget(self.tags_cbb, 2, 3, 1, 1)
 
         self.batch_layout = QHBoxLayout()
-        self.batch_layout.setSpacing(4)
+        self.batch_layout.setSpacing(6)
         self.batch_layout.setObjectName(u"batch_layout")
+        self.batch_layout.setContentsMargins(0, 0, 0, 0)
         self.batch_label = QLabel(self.filter_body_f)
         self.batch_label.setObjectName(u"batch_label")
-        self.batch_label.setMinimumSize(QSize(50, 0))
-        self.batch_label.setMaximumSize(QSize(50, 16777215))
+        self.batch_label.setMinimumSize(QSize(72, 0))
+        self.batch_label.setMaximumSize(QSize(72, 16777215))
+        self.batch_label.setFont(font)
         self.batch_label.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter)
 
         self.batch_layout.addWidget(self.batch_label)
 
         self.del_all_pb = QPushButton(self.filter_body_f)
         self.del_all_pb.setObjectName(u"del_all_pb")
-        self.del_all_pb.setMaximumSize(QSize(64, 28))
         self.del_all_pb.setMinimumSize(QSize(64, 28))
+        self.del_all_pb.setMaximumSize(QSize(64, 28))
         self.del_all_pb.setFont(font)
 
         self.batch_layout.addWidget(self.del_all_pb)
 
         self.to_train_all_pb = QPushButton(self.filter_body_f)
         self.to_train_all_pb.setObjectName(u"to_train_all_pb")
-        self.to_train_all_pb.setMaximumSize(QSize(88, 28))
         self.to_train_all_pb.setMinimumSize(QSize(88, 28))
+        self.to_train_all_pb.setMaximumSize(QSize(88, 28))
         self.to_train_all_pb.setFont(font)
 
         self.batch_layout.addWidget(self.to_train_all_pb)
 
         self.to_val_all_pb = QPushButton(self.filter_body_f)
         self.to_val_all_pb.setObjectName(u"to_val_all_pb")
-        self.to_val_all_pb.setMaximumSize(QSize(88, 28))
         self.to_val_all_pb.setMinimumSize(QSize(88, 28))
+        self.to_val_all_pb.setMaximumSize(QSize(88, 28))
         self.to_val_all_pb.setFont(font)
 
         self.batch_layout.addWidget(self.to_val_all_pb)
 
         self.to_not_train_all_pb = QPushButton(self.filter_body_f)
         self.to_not_train_all_pb.setObjectName(u"to_not_train_all_pb")
-        self.to_not_train_all_pb.setMaximumSize(QSize(104, 28))
         self.to_not_train_all_pb.setMinimumSize(QSize(104, 28))
+        self.to_not_train_all_pb.setMaximumSize(QSize(104, 28))
         self.to_not_train_all_pb.setFont(font)
 
         self.batch_layout.addWidget(self.to_not_train_all_pb)
@@ -322,15 +327,17 @@ class Ui_Dataset(object):
 
         self.reset_pb = QPushButton(self.filter_body_f)
         self.reset_pb.setObjectName(u"reset_pb")
-        self.reset_pb.setMaximumSize(QSize(64, 28))
         self.reset_pb.setMinimumSize(QSize(64, 28))
+        self.reset_pb.setMaximumSize(QSize(64, 28))
         self.reset_pb.setFont(font)
 
         self.batch_layout.addWidget(self.reset_pb)
 
 
-        self.filter_body_layout.addLayout(self.batch_layout)
+        self.filter_body_layout.addLayout(self.batch_layout, 3, 0, 1, 4)
 
+        self.filter_body_layout.setColumnStretch(1, 1)
+        self.filter_body_layout.setColumnStretch(3, 1)
 
         self.root_layout.addWidget(self.filter_body_f)
 
@@ -365,6 +372,14 @@ class Ui_Dataset(object):
         self.dataset_cbb.setItemText(2, QCoreApplication.translate("Dataset", u"\u9a8c\u8bc1\u96c6", None))
         self.dataset_cbb.setItemText(3, QCoreApplication.translate("Dataset", u"\u975e\u8bad\u7ec3\u96c6", None))
 
+        self.filter_annotated_l.setText(QCoreApplication.translate("Dataset", u"\u6807\u6ce8\uff1a", None))
+        self.annotated_cbb.setItemText(0, QCoreApplication.translate("Dataset", u"all", None))
+        self.annotated_cbb.setItemText(1, QCoreApplication.translate("Dataset", u"\u5df2\u6807\u6ce8", None))
+        self.annotated_cbb.setItemText(2, QCoreApplication.translate("Dataset", u"\u672a\u6807\u6ce8", None))
+
+#if QT_CONFIG(tooltip)
+        self.annotated_cbb.setToolTip(QCoreApplication.translate("Dataset", u"\u6709\u79cd\u7c7b\u4e3a\u5df2\u6807\u6ce8\uff0c\u65e0\u79cd\u7c7b\u4e3a\u672a\u6807\u6ce8", None))
+#endif // QT_CONFIG(tooltip)
 #if QT_CONFIG(tooltip)
         self.refresh_pb.setToolTip(QCoreApplication.translate("Dataset", u"\u5237\u65b0\u56fe\u50cf\u5217\u8868", None))
 #endif // QT_CONFIG(tooltip)

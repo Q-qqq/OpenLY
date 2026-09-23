@@ -13,6 +13,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QWidget, QMenu, QTextEdit
 
 from openly.share.Pathes import PATHES
+from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
 from openly.modules.experiments.viewmodels.experiment_list_vm import ExperimentListModel
 from openly.modules.experiments.viewmodels.experiment_vm import ExperimentViewModel
 from openly.modules.experiments.views.experiment_delegate import ExperimentDelegate
@@ -84,6 +85,7 @@ class ExperimentView(QObject):
 
         # ── VM 增删改信号 → View UI 更新 ──
         self.vm.experiments_refresh.connect(self._sync_list_model)
+        self.vm.experiment_selected.connect(self._on_vm_experiment_selected)
         self.vm.experiment_added.connect(self._on_vm_experiment_added)
         self.vm.experiment_removed.connect(self._on_vm_experiment_removed)
         self.vm.experiment_renamed.connect(self._on_vm_experiment_renamed)
@@ -94,8 +96,15 @@ class ExperimentView(QObject):
     # ═══════════════════════════════════════════════════════
 
     def _sync_list_model(self) -> None:
-        """从 ViewModel 同步实验数据到列表模型。"""
+        """从 ViewModel 同步实验数据到列表模型，并恢复当前实验的选中高亮。
+
+        ``beginResetModel`` 会清掉 ``QListView`` 的当前索引，刷新后必须按
+        当前实验名称把选中态写回去。
+        """
+        name = self.vm.current_experiment
         self._list_model.set_experiments(self.vm.experiment_names)
+        if name:
+            self._highlight_name(name)
 
     # ═══════════════════════════════════════════════════════
     # 选择处理
@@ -123,15 +132,47 @@ class ExperimentView(QObject):
         """ListModel 重命名信号 → 委托 VM，成功后由 ``experiment_renamed`` 驱动刷新。"""
         self.vm.rename_experiment(old_name, new_name)
 
+    def _highlight_name(self, name: str) -> None:
+        """按名称恢复列表高亮，不触发实验切换。
+
+        列表刷新和 ``experiment_selected`` 都会走到这里。当前行已经是目标时
+        不再 ``setCurrentIndex``，避免把同一次选中再发回去。
+        """
+        if not name or name not in self.vm.experiment_names:
+            return
+
+        row = self.vm.experiment_names.index(name)
+        view = self.ui.experiments_lv
+        self._current_selected_name = name
+        if view.currentIndex().row() == row:
+            return
+
+        selection = view.selectionModel()
+        selection.blockSignals(True)
+        view.setCurrentIndex(self._list_model.index(row))
+        selection.blockSignals(False)
+
+    def _on_vm_experiment_selected(self, settings: ExperimentSettings) -> None:
+        """实验切换成功 → 列表高亮与描述常驻在当前实验上。"""
+        self._highlight_name(settings.name)
+        if not self._desc_editing:
+            self.ui.desc_l.setText(settings.description)
+
     def _select_by_name(self, name: str) -> bool:
         """内部：根据名称选中并切换实验。"""
         if not name or name not in self.vm.experiment_names:
             return False
 
         row = self.vm.experiment_names.index(name)
-        index = self._list_model.index(row)
-        self.ui.experiments_lv.setCurrentIndex(index)
-        # selection change 信号会自动触发 _on_selection → switch_experiment
+        view = self.ui.experiments_lv
+        # 刷新列表时可能已经把当前行指到新实验，此时 currentChanged 不会再发
+        if view.currentIndex().row() == row:
+            self.vm.switch_experiment(name)
+            self._current_selected_name = name
+            self.ui.desc_l.setText(self.vm.exp_settings.description)
+            return True
+
+        view.setCurrentIndex(self._list_model.index(row))
         return True
 
     def _start_rename(self) -> None:

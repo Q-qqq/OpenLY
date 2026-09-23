@@ -37,9 +37,14 @@ class ExperimentDelegate(QStyledItemDelegate):
         3. 实验名称（左对齐、粗体）。
         """
         style = option.widget.style() if option.widget else QApplication.style()
-        style.drawControl(QStyle.ControlElement.CE_ItemViewItem, option, painter, option.widget)
-
         palette = option.palette
+        # 列表失焦后 Qt 会清掉 State_Active，Inactive 组的 Highlight 与背景接近，
+        # 选中边框和背景会一起看不见。选中项始终按 Active 调色板绘制。
+        if option.state & QStyle.StateFlag.State_Selected:
+            option.state |= QStyle.StateFlag.State_Active
+            palette.setCurrentColorGroup(QPalette.ColorGroup.Active)
+            option.palette = palette
+        style.drawControl(QStyle.ControlElement.CE_ItemViewItem, option, painter, option.widget)
 
         # ── 边框 ──
         if option.state & QStyle.StateFlag.State_Selected:
@@ -79,7 +84,7 @@ class ExperimentDelegate(QStyledItemDelegate):
         index: QModelIndex,
     ) -> QSize:
         """返回列表项的推荐尺寸。"""
-        return QSize(200, 35)
+        return QSize(100, 35)
 
     # ── 行内重命名编辑器 ──
 
