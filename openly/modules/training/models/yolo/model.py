@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import tempfile
 import threading
 from pathlib import Path
 from typing import Any
@@ -48,7 +49,6 @@ class YoloModel(
         self._stop_requested: bool = False
         self._batch_idx: int = -1
         self._train_lock = threading.Lock()
-        self._original_val: str | None = None
         self._train_loss_names: tuple[str, ...] | None = None
 
     @property
@@ -155,7 +155,6 @@ class YoloModel(
             self.training_interrupted.emit("训练异常")
         finally:
             disable_tqdm_capture()
-            self._hook_restore_data_path()
             self._train_lock.release()
             if self._stop_requested:
                 self._stop_requested = False
@@ -193,7 +192,6 @@ class YoloModel(
             LOGGER.exception("验证异常")
             self.val_interrupted.emit("验证异常")
         finally:
-            self._hook_restore_data_path()
             LOGGER.valing = False
 
     # ═══════════════════════════════════════════════════════
@@ -241,14 +239,24 @@ class YoloModel(
                     slice_overlap_w_r, slice_overlap_h_r, configs,
                 )
             else:
-                results = model.predict(source=src, stream=False, **configs)
-                self._results2labels(results, src)
+                # 路径列表会被 ultralytics 当成内存图像，整表合成一个 batch，stream 也省不掉这次前向。
+                # 写成清单后走 LoadImagesAndVideos，batch=1 才会逐张读、逐张推理。
+                predict_source, manifest = self._predict_manifest(src)
+                configs["batch"] = 1
+                try:
+                    results = model.predict(source=predict_source, stream=True, **configs)
+                    self._results2labels(results, src)
+                finally:
+                    if manifest is not None:
+                        try:
+                            manifest.unlink(missing_ok=True)
+                        except OSError:
+                            LOGGER.exception(f"删除预测清单失败 path={manifest}")
 
         except Exception:
             LOGGER.exception("预测异常")
         finally:
             self.predict_finished.emit(dict(self.pred_labels))
-            self._hook_restore_data_path()
             LOGGER.predicting = False
 
     # ═══════════════════════════════════════════════════════
@@ -273,13 +281,65 @@ class YoloModel(
                     self.params.get("slice_h", 256),
                 )
 
+            self._drop_unsupported_export_args(configs)
             model.export(**configs)
 
         except Exception:
             LOGGER.exception("导出异常")
             self.export_interrupted.emit("导出异常")
+
+    def _drop_unsupported_export_args(self, configs: dict[str, Any]) -> None:
+        """去掉当前导出格式不支持的专用参数。
+
+        界面会把全部导出项一起下发。``workspace`` 默认是 4，但只属于 TensorRT；
+        传给 ONNX 时 Ultralytics 会断言失败。
+
+        Args:
+            configs: ``_prepare_configs("export")`` 得到的参数字典，原地修改。
+        """
+        from openly.modules.training.models.yolo.ultralytics.engine.exporter import export_formats
+
+        fmt = str(configs.get("format", "")).lower()
+        fmt = {"tensorrt": "engine", "trt": "engine", "tflite": "litert", "tfjs": "litert"}.get(fmt, fmt)
+        fmts = export_formats()
+        valid = dict(zip(fmts["Argument"], fmts["Arguments"])).get(fmt)
+        if valid is None:
+            return
+        checked = set().union(*fmts["Arguments"]) - {"conf", "iou", "name", "quantize", "nms"}
+        allowed = set(valid)
+        dropped = [key for key in configs if key in checked and key not in allowed]
+        for key in dropped:
+            configs.pop(key)
+        if dropped:
+            LOGGER.debug(f"已忽略当前格式不支持的导出参数 format={fmt} keys={dropped}")
+
+    def _predict_manifest(self, source: str | list[str]) -> tuple[str | list[str], Path | None]:
+        """把多图路径列表写成清单文件，避免被当成单个大 batch。
+
+        Args:
+            source: 图像路径或路径列表。
+
+        Returns:
+            预测源，以及需要在预测结束后删除的清单路径。单张路径不写清单。
+        """
+        if not isinstance(source, (list, tuple)) or len(source) <= 1:
+            single = source[0] if isinstance(source, (list, tuple)) and source else source
+            return single, None
+        fd, name = tempfile.mkstemp(suffix=".txt", prefix="openly_predict_")
+        manifest = Path(name)
+        written = False
+        try:
+            with open(fd, "w", encoding="utf-8") as handle:
+                handle.write("\n".join(str(path) for path in source))
+            written = True
         finally:
-            self._hook_restore_data_path()
+            if not written:
+                try:
+                    manifest.unlink(missing_ok=True)
+                except OSError:
+                    LOGGER.exception(f"删除预测清单失败 path={manifest}")
+        LOGGER.debug(f"预测使用图像清单 path={manifest} count={len(source)}")
+        return str(manifest), manifest
 
     def interrupt(self) -> None:
         """中断当前运行的模型操作（重写 TrainModel）。

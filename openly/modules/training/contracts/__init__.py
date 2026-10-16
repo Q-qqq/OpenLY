@@ -8,6 +8,7 @@ from openly.modules.training.contracts.param_schema import (
     ParamDef,
     ParamSchema,
     ParamUpdates,
+    ParamValidationResult,
 )
 from openly.modules.training.contracts.yolo_param_schema import YOLOParamSchema
 
@@ -16,5 +17,6 @@ __all__ = [
     "ParamDef",
     "ParamSchema",
     "ParamUpdates",
+    "ParamValidationResult",
     "YOLOParamSchema",
 ]

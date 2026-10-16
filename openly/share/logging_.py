@@ -136,9 +136,10 @@ def setup_logging(
 
     log_path = Path(log_path) if log_path else _LOG_ROOT / "logs" / f"app_{datetime.now():%Y-%m-%d}.log"
 
-    # 移除旧文件 handler
+    # 移除旧文件 handler（openly.share 与 ultralytics 各挂一份同一实例）
     if _file_handler is not None:
         LOGGER.removeHandler(_file_handler)
+        logging.getLogger("ultralytics").removeHandler(_file_handler)
         _file_handler.close()
 
     log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -147,9 +148,28 @@ def setup_logging(
     _file_handler.setLevel(level)
     _file_handler.setFormatter(_DEFAULT_FMT)
     LOGGER.addHandler(_file_handler)
+    _attach_ultralytics_logger()
 
     if level < LOGGER.level:
         LOGGER.setLevel(level)
+
+
+def _attach_ultralytics_logger() -> None:
+    """把界面信号和文件 handler 挂到 ultralytics logger。
+
+    ``ultralytics`` 与 ``openly.share`` 是平级 logger，且 ``propagate=False``，
+    日志不会进入 ``openly.share`` 的 FileHandler，必须单独挂载。
+    ``set_logging`` 只按名字移除自己的 StreamHandler，不会卸掉这里挂上的 handler。
+    """
+    ul = logging.getLogger("ultralytics")
+    ul.propagate = False
+    # 未配置时继承 root 的 WARNING，INFO 训练日志会被丢掉
+    if ul.level == logging.NOTSET or ul.level > logging.INFO:
+        ul.setLevel(logging.INFO)
+    if signal_log_handler not in ul.handlers:
+        ul.addHandler(signal_log_handler)
+    if _file_handler is not None and _file_handler not in ul.handlers:
+        ul.addHandler(_file_handler)
 
 
 # ═══════════════════════════════════════════════════════
@@ -259,18 +279,6 @@ def disable_tqdm_capture() -> None:
     TQDM.__init__ = _tqdm_orig_init
     _tqdm_orig_init = None
     _tqdm_patched = False
-
-
-# 桥接 ultralytics LOGGER → 同一个 SignalLogHandler
-# 注意：signal_log_handler 是共享实例，不会导致重复输出。
-# "ultralytics" 与 "openly.share" 是平级 logger，各自独立处理日志。
-try:
-    _ul_logger = logging.getLogger("ultralytics")
-    _ul_logger.propagate = False  # 阻止上传到 root，防止 root handler 导致重复
-    _ul_logger.setLevel(logging.DEBUG)  # 必须显式设置，否则继承 root 的 WARNING 默认级别
-    _ul_logger.addHandler(signal_log_handler)
-except Exception:
-    pass
 
 
 # ═══════════════════════════════════════════════════════

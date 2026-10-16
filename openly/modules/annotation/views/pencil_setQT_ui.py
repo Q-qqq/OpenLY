@@ -61,12 +61,12 @@ class Ui_Dialog(object):
 
         self.Head_layout.addItem(self.horizontalSpacer_2)
 
-        self.Dialog_close_pb = QPushButton(self.Dialog_head_f)
-        self.Dialog_close_pb.setObjectName(u"Dialog_close_pb")
-        self.Dialog_close_pb.setMinimumSize(QSize(32, 32))
-        self.Dialog_close_pb.setMaximumSize(QSize(32, 32))
+        self.Close_pb = QPushButton(self.Dialog_head_f)
+        self.Close_pb.setObjectName(u"Close_pb")
+        self.Close_pb.setMinimumSize(QSize(32, 32))
+        self.Close_pb.setMaximumSize(QSize(32, 32))
 
-        self.Head_layout.addWidget(self.Dialog_close_pb)
+        self.Head_layout.addWidget(self.Close_pb)
 
 
         self.gridLayout_4.addWidget(self.Dialog_head_f, 0, 0, 1, 1)
@@ -141,7 +141,7 @@ class Ui_Dialog(object):
         Dialog.setWindowTitle(QCoreApplication.translate("Dialog", u"Dialog", None))
         self.Dialog_logo_l.setText("")
         self.Dialog_title_l.setText(QCoreApplication.translate("Dialog", u"\u94c5\u7b14", None))
-        self.Dialog_close_pb.setText("")
+        self.Close_pb.setText("")
         self.Pencil_add_rb.setText(QCoreApplication.translate("Dialog", u"\u7ed8\u5236", None))
         self.Pencil_sub_pb.setText(QCoreApplication.translate("Dialog", u"\u64e6\u9664", None))
     # retranslateUi

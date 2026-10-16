@@ -457,14 +457,23 @@ class TrainingViewModel(Observable):
         self._update_left_time()
 
     def _on_training_finished(self) -> None:
-        """训练完成。"""
+        """训练完成。
+
+        早停时实际 epoch 可能未达配置总数，进度条会停在中间；
+        此处直接拉满，避免 UI 卡在未完成状态。
+        """
         if self._model is None:
             return
-        self._run.is_training = False
+        run = self._run
+        if run.epoch_num > 0 and run.batches_per_epoch > 0:
+            total = run.epoch_num * run.batches_per_epoch
+            run.left_time = "0:0:0"
+            self._emit_train_progress(total, total, epoch=run.current_epoch)
+        run.is_training = False
         self.training_active.emit(False)
         self.busy_changed.emit(False)
         LOGGER.info(
-            f"训练完成 task={self._run.task} epochs={self._run.current_epoch}"
+            f"训练完成 task={run.task} epochs={run.current_epoch}"
         )
         self.training_finished.emit()
 

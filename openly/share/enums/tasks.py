@@ -30,6 +30,7 @@ TASK_ALIASES: dict[str, str] = {
     "rt_detr": "detect",
     "v5segment": "segment",
     "keypoints": "pose",
+    "keypoint": "pose",  # 历史单数写法 → 规范名 pose
 }
 
 

@@ -39,10 +39,16 @@ class YoloPredictIoMixin:
         img_paths: list[str] = []
         for split in splits:
             split_dir = dataset_dir / split
-            if split_dir.exists():
+            # YOLO 布局优先只扫 images/，避免 semantic 的 masks/*.png
+            # 被当成预测源（同 stem 会覆盖 pred_labels/*.txt）
+            images_dir = split_dir / "images"
+            search_dir = images_dir if images_dir.is_dir() else split_dir
+            if search_dir.exists():
                 for ext in IMG_FORMATS:
                     img_paths.extend(
-                        glob_module.glob(str(split_dir / "**" / f"*.{ext}"), recursive=True),
+                        glob_module.glob(
+                            str(search_dir / "**" / f"*.{ext}"), recursive=True,
+                        ),
                     )
             else:
                 LOGGER.warning(f"数据集分片目录不存在 split={split} path={split_dir}")
@@ -75,7 +81,14 @@ class YoloPredictIoMixin:
         for i, result in enumerate(results):
             if self._stop_requested:
                 break
-            img_path = source_list[i] if i < len(source_list) else str(result.path)
+            # 清单加载会排序，结果路径以 Results.path 为准，不能按输入列表下标对齐
+            result_path = str(getattr(result, "path", "") or "")
+            if result_path and Path(result_path).is_file():
+                img_path = result_path
+            elif i < len(source_list):
+                img_path = source_list[i]
+            else:
+                img_path = result_path
 
             self.predict_image_started.emit(i, img_path)
 

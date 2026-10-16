@@ -6,7 +6,7 @@ MVVM 原则：View 纯 UI，不处理业务逻辑，通过信号委托给 ViewMo
 
 from __future__ import annotations
 
-from PySide6.QtCore import QDate, QEvent, QObject, Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QWidget, QListView, QAbstractItemView, QMenu, QDialogButtonBox, QStyle,
@@ -40,12 +40,6 @@ class DatasetView(QObject):
         self._widget = QWidget()
         self.ui = datasetQT_ui.Ui_Dataset()
         self.ui.setupUi(self._widget)
-
-        # ── 日历下拉初始页面设为当前月份（事件过滤器拦截 Show 事件）──
-        self._start_cal = self.ui.date_start_de.calendarWidget()
-        self._end_cal = self.ui.date_end_de.calendarWidget()
-        self._start_cal.installEventFilter(self)
-        self._end_cal.installEventFilter(self)
 
         # ── 配置 QListView ──
         self._setup_list_view()
@@ -81,11 +75,6 @@ class DatasetView(QObject):
 
         # ── 初始化静态下拉框 ──
         self._init_metric_cbb()
-
-        # 日期停在 minimumDate 才显示「起始日期 / 结束日期」占位，
-        # 必须在连接 dateChanged 之前设置，避免把默认的“今天”写进筛选。
-        self.ui.date_start_de.setDate(self.ui.date_start_de.minimumDate())
-        self.ui.date_end_de.setDate(self.ui.date_end_de.minimumDate())
 
         # ── 连接控件信号 ──
         self._connect()
@@ -124,17 +113,7 @@ class DatasetView(QObject):
         lv.installEventFilter(self)             # 监听自身尺寸变化 → 同步 item 高度
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        """拦截滚轮事件 → 水平滚动；拦截 resize 事件 → 自适应缩略图高度；
-        拦截日历 Show 事件 → 设置初始页面为当前月份。"""
-        # ── 日历弹出时：跳转到当前月份（不影响 QDateEdit 的 date 值）──
-        if event.type() == QEvent.Type.Show:
-            if watched is self._start_cal or watched is self._end_cal:
-                today = QDate.currentDate()
-                QTimer.singleShot(
-                    0,
-                    lambda cal=watched, y=today.year(), m=today.month(): cal.setCurrentPage(y, m),
-                )
-                return False
+        """拦截滚轮事件 → 水平滚动；拦截 resize 事件 → 自适应缩略图高度。"""
         # ── 根 widget 尺寸变化 → 同步 item 高度 ──
         if event.type() == QEvent.Type.Resize and watched is self._widget:
             self._sync_item_height()
@@ -204,8 +183,7 @@ class DatasetView(QObject):
         """View 控件 → ViewModel，以及 ViewModel → View 更新。"""
         # ── View → VM ──
         #self.ui.id_cbb.currentTextChanged.connect(self.vm.set_id_filter)
-        self.ui.date_start_de.dateChanged.connect(self._on_date_changed)
-        self.ui.date_end_de.dateChanged.connect(self._on_date_changed)
+        self.ui.date_cbb.currentTextChanged.connect(self.vm.set_date_filter)
         self.ui.dataset_cbb.currentTextChanged.connect(self._on_dataset_changed)
         self.ui.class_cbb.currentTextChanged.connect(self.vm.set_class_filter)
         self.ui.metric_cbb.currentTextChanged.connect(self.vm.set_metric_filter)
@@ -229,6 +207,7 @@ class DatasetView(QObject):
         self.vm.classes_changed.connect(self._on_classes_changed)
         self.vm.project_loaded.connect(self._on_project_loaded)
         self.vm.experiment_loaded.connect(self._on_experiment_loaded)
+        self.vm.import_dates_changed.connect(self.set_date_options)
         self.vm.filter_conditions_changed.connect(self._lv_model.apply_filter)
         self.vm.metric_totals_changed.connect(self._on_metric_totals_changed)
 
@@ -262,6 +241,24 @@ class DatasetView(QObject):
         if current:
             self.ui.tags_cbb.setCurrentText(current)
         self.ui.tags_cbb.blockSignals(False)
+
+    def set_date_options(self, dates: list[str]) -> None:
+        """用样本导入日期填充下拉框，并尽量保留当前选择。"""
+        combo = self.ui.date_cbb
+        current = combo.currentText()
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem("all")
+        for day in dates:
+            combo.addItem(day)
+        if current and current != "all" and current in dates:
+            combo.setCurrentText(current)
+        else:
+            combo.setCurrentText("all")
+        chosen = combo.currentText()
+        combo.blockSignals(False)
+        if chosen != current:
+            self.vm.set_date_filter(chosen)
 
     def _init_metric_cbb(self) -> None:
         """初始化 TP/FP/FN 指标筛选下拉框（静态选项，无需实验加载）。"""
@@ -336,8 +333,7 @@ class DatasetView(QObject):
 
     def _on_reset(self) -> None:
         """重置所有筛选条件并清空控件。"""
-        self.ui.date_start_de.setDate(self.ui.date_start_de.minimumDate())
-        self.ui.date_end_de.setDate(self.ui.date_end_de.minimumDate())
+        self.ui.date_cbb.setCurrentText("all")
         self.ui.dataset_cbb.setCurrentText("总样本集")
         self.ui.class_cbb.setCurrentText("all")
         self.ui.metric_cbb.setCurrentText("all")
@@ -350,12 +346,6 @@ class DatasetView(QObject):
     def _on_dataset_changed(self, ds: str) -> None:
         """数据集下拉切换 → 通知 VM。"""
         self.vm.set_dataset_filter(ds)
-
-    def _on_date_changed(self) -> None:
-        """任一日期控件变更 → 通知 VM。"""
-        start = self.ui.date_start_de.date().toString("yyyy-MM-dd")
-        end = self.ui.date_end_de.date().toString("yyyy-MM-dd")
-        self.vm.set_date_range(start, end)
 
     def _on_all_ops(self, ops: str) -> None:
         """对当前筛选的**全部**图像执行批量操作（需确认）。"""

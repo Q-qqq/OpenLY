@@ -1,7 +1,7 @@
 """任务模型注册表与导出。
 
 任务别名与 ``openly.share.enums.tasks.TASK_ALIASES`` /
-``annotationtools.registry.TOOL_MAP`` 对齐。
+``tools.registry.TOOL_MAP`` 对齐。
 通过 ``TASK_MODEL_MAP`` 将任务类型字符串映射到对应的模型类。
 """
 

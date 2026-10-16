@@ -36,7 +36,17 @@ def threaded(func: F) -> F:
 
     def wrapper(*args, **kwargs):
         if kwargs.pop("threaded", True):
-            thread = threading.Thread(target=func, args=args, kwargs=kwargs, daemon=True)
+            def _target() -> None:
+                try:
+                    func(*args, **kwargs)
+                except Exception:
+                    # 后台线程异常不会冒泡到 Qt 主循环，必须在此落盘
+                    from openly.share import LOGGER
+                    LOGGER.exception(
+                        f"后台线程异常 func={getattr(func, '__qualname__', func.__name__)}"
+                    )
+
+            thread = threading.Thread(target=_target, daemon=True)
             thread.start()
             return thread
         else:

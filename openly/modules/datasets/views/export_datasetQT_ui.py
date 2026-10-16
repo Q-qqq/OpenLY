@@ -60,12 +60,12 @@ class Ui_ExportDataset(object):
 
         self.Head_layout.addItem(self.header_spacer)
 
-        self.Dialog_close_pb = QPushButton(self.Dialog_head_f)
-        self.Dialog_close_pb.setObjectName(u"Dialog_close_pb")
-        self.Dialog_close_pb.setMinimumSize(QSize(32, 32))
-        self.Dialog_close_pb.setMaximumSize(QSize(32, 32))
+        self.Close_pb = QPushButton(self.Dialog_head_f)
+        self.Close_pb.setObjectName(u"Close_pb")
+        self.Close_pb.setMinimumSize(QSize(32, 32))
+        self.Close_pb.setMaximumSize(QSize(32, 32))
 
-        self.Head_layout.addWidget(self.Dialog_close_pb)
+        self.Head_layout.addWidget(self.Close_pb)
 
 
         self.head_wrapper.addWidget(self.Dialog_head_f)
@@ -170,7 +170,7 @@ class Ui_ExportDataset(object):
         ExportDataset.setWindowTitle(QCoreApplication.translate("ExportDataset", u"\u5bfc\u51fa\u6570\u636e\u96c6", None))
         self.Dialog_logo_l.setText("")
         self.Dialog_title_l.setText(QCoreApplication.translate("ExportDataset", u"\u5bfc\u51fa\u6570\u636e\u96c6", None))
-        self.Dialog_close_pb.setText(QCoreApplication.translate("ExportDataset", u"X", None))
+        self.Close_pb.setText(QCoreApplication.translate("ExportDataset", u"X", None))
         self.path_l.setText(QCoreApplication.translate("ExportDataset", u"\u5bfc\u51fa\u8def\u5f84", None))
         self.path_le.setPlaceholderText(QCoreApplication.translate("ExportDataset", u"\u9009\u62e9\u5bfc\u51fa\u6587\u4ef6\u5939\u2026", None))
 #if QT_CONFIG(tooltip)

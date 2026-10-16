@@ -7,13 +7,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QSize
-from PySide6.QtGui import QPixmap, QMouseEvent
+from PySide6.QtCore import Property, Qt, QSize
+from PySide6.QtGui import QColor, QPixmap, QMouseEvent
 from PySide6.QtWidgets import QDialog
 
 from openly.share import ROOT
 from openly.ui.framework.cursor import CursorDirection
 from openly.ui.framework.resize_mixin import ResizableWindowMixin
+from openly.ui.framework.window_border import WindowBorder
 
 _DEFAULT_LOGO = ROOT / "APP" / "resources" / "images" / "logo.png"
 
@@ -28,10 +29,32 @@ class FramelessDialog(QDialog, ResizableWindowMixin):
     def __init__(
         self, parent=None, logo_path: str | Path | None = None
     ) -> None:
+        # 主题可能在 QDialog 构造期间写入 qproperty，先备好字段
+        self._frame_color = QColor("#2a3a5f")
+        self._border: WindowBorder | None = None
         super().__init__(parent)
         self._init_resize_mixin()
         self.ui = None
         self._logo_path = Path(logo_path) if logo_path else _DEFAULT_LOGO
+        # 样式表 border 在无边框窗口上不可见，改由叠层绘制
+        self._border = WindowBorder(self)
+        self._border.set_color(self._frame_color)
+
+    @staticmethod
+    def _qcolor(value: str | QColor) -> QColor:
+        """将字符串转为 QColor，已为 QColor 时原样返回。"""
+        return QColor(value) if isinstance(value, str) else QColor(value)
+
+    @Property(QColor)
+    def frameColor(self) -> QColor:
+        """外边框颜色，由主题 QSS 的 ``qproperty-frameColor`` 设置。"""
+        return self._frame_color
+
+    @frameColor.setter
+    def frameColor(self, value: QColor | str) -> None:
+        self._frame_color = self._qcolor(value)
+        if self._border is not None:
+            self._border.set_color(self._frame_color)
 
     def init_ui(self) -> None:
         """初始化窗口样式和标题栏。子类应在 setupUi 后调用。"""
@@ -51,8 +74,8 @@ class FramelessDialog(QDialog, ResizableWindowMixin):
         self.ui.Dialog_logo_l.setText("")
 
         self.ui.Dialog_title_l.setMaximumHeight(32)
-        self.ui.Dialog_close_pb.setMinimumSize(QSize(32, 32))
-        self.ui.Dialog_close_pb.setMaximumSize(QSize(32, 32))
+        self.ui.Close_pb.setMinimumSize(QSize(32, 32))
+        self.ui.Close_pb.setMaximumSize(QSize(32, 32))
         self.ui.Dialog_head_f.setMinimumHeight(35)
         self.ui.Dialog_head_f.setMaximumHeight(35)
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
@@ -60,10 +83,11 @@ class FramelessDialog(QDialog, ResizableWindowMixin):
     def _init_menu(self) -> None:
         if self.ui is None:
             return
-        self.ui.Dialog_close_pb.setText("X")
-        self.ui.Dialog_close_pb.setAutoDefault(False)  # 禁止回车键触发
-        self.ui.Dialog_close_pb.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # 禁止获取焦点
-        self.ui.Dialog_close_pb.clicked.connect(self.on_exit)
+        self.ui.Close_pb.setText("X")
+        self.ui.Close_pb.setFlat(True)
+        self.ui.Close_pb.setAutoDefault(False)  # 禁止回车键触发
+        self.ui.Close_pb.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # 禁止获取焦点
+        self.ui.Close_pb.clicked.connect(self.on_exit)
 
     def on_exit(self) -> None:
         self.close()

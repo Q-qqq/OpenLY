@@ -26,6 +26,7 @@ from openly.modules.training.contracts.param_schema import (
     ParamDef,
     ParamSchema,
     ParamUpdates,
+    ParamValidationResult,
 )
 
 
@@ -286,8 +287,16 @@ class ParamSchemaViewModel(Observable):
         updates = self._schema.on_value_changed(
             key, parsed, self._param_group, self._task
         )
-        if not updates.is_empty():
+        if not updates.is_empty() or updates.warning:
             self._emit_updates(updates)
+
+    def validate(self) -> ParamValidationResult:
+        """提交前校验当前参数（warning / error）。
+
+        Returns:
+            校验结果；``ok`` 为 False 时应阻止提交。
+        """
+        return self._schema.validate(self._param_group, self._task)
 
     def _emit_updates(self, updates: ParamUpdates) -> None:
         """将 ParamUpdates 转换为 Qt 信号发射。"""

@@ -13,10 +13,19 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QWidget
+from PySide6.QtGui import QColor, QKeySequence, QShortcut
+from PySide6.QtWidgets import (
+    QApplication,
+    QAbstractSpinBox,
+    QComboBox,
+    QLineEdit,
+    QPlainTextEdit,
+    QTextEdit,
+    QWidget,
+)
 
 from openly.modules.annotation.contracts.enums import AnnotationMode
+from openly.modules.annotation.contracts.shortcuts import ANNOTATION_SHORTCUTS
 from openly.modules.annotation.views import annotation_panelQT_ui
 from openly.ui.widgets.canvas.canvas import AnnotationCanvas
 from openly.ui.widgets.editable_list import EditableListWidget
@@ -53,6 +62,7 @@ class AnnotationPanel(QWidget):
 
         # ── 画布 ──
         self._canvas: AnnotationCanvas | None = None
+        self._plugin_dialogs: dict[str, QWidget] = {}
 
         # ── Designer UI ──
         self.ui = annotation_panelQT_ui.Ui_AnnotationPanel()
@@ -72,6 +82,7 @@ class AnnotationPanel(QWidget):
         # ── 按钮连接 ──
         self._connect_buttons()
         self._connect_vm()
+        self._setup_shortcuts()
 
         # ── 初始画布 ──
         self._create_canvas()
@@ -109,6 +120,7 @@ class AnnotationPanel(QWidget):
 
     def set_tool_ui(self) -> None:
         """Tool 加载后更新 UI：按钮可见性和 Plugin 信号连接。"""
+        self._dispose_plugin_dialogs()
         tool = self.vm.tool
         if tool is None:
             return
@@ -122,11 +134,22 @@ class AnnotationPanel(QWidget):
         )
 
         # 按 Tool 的 Plugin 能力控制按钮可见性
+        # FastSelect 仅 detect/segment/semantic；OBB/pose 故意不挂（见各 Tool 文档）
         self.ui.Tool_fast_select_pb.setVisible(self.vm.is_fast_select_tool)
         self.ui.Tool_pencil_pb.setVisible(self.vm.is_pencil_tool)
 
-        # Classify 任务没有 CREATE 模式，隐藏新增 radio button
-        self.ui.Mode_create_rb.setVisible(tool.task != "classify")
+        # Classify：无 CREATE；点选类别即写标签，需在 UI 上说清楚
+        is_classify = tool.task == "classify"
+        self.ui.Mode_create_rb.setVisible(not is_classify)
+        if is_classify:
+            self._class_widget.setToolTip("点击类别即可写入当前图像的分类标签")
+            self.ui.Mode_edit_rb.setToolTip("编辑模式：在右侧类别列表中点选即可完成分类标注")
+            self.ui.Mode_disable_rb.setToolTip("禁止模式：不修改分类标签")
+        else:
+            self._class_widget.setToolTip("")
+            self.ui.Mode_edit_rb.setToolTip("编辑模式")
+            self.ui.Mode_disable_rb.setToolTip("禁止模式")
+            self.ui.Mode_create_rb.setToolTip("新增模式")
 
     def _on_overlay_changed(self) -> None:
         """插件叠加层变更 → 刷新画布（如快速选区计算完成）。"""
@@ -135,7 +158,7 @@ class AnnotationPanel(QWidget):
 
     def _on_tool_create_requested(self, task: str) -> None:
         """VM 请求创建 Tool → 工厂实例化后交回 VM。"""
-        from openly.modules.annotation.views.annotationtools.registry import (
+        from openly.modules.annotation.tools.registry import (
             create_annotation_tool,
         )
         tool = create_annotation_tool(task, self)
@@ -251,16 +274,6 @@ class AnnotationPanel(QWidget):
             self._update_pred_to_true_enabled(mode)
             if mode != AnnotationMode.CREATE:
                 self._close_fast_select()
-
-            # 禁止模式：收回类别面板并禁止弹出
-            if mode == AnnotationMode.DISABLED:
-                if self._class_widget.fixed:
-                    self._class_widget.toggle_panel(False)
-                    self.ui.Classes_toggle_pb.setText("◀")
-                    self.ui.Classes_toggle_pb.setToolTip("显示类别面板")
-                self.ui.Classes_toggle_pb.setEnabled(False)
-            else:
-                self.ui.Classes_toggle_pb.setEnabled(True)
         elif name == "show_pred":
             self.ui.Tool_show_pred_pb.setChecked(value)
             if self._canvas:
@@ -280,12 +293,31 @@ class AnnotationPanel(QWidget):
 
     def _close_fast_select(self) -> None:
         """离开 CREATE 模式后关闭快速选择弹窗。"""
-        tool = self.vm.tool
-        if tool is None:
-            return
-        plugin = tool.get_plugin("fast_select")
-        if plugin is not None and plugin.isVisible():
-            plugin.close()
+        dlg = self._plugin_dialogs.get("fast_select")
+        if dlg is not None and dlg.isVisible():
+            dlg.close()
+
+    def _dispose_plugin_dialogs(self) -> None:
+        """销毁当前 Tool 关联的插件对话框。"""
+        for dlg in self._plugin_dialogs.values():
+            dlg.close()
+            dlg.deleteLater()
+        self._plugin_dialogs.clear()
+
+    def _dialog_for(self, plugin_id: str, dialog_cls: type, plugin) -> QWidget:
+        """获取或创建指定插件的 Dialog 实例。
+
+        Args:
+            plugin_id: 插件标识符。
+            dialog_cls: Dialog 类。
+            plugin: 插件实例。
+
+        Returns:
+            对话框 widget。
+        """
+        if plugin_id not in self._plugin_dialogs:
+            self._plugin_dialogs[plugin_id] = dialog_cls(plugin, self)
+        return self._plugin_dialogs[plugin_id]
 
     # ═══════════════════════════════════════════════════════
     # 按钮槽函数（委托给 VM + UI 操作）
@@ -333,11 +365,9 @@ class AnnotationPanel(QWidget):
     def _on_pen_clicked(self) -> None:
         """钢笔模式：委托给 VM 并关闭铅笔对话框。"""
         self.vm.activate_pen()
-        tool = self.vm.tool
-        if tool is not None:
-            pencil = tool.get_plugin("pencil")
-            if pencil is not None:
-                pencil.close()
+        dlg = self._plugin_dialogs.get("pencil")
+        if dlg is not None and dlg.isVisible():
+            dlg.close()
 
     def _on_pencil_clicked(self) -> None:
         """铅笔模式：委托给 VM 并显示铅笔设置对话框。"""
@@ -363,12 +393,8 @@ class AnnotationPanel(QWidget):
     def _toggle_classes_panel(self) -> None:
         """切换类别面板的显示/隐藏（带动画）。
 
-        禁止模式下不允许弹出类别面板。
+        禁止模式也可查看种类列表；写入标签仍由编辑/新增模式控制。
         """
-        if self.ui.Mode_disable_rb.isChecked():
-            from openly.ui.framework.dialogs import MessageDialog
-            MessageDialog.warning(self, "操作失败", "禁止模式下无法展开类别面板，请先切换到编辑或新增模式")
-            return
         if self._class_widget.fixed:
             # 当前展开 → 收起
             self._class_widget.toggle_panel(False)
@@ -476,11 +502,15 @@ class AnnotationPanel(QWidget):
     # ═══════════════════════════════════════════════════════
 
     def _show_fastselect_dialog(self) -> None:
-        """显示快速选择对话框（Plugin 即是弹窗）。
+        """显示快速选择对话框。
 
         只能在新增模式下打开；打开前自动取消正在进行的绘制，
         防止半成品标注在快速选择拦截后变成孤例。
         """
+        from openly.modules.annotation.views.dialogs.fast_select_dialog import (
+            FastSelectDialog,
+        )
+
         tool = self.vm.tool
         if tool is None:
             from openly.ui.framework.dialogs import MessageDialog
@@ -491,18 +521,19 @@ class AnnotationPanel(QWidget):
             from openly.ui.framework.dialogs import MessageDialog
             MessageDialog.warning(self, "提示", "当前工具不支持快速选择功能")
             return
-        # 只能在新增模式下打开
         if tool.mode != AnnotationMode.CREATE:
             from openly.ui.framework.dialogs import MessageDialog
             MessageDialog.warning(self, "操作失败", "快速选择功能只能在新增模式下使用，请先切换到新增模式")
             return
-        # 如果正在绘制中，先取消（否则基类事件拦截后无法完成/取消绘制）
         if tool.is_drawing:
             tool.cancel_drawing()
-        plugin.show()
+        dlg = self._dialog_for("fast_select", FastSelectDialog, plugin)
+        dlg.show()
 
     def _show_levels_dialog(self) -> None:
-        """显示色阶增强对话框（Plugin 即是弹窗）。"""
+        """显示色阶增强对话框。"""
+        from openly.modules.annotation.views.dialogs.levels_dialog import LevelsDialog
+
         tool = self.vm.tool
         if tool is None:
             from openly.ui.framework.dialogs import MessageDialog
@@ -510,10 +541,15 @@ class AnnotationPanel(QWidget):
             return
         plugin = tool.get_plugin("levels")
         if plugin is not None:
-            plugin.show()
+            dlg = self._dialog_for("levels", LevelsDialog, plugin)
+            dlg.show()
 
     def _show_pencilset_dialog(self) -> None:
-        """显示铅笔设置对话框（Plugin 即是弹窗）。"""
+        """显示铅笔设置对话框。"""
+        from openly.modules.annotation.views.dialogs.pencil_set_dialog import (
+            PencilSetDialog,
+        )
+
         tool = self.vm.tool
         if tool is None:
             from openly.ui.framework.dialogs import MessageDialog
@@ -524,26 +560,106 @@ class AnnotationPanel(QWidget):
             from openly.ui.framework.dialogs import MessageDialog
             MessageDialog.warning(self, "提示", "当前工具不支持铅笔设置功能")
             return
-        plugin.show()
+        dlg = self._dialog_for("pencil", PencilSetDialog, plugin)
+        dlg.show()
 
     # ═══════════════════════════════════════════════════════
-    # 键盘事件
+    # 快捷键（集中注册，见 contracts/shortcuts.py）
     # ═══════════════════════════════════════════════════════
 
-    def keyPressEvent(self, event) -> None:
-        """捕获方向键，发射图像切换信号。
+    def _setup_shortcuts(self) -> None:
+        """按快捷键表注册面板级快捷键（子控件获焦时仍可用）。"""
+        self._shortcuts: list[QShortcut] = []
+        for binding in ANNOTATION_SHORTCUTS:
+            handler = getattr(self, binding.handler, None)
+            if handler is None:
+                continue
+            sc = QShortcut(QKeySequence(binding.sequence), self)
+            sc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            sc.activated.connect(handler)
+            self._shortcuts.append(sc)
 
-        上下/左右箭头分别对应上一张/下一张图像。
-        Canvas 内也有相同的按键处理，此处覆盖面板级别的焦点场景
-        （如 toolbar 按钮、类别列表等控件获得焦点时）。
-        """
-        if event.key() in (Qt.Key.Key_Down, Qt.Key.Key_Right):
-            self.next_image_requested.emit()
+    @staticmethod
+    def _shortcut_blocked() -> bool:
+        """焦点在文本/数值输入控件时不响应字母快捷键。"""
+        w = QApplication.focusWidget()
+        return isinstance(
+            w, (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox, QComboBox),
+        )
+
+    def _on_undo_shortcut(self) -> None:
+        """Undo：绘制中撤回顶点，否则撤销历史。"""
+        tool = self.vm.tool
+        if tool is not None and tool.is_drawing:
+            if tool.undo_drawing_step() and self._canvas is not None:
+                self._canvas.update()
             return
-        if event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Left):
-            self.last_image_requested.emit()
+        self.vm.undo()
+
+    def _on_redo_shortcut(self) -> None:
+        """Redo：重做历史一步。"""
+        self.vm.redo()
+
+    def _on_shortcut_mode_disable(self) -> None:
+        """Esc：先关插件弹窗 → 取消绘制 → 否则切禁止模式。"""
+        for dlg in self._plugin_dialogs.values():
+            if dlg is not None and dlg.isVisible():
+                dlg.close()
+                return
+        tool = self.vm.tool
+        if tool is not None and tool.is_drawing:
+            tool.cancel_drawing()
+            tool.emit_change()
+            if self._canvas is not None:
+                self._canvas.update()
             return
-        super().keyPressEvent(event)
+        if not self.vm.set_annotation_mode(AnnotationMode.DISABLED):
+            self._revert_mode_buttons()
+
+    def _on_shortcut_mode_edit(self) -> None:
+        """E：编辑模式。"""
+        if self._shortcut_blocked():
+            return
+        if not self.vm.set_annotation_mode(AnnotationMode.EDIT):
+            self._revert_mode_buttons()
+
+    def _on_shortcut_mode_create(self) -> None:
+        """W：新增模式（分类任务无此模式）。"""
+        if self._shortcut_blocked():
+            return
+        tool = self.vm.tool
+        if tool is not None and tool.task == "classify":
+            return
+        if not self.vm.set_annotation_mode(AnnotationMode.CREATE):
+            self._revert_mode_buttons()
+
+    def _on_shortcut_pen(self) -> None:
+        """P：钢笔模式。"""
+        if self._shortcut_blocked():
+            return
+        if not self.vm.is_pencil_tool:
+            return
+        self._on_pen_clicked()
+
+    def _on_shortcut_pencil(self) -> None:
+        """B：铅笔模式。"""
+        if self._shortcut_blocked():
+            return
+        if not self.vm.is_pencil_tool:
+            return
+        self._on_pencil_clicked()
+
+    def _on_shortcut_pred_to_true(self) -> None:
+        """Ctrl+T：预测转真实。"""
+        self._on_pred_to_true_clicked()
+
+    def _on_shortcut_next_image(self) -> None:
+        """下一张图像。"""
+        self.next_image_requested.emit()
+
+    def _on_shortcut_last_image(self) -> None:
+        """上一张图像。"""
+        self.last_image_requested.emit()
 
     # ═══════════════════════════════════════════════════════
     # 生命周期
@@ -551,10 +667,5 @@ class AnnotationPanel(QWidget):
 
     def closeEvent(self, event) -> None:
         """关闭时清理插件弹窗。"""
-        tool = self.vm.tool
-        if tool is not None:
-            for plugin_id in ("fast_select", "levels", "pencil"):
-                p = tool.get_plugin(plugin_id)
-                if p is not None:
-                    p.close()
+        self._dispose_plugin_dialogs()
         super().closeEvent(event)

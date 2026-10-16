@@ -3,9 +3,9 @@
 - ``AnnotationCanvas`` — 画布（从 ``canvas`` 子包导入）
 - ``CoordinateTransform`` — 坐标变换
 
-标注工具（DetectTool / SegmentTool 等）请直接从 ``annotationtools`` 导入::
+标注工具（DetectTool / SegmentTool 等）请直接从 ``tools`` 导入::
 
-    from openly.modules.annotation.views.annotationtools import SegmentTool
+    from openly.modules.annotation.tools import SegmentTool
 """
 
 from openly.ui.widgets.canvas import (

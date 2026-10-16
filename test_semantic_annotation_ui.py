@@ -26,10 +26,10 @@ app = QApplication.instance() or QApplication([])
 
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.modules.annotation.viewmodels.annotation_vm import AnnotationViewModel
-from openly.modules.annotation.views.annotationtools.registry import (
+from openly.modules.annotation.tools.registry import (
     create_annotation_tool,
 )
-from openly.modules.annotation.views.annotationtools import SemanticTool
+from openly.modules.annotation.tools import SemanticTool
 from openly.ui.widgets.editable_list import EditableListWidget
 
 

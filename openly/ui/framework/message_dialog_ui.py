@@ -61,12 +61,12 @@ class Ui_MessageDialog(object):
 
         self.horizontalLayout.addItem(self.horizontalSpacer)
 
-        self.Dialog_close_pb = QPushButton(self.Dialog_head_f)
-        self.Dialog_close_pb.setObjectName(u"Dialog_close_pb")
-        self.Dialog_close_pb.setMinimumSize(QSize(32, 32))
-        self.Dialog_close_pb.setMaximumSize(QSize(32, 32))
+        self.Close_pb = QPushButton(self.Dialog_head_f)
+        self.Close_pb.setObjectName(u"Close_pb")
+        self.Close_pb.setMinimumSize(QSize(32, 32))
+        self.Close_pb.setMaximumSize(QSize(32, 32))
 
-        self.horizontalLayout.addWidget(self.Dialog_close_pb)
+        self.horizontalLayout.addWidget(self.Close_pb)
 
 
         self.verticalLayout.addWidget(self.Dialog_head_f)
@@ -125,7 +125,7 @@ class Ui_MessageDialog(object):
         MessageDialog.setWindowTitle(QCoreApplication.translate("MessageDialog", u"Message Dialog", None))
         self.Dialog_logo_l.setText("")
         self.Dialog_title_l.setText(QCoreApplication.translate("MessageDialog", u"Title", None))
-        self.Dialog_close_pb.setText(QCoreApplication.translate("MessageDialog", u"X", None))
+        self.Close_pb.setText(QCoreApplication.translate("MessageDialog", u"X", None))
         self.icon_l.setText("")
         self.message_l.setText(QCoreApplication.translate("MessageDialog", u"Message", None))
     # retranslateUi

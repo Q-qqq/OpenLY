@@ -17,6 +17,7 @@ from openly.modules.training.contracts.param_schema import (
     ParamDef,
     ParamSchema,
     ParamUpdates,
+    ParamValidationResult,
 )
 from openly.modules.training.models.training_session import TrainingRunSession
 from openly.modules.training.viewmodels import (
@@ -26,7 +27,7 @@ from openly.modules.training.viewmodels import (
 
 __all__ = [
     # contracts
-    "Level", "ParamDef", "ParamSchema", "ParamUpdates",
+    "Level", "ParamDef", "ParamSchema", "ParamUpdates", "ParamValidationResult",
     # models（运行态；训练器请走 models.create_yolo_trainer）
     "TrainingRunSession",
     # views（懒加载）

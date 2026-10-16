@@ -116,7 +116,7 @@ class _LogDetailUI:
     """LogDetailDialog 的纯代码 UI 构建器。
 
     提供 ``FramelessDialog`` 接口要求的标题栏控件
-    （Dialog_head_f / Dialog_logo_l / Dialog_title_l / Dialog_close_pb）
+    （Dialog_head_f / Dialog_logo_l / Dialog_title_l / Close_pb）
     以及自定义的日志文本区域 log_text_edit。
 
     不使用行内 ``setStyleSheet()``，所有样式由主题 QSS 统一控制。
@@ -163,13 +163,13 @@ class _LogDetailUI:
         header_layout.addWidget(self.Dialog_title_l, 1)
 
         # 关闭按钮（FramelessDialog._init_menu 自动连接 clicked → on_exit）
-        self.Dialog_close_pb = QPushButton("X", self.Dialog_head_f)
-        self.Dialog_close_pb.setObjectName("Dialog_close_pb")
-        self.Dialog_close_pb.setMinimumSize(QSize(32, 32))
-        self.Dialog_close_pb.setMaximumSize(QSize(32, 32))
-        self.Dialog_close_pb.setAutoDefault(False)
-        self.Dialog_close_pb.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        header_layout.addWidget(self.Dialog_close_pb)
+        self.Close_pb = QPushButton("X", self.Dialog_head_f)
+        self.Close_pb.setObjectName("Close_pb")
+        self.Close_pb.setMinimumSize(QSize(32, 32))
+        self.Close_pb.setMaximumSize(QSize(32, 32))
+        self.Close_pb.setAutoDefault(False)
+        self.Close_pb.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        header_layout.addWidget(self.Close_pb)
 
         main_layout.addWidget(self.Dialog_head_f)
 

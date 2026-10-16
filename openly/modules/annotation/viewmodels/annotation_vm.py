@@ -22,7 +22,7 @@ from openly.modules.annotation.contracts.enums import AnnotationMode
 from openly.modules.annotation.models.annotation_session import AnnotationSession
 
 if TYPE_CHECKING:
-    from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
+    from openly.modules.annotation.tools.annotation_tool import AnnotationTool
 
 
 class AnnotationViewModel(Observable):
@@ -152,22 +152,18 @@ class AnnotationViewModel(Observable):
             self._tool.load_instances(true_instances, pred_instances)
             self._session.has_image = true_instances is not None
         else:
-            LOGGER.warning("load_instances 调用时 tool 未创建，标注实例未加载", show_popups=True)
+            LOGGER.warning("load_instances 调用时 tool 未创建，标注实例未加载")
 
-    def on_image_selected(
-        self,
-        true_instances: AnnotationInstances | None = None,
-        pred_instances: AnnotationInstances | None = None,
-    ) -> None:
+    def on_image_selected(self, payload: dict) -> None:
         """图像选中回调 —— 加载标注实例并通知 View 加载图像。
 
-        由 DatasetViewModel.selection_changed 信号直接连接，
-        替代之前在 MainWindowView._wire_all 中的 lambda。
+        由 DatasetViewModel.selection_changed 信号直接连接。
 
         Args:
-            true_instances: 真实标注实例。
-            pred_instances: 预测标注实例。
+            payload: ``{"true": AnnotationInstances | None, "pred": ...}``。
         """
+        true_instances = payload.get("true")
+        pred_instances = payload.get("pred")
         if true_instances is not None:
             self.load_instances(true_instances, pred_instances)
             self.image_selected.emit(true_instances.im_file, true_instances.classify_cls)
@@ -191,7 +187,35 @@ class AnnotationViewModel(Observable):
         if self._tool is not None:
             self._tool.emit_change()
         else:
-            LOGGER.warning("emit_change 调用时 tool 未创建，标注变更信号未发射", show_popups=True)
+            LOGGER.warning("emit_change 调用时 tool 未创建，标注变更信号未发射")
+
+    def undo(self) -> bool:
+        """撤销一步标注变更。
+
+        Returns:
+            True 表示已撤销。
+        """
+        if self._tool is None:
+            return False
+        if not self._tool.undo():
+            return False
+        LOGGER.info(f"撤销标注一步 task={self._session.task}")
+        self.canvas_update_requested.emit()
+        return True
+
+    def redo(self) -> bool:
+        """重做一步标注变更。
+
+        Returns:
+            True 表示已重做。
+        """
+        if self._tool is None:
+            return False
+        if not self._tool.redo():
+            return False
+        LOGGER.info(f"重做标注一步 task={self._session.task}")
+        self.canvas_update_requested.emit()
+        return True
 
     # ── 状态切换 ──────────────────────────────────────────
 
@@ -222,6 +246,7 @@ class AnnotationViewModel(Observable):
             self._session.mode = mode
             self._tool.apply_mode(mode)
             self.notify_prop("annotation_mode", mode)
+            LOGGER.info(f"切换标注模式 mode={mode.name} task={self._session.task}")
         return True
 
     def toggle_show_pred(self) -> None:
@@ -256,6 +281,7 @@ class AnnotationViewModel(Observable):
         pencil.open_pen()
         self.set_prop("pen_active", True)
         self.set_prop("pencil_active", False)
+        LOGGER.info(f"激活钢笔模式 task={self._session.task}")
 
     def activate_pencil(self) -> None:
         """激活铅笔模式。"""
@@ -271,6 +297,7 @@ class AnnotationViewModel(Observable):
         pencil.open_pencil()
         self.set_prop("pen_active", False)
         self.set_prop("pencil_active", True)
+        LOGGER.info(f"激活铅笔模式 task={self._session.task}")
 
     # ── 种类选择 ──────────────────────────────────────────
 
@@ -285,6 +312,23 @@ class AnnotationViewModel(Observable):
         """
         if cls == 0 and self.is_semantic_task:
             LOGGER.warning("语义分割禁止选中 background 种类（索引 0），忽略")
+            self._revert_class_selection()
+            MessageDialog.warning(
+                self.parent(),
+                "无法选中",
+                "语义分割的 background 表示未覆盖区域，不可标注，请选择其他类别。",
+            )
+            return
+        # 分类任务在禁止模式下点选会写标签，需拦截；检测等任务仅更新当前画笔类别
+        if (
+            self._session.mode == AnnotationMode.DISABLED
+            and self._session.task == "classify"
+        ):
+            LOGGER.warning("禁止模式下无法修改分类标签")
+            self._revert_class_selection()
+            MessageDialog.warning(
+                self.parent(), "操作失败", "禁止模式下无法修改分类标签，请先切换到编辑模式",
+            )
             return
         self._session.current_cls = cls
         if self._tool is not None:
@@ -292,7 +336,17 @@ class AnnotationViewModel(Observable):
             self.class_selection_changed.emit(cls)
             self.canvas_update_requested.emit()
         else:
-            LOGGER.warning(f"on_class_selected 调用时 tool 未创建 cls={cls}，种类未设置", show_popups=True)
+            LOGGER.warning(f"on_class_selected 调用时 tool 未创建 cls={cls}，种类未设置")
+            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目或数据集")
+
+    def _revert_class_selection(self) -> None:
+        """将类别列表高亮恢复为当前有效类别（拦截非法点选后用）。"""
+        cls = self._session.current_cls
+        if self._session.task == "classify" and self._tool is not None:
+            inst = self._tool.true_instances
+            if inst is not None:
+                cls = inst.classify.cls
+        self.class_selection_changed.emit(cls)
 
     def _ensure_semantic_default_cls(self) -> None:
         """语义分割：当前类别若停在 background，修正为第一个普通类。"""
@@ -319,7 +373,8 @@ class AnnotationViewModel(Observable):
             img_shape: 图像尺寸 (height, width)。
         """
         if self._tool is None:
-            LOGGER.warning("pred_to_true 调用时 tool 未创建", show_popups=True)
+            LOGGER.warning("pred_to_true 调用时 tool 未创建")
+            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目或数据集")
             return
         pred_instances = self._tool.pred_instances
         if pred_instances is None:
@@ -333,6 +388,10 @@ class AnnotationViewModel(Observable):
         if true_instances is not None and true_instances.im_file:
             pred_instances.im_file = true_instances.im_file
         self.load_instances(true_instances=pred_instances, pred_instances=None)
+        LOGGER.info(
+            f"预测转真实完成 task={self._session.task} "
+            f"file={pred_instances.im_file or '?'}"
+        )
 
     # ═══════════════════════════════════════════════════════
     # 初始化 / 重置
@@ -360,6 +419,7 @@ class AnnotationViewModel(Observable):
                 self.classes_changed.emit(self._session.class_names)
             self._ensure_semantic_default_cls()
             self.tool_changed.emit()
+            LOGGER.info(f"标注模块项目加载完成 task={task}")
         except Exception:
             LOGGER.exception(f"标注模块项目加载失败 task={task}")
 
@@ -367,8 +427,9 @@ class AnnotationViewModel(Observable):
         """重置当前 Tool 状态。"""
         if self._tool is not None:
             self._tool.on_init()
+            LOGGER.info(f"重置标注 Tool task={self._session.task}")
         else:
-            LOGGER.warning("reset_tool 调用时 tool 未创建，跳过重置", show_popups=True)
+            LOGGER.warning("reset_tool 调用时 tool 未创建，跳过重置")
 
     def clear(self) -> None:
         """清空 VM 状态（tool、视图级会话属性）。"""

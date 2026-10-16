@@ -39,20 +39,18 @@ class YoloHooksMixin:
         return YOLO(model_path, task)
 
     def _hook_resolve_data_path(
-        self, data_parent: Path, split: str, param_group: str,
+        self, data_parent: Path, split: str, param_group: str,  # noqa: ARG002
     ) -> tuple[str, str]:
         """解析数据集路径，返回 (data_path, effective_split)。
 
-        - train：修改 yaml 的 ``val`` 来控制训练中的验证集
-        - val：不修改 yaml 的 ``val``，验证集为空时回退 split 为 train
-
-        同时保存原始 val 值到 ``self._original_val``，供
-        ``_hook_restore_data_path`` 恢复。
+        仅做 yaml 卫生修正（去掉 ``path``、校正 ``train``/``val`` 相对路径）
+        与空集检查。训练期 ``split=train`` / val 为空时真正的验证路径对齐
+        由 ``_cb_pretrain_routine_start`` 在内存中完成，不改写 yaml 的 val。
 
         Args:
             data_parent: 数据集根目录。
             split: 用户选择的分割方式（"train" / "val"）。
-            param_group: 当前操作分组（"train" / "val"）。
+            param_group: 当前操作分组（"train" / "val"），保留供子类区分。
 
         Returns:
             (data_path, effective_split): yaml 路径和实际生效的 split。
@@ -63,49 +61,27 @@ class YoloHooksMixin:
             data = read_yaml(yaml_path)
             corrected = False
 
-            # ── 保存原始 val 以便恢复 ──
-            self._original_val = data.get("val")
-
             # ── 移除 path 字段（ultralytics 回退到 yaml 父目录） ──
             if "path" in data:
                 del data["path"]
                 corrected = True
 
-            # ── 修正 train ──
+            # ── 修正 train / val 相对路径 ──
             if data.get("train") != "train/images":
                 data["train"] = "train/images"
                 corrected = True
+            if data.get("val") != "val/images":
+                data["val"] = "val/images"
+                corrected = True
 
-            # ── 修正 val / split ──
-            if param_group == "train":
-                # train：修改 yaml 的 val 来控制训练中的验证集
-                if split == "train":
-                    if data.get("val") != "train/images":
-                        data["val"] = "train/images"
-                        corrected = True
-                elif split == "val":
-                    val_path = self._hook_resolve_val_path(str(yaml_path))
-                    try:
-                        self._hook_validate_val_exists(val_path)
-                    except AssertionError:
-                        LOGGER.exception(f"验证集为空 path={val_path}，回退为 train/images")
-                        if data.get("val") != "train/images":
-                            data["val"] = "train/images"
-                            corrected = True
-                        effective_split = "train"
-                    else:
-                        if data.get("val") != "val/images":
-                            data["val"] = "val/images"
-                            corrected = True
-            else:
-                # val：不修改 yaml，验证集为空时回退 split
-                if split == "val":
-                    val_path = self._hook_resolve_val_path(str(yaml_path))
-                    try:
-                        self._hook_validate_val_exists(val_path)
-                    except AssertionError:
-                        LOGGER.exception(f"验证集为空 path={val_path}，回退为 train")
-                        effective_split = "train"
+            # ── val 为空时回退 split（训练期路径对齐交给回调） ──
+            if split == "val":
+                val_path = self._hook_resolve_val_path(str(yaml_path))
+                try:
+                    self._hook_validate_val_exists(val_path)
+                except AssertionError:
+                    LOGGER.warning(f"验证集为空 path={val_path}，回退为 train")
+                    effective_split = "train"
 
             if corrected:
                 write_yaml(yaml_path, data)
@@ -147,25 +123,6 @@ class YoloHooksMixin:
         imgs += glob_module.glob(str(train_path / "**" / "*.png"), recursive=True)
         imgs += glob_module.glob(str(train_path / "**" / "*.bmp"), recursive=True)
         assert imgs, "数据集中不存在训练样本，请至少添加一个训练集样本"
-
-    def _hook_restore_data_path(self) -> None:
-        """恢复 data.yaml 中 val 的原始值。
-
-        在 train/val/predict/export 完成后调用，
-        将 val 路径还原为 ``_hook_resolve_data_path`` 修改前的值。
-        子类（如分类任务）可重写为空操作。
-        """
-        if self._original_val is None:
-            return
-        try:
-            yaml_path = PATHES.get_dataset_dir() / "dataset.yaml"
-            if yaml_path.exists():
-                data = read_yaml(yaml_path)
-                if data.get("val") != self._original_val:
-                    data["val"] = self._original_val
-                    write_yaml(yaml_path, data)
-        except Exception:
-            LOGGER.exception("恢复 dataset.yaml 的 val 路径失败")
 
     def _hook_supports_sahi(self) -> bool:
         """是否支持 SAHI 切片预测/训练。"""

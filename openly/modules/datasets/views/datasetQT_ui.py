@@ -15,10 +15,10 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QFont, QFontDatabase, QGradient, QIcon,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QApplication, QComboBox, QDateEdit, QFrame,
-    QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-    QListView, QPushButton, QSizePolicy, QSpacerItem,
-    QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout,
+    QHBoxLayout, QLabel, QLineEdit, QListView,
+    QPushButton, QSizePolicy, QSpacerItem, QVBoxLayout,
+    QWidget)
 
 class Ui_Dataset(object):
     def setupUi(self, Dataset):
@@ -162,44 +162,17 @@ class Ui_Dataset(object):
 
         self.filter_body_layout.addWidget(self.filter_time_l, 0, 0, 1, 1)
 
-        self.date_row = QHBoxLayout()
-        self.date_row.setSpacing(6)
-        self.date_row.setObjectName(u"date_row")
-        self.date_row.setContentsMargins(0, 0, 0, 0)
-        self.date_start_de = QDateEdit(self.filter_body_f)
-        self.date_start_de.setObjectName(u"date_start_de")
-        self.date_start_de.setMinimumSize(QSize(128, 0))
-        self.date_start_de.setMaximumSize(QSize(168, 16777215))
-        self.date_start_de.setFont(font)
-        self.date_start_de.setMinimumDate(QDate(2000, 1, 1))
-        self.date_start_de.setCalendarPopup(True)
+        self.date_cbb = QComboBox(self.filter_body_f)
+        self.date_cbb.addItem("")
+        self.date_cbb.setObjectName(u"date_cbb")
+        sizePolicy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.date_cbb.sizePolicy().hasHeightForWidth())
+        self.date_cbb.setSizePolicy(sizePolicy)
+        self.date_cbb.setFont(font)
 
-        self.date_row.addWidget(self.date_start_de)
-
-        self.date_to_l = QLabel(self.filter_body_f)
-        self.date_to_l.setObjectName(u"date_to_l")
-        self.date_to_l.setFont(font)
-        self.date_to_l.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        self.date_row.addWidget(self.date_to_l)
-
-        self.date_end_de = QDateEdit(self.filter_body_f)
-        self.date_end_de.setObjectName(u"date_end_de")
-        self.date_end_de.setMinimumSize(QSize(128, 0))
-        self.date_end_de.setMaximumSize(QSize(168, 16777215))
-        self.date_end_de.setFont(font)
-        self.date_end_de.setMaximumDate(QDate(2099, 12, 31))
-        self.date_end_de.setMinimumDate(QDate(2000, 1, 1))
-        self.date_end_de.setCalendarPopup(True)
-
-        self.date_row.addWidget(self.date_end_de)
-
-        self.date_row_spacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.date_row.addItem(self.date_row_spacer)
-
-
-        self.filter_body_layout.addLayout(self.date_row, 0, 1, 1, 3)
+        self.filter_body_layout.addWidget(self.date_cbb, 0, 1, 1, 1)
 
         self.filter_class_l = QLabel(self.filter_body_f)
         self.filter_class_l.setObjectName(u"filter_class_l")
@@ -213,9 +186,6 @@ class Ui_Dataset(object):
         self.class_cbb = QComboBox(self.filter_body_f)
         self.class_cbb.addItem("")
         self.class_cbb.setObjectName(u"class_cbb")
-        sizePolicy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        sizePolicy.setHorizontalStretch(0)
-        sizePolicy.setVerticalStretch(0)
         sizePolicy.setHeightForWidth(self.class_cbb.sizePolicy().hasHeightForWidth())
         self.class_cbb.setSizePolicy(sizePolicy)
         self.class_cbb.setFont(font)
@@ -389,11 +359,8 @@ class Ui_Dataset(object):
 #endif // QT_CONFIG(tooltip)
         self.toggle_filter_pb.setText(QCoreApplication.translate("Dataset", u"\u25b8", None))
         self.filter_time_l.setText(QCoreApplication.translate("Dataset", u"\u65f6\u95f4\uff1a", None))
-        self.date_start_de.setSpecialValueText(QCoreApplication.translate("Dataset", u"\u8d77\u59cb\u65e5\u671f", None))
-        self.date_start_de.setDisplayFormat(QCoreApplication.translate("Dataset", u"yyyy-M-d", None))
-        self.date_to_l.setText(QCoreApplication.translate("Dataset", u"\u2014", None))
-        self.date_end_de.setSpecialValueText(QCoreApplication.translate("Dataset", u"\u7ed3\u675f\u65e5\u671f", None))
-        self.date_end_de.setDisplayFormat(QCoreApplication.translate("Dataset", u"yyyy-M-d", None))
+        self.date_cbb.setItemText(0, QCoreApplication.translate("Dataset", u"all", None))
+
         self.filter_class_l.setText(QCoreApplication.translate("Dataset", u"\u79cd\u7c7b\uff1a", None))
         self.class_cbb.setItemText(0, QCoreApplication.translate("Dataset", u"all", None))
 

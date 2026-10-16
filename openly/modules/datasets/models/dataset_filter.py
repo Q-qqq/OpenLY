@@ -18,12 +18,9 @@ class DatasetFilterSession:
     按 ``classes`` 是否含有种类区分已标注与未标注。
     """
 
-    DATE_MIN = "2000-01-01"
-    DATE_MAX = "2099-12-31"
-
     selected_class: str = ""
-    date_start: str = DATE_MIN
-    date_end: str = DATE_MAX
+    # 导入日期 yyyy-MM-dd；空字符串表示不筛选
+    selected_date: str = ""
     selected_tags: str = ""
     selected_metric: str = ""
     selected_dataset: str = "all"
@@ -36,8 +33,7 @@ class DatasetFilterSession:
     def reset(self) -> None:
         """恢复全部筛选条件为默认值。"""
         self.selected_class = ""
-        self.date_start = self.DATE_MIN
-        self.date_end = self.DATE_MAX
+        self.selected_date = ""
         self.selected_tags = ""
         self.selected_metric = ""
         self.selected_dataset = "all"

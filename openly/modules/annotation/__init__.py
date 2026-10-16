@@ -4,7 +4,8 @@
 - ``models/``: ``AnnotationSession``
 - ``viewmodels/``: ``AnnotationViewModel``
 - ``views/``: ``AnnotationPanel``
-- ``views/annotationtools/plugins/``: ``LevelsPlugin``, ``FastSelectPlugin``, ``PencilPlugin``
+- ``tools/``: 标注 Tool 与 Plugin（纯逻辑）
+- ``views/dialogs/``: 插件弹窗（由 Panel 持有）
 """
 
 from openly.modules.annotation.viewmodels import AnnotationViewModel

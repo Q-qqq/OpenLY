@@ -201,6 +201,10 @@ class DatasetModel(CancellableOperationMixin):
         """
         return self.db.query_count(conditions, params)
 
+    def query_import_dates(self) -> list[str]:
+        """返回全部样本的导入日期（去重，新的在前）。"""
+        return self.db.query_import_dates()
+
     def query_images_by_filenames(self, filenames: list[str]) -> list[dict]:
         """按文件名批量查询图像记录。"""
         return self.db.query_images_by_filenames(filenames)
@@ -1096,16 +1100,12 @@ class DatasetModel(CancellableOperationMixin):
             conditions.append("id = ?")
             params.append(int(id_text))
 
-        if session.date_start and session.date_start != DatasetFilterSession.DATE_MIN:
+        added_day = session.selected_date
+        if added_day and added_day != "all":
             conditions.append(
-                "date(datetime(added_date, 'unixepoch')) >= date(?)"
+                "date(datetime(added_date, 'unixepoch', 'localtime')) = date(?)"
             )
-            params.append(session.date_start)
-        if session.date_end and session.date_end != DatasetFilterSession.DATE_MAX:
-            conditions.append(
-                "date(datetime(added_date, 'unixepoch')) <= date(?)"
-            )
-            params.append(session.date_end)
+            params.append(added_day)
 
         ds = session.selected_dataset
         if ds and ds != "all" and ds != "总样本集":

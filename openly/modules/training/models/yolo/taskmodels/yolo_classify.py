@@ -50,6 +50,9 @@ class YoloClassify(YoloModel):
     ) -> tuple[str, str]:
         """分类任务数据路径为数据集目录本身，不使用 data.yaml。
 
+        训练中 ``split=train``（或 val 为空回退）时，真正把验证路径指到
+        ``train/`` 由基类 ``_cb_pretrain_routine_start`` 完成。
+
         Args:
             data_parent: 数据集根目录。
             split: 用户选择的分割方式（"train" / "val"）。
@@ -64,7 +67,7 @@ class YoloClassify(YoloModel):
             try:
                 self._hook_validate_val_exists(val_path)
             except AssertionError:
-                LOGGER.exception(f"验证集为空 path={val_path}，回退为 train")
+                LOGGER.warning(f"验证集为空 path={val_path}，回退为 train")
                 effective_split = "train"
         # 基类按 yaml 父目录下的 train/ 查找图像，分类任务同样适用
         self._hook_validate_train_exists(data_parent / "dataset.yaml")
@@ -81,10 +84,6 @@ class YoloClassify(YoloModel):
         for ext in image_exts:
             vals.extend(glob_module.glob(str(val_path / "**" / ext), recursive=True))
         assert vals, "数据集中不存在验证样本，请至少添加一个验证集样本再开始训练"
-
-    def _hook_restore_data_path(self) -> None:
-        """分类任务不使用 data.yaml，无需恢复 val 路径。"""
-        pass
 
     def _hook_supports_sahi(self) -> bool:
         """分类任务不支持 SAHI 切片。"""

@@ -56,6 +56,9 @@ def get_pt_model_info(model_path: str) -> dict | None:
     通过 ``torch_safe_load`` 加载 checkpoint 字典，
     从 ``train_args`` 中读取训练分辨率，从模型对象中读取 stride。
 
+    分类模型 ``ClassificationModel.stride=1``（无空间约束）会原样返回 1，
+    调用方应对 classify 跳过 stride 取整，勿强行抬到 32。
+
     Args:
         model_path: .pt 模型文件的完整路径。
 
@@ -70,6 +73,11 @@ def get_pt_model_info(model_path: str) -> dict | None:
     imgsz = train_args.get("imgsz")
     if imgsz is None:
         return None
+    # train_args 偶发为 [h, w] 列表，统一为标量供 UI / 校验使用
+    if isinstance(imgsz, (list, tuple)):
+        imgsz = int(max(imgsz)) if imgsz else 640
+    else:
+        imgsz = int(imgsz)
 
     # 从 checkpoint 中的模型对象提取 stride
     stride = 32
@@ -80,6 +88,8 @@ def get_pt_model_info(model_path: str) -> dict | None:
             stride = int(s.max().item())
         elif hasattr(s, "__len__"):
             stride = int(max(s))
+        else:
+            stride = int(s)
 
     return {"imgsz": imgsz, "stride": stride}
 

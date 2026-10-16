@@ -52,21 +52,19 @@ class DatasetViewModel(Observable):
     experiment_loaded = Signal()           # on_experiment_loaded 完成后 emit，View 重置指标筛选
 
     # ── 选中图像信号 ──
-    selection_changed = Signal(AnnotationInstances, AnnotationInstances)
-    # true_instances, pred_instances
+    # 合并为单个 dict，避免 PySide6 同类型多参数互相覆盖
+    selection_changed = Signal(dict)  # {"true": AnnotationInstances, "pred": ...}
     selection_cleared = Signal()  # 选区变为空（全部删除/筛选无结果）→ 下游清空当前标注会话
 
     # ── 筛选相关信号 ──
     total_count_changed = Signal(int)       # 筛选总数变更
     filter_conditions_changed = Signal(str) # 筛选条件变更，View 连接以刷新图像列表
+    import_dates_changed = Signal(list)     # 导入日期列表变更，View 刷新下拉框
     metric_totals_changed = Signal(int, int, int)  # TP/FP/FN 总数变更
     reselect_requested = Signal()  # 预测完成 → 当前选中图像在更新列表中需重新选中
     # ── 耗时操作等待窗 ──
     busy_started = Signal(str)              # 操作开始，参数为提示文本
     busy_finished = Signal()                # 操作结束
-    # ── 日期哨兵值（等于该值时不筛选） ──
-    DATE_MIN = DatasetFilterSession.DATE_MIN
-    DATE_MAX = DatasetFilterSession.DATE_MAX
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -249,6 +247,7 @@ class DatasetViewModel(Observable):
         try:
             self._model.on_project_loaded(init_task)
             self.classes_changed.emit(list(self._model.class_names))
+            self._refresh_import_dates()
             self.project_loaded.emit()
             LOGGER.info(f"数据集项目加载完成 task={init_task} classes={len(self._model.class_names)}")
         except Exception:
@@ -431,7 +430,7 @@ class DatasetViewModel(Observable):
         except Exception:
             true_inst = AnnotationInstances()
             pred_inst = None
-        self.selection_changed.emit(true_inst, pred_inst)
+        self.selection_changed.emit({"true": true_inst, "pred": pred_inst})
 
     def on_selection_cleared(self) -> None:
         """图像列表选区变为空 → 通知下游清空当前标注会话。
@@ -501,20 +500,14 @@ class DatasetViewModel(Observable):
         self._filter.selected_class = val
         self._apply_filters()
 
-    def set_date_range(self, start: str, end: str) -> None:
-        """设置日期筛选范围。
-
-        结束日期控件的占位文字显示在 minimumDate（``DATE_MIN``）上，
-        该值表示不限制结束日期，需映射为 ``DATE_MAX``。
+    def set_date_filter(self, value: str) -> None:
+        """按导入日期筛选。``all`` 或空字符串表示不限制。
 
         Args:
-            start: 起始日期 "yyyy-MM-dd"，等于 DATE_MIN 时不限制。
-            end: 结束日期 "yyyy-MM-dd"，等于 DATE_MIN 或 DATE_MAX 时不限制。
+            value: ``yyyy-MM-dd`` 或 ``all``。
         """
-        if end == DatasetFilterSession.DATE_MIN:
-            end = DatasetFilterSession.DATE_MAX
-        self._filter.date_start = start
-        self._filter.date_end = end
+        val = value.strip()
+        self._filter.selected_date = "" if val in ("", "all") else val
         self._apply_filters()
 
     def set_dataset_filter(self, ds: str) -> None:
@@ -597,11 +590,54 @@ class DatasetViewModel(Observable):
         tp, fp, fn = self._model.query_metric_totals(where, params)
         self.metric_totals_changed.emit(tp, fp, fn)
 
+    def _refresh_import_dates(self) -> None:
+        """重新查询样本导入日期并通知 View 刷新下拉框。"""
+        self.import_dates_changed.emit(self._model.query_import_dates())
+
     def _refresh_total_count(self) -> None:
         """仅刷新筛选总数，不触发列表重载（数据变更后使用）。"""
         where, params = self._current_filter_query()
         total = self._model.query_count(where, params)
         self.total_count_changed.emit(total)
+
+    def _filenames_in_current_filter(self, filenames: list[str]) -> set[str]:
+        """返回文件名中仍落在当前筛选里的子集。"""
+        if not filenames:
+            return set()
+        where, params = self._current_filter_query()
+        marks = ",".join("?" for _ in filenames)
+        clause = f"filename IN ({marks})"
+        if where:
+            where = f"{where} AND {clause}"
+            params = (*params, *filenames)
+        else:
+            where = f"WHERE {clause}"
+            params = tuple(filenames)
+        rows = self._model.query_images(where, params=params)
+        return {row["filename"] for row in rows}
+
+    def _publish_filtered_modifications(self, infos: list[ImageInfo]) -> None:
+        """就地更新仍符合筛选的行，移出不再符合的行。
+
+        不重载列表，已加载前缀的顺序不变，滚动位置得以保留。
+        移出的行从已加载前缀中删除后，后续懒加载的 OFFSET 仍与库查询对齐。
+        """
+        matched = self._filenames_in_current_filter([info.filename for info in infos])
+        kept = [info for info in infos if info.filename in matched]
+        dropped = [info.filename for info in infos if info.filename not in matched]
+        if kept:
+            self.data_mutated.emit(DataMutation(
+                action="modified",
+                filenames=[info.filename for info in kept],
+                new_infos=kept,
+            ))
+        if dropped:
+            self.data_mutated.emit(DataMutation(
+                action="deleted", filenames=dropped,
+            ))
+        where, params = self._current_filter_query()
+        tp, fp, fn = self._model.query_metric_totals(where, params)
+        self.metric_totals_changed.emit(tp, fp, fn)
 
     # ═══════════════════════════════════════════════════════
     # 批量操作
@@ -610,6 +646,7 @@ class DatasetViewModel(Observable):
     @qasync.asyncSlot()
     async def batch_operation(
         self, ops: str, img_infos: list[ImageInfo], on_completed=None,
+        reload_list: bool = False,
     ) -> None:
         """执行批量操作（后台执行）。
 
@@ -617,6 +654,7 @@ class DatasetViewModel(Observable):
             ops: 操作名称（"删除" / "转训练集" / "转验证集" / "转非训练集" / "转未标注集" / "设置标签"）。
             img_infos: 选中的图像信息列表。
             on_completed: 操作完成后的回调（可选，无参数）。
+            reload_list: 转换完成后是否按当前筛选整表重载。全部转换时为 True。
         """
         if not img_infos:
             return
@@ -653,6 +691,7 @@ class DatasetViewModel(Observable):
                 self._end_busy()
             self.data_mutated.emit(mutation)
             self._refresh_total_count()
+            self._refresh_import_dates()
             if on_completed:
                 on_completed()
             return
@@ -697,18 +736,18 @@ class DatasetViewModel(Observable):
                 LOGGER.info(f"批量转换完成 ops={ops} count={len(to_convert)}")
                 infos = [self._model.get_img_info(fn) for fn in filenames]
                 self.enrich_image_infos(infos)
-                mutation = DataMutation(
-                    action="modified", filenames=filenames,
-                    new_infos=infos,
-                )
             except Exception as e:
                 LOGGER.exception(f"批量转换失败 ops={ops} count={len(to_convert)}")
                 MessageDialog.critical(self.parent(), "批量操作失败", f"{ops} 失败（{len(to_convert)} 张图像）\n{e}")
                 return
             finally:
                 self._end_busy()
-            self.data_mutated.emit(mutation)
-            self._refresh_total_count()
+            if reload_list:
+                # 全部转换改的是整段筛选结果，直接重载，避免残留已转走的行
+                self._apply_filters()
+            else:
+                self._publish_filtered_modifications(infos)
+                self._refresh_total_count()
             MessageDialog.information(
                 self.parent(), "转换完成",
                 f"已成功将 {len(to_convert)} 张图像转为 {ops}。",
@@ -809,7 +848,113 @@ class DatasetViewModel(Observable):
             return
         finally:
             self._end_busy()
-        await self.batch_operation(ops, infos)
+        reload_list = ops in ("转训练集", "转验证集", "转非训练集", "转未标注集")
+        await self.batch_operation(ops, infos, reload_list=reload_list)
+
+    @staticmethod
+    def _collect_image_shapes(files: list[str]) -> tuple[dict[tuple[int, int], int], int]:
+        """读取图像宽高，不解码像素。
+
+        Args:
+            files: 图像路径列表。
+
+        Returns:
+            (尺寸计数字典, 无法读取的张数)。尺寸键为 ``(width, height)``。
+        """
+        shapes: dict[tuple[int, int], int] = {}
+        unreadable = 0
+        for path in files:
+            try:
+                w, h = DatasetModel._get_image_size_pil(path)
+            except Exception:
+                unreadable += 1
+                # 批量读头失败只保留首条堆栈，其余计入 unreadable
+                if unreadable == 1:
+                    LOGGER.exception(
+                        f"读取图像尺寸失败 path={path}", show_popups=False,
+                    )
+                continue
+            shapes[(w, h)] = shapes.get((w, h), 0) + 1
+        return shapes, unreadable
+
+    @staticmethod
+    def _classify_shape_notice(
+        shapes: dict[tuple[int, int], int],
+        unreadable: int,
+        total: int,
+    ) -> str:
+        """分类任务中，非正方形图像的裁剪风险说明。
+
+        YOLO 分类训练使用随机裁剪，验证和预测使用短边对齐后的中心裁剪。
+        长方形图贴边的特征两边都可能看不到。全部为正方形时返回空字符串。
+
+        Args:
+            shapes: ``(width, height)`` → 张数。
+            unreadable: 无法读取尺寸的张数。
+            total: 本次待处理图像总数。
+
+        Returns:
+            给用户的提醒文本；无需提醒时为空字符串。
+        """
+        nonsquare = {size: count for size, count in shapes.items() if size[0] != size[1]}
+        nonsquare_count = sum(nonsquare.values())
+        if nonsquare_count == 0 and unreadable == 0:
+            return ""
+
+        lines: list[str] = []
+        if nonsquare_count:
+            lines.append(
+                f"非正方形图像: {nonsquare_count} 张（共 {total} 张）。"
+                "YOLO 分类训练会随机裁掉一块再缩放到输入尺寸，"
+                "验证和预测则按短边对齐后做中心裁剪。"
+                "长方形图贴边的特征，训练时经常被切掉，验证和预测时会固定被切掉。"
+            )
+            lines.append(
+                "建议先把图像做成正方形，并把特征放在画面中间"
+                "（按目标区域裁成正方形，或把长方形补成正方形）。"
+                "线上推理必须使用同一套补方或裁方，不能把原始长方形直接送进分类模型。"
+            )
+            ranked = sorted(nonsquare.items(), key=lambda item: item[1], reverse=True)
+            shown = ranked[:8]
+            detail = "、".join(f"{w}×{h}（{count}张）" for (w, h), count in shown)
+            hidden = len(ranked) - len(shown)
+            if hidden > 0:
+                detail += f"，另有 {hidden} 种尺寸"
+            lines.append(f"非正方形尺寸: {detail}")
+        if unreadable:
+            lines.append(f"无法读取尺寸: {unreadable} 张，未能确认是否为正方形。")
+        return "\n".join(lines)
+
+    async def _classify_shape_notice_for(self, files: list[str]) -> str:
+        """检查分类图像尺寸，返回需要展示的提醒。
+
+        Args:
+            files: 待添加或待导入的图像路径。
+
+        Returns:
+            提醒文本；全部为正方形或任务不是分类时为空字符串。
+        """
+        if self._model.task != "classify" or not files:
+            return ""
+        self._begin_busy(f"正在检查图像尺寸（{len(files)} 张）...")
+        try:
+            shapes, unreadable = await _run_in_thread(self._collect_image_shapes, files)
+        except Exception:
+            LOGGER.exception(f"检查分类图像尺寸失败 count={len(files)}")
+            return f"无法检查图像尺寸（共 {len(files)} 张），未能确认是否为正方形。"
+        finally:
+            self._end_busy()
+
+        notice = self._classify_shape_notice(shapes, unreadable, len(files))
+        if notice:
+            nonsquare_count = sum(
+                count for (w, h), count in shapes.items() if w != h
+            )
+            LOGGER.warning(
+                f"分类图像尺寸检查 total={len(files)} "
+                f"nonsquare={nonsquare_count} unreadable={unreadable}"
+            )
+        return notice
 
     @qasync.asyncSlot()
     async def add_images(
@@ -818,7 +963,8 @@ class DatasetViewModel(Observable):
     ) -> None:
         """批量添加图像到数据集（校验→确认→后台执行）。
 
-        分类任务会弹出种类选择对话框。
+        分类任务会弹出种类选择对话框，并检查待添加图像是否为正方形。
+        非正方形图像会在确认框中提示 YOLO 分类的裁剪风险。
 
         Args:
             im_files: 待添加的图像文件路径列表。
@@ -868,6 +1014,8 @@ class DatasetViewModel(Observable):
                 if not ok or not category:
                     return
 
+        shape_notice = await self._classify_shape_notice_for(new_files)
+
         # ── 用户确认 ──
         msg_parts = [f"待添加: {len(new_files)} 张"]
         if category:
@@ -876,9 +1024,12 @@ class DatasetViewModel(Observable):
             msg_parts.append(f"文件不存在: {invalid_count}")
         if dup_count:
             msg_parts.append(f"已存在(跳过): {dup_count}")
+        if shape_notice:
+            msg_parts.append(shape_notice)
+        confirm_tail = "\n\n仍要添加？" if shape_notice else "\n\n确认添加？"
         reply = MessageDialog.question(
             self.parent(), "确认添加图像",
-            "\n".join(msg_parts) + "\n\n确认添加？",
+            "\n".join(msg_parts) + confirm_tail,
             buttons=QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
         )
         if reply != QDialogButtonBox.Yes:
@@ -900,6 +1051,7 @@ class DatasetViewModel(Observable):
             self.enrich_image_infos(new_infos)
             mutation = DataMutation(action="added", new_infos=new_infos)
             self.data_mutated.emit(mutation)
+            self._refresh_import_dates()
             self._apply_filters()
         except Exception as e:
             LOGGER.exception(f"添加图像失败 count={len(new_files)} train_val={train_val}")
@@ -915,6 +1067,8 @@ class DatasetViewModel(Observable):
         split_mode: str = "keep",
     ) -> None:
         """按种类映射将外部数据集合并到当前项目。
+
+        分类任务会检查待导入图像是否为正方形，非正方形时在确认框中提示裁剪风险。
 
         Args:
             parsed: 解析后的外部数据集。
@@ -973,9 +1127,15 @@ class DatasetViewModel(Observable):
         ]
         if dup_count:
             msg_parts.append(f"已存在(跳过): {dup_count}")
+        shape_notice = await self._classify_shape_notice_for(
+            [it.path for it in to_import],
+        )
+        if shape_notice:
+            msg_parts.append(shape_notice)
+        confirm_tail = "\n\n仍要导入？" if shape_notice else "\n\n确认导入？"
         reply = MessageDialog.question(
             self.parent(), "确认加载数据集",
-            "\n".join(msg_parts) + "\n\n确认导入？",
+            "\n".join(msg_parts) + confirm_tail,
             buttons=QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
         )
         if reply != QDialogButtonBox.Yes:
@@ -1047,6 +1207,7 @@ class DatasetViewModel(Observable):
                 self.data_mutated.emit(
                     DataMutation(action="added", new_infos=new_infos)
                 )
+            self._refresh_import_dates()
             self._apply_filters()
         except Exception as e:
             LOGGER.exception(

@@ -64,12 +64,12 @@ class Ui_ClassManager(object):
 
         self.Head_layout.addItem(self.header_spacer)
 
-        self.Dialog_close_pb = QPushButton(self.Dialog_head_f)
-        self.Dialog_close_pb.setObjectName(u"Dialog_close_pb")
-        self.Dialog_close_pb.setMinimumSize(QSize(32, 32))
-        self.Dialog_close_pb.setMaximumSize(QSize(32, 32))
+        self.Close_pb = QPushButton(self.Dialog_head_f)
+        self.Close_pb.setObjectName(u"Close_pb")
+        self.Close_pb.setMinimumSize(QSize(32, 32))
+        self.Close_pb.setMaximumSize(QSize(32, 32))
 
-        self.Head_layout.addWidget(self.Dialog_close_pb)
+        self.Head_layout.addWidget(self.Close_pb)
 
 
         self.head_wrapper.addWidget(self.Dialog_head_f)
@@ -193,7 +193,7 @@ class Ui_ClassManager(object):
         ClassManager.setWindowTitle(QCoreApplication.translate("ClassManager", u"\u79cd\u7c7b\u7ba1\u7406", None))
         self.Dialog_logo_l.setText("")
         self.Dialog_title_l.setText(QCoreApplication.translate("ClassManager", u"\u79cd\u7c7b\u7ba1\u7406", None))
-        self.Dialog_close_pb.setText("")
+        self.Close_pb.setText("")
         self.add_pb.setText(QCoreApplication.translate("ClassManager", u"\u6dfb\u52a0", None))
         self.delete_pb.setText(QCoreApplication.translate("ClassManager", u"\u5220\u9664", None))
         self.rename_pb.setText(QCoreApplication.translate("ClassManager", u"\u91cd\u547d\u540d", None))

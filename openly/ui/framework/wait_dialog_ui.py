@@ -61,13 +61,13 @@ class Ui_WaitDialog(object):
 
         self.horizontalLayout.addItem(self.horizontalSpacer)
 
-        self.Dialog_close_pb = QPushButton(self.Dialog_head_f)
-        self.Dialog_close_pb.setObjectName(u"Dialog_close_pb")
-        self.Dialog_close_pb.setMinimumSize(QSize(32, 32))
-        self.Dialog_close_pb.setMaximumSize(QSize(32, 32))
-        self.Dialog_close_pb.setVisible(False)
+        self.Close_pb = QPushButton(self.Dialog_head_f)
+        self.Close_pb.setObjectName(u"Close_pb")
+        self.Close_pb.setMinimumSize(QSize(32, 32))
+        self.Close_pb.setMaximumSize(QSize(32, 32))
+        self.Close_pb.setVisible(False)
 
-        self.horizontalLayout.addWidget(self.Dialog_close_pb)
+        self.horizontalLayout.addWidget(self.Close_pb)
 
 
         self.verticalLayout.addWidget(self.Dialog_head_f)
@@ -120,7 +120,7 @@ class Ui_WaitDialog(object):
         WaitDialog.setWindowTitle(QCoreApplication.translate("WaitDialog", u"\u8bf7\u7a0d\u5019", None))
         self.Dialog_logo_l.setText("")
         self.Dialog_title_l.setText(QCoreApplication.translate("WaitDialog", u"\u8bf7\u7a0d\u5019", None))
-        self.Dialog_close_pb.setText(QCoreApplication.translate("WaitDialog", u"X", None))
+        self.Close_pb.setText(QCoreApplication.translate("WaitDialog", u"X", None))
         self.message_l.setText(QCoreApplication.translate("WaitDialog", u"\u6b63\u5728\u5904\u7406\u2026", None))
         self.cancel_pb.setText(QCoreApplication.translate("WaitDialog", u"\u53d6\u6d88", None))
 #if QT_CONFIG(tooltip)

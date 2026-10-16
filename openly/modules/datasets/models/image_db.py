@@ -228,6 +228,22 @@ class ImageDatabase:
         conn.close()
         return rows
 
+    def query_import_dates(self) -> list[str]:
+        """返回样本导入日期（本地日历日）的去重列表，新的在前。"""
+        conn = self._connect()
+        try:
+            c = conn.cursor()
+            c.execute(
+                "SELECT DISTINCT date(datetime(added_date, 'unixepoch', 'localtime')) "
+                "FROM images WHERE added_date > 0 ORDER BY 1 DESC"
+            )
+            return [row[0] for row in c.fetchall() if row[0]]
+        except sqlite3.Error:
+            LOGGER.exception("查询导入日期失败")
+            return []
+        finally:
+            conn.close()
+
     def query_count(self, conditions: str = "", params: tuple = ()) -> int:
         """查询符合条件的记录总数。"""
         conn = self._connect()

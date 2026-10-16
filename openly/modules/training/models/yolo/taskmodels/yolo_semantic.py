@@ -90,7 +90,8 @@ class YoloSemantic(YoloSegment):
         """生成语义掩膜与训练专用 yaml，返回训练数据路径。
 
         此时 ``_hook_resolve_data_path`` 已把 dataset.yaml 的 train/val
-        修正并写回；基于修正后的数据构造掩膜与语义 yaml。
+        相对路径修正并写回；基于修正后的数据构造掩膜与语义 yaml。
+        训练期验证集对齐由 ``_cb_pretrain_routine_start`` 按 ``args.split`` 处理。
         ignore 恒在 names 最后，去掉它不影响普通类索引 → 训练索引 = 项目索引。
 
         Args:
@@ -145,21 +146,78 @@ class YoloSemantic(YoloSegment):
         return str(sem_yaml)
 
     def _hook_extract_prediction(self, result) -> AnnotationInstances:
-        """语义结果只有掩膜（无 boxes），返回空实例（校验存在）。"""
-        if getattr(result, "semantic_mask", None) is not None:
+        """将语义掩膜转为多边形，供标注面板 P 按钮绘制。
+
+        语义预测只有 ``semantic_mask``（无 boxes/masks），需按类别找轮廓
+        并写成与真值相同的 YOLO segment ``.txt``，否则 ``get_pred_label``
+        读到空文件，P 按钮无内容可画。
+        """
+        mask = getattr(result, "semantic_mask", None)
+        if mask is None:
+            return super()._hook_extract_prediction(result)
+
+        import cv2
+
+        arr = mask.data
+        if hasattr(arr, "cpu"):
+            arr = arr.cpu().numpy()
+        else:
+            arr = np.asarray(arr)
+        h, w = int(arr.shape[0]), int(arr.shape[1])
+        if h <= 0 or w <= 0:
             return AnnotationInstances(
                 normalized=True,
                 ori_shape=result.orig_shape,
                 im_file=result.path,
             )
-        return super()._hook_extract_prediction(result)
+
+        polys: list[np.ndarray] = []
+        clses: list[int] = []
+        confs: list[float] = []
+        for cls_id in sorted(int(v) for v in np.unique(arr)):
+            if cls_id in (0, 255):
+                continue  # background / ignore 不写入预测标签
+            binary = (arr == cls_id).astype(np.uint8)
+            contours, _ = cv2.findContours(
+                binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE,
+            )
+            for cnt in contours:
+                if len(cnt) < 3:
+                    continue
+                pts = cnt.reshape(-1, 2).astype(np.float32)
+                pts[:, 0] /= w
+                pts[:, 1] /= h
+                polys.append(pts)
+                clses.append(cls_id)
+                # 语义无逐实例置信度；写 1.0 以便 get_yolo_data 追加 conf，
+                # 与 SegmentTaskModel._read_label(pred=True) 的末列约定一致
+                confs.append(1.0)
+
+        segments = (
+            AnnotationInstances._array_to_segments(polys, cls=clses, conf=confs)
+            if polys else None
+        )
+        return AnnotationInstances(
+            segments=segments,
+            normalized=True,
+            ori_shape=result.orig_shape,
+            im_file=result.path,
+        )
 
     def _collect_pred_cls(self, img_path: str, result) -> None:
-        """语义结果：掩膜唯一像素值排除 background(0) 与 ignore(255)。"""
+        """语义结果：掩膜唯一像素值排除 background(0) 与 ignore(255)。
+
+        ``result.semantic_mask`` 为 ``SemanticMask`` 包装对象，
+        ``.cpu()`` / ``.numpy()`` 仍返回包装器，须取 ``.data``。
+        """
         mask = getattr(result, "semantic_mask", None)
         if mask is None:
             return super()._collect_pred_cls(img_path, result)
-        arr = mask.cpu().numpy() if hasattr(mask, "cpu") else np.asarray(mask)
+        arr = mask.data
+        if hasattr(arr, "cpu"):
+            arr = arr.cpu().numpy()
+        else:
+            arr = np.asarray(arr)
         unique = {int(v) for v in np.unique(arr)}
         keep = sorted(v for v in unique if v not in (0, 255))
         if not keep:

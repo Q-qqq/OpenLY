@@ -9,7 +9,8 @@
 
 QMainWindow {
     background: rgba(10,25,47,0.95);
-    border: 3px solid #00ffff;
+    /* 比顶部栏 #141e35 浅一档，由 WindowBorder 绘制 */
+    qproperty-frameColor: #1f2d4e;
 }
  
 QDockWidget {
@@ -386,6 +387,11 @@ QWidget#ParamsContainer QWidget {
 /*===== 基础时空容器 =====*/
 QWidget, QFrame {
     background: #0a0e17;                /* 暗物质基底 */
+}
+
+/* 无边框对话框外边框颜色。样式表 border 会被子控件盖住，由 WindowBorder 绘制 */
+QDialog {
+    qproperty-frameColor: #2a3a5f;
 }
 QFrame[objectName^="Head_"] {
     background: #141e35;                /* 暗物质基底 */
@@ -1045,7 +1051,7 @@ QComboBox {
     color: #00f3e6;
     border: 1px solid #00ffff;
     border-radius: 4px;
-    padding: 0 22px 0 8px;
+    padding: 0 22px 0 0;
     outline: none;
     selection-background-color: #1a485f;
     selection-color: #00ffff;
@@ -1101,14 +1107,14 @@ QComboBox QAbstractItemView {
     border: 1px solid #00ffff88;
     border-radius: 4px;
     outline: none;
-    padding: 4px;
+    padding: 4px 4px 4px 0;
     selection-background-color: #1a485f;
     selection-color: #00ffff;
 }
 
 QComboBox QAbstractItemView::item {
-    padding: 2px 8px;
-    margin: 1px 2px;
+    padding: 2px 8px 2px 0;
+    margin: 1px 2px 1px 0;
     border: none;
     border-radius: 3px;
     color: #00f3e6;

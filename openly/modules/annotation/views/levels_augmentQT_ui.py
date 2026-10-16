@@ -258,12 +258,12 @@ class Ui_Dialog(object):
 
         self.horizontalLayout.addItem(self.horizontalSpacer_7)
 
-        self.Dialog_close_pb = QPushButton(self.Dialog_head_f)
-        self.Dialog_close_pb.setObjectName(u"Dialog_close_pb")
-        self.Dialog_close_pb.setMinimumSize(QSize(32, 32))
-        self.Dialog_close_pb.setMaximumSize(QSize(32, 32))
+        self.Close_pb = QPushButton(self.Dialog_head_f)
+        self.Close_pb.setObjectName(u"Close_pb")
+        self.Close_pb.setMinimumSize(QSize(32, 32))
+        self.Close_pb.setMaximumSize(QSize(32, 32))
 
-        self.horizontalLayout.addWidget(self.Dialog_close_pb)
+        self.horizontalLayout.addWidget(self.Close_pb)
 
 
         self.Head_layout.addWidget(self.Dialog_head_f, 0, 0, 1, 4)
@@ -320,6 +320,6 @@ class Ui_Dialog(object):
         self.label_2.setText("")
         self.Dialog_logo_l.setText("")
         self.Dialog_title_l.setText(QCoreApplication.translate("Dialog", u"\u8272\u9636", None))
-        self.Dialog_close_pb.setText("")
+        self.Close_pb.setText("")
     # retranslateUi
 

@@ -15,7 +15,7 @@ from openly.ui.framework.dialogs import MessageDialog
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 
 if TYPE_CHECKING:
-    from openly.modules.annotation.views.annotationtools.annotation_tool import AnnotationTool
+    from openly.modules.annotation.tools.annotation_tool import AnnotationTool
 
 
 class _LabelPainterMixin:
@@ -206,8 +206,8 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
                     bounding_rect=self._tool.bounding_rect,
                     show_cls=self._tool.show_cls,
                 )
-            except Exception as e:
-                LOGGER.exception(f"tool.draw 渲染异常 task={self._tool.task}: {e}")
+            except Exception:
+                LOGGER.exception(f"tool.draw 渲染异常 task={self._tool.task}")
         # 缩放框选（上层）
         if not self.zoom_finish and self.zoom_zone:
             z = self.zoom_zone

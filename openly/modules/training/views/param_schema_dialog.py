@@ -448,7 +448,24 @@ class ParamSchemaDialog(FramelessDialog):
     # ═══════════════════════════════════════════════════════
 
     def _on_ok(self) -> None:
-        """确认按钮：标记为已接受并关闭对话框。"""
+        """确认按钮：先做提交前校验。
+
+        - error：弹窗提示后默认不继续（停留在参数对话框）
+        - warning：询问是否继续，仅选择「是」才提交
+        """
+        result = self._vm.validate()
+        if result.errors:
+            MessageDialog.critical(self, "参数错误", "\n".join(result.errors))
+            return
+        if result.warnings:
+            choice = MessageDialog.question(
+                self,
+                "参数提醒",
+                "\n".join(result.warnings) + "\n\n是否继续？",
+                buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
+            )
+            if choice != QDialogButtonBox.StandardButton.Yes:
+                return
         self.accept()
         self.done(1)
 

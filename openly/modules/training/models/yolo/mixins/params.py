@@ -133,7 +133,8 @@ class YoloParamMixin:
     def _compose_imgsz(self, configs: dict[str, Any], param_group: str) -> int | list[int]:
         """将 imgsz_w / imgsz_h 组合为 ultralytics 的 imgsz 参数。
 
-        宽高均取整到模型 stride 的最近倍数（保证可被 stride 整除）：
+        检测等任务：宽高取整到模型 stride 最近倍数。
+        分类任务：``ClassificationModel`` 无 stride 约束，保持用户设定值。
         - train/val：取最大边长（ultralytics 训练要求整数方形）
         - predict/export：使用 [高, 宽] 列表（ultralytics 的 imgsz 列表按 [h, w] 顺序解析）
 
@@ -146,10 +147,17 @@ class YoloParamMixin:
         """
         imgsz_w = int(configs.get("imgsz_w") or 640)
         imgsz_h = int(configs.get("imgsz_h") or 640)
-        stride = self._resolve_stride(configs.get("model", ""))
-
-        imgsz_w = round_to_stride(imgsz_w, stride)
-        imgsz_h = round_to_stride(imgsz_h, stride)
+        model_path = str(configs.get("model", ""))
+        task = str(
+            configs.get("task")
+            or (self._params._values.get("task") if self._params is not None else "")
+            or ""
+        )
+        # 分类无 stride 约束；其余任务按模型 stride 取整
+        if task != "classify" and "cls" not in Path(model_path).name.lower():
+            stride = self._resolve_stride(model_path)
+            imgsz_w = round_to_stride(imgsz_w, stride)
+            imgsz_h = round_to_stride(imgsz_h, stride)
         if param_group in ("train", "val"):
             return max(imgsz_w, imgsz_h)
         return [imgsz_h, imgsz_w]

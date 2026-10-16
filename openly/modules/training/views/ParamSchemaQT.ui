@@ -263,7 +263,7 @@
           </widget>
          </item>
          <item>
-          <widget class="QPushButton" name="Dialog_close_pb">
+          <widget class="QPushButton" name="Close_pb">
            <property name="minimumSize">
             <size>
              <width>32</width>

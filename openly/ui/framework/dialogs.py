@@ -73,7 +73,7 @@ class MessageDialog(FramelessDialog):
     def init_menu(self) -> None:
         super().init_menu()
         if self.ui:
-            self.ui.Dialog_close_pb.clicked.connect(self.reject)
+            self.ui.Close_pb.clicked.connect(self.reject)
 
     def setup_ui(
         self,
@@ -238,7 +238,7 @@ class InputDialog(FramelessDialog):
     def init_menu(self) -> None:
         super().init_menu()
         if self.ui:
-            self.ui.Dialog_close_pb.clicked.connect(self.reject)
+            self.ui.Close_pb.clicked.connect(self.reject)
 
     def setup_ui(
         self,
@@ -498,7 +498,7 @@ class WaitDialog(FramelessDialog):
         self.ui = Ui_WaitDialog()
         self.ui.setupUi(self)
         self.init_ui()
-        self.ui.Dialog_close_pb.hide()
+        self.ui.Close_pb.hide()
         self.ui.cancel_pb.clicked.connect(self._on_cancel_clicked)
         self.setWindowFlags(
             Qt.WindowType.Dialog
@@ -512,8 +512,8 @@ class WaitDialog(FramelessDialog):
         """隐藏关闭按钮，禁止用户主动退出。"""
         super().init_menu()
         if self.ui:
-            self.ui.Dialog_close_pb.hide()
-            self.ui.Dialog_close_pb.setEnabled(False)
+            self.ui.Close_pb.hide()
+            self.ui.Close_pb.setEnabled(False)
 
     def on_exit(self) -> None:
         """忽略标题栏关闭（等待窗不允许用户关闭）。"""

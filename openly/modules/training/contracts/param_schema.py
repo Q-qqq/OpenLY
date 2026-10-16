@@ -1,7 +1,7 @@
 """参数配置 Schema 基类。
 
-提供 ``ParamDef``（参数定义）、``ParamUpdates``（变化事件返回值）和
-``ParamSchema``（可扩展的 schema 基类）。
+提供 ``ParamDef``（参数定义）、``ParamUpdates``（变化事件返回值）、
+``ParamValidationResult``（提交前校验结果）和 ``ParamSchema``（可扩展的 schema 基类）。
 
 子类将每个参数定义为类变量（``ParamDef`` 实例），通过 ``get(key, param_group, task)``
 获取已解析动态选项的参数定义。事件通过 ``on_value_changed(key, new_value, ...)`` 统一分发。
@@ -72,6 +72,36 @@ class ParamUpdates:
     def is_empty(self) -> bool:
         """是否为空（无任何更新操作）。warning 不影响此判断。"""
         return not (self.refresh_items or self.set_editable or self.set_value)
+
+
+# ═══════════════════════════════════════════════════════
+# ParamValidationResult —— 提交前参数校验结果
+# ═══════════════════════════════════════════════════════
+
+@dataclass
+class ParamValidationResult:
+    """参数提交前的校验结果，可同时携带多条警告与错误。
+
+    Attributes:
+        warnings: 可继续提交的提醒（如尺寸与训练值不一致）。
+        errors: 阻止提交的错误（须先修正）。
+    """
+
+    warnings: list[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        """是否允许提交（无错误）。"""
+        return not self.errors
+
+    def add_warning(self, message: str) -> None:
+        """追加一条警告。"""
+        self.warnings.append(message)
+
+    def add_error(self, message: str) -> None:
+        """追加一条错误。"""
+        self.errors.append(message)
 
 
 # ═══════════════════════════════════════════════════════
@@ -281,12 +311,34 @@ class ParamSchema:
         """参数键是否存在于 schema 中（不解析动态选项、不改写 ``_values``）。"""
         return isinstance(getattr(type(self), key, None), ParamDef)
 
-    def sync_dynamic_values(self, param_group: str = "train", task: str = "detect") -> None:  # noqa: ARG002
+    def sync_dynamic_values(
+        self, param_group: str = "train", task: str = "detect",
+    ) -> ParamUpdates:  # noqa: ARG002
         """将动态选项的当前值约束到合法 items 内。
 
         基类默认无操作。子类在打开参数对话框等已知项目任务的时机调用，
         禁止在 ``get()`` 中调用，以免默认 ``task="detect"`` 误改写 ``_values``。
+
+        Returns:
+            同步过程中产生的级联更新；基类返回空更新。
         """
+        return ParamUpdates()
+
+    def validate(
+        self, param_group: str = "train", task: str = "detect",
+    ) -> ParamValidationResult:  # noqa: ARG002
+        """提交前校验当前参数。
+
+        基类返回空结果。子类重写并追加检查项（写入 warnings / errors）。
+
+        Args:
+            param_group: 当前参数分组。
+            task: 当前任务类型。
+
+        Returns:
+            校验结果；``ok`` 为 False 时应阻止提交。
+        """
+        return ParamValidationResult()
 
     def all_paramDefs(self) -> dict[str, ParamDef]:
         """获取所有参数定义的副本（含实例级 current_value）。"""

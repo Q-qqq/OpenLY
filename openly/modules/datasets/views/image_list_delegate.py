@@ -204,9 +204,10 @@ class ImageListDelegate(QStyledItemDelegate):
                             point_size=2, show_labels=False)
             draw_obbs(painter, inst, colors, pred=is_pred,
                        line_width=1, show_controls=False)
-            # 分类标签（左上角，无需坐标变换）
+            # 分类标签：放在「已标注/未标注」标识下方，避免左上角重合
+            # 标识约 16px 高（option 顶 +4），缩略图顶约 +5，再留一行字高作间距
             draw_classify(painter, inst, pred=is_pred,
-                           x=img_rect.x(), y=img_rect.y() + 12,
+                           x=img_rect.x(), y=img_rect.y() + 28,
                            font_size=12)
 
         painter.restore()

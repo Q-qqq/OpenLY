@@ -1,11 +1,10 @@
 # Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
 
-from ultralytics.utils import LOGGER, SETTINGS, TESTS_RUNNING, colorstr, torch_utils
+from ultralytics.utils import LOGGER, TESTS_RUNNING, colorstr, torch_utils
 from ultralytics.utils.torch_utils import smart_inference_mode
 
 try:
     assert not TESTS_RUNNING  # do not log pytest
-    assert SETTINGS["tensorboard"] is True  # verify integration is enabled
     WRITER = None  # TensorBoard SummaryWriter instance
     PREFIX = colorstr("TensorBoard: ")
 
@@ -58,7 +57,7 @@ def _log_tensorboard_graph(trainer) -> None:
     """
     # Input image
     imgsz = trainer.args.imgsz
-    ch = torch_utils.unwrap_model(trainer.model).yaml.get("channels", 3)
+    ch = trainer.data.get("channels", 3)
     imgsz = (imgsz, imgsz) if isinstance(imgsz, int) else imgsz
     p = next(trainer.model.parameters())  # for device, type
     im = torch.zeros((1, ch, *imgsz), device=p.device, dtype=p.dtype)  # input image (must be zeros, not empty)
@@ -104,14 +103,22 @@ def on_train_start(trainer) -> None:
 
 
 def on_train_epoch_end(trainer) -> None:
-    """Log scalar statistics at the end of a training epoch."""
+    """Log training loss and learning rate scalars at the end of a training epoch."""
     _log_scalars(trainer.label_loss_items(trainer.tloss, prefix="train"), trainer.epoch + 1)
     _log_scalars(trainer.lr, trainer.epoch + 1)
 
 
 def on_fit_epoch_end(trainer) -> None:
-    """Log epoch metrics at end of training epoch."""
+    """Log validation metrics at the end of each fit epoch."""
     _log_scalars(trainer.metrics, trainer.epoch + 1)
+
+
+def teardown(trainer) -> None:
+    """Flush and close the TensorBoard writer after training, including failed runs."""
+    global WRITER
+    if WRITER:
+        WRITER.close()
+        WRITER = None
 
 
 callbacks = (
@@ -120,6 +127,7 @@ callbacks = (
         "on_train_start": on_train_start,
         "on_fit_epoch_end": on_fit_epoch_end,
         "on_train_epoch_end": on_train_epoch_end,
+        "teardown": teardown,
     }
     if SummaryWriter
     else {}

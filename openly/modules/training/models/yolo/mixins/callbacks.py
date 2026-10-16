@@ -49,6 +49,9 @@ class YoloCallbackMixin:
             model: 已加载的 YOLO/RTDETR 模型实例。
         """
         # ── 训练 ──
+        model.add_callback(
+            "on_pretrain_routine_start", self._cb_pretrain_routine_start,
+        )
         model.add_callback("on_train_start", self._cb_train_start)
         model.add_callback("on_train_epoch_start", self._cb_train_epoch_start)
         model.add_callback("on_train_epoch_end", self._cb_train_epoch_end)
@@ -70,6 +73,33 @@ class YoloCallbackMixin:
         model.add_callback("on_export_end", self._cb_export_end)
 
     # ── 训练回调 ──────────────────────────────────
+
+    def _cb_pretrain_routine_start(self, trainer: BaseTrainer) -> None:
+        """训练前：将 ``data['val']`` 对齐到 ``args.split``（不写盘）。
+
+        ultralytics ``BaseTrainer`` 在 ``get_dataset()`` 之后，部分路径仍读
+        ``data['val']``；classify 无 yaml、detect 也不应改写 ``dataset.yaml``。
+        在 ``on_pretrain_routine_start`` 包装 ``get_dataset``，于返回后把
+        ``val`` 指到 ``train``（``split=train`` 或无可用 val 时）。
+        """
+        split = getattr(trainer.args, "split", "val")
+        original_get_dataset = trainer.get_dataset
+
+        def _get_dataset_with_split():
+            data = original_get_dataset()
+            train_path = data.get("train")
+            if not train_path:
+                return data
+            # split=train，或无可用 val（含 hook 回退后 split 已是 train）
+            if split == "train" or not data.get("val"):
+                if data.get("val") != train_path:
+                    LOGGER.info(
+                        f"训练验证集对齐为 train split={split} path={train_path}"
+                    )
+                data["val"] = train_path
+            return data
+
+        trainer.get_dataset = _get_dataset_with_split
 
     def _cb_train_start(self, trainer: BaseTrainer) -> None:
         if self._stop_requested:

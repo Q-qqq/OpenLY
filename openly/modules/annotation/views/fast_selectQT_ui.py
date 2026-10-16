@@ -55,12 +55,12 @@ class Ui_Dialog(object):
 
         self.Head_layout.addItem(self.header_spacer)
 
-        self.Dialog_close_pb = QPushButton(self.Dialog_head_f)
-        self.Dialog_close_pb.setObjectName(u"Dialog_close_pb")
-        self.Dialog_close_pb.setMinimumSize(QSize(24, 24))
-        self.Dialog_close_pb.setMaximumSize(QSize(24, 24))
+        self.Close_pb = QPushButton(self.Dialog_head_f)
+        self.Close_pb.setObjectName(u"Close_pb")
+        self.Close_pb.setMinimumSize(QSize(24, 24))
+        self.Close_pb.setMaximumSize(QSize(24, 24))
 
-        self.Head_layout.addWidget(self.Dialog_close_pb)
+        self.Head_layout.addWidget(self.Close_pb)
 
 
         self.main_layout.addWidget(self.Dialog_head_f)
@@ -307,6 +307,36 @@ class Ui_Dialog(object):
         self.floodfill_grid.addItem(self.ff_vspacer, 4, 0, 1, 3)
 
         self.Fast_sel_methods_sw.addWidget(self.floodfill_page)
+        self.sam_page = QWidget()
+        self.sam_page.setObjectName(u"sam_page")
+        self.sam_layout = QVBoxLayout(self.sam_page)
+        self.sam_layout.setSpacing(8)
+        self.sam_layout.setObjectName(u"sam_layout")
+        self.sam_layout.setContentsMargins(24, 12, 24, 12)
+        self.Sam_hint_l = QLabel(self.sam_page)
+        self.Sam_hint_l.setObjectName(u"Sam_hint_l")
+        self.Sam_hint_l.setWordWrap(True)
+
+        self.sam_layout.addWidget(self.Sam_hint_l)
+
+        self.Sam_clear_pb = QPushButton(self.sam_page)
+        self.Sam_clear_pb.setObjectName(u"Sam_clear_pb")
+        self.Sam_clear_pb.setMaximumSize(QSize(88, 28))
+        self.Sam_clear_pb.setMinimumSize(QSize(88, 28))
+
+        self.sam_layout.addWidget(self.Sam_clear_pb)
+
+        self.Sam_status_l = QLabel(self.sam_page)
+        self.Sam_status_l.setObjectName(u"Sam_status_l")
+        self.Sam_status_l.setWordWrap(True)
+
+        self.sam_layout.addWidget(self.Sam_status_l)
+
+        self.sam_vspacer = QSpacerItem(20, 8, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+
+        self.sam_layout.addItem(self.sam_vspacer)
+
+        self.Fast_sel_methods_sw.addWidget(self.sam_page)
 
         self.main_layout.addWidget(self.Fast_sel_methods_sw)
 
@@ -384,7 +414,7 @@ class Ui_Dialog(object):
         Dialog.setWindowTitle(QCoreApplication.translate("Dialog", u"\u5feb\u901f\u9009\u62e9", None))
         self.Dialog_logo_l.setText("")
         self.Dialog_title_l.setText(QCoreApplication.translate("Dialog", u"\u5feb\u901f\u9009\u62e9", None))
-        self.Dialog_close_pb.setText("")
+        self.Close_pb.setText("")
         self.Thre_H_label.setText(QCoreApplication.translate("Dialog", u"H", None))
         self.Thre_S_label.setText(QCoreApplication.translate("Dialog", u"S", None))
         self.Thre_V_label.setText(QCoreApplication.translate("Dialog", u"V", None))
@@ -401,6 +431,9 @@ class Ui_Dialog(object):
         self.ff_lo_label.setText(QCoreApplication.translate("Dialog", u"\u5bb9\u5dee\u4e0b\u9650", None))
         self.ff_up_label.setText(QCoreApplication.translate("Dialog", u"\u5bb9\u5dee\u4e0a\u9650", None))
         self.FF_sel_seed_pb.setText(QCoreApplication.translate("Dialog", u"\u9009\u53d6\u79cd\u5b50\u70b9", None))
+        self.Sam_hint_l.setText(QCoreApplication.translate("Dialog", u"\u5de6\u952e\u6dfb\u52a0\u6b63\u70b9\uff0c\u53f3\u952e\u6dfb\u52a0\u8d1f\u70b9\uff0c\u62d6\u62fd\u753b\u6846\u3002\u63d0\u793a\u53ef\u53e0\u52a0\u3002\u9996\u6b21\u4f7f\u7528\u4f1a\u52a0\u8f7d\u6a21\u578b\uff0c\u540c\u4e00\u5f20\u56fe\u540e\u7eed\u4f1a\u590d\u7528\u56fe\u50cf\u7279\u5f81\u3002", None))
+        self.Sam_clear_pb.setText(QCoreApplication.translate("Dialog", u"\u6e05\u9664\u63d0\u793a", None))
+        self.Sam_status_l.setText(QCoreApplication.translate("Dialog", u"\u7b49\u5f85\u6846\u9009", None))
         self.dilate_label.setText(QCoreApplication.translate("Dialog", u"\u8f6e\u5ed3\u5916\u6269", None))
         self.Dilate_px_sb.setSuffix(QCoreApplication.translate("Dialog", u" px", None))
         self.Finish_pb.setText(QCoreApplication.translate("Dialog", u"\u5b8c\u6210", None))
