@@ -141,7 +141,7 @@ class YoloModel(
 
             model.overrides["data"] = configs["data"]
             enable_tqdm_capture()
-            model.train(**configs)
+            model.train(**configs, **self._hook_engine_overrides("train"))
 
         except ProcessLookupError:
             LOGGER.exception("训练进程查找失败，可能已被外部终止")
@@ -186,7 +186,7 @@ class YoloModel(
             if task == "semantic":
                 configs["data"] = self._hook_ensure_semantic_masks(configs["data"])
 
-            model.val(**configs)
+            model.val(**configs, **self._hook_engine_overrides("val"))
 
         except Exception:
             LOGGER.exception("验证异常")
@@ -244,7 +244,12 @@ class YoloModel(
                 predict_source, manifest = self._predict_manifest(src)
                 configs["batch"] = 1
                 try:
-                    results = model.predict(source=predict_source, stream=True, **configs)
+                    results = model.predict(
+                        source=predict_source,
+                        stream=True,
+                        **configs,
+                        **self._hook_engine_overrides("predict"),
+                    )
                     self._results2labels(results, src)
                 finally:
                     if manifest is not None:

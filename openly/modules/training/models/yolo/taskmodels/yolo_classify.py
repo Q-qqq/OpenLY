@@ -1,6 +1,7 @@
 """YOLO 图像分类训练器。
 
 重写数据路径、验证集检查、标签保存和预测结果提取等钩子以适配分类任务。
+训练、验证和预测通过自定义引擎类使用 LetterBox，保留整张图像。
 """
 
 from __future__ import annotations
@@ -103,3 +104,26 @@ class YoloClassify(YoloModel):
                     f.write(f"{anno.classify.conf},{anno.classify.cls}")
         except Exception as e:
             LOGGER.error(f"保存分类预测标签失败 file={anno.im_file}: {e}")
+
+    def _hook_engine_overrides(self, mode: str) -> dict[str, type]:
+        """分类任务注入 LetterBox 训练器、验证器和预测器。
+
+        Args:
+            mode: 当前操作，``train`` / ``val`` / ``predict``。
+
+        Returns:
+            传给 ultralytics 对应方法的自定义类。其它 mode 返回空字典。
+        """
+        from openly.modules.training.models.yolo.classify_letterbox import (
+            LetterboxClassifyPredictor,
+            LetterboxClassifyTrainer,
+            LetterboxClassifyValidator,
+        )
+
+        if mode == "train":
+            return {"trainer": LetterboxClassifyTrainer}
+        if mode == "val":
+            return {"validator": LetterboxClassifyValidator}
+        if mode == "predict":
+            return {"predictor": LetterboxClassifyPredictor}
+        return {}

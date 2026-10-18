@@ -242,3 +242,16 @@ class YoloHooksMixin:
             模型选项列表，或 None 表示使用默认逻辑。
         """
         return None
+
+    def _hook_engine_overrides(self, mode: str) -> dict[str, Any]:  # noqa: ARG002
+        """返回传给 ultralytics train / val / predict 的自定义类。
+
+        默认不注入，检测等任务保持原预处理。分类任务覆盖此方法，改用 LetterBox。
+
+        Args:
+            mode: 当前操作，``train`` / ``val`` / ``predict``。
+
+        Returns:
+            关键字参数字典，例如 ``{"trainer": SomeTrainer}``。空字典表示使用默认类。
+        """
+        return {}
