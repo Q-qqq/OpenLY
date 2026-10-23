@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import math
 import re
 import time
@@ -43,14 +44,18 @@ class TrainingViewModel(Observable):
     progress_updated = Signal(dict)
     training_finished = Signal()
     training_active = Signal(bool)  # 训练进行中 → View 切换按钮文本
+    val_active = Signal(bool)  # 独立验证进行中 → View 切换 Val 按钮为「停止」
+    predict_active = Signal(bool)  # 预测进行中 → View 切换 Predict 按钮为「停止」
     busy_changed = Signal(bool)  # 操作进行中 → 禁用按钮
 
     # ── 等级变化信号 ──
     level_changed = Signal(str)
 
     # ── 统一指标信号（验证完成后一次性发射，训练和独立验证均触发） ──
-    # dict 字段: epoch, is_training, split, map, precision, recall,
-    #            f1, overkill_rate, miss_rate, confusion, raw
+    # dict 字段: epoch, is_training, split, map/precision/recall/f1（检测系）,
+    #            accuracy/accuracy_top1/top5（classify）,
+    #            miou/miou_scalar/pixel_acc_scalar（semantic）,
+    #            overkill_rate, miss_rate, confusion, raw
     metrics_updated = Signal(dict)
 
     # ── 训练损失信号（每个 epoch 结束即时发射，不含验证指标） ──
@@ -72,7 +77,8 @@ class TrainingViewModel(Observable):
     image_metrics_updated = Signal(dict)  # {filename: {tp, fp, fn}}
 
     # ── 预测完成 → 数据集更新预测标签及 pred_cls ──
-    predicted_images_updated = Signal(dict)  # {filename: {pred_cls}}
+    # {filename: {task, yolo_lines, classify, pred_cls}}
+    predicted_images_updated = Signal(dict)
 
     def __init__(self, parent: QObject | None = None) -> None:
         """初始化训练 ViewModel。
@@ -142,8 +148,10 @@ class TrainingViewModel(Observable):
         except Exception:
             LOGGER.exception(f"训练模块项目加载失败 task={task}")
 
-    def on_experiment_loaded(self, level: str = "") -> None:
+    async def on_experiment_loaded(self, level: str = "") -> None:
         """注入经验等级 → 透传至 TrainModel 并加载历史指标。
+
+        耗时 CSV/JSON 读取在线程池执行，图表初始化信号在主线程发射。
 
         Args:
             level: 初始经验等级（初级/中级/高级）。
@@ -153,8 +161,8 @@ class TrainingViewModel(Observable):
             return
         try:
             self._run.level = level
-            self._model.on_experiment_loaded()  # 先让 Model 从 CSV/JSON 加载历史数据
-            self.init_metrics()  # 再从 Model 内存 dict 取数据初始化图表
+            await asyncio.to_thread(self._model.on_experiment_loaded)
+            self.init_metrics()
         except Exception:
             LOGGER.exception(f"训练模块实验加载失败 level={level}")
 
@@ -246,6 +254,15 @@ class TrainingViewModel(Observable):
         LOGGER.info("用户请求停止训练")
         self._model.interrupt()
 
+    def stop_validation(self) -> None:
+        """停止当前独立验证，由 View 层 Val「停止」按钮触发。"""
+        if self._model is None:
+            LOGGER.warning("stop_validation 调用时 model 为空")
+            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
+            return
+        LOGGER.info("用户请求停止验证")
+        self._model.interrupt()
+
     def val(self) -> None:
         """保存参数后执行验证（不再弹对话框）。"""
         if self._model is None:
@@ -253,9 +270,19 @@ class TrainingViewModel(Observable):
             MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
             return
         self.busy_changed.emit(True)
+        self.val_active.emit(True)
         self.val_progress_updated.emit(0, 0)
         LOGGER.info(f"开始验证 task={self._run.task}")
         self._model.val()
+
+    def stop_prediction(self) -> None:
+        """停止当前预测，由 View 层 Predict「停止」按钮触发。"""
+        if self._model is None:
+            LOGGER.warning("stop_prediction 调用时 model 为空")
+            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
+            return
+        LOGGER.info("用户请求停止预测")
+        self._model.interrupt()
 
     def predict(self) -> None:
         """保存参数后执行预测（不再弹对话框）。"""
@@ -264,6 +291,7 @@ class TrainingViewModel(Observable):
             MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
             return
         self.busy_changed.emit(True)
+        self.predict_active.emit(True)
         self.val_progress_updated.emit(0, 0)
         LOGGER.info(f"开始预测 task={self._run.task}")
         self._model.predict()
@@ -502,6 +530,7 @@ class TrainingViewModel(Observable):
 
         run = self._run
         if not run.is_training:
+            self.val_active.emit(False)
             self.busy_changed.emit(False)
 
         if run.is_training:
@@ -568,12 +597,31 @@ class TrainingViewModel(Observable):
             LOGGER.critical(f"训练中断: {msg}")
 
     def _on_val_interrupted(self, msg: str) -> None:
+        self.val_active.emit(False)
         self.busy_changed.emit(False)
-        LOGGER.critical(f"验证中断: {msg}")
+        if "用户中断" in msg:
+            LOGGER.info(f"验证已停止: {msg}", show_popups=True)
+        elif self._is_empty_dataset_msg(msg):
+            LOGGER.warning(msg)
+            MessageDialog.warning(self.parent(), "无法验证", msg)
+        else:
+            LOGGER.critical(f"验证中断: {msg}")
 
     def _on_predict_interrupted(self, msg: str) -> None:
+        self.predict_active.emit(False)
         self.busy_changed.emit(False)
-        LOGGER.critical(f"预测中断: {msg}")
+        if "用户中断" in msg:
+            LOGGER.info(f"预测已停止: {msg}", show_popups=True)
+        elif self._is_empty_dataset_msg(msg):
+            LOGGER.warning(msg)
+            MessageDialog.warning(self.parent(), "无法预测", msg)
+        else:
+            LOGGER.critical(f"预测中断: {msg}")
+
+    @staticmethod
+    def _is_empty_dataset_msg(msg: str) -> bool:
+        """是否为所选数据集为空的业务校验提示。"""
+        return any(token in msg for token in ("为空", "不存在", "请至少添加"))
 
     def _on_export_interrupted(self, msg: str) -> None:
         self.busy_changed.emit(False)
@@ -594,11 +642,14 @@ class TrainingViewModel(Observable):
             )
 
     def _on_predict_finished(self, pred_labels: dict) -> None:
-        """预测完成 → 解锁按钮 + 通知数据集更新预测标签及 pred_cls。
+        """预测完成 → 解锁按钮 + 通知数据集写入实验预测库。
+
+        用户中断时也会走到此处（带上已完成的部分结果）。
 
         Args:
-            pred_labels: {filename: {pred_cls}} 映射。
+            pred_labels: {filename: {task, yolo_lines, classify, pred_cls}}。
         """
+        self.predict_active.emit(False)
         self.busy_changed.emit(False)
         LOGGER.info(
             f"预测完成 task={self._run.task} count={len(pred_labels)}"

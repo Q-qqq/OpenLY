@@ -36,6 +36,7 @@ from openly.modules.training.contracts.param_schema import (
 )
 from openly.modules.training.contracts.yolo_utils import (
     _ULTRA_MODELS_DIR,
+    check_resume_checkpoint,
     get_model_stride,
     get_pt_model_info,
     resolve_pt_path,
@@ -317,22 +318,6 @@ class YOLOParamSchema(ParamSchema):
         min=0, max=10000, task="All", browsable=False,
         min_level=Level.INTERMEDIATE, operations="train", section="基础参数",
     )
- 
-    project = ParamDef(
-        key="project", name="项目名称",
-        description="项目名称，用于组织和管理训练结果的根目录",
-        widget_type="QLineEdit", param_type="string", default="",
-        edit=False, task="All", browsable=False,
-        min_level=Level.INTERMEDIATE, operations="train", section="基础参数",
-    )
-
-    name = ParamDef(
-        key="name", name="实验名称",
-        description="实验名称，训练结果将保存在'project/name'目录下",
-        widget_type="QLineEdit", param_type="string", default="",
-        edit=False, task="All", browsable=False,
-        min_level=Level.INTERMEDIATE, operations="train", section="基础参数",
-    )
 
     cfg = ParamDef(
         key="cfg", name="自定义配置",
@@ -428,7 +413,12 @@ class YOLOParamSchema(ParamSchema):
 
     resume = ParamDef(
         key="resume", name="恢复训练",
-        description="从所选的pt模型训练节点中恢复训练（模型需指定pt模型），使用上一次训练参数，修改的参数将无效，除了图像尺寸(imgsz_w/imgsz_h)、batch、device和close_mosaic",
+        description=(
+            "从所选 .pt 训练节点恢复（须含 epoch 与 optimizer 状态，"
+            "通常为 last.pt）。将沿用上次训练参数；除 imgsz_w/imgsz_h、"
+            "batch、device、close_mosaic 外，本次修改的其它参数可能无效。"
+            "不满足条件时仅提醒用户；建议选用含完整训练状态的 last.pt。"
+        ),
         widget_type="QCheckBox", param_type="bool", default=False,
         task="All", browsable=False,
         min_level=Level.BEGINNER, operations="train", section="基础参数",
@@ -1251,7 +1241,45 @@ class YOLOParamSchema(ParamSchema):
         """
         result = super().validate(param_group, task)
         self._check_imgsz_mismatch(result)
+        self._check_resume(result, param_group)
         return result
+
+    def _check_resume(
+        self, result: ParamValidationResult, param_group: str,
+    ) -> None:
+        """启用恢复训练时校验 checkpoint 是否可 resume，并写入 error/warning。
+
+        对齐 ultralytics ``YOLO.train`` 对 ``resume=True`` 的判定
+        （需 ``epoch >= 0`` 且含 ``optimizer``）；不满足时仅 warning 提醒，不改写 resume。
+        """
+        if param_group != "train" or not self._values.get("resume"):
+            return
+
+        model_name = str(self._values.get("model", "") or "")
+        if not model_name.endswith((".pt", ".pth")):
+            result.add_error(
+                "已启用「恢复训练」，模型必须选择 .pt 权重文件，"
+                "不能使用 .yaml 配置。"
+            )
+            return
+
+        pt_path = resolve_pt_path(model_name)
+        if pt_path is None:
+            result.add_error(
+                f"已启用「恢复训练」，但找不到模型文件「{model_name}」。"
+                f"请确认文件位于当前实验的 weights 目录。"
+            )
+            return
+
+        exp_dir = PATHES.experiment_dir
+        errors, warnings = check_resume_checkpoint(
+            pt_path,
+            experiment_dir=exp_dir if exp_dir and str(exp_dir) else None,
+        )
+        for msg in errors:
+            result.add_error(msg)
+        for msg in warnings:
+            result.add_warning(msg)
 
     def _check_imgsz_mismatch(self, result: ParamValidationResult) -> None:
         """检查 imgsz 与 .pt 模型训练尺寸是否一致，不一致则写入 warning。"""

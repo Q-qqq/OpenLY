@@ -95,7 +95,7 @@ class TrainModel(QObject):
     """某张图像预测完成。参数: image_index, image_path, result。"""
 
     predict_finished = Signal(object)
-    """预测完成。参数: pred_labels ({filename: {pred_cls}} 映射)。"""
+    """预测完成。参数: pred_labels ({filename: {task, yolo_lines, classify, pred_cls}})。"""
 
     predict_interrupted = Signal(str)
     """预测异常中断。参数: 错误信息。"""
@@ -254,14 +254,6 @@ class TrainModel(QObject):
         Args:
             **kwargs: 要更新的参数键值对。
         """
-
-    # ═══════════════════════════════════════════════════════
-    # 路径方法
-    # ═══════════════════════════════════════════════════════
-
-    def _pred_path_for(self, im_file: str | Path) -> Path:
-        """预测标签输出路径。"""
-        return PATHES.get_pred_labels_path(im_file)
 
     # ═══════════════════════════════════════════════════════
     # 指标数据（委托 MetricsModel）

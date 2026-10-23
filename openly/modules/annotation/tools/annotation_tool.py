@@ -841,9 +841,14 @@ class AnnotationTool(BaseTool, QObject):
             draw_box(painter, box, color if not pred else red)
             draw_corner_points(painter, box, green if not pred else red)
             if show_cls and self.task == "detect":
-                draw_class_label(painter, box,
-                    inst.class_name(box.cls) if not pred else
-                    f"{inst.class_name(box.cls)} {box.conf:3.2f}")
+                label = (
+                    inst.class_name(box.cls) if not pred
+                    else f"{inst.class_name(box.cls)} {box.conf:3.2f}"
+                )
+                draw_class_label(
+                    painter, box, label,
+                    color=color if not pred else red,
+                )
 
     # ═══════════════════════════════════════════════════════
     # 命中检测
@@ -1065,7 +1070,6 @@ class AnnotationTool(BaseTool, QObject):
         """构建右键菜单。
 
         菜单结构：
-        - 种类选择子菜单
         - 矩形框显示切换
         - 清空
         - 显示种类切换
@@ -1079,14 +1083,6 @@ class AnnotationTool(BaseTool, QObject):
 
         menu = QMenu()
         menu.setObjectName("right_menu")
-
-        # 种类选择子菜单
-        self._cls_menu = QMenu(title="种类", parent=menu)
-        for ci, name in enumerate(self.class_names):
-            a = self._cls_menu.addAction(name)
-            a.setCheckable(True)
-            a.setChecked(ci == self.cls)
-        menu.addMenu(self._cls_menu)
 
         # 通用菜单项
         a_br = QAction(text="矩形框", parent=menu, checkable=True, checked=self.bounding_rect)
@@ -1115,8 +1111,8 @@ class AnnotationTool(BaseTool, QObject):
     def handle_context_action(self, action: QAction) -> bool:
         """处理右键菜单动作。
 
-        通用的菜单动作（种类选择、矩形框切换、清空、显示种类）
-        在此处理，子类可覆写以扩展自定义动作。
+        通用的菜单动作（矩形框切换、清空、显示种类）在此处理，
+        子类可覆写以扩展自定义动作。
 
         Args:
             action: 被触发的 QAction。
@@ -1137,13 +1133,6 @@ class AnnotationTool(BaseTool, QObject):
         if action.text() == "显示种类":
             self.show_cls = action.isChecked()
             return True
-        # 种类选择子菜单
-        cls_menu = getattr(self, '_cls_menu', None)
-        if cls_menu:
-            for i, a in enumerate(cls_menu.actions()):
-                if action == a:
-                    self.set_cls(i)
-                    return True
         return False
 
     # ═══════════════════════════════════════════════════════

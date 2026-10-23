@@ -65,8 +65,11 @@ class SemanticTaskModel(SegmentTaskModel):
         """调整类别排序：锁定种类不可移动，且不可破坏其固定位置。"""
         if cls in self._locked_indices():
             raise ValueError(f"默认种类 {self.class_names[cls]} 禁止移动")
+        n = len(self.class_names)
         if to == 0:
-            raise ValueError("不能将种类移动到 background（索引 0）之前")
+            raise ValueError("不能将种类移动到 background（索引 0）")
+        if n > 1 and to == n - 1:
+            raise ValueError("不能将种类移动到 ignore（最后索引）")
         return super().on_reorder_class(cls, to, img_infos)
 
     def on_add_class(self, cls_name: str) -> None:

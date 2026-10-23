@@ -19,12 +19,16 @@ from openly.share import LOGGER
 class ExperimentListModel(QAbstractListModel):
     """实验列表的 Qt Model（ViewModel 层）。
 
-    自管实验名称和描述数据，不持有 ViewModel 引用。
-    数据变更通过 ``rename_requested`` 信号通知外部，
+    自管实验名称数据，不持有 ViewModel 引用。
+    数据变更通过 ``rename_requested`` / ``reorder_requested`` 信号通知外部，
     由 View 层桥接到 ViewModel。
+
+    拖拽重排遵循 KDAB 建议：有效项只允许拖出，不允许落到项上；
+    仅无效 index（行间/空白）接受 drop，这样指示器会按项上/下半区插入。
     """
 
     rename_requested = Signal(str, str)  # old_name, new_name
+    reorder_requested = Signal(list)     # 拖拽后的完整名称顺序
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -45,6 +49,8 @@ class ExperimentListModel(QAbstractListModel):
     # ═══════════════════════════════════════════════════════
 
     def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:
+        if parent.isValid():
+            return 0
         return len(self._names)
 
     def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole):
@@ -86,11 +92,58 @@ class ExperimentListModel(QAbstractListModel):
         return True
 
     def flags(self, index: QModelIndex) -> Qt.ItemFlags:
-        """返回列表项标志 —— 可选择、启用、可编辑。"""
+        """有效项可拖不可落；无效 index 可落（行间插入）。"""
         if not index.isValid():
-            return Qt.ItemFlag.NoItemFlags
+            return Qt.ItemFlag.ItemIsDropEnabled
         return (
             Qt.ItemFlag.ItemIsEnabled
             | Qt.ItemFlag.ItemIsSelectable
             | Qt.ItemFlag.ItemIsEditable
+            | Qt.ItemFlag.ItemIsDragEnabled
         )
+
+    def supportedDragActions(self) -> Qt.DropActions:
+        return Qt.DropAction.MoveAction
+
+    def supportedDropActions(self) -> Qt.DropActions:
+        return Qt.DropAction.MoveAction
+
+    def moveRows(
+        self,
+        sourceParent: QModelIndex,
+        sourceRow: int,
+        count: int,
+        destinationParent: QModelIndex,
+        destinationChild: int,
+    ) -> bool:
+        """内部拖拽移动行，成功后发出 ``reorder_requested``。
+
+        ``beginMoveRows`` 会拒绝无操作（拖到自身位置），无需额外判断。
+        """
+        if sourceParent.isValid() or destinationParent.isValid():
+            return False
+        if count <= 0 or sourceRow < 0 or destinationChild < 0:
+            return False
+        if sourceRow + count - 1 >= len(self._names):
+            return False
+
+        if not self.beginMoveRows(
+            sourceParent,
+            sourceRow,
+            sourceRow + count - 1,
+            destinationParent,
+            destinationChild,
+        ):
+            return False
+
+        # destinationChild 是“插入到该行之前”的原始下标
+        items = self._names[sourceRow : sourceRow + count]
+        del self._names[sourceRow : sourceRow + count]
+        insert_at = destinationChild if destinationChild < sourceRow else destinationChild - count
+        insert_at = max(0, min(insert_at, len(self._names)))
+        for i, item in enumerate(items):
+            self._names.insert(insert_at + i, item)
+
+        self.endMoveRows()
+        self.reorder_requested.emit(list(self._names))
+        return True

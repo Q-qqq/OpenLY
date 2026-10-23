@@ -134,11 +134,15 @@ class DetectTool(AnnotationTool):
             draw_box(painter, box, pen_color)
             draw_corner_points(painter, box, green if not pred else red)
             if not pred:
-                draw_class_label(painter, box, instances.class_name(box.cls))
+                draw_class_label(
+                    painter, box, instances.class_name(box.cls), color=color,
+                )
             elif box.conf > 0:
-                draw_class_label(painter, box,
+                draw_class_label(
+                    painter, box,
                     f"{instances.class_name(box.cls)} {box.conf:3.2f}",
-                    color=Qt.GlobalColor.white)
+                    color=red,
+                )
     # ═══════════════════════════════════════════════════════
     # 命中检测
     # ═══════════════════════════════════════════════════════

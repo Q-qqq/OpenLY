@@ -12,7 +12,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt, QPoint, QPointF, QRect, QRectF
-from PySide6.QtGui import QPainter, QPen, QBrush, QColor, QFont, QFontMetrics, QPolygonF
+from PySide6.QtGui import (
+    QPainter, QPen, QBrush, QColor, QFont, QFontMetricsF, QPolygonF,
+)
 
 from openly.share.datamodel.LYBox import Box
 from openly.share.datamodel.LYSegment import Segment
@@ -103,6 +105,101 @@ def draw_corner_points(
     painter.drawPoints(pts)
 
 
+def _badge_fill_color(accent: QColor) -> QColor:
+    """将种类色调到适合白字的饱和中等亮度。"""
+    h, s, v, _ = accent.getHsv()
+    if h < 0:  # 无色相（灰）→ 深蓝灰底
+        return QColor(55, 65, 80, 235)
+    # 提高饱和、压低明度，避免荧光刺眼并保证白字对比度
+    return QColor.fromHsv(h, max(min(s, 255), 150), min(max(v, 110), 168), 235)
+
+
+def _label_badge_font(font_size: int) -> QFont:
+    """种类徽章统一字体。
+
+    优先「等线」（Win10+ UI 字体，侧承较匀称）；缺失时回退雅黑/Segoe。
+    """
+    font = QFont()
+    font.setFamilies(["等线", "Microsoft YaHei", "微软雅黑", "Segoe UI"])
+    font.setPointSize(max(font_size, 9))
+    font.setWeight(QFont.Weight.Normal)
+    font.setStyleStrategy(
+        QFont.StyleStrategy.PreferAntialias | QFont.StyleStrategy.PreferQuality
+    )
+    return font
+
+
+# 徽章内边距（左右相同）
+_BADGE_PAD_X = 6.0
+_BADGE_PAD_Y = 3.0
+# CJK 抗锯齿左缘更“实”，肉眼会觉得偏左；绘制时整体右移一点做光学补偿
+_BADGE_OPTICAL_DX = 2.0
+
+
+def _label_badge_size(text: str, font_size: int) -> tuple[float, float]:
+    """返回徽章 (宽, 高)；仅用于定位估算（无 painter 时）。"""
+    fm = QFontMetricsF(_label_badge_font(font_size))
+    ink = fm.tightBoundingRect(text)
+    if ink.width() <= 0:
+        ink = fm.boundingRect(text)
+    w = max(float(ink.width()), 1.0) + _BADGE_PAD_X * 2
+    h = float(max(fm.height() + _BADGE_PAD_Y * 2, font_size + 8))
+    return w, h
+
+
+def _draw_label_badge(
+    painter: QPainter,
+    top_left: QPointF,
+    text: str,
+    accent: QColor,
+    font_size: int,
+) -> QRectF:
+    """绘制纯色胶囊徽章（软阴影 + 微调种类色 + 白字），返回徽章矩形。"""
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+
+    font = _label_badge_font(font_size)
+    painter.setFont(font)
+    # 必须用 painter 的 device 度量，否则与实际绘制的墨迹不一致
+    fm = QFontMetricsF(painter.fontMetrics())
+    ink = fm.tightBoundingRect(text)
+    if ink.width() <= 0:
+        ink = fm.boundingRect(text)
+
+    ink_w = max(float(ink.width()), 1.0)
+    badge_w = ink_w + _BADGE_PAD_X * 2
+    badge_h = float(max(fm.height() + _BADGE_PAD_Y * 2, font_size + 8))
+    radius = min(5.0, badge_h / 2.0)
+    badge = QRectF(top_left.x(), top_left.y(), badge_w, badge_h)
+    fill = _badge_fill_color(QColor(accent))
+
+    # 软阴影（略偏下）
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(0, 0, 0, 60))
+    painter.drawRoundedRect(badge.translated(0.5, 1.5), radius, radius)
+
+    # 主体填充
+    painter.setBrush(fill)
+    painter.drawRoundedRect(badge, radius, radius)
+
+    # 顶部高光边（增加一点厚度感）
+    highlight = QColor(255, 255, 255, 45)
+    painter.setPen(QPen(highlight, 1.0))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawRoundedRect(badge.adjusted(0.5, 0.5, -0.5, -0.5), radius - 0.5, radius - 0.5)
+
+    # 按墨迹包围盒居中，再加光学右移补偿（不用 AlignCenter/advance）
+    painter.setPen(QColor(255, 255, 255))
+    text_x = (
+        badge.x() + _BADGE_PAD_X - float(ink.x()) + _BADGE_OPTICAL_DX
+    )
+    text_y = badge.y() + (badge_h - float(ink.height())) / 2.0 - float(ink.y())
+    painter.drawText(QPointF(text_x, text_y), text)
+    painter.restore()
+    return badge
+
+
 def draw_class_label(
     painter: QPainter,
     box: Box,
@@ -110,23 +207,19 @@ def draw_class_label(
     color: QColor = Qt.GlobalColor.green,
     font_size: int = 12,
 ) -> None:
-    """在 Box 左上角绘制带半透明背景的类别文本（浮点坐标）。"""
-    font = QFont("幼圆", font_size)
-    fm = QFontMetrics(font)
-    text_w = fm.horizontalAdvance(text)
-    text_h = fm.height()
+    """在 Box 左上角绘制纯色胶囊种类徽章（浮点坐标）。
 
-    # 半透明背景
-    bg = QColor(255, 0, 0, 150)
-    painter.setBrush(QBrush(bg, Qt.BrushStyle.SolidPattern))
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.drawRect(
-        QRectF(box.x1 - 2, box.y1 - text_h, text_w + 8, text_h + 2)
-    )
+    种类色填充 + 软阴影 + 白字；优先贴在框顶外侧，
+    越出画布顶部时改画在框内。
+    """
+    if not text:
+        return
 
-    painter.setPen(QPen(color))
-    painter.setFont(font)
-    painter.drawText(QPointF(box.x1, box.y1), text)
+    _, badge_h = _label_badge_size(text, font_size)
+    y = box.y1 - badge_h
+    if y < 0:
+        y = box.y1
+    _draw_label_badge(painter, QPointF(box.x1, y), text, QColor(color), font_size)
 
 
 def draw_delete_button(
@@ -174,22 +267,18 @@ def draw_text_with_background(
     font_size: int = 8,
     color: QColor = Qt.GlobalColor.green,
 ) -> None:
-    """在指定位置绘制带半透明背景的文本（浮点坐标）。"""
-    font = QFont("幼圆", font_size)
-    fm = QFontMetrics(font)
-    text_w = fm.horizontalAdvance(text)
-    text_h = fm.height()
+    """在指定位置绘制纯色胶囊种类徽章（浮点坐标）。
 
-    bg = QColor(255, 0, 0, 150)
-    painter.setBrush(QBrush(bg, Qt.BrushStyle.SolidPattern))
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.drawRect(
-        QRectF(point.x() - 2, point.y() - text_h, text_w + 8, text_h + 2)
+    样式与 ``draw_class_label`` 一致。
+    """
+    if not text:
+        return
+
+    _, badge_h = _label_badge_size(text, font_size)
+    px, py = float(point.x()), float(point.y())
+    _draw_label_badge(
+        painter, QPointF(px, py - badge_h), text, QColor(color), font_size,
     )
-
-    painter.setPen(QPen(color))
-    painter.setFont(font)
-    painter.drawText(point, text)
 
 
 # ═══════════════════════════════════════════════════════
@@ -240,13 +329,15 @@ def draw_bboxes(
             )
         if show_labels:
             if not pred:
-                draw_class_label(painter, box, instances.class_name(box.cls),
-                                 font_size=font_size)
+                draw_class_label(
+                    painter, box, instances.class_name(box.cls),
+                    color=color, font_size=font_size,
+                )
             elif box.conf > 0:
                 draw_class_label(
                     painter, box,
                     f"{instances.class_name(box.cls)} {box.conf:3.2f}",
-                    color=Qt.GlobalColor.white, font_size=font_size,
+                    color=red, font_size=font_size,
                 )
 
 
@@ -309,7 +400,7 @@ def draw_segments(
                 mes += f" {seg.conf:3.2f}"
             draw_text_with_background(
                 painter, pt, mes, font_size,
-                Qt.GlobalColor.white if pred else Qt.GlobalColor.green,
+                red if pred else color,
             )
 
 

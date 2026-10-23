@@ -168,6 +168,8 @@ class ImageListModel(QAbstractListModel):
         """外部数据加载完成后调用此方法追加数据到列表末尾。
 
         处理 beginInsertRows / endInsertRows 以通知 Qt View 更新。
+        若这是刷新后的首块数据，再请求选中第 0 行（等异步查库完成后再选，
+        避免固定延时打在空列表上）。
 
         Args:
             items: 从数据库查询到的 ImageInfo 列表。
@@ -175,10 +177,13 @@ class ImageListModel(QAbstractListModel):
         self._fetching = False
         if not items:
             return
+        was_empty = len(self.images) == 0
         end = len(self.images)
         self.beginInsertRows(QModelIndex(), end, end + len(items) - 1)
         self.images.extend(items)
         self.endInsertRows()
+        if was_empty:
+            QTimer.singleShot(0, lambda: self.Reselect_Image_Signal.emit(0))
 
     # ═══════════════════════════════════════════════════════
     # 数据刷新
@@ -189,14 +194,13 @@ class ImageListModel(QAbstractListModel):
 
         清空已有数据，发射 CountRequested 信号请求外部重新查询总数。
         外部查询完成后调用 set_total_count() → 自动触发 DataBlockRequested。
-        完成后建议选中第 0 行（由 View 层执行）。
+        首块 ``append_data`` 到位后再选中第 0 行。
         """
         self.beginResetModel()
         self.images = []
         self._fetching = False
         self.endResetModel()
         self.CountRequested.emit(self.filter_conditions)
-        QTimer.singleShot(100, lambda: self.Reselect_Image_Signal.emit(0))
 
     # ═══════════════════════════════════════════════════════
     # 数据块加载（发射请求信号）

@@ -17,7 +17,6 @@ from openly.share.logging_ import disable_tqdm_capture, enable_tqdm_capture
 from openly.modules.training.contracts.yolo_param_schema import YOLOParamSchema
 from openly.modules.training.contracts.yolo_utils import get_pt_task
 from openly.modules.training.models.train_model import TrainModel
-from openly.modules.training.models.yolo.ultralytics.nn.tasks import torch_safe_load
 from openly.modules.training.models.yolo.ultralytics.utils import threaded
 from openly.modules.training.models.yolo.mixins import (
     YoloCallbackMixin,
@@ -47,6 +46,9 @@ class YoloModel(
         self._params: YOLOParamSchema = YOLOParamSchema()
         self.pred_labels: dict[str, dict] = {}
         self._stop_requested: bool = False
+        # 当前后台操作："train" | "val" | "predict" | None
+        # 用于区分训练内 final_eval 与独立 model.val() 的中断语义
+        self._active_op: str | None = None
         self._batch_idx: int = -1
         self._train_lock = threading.Lock()
         self._train_loss_names: tuple[str, ...] | None = None
@@ -77,19 +79,26 @@ class YoloModel(
             return
         configs: dict[str, Any] = {}
         task = "unknown"
+        self._active_op = "train"
+        self._stop_requested = False
         try:
             configs = self._prepare_configs("train")
             task = configs.get("task", "detect")
 
             if configs.get("resume"):
+                # 参数对话框已校验；此处再兜底提醒，不改写 resume 参数
+                from openly.modules.training.contracts.yolo_utils import (
+                    check_resume_checkpoint,
+                )
                 model_path = configs.get("model", "")
-                ckpt = torch_safe_load(model_path)[0]
-                if "save_dir" in ckpt.get("train_args", {}):
-                    save_dir = str(Path(configs["project"]) / configs["name"])
-                    assert save_dir == str(Path(ckpt["train_args"]["save_dir"])), (
-                        f"需要恢复训练的模型 {model_path} 与当前实验路径不符，"
-                        f"请选择当前实验训练的模型"
-                    )
+                exp_dir = Path(configs["project"]) / configs["name"]
+                errors, warnings = check_resume_checkpoint(
+                    model_path, experiment_dir=exp_dir,
+                )
+                for msg in warnings:
+                    LOGGER.warning(msg, show_popups=True)
+                if errors:
+                    raise ValueError("\n".join(errors))
 
             model_path = configs.pop("model")
             model = self._load_model_with_callbacks(model_path, task)
@@ -146,6 +155,14 @@ class YoloModel(
         except ProcessLookupError:
             LOGGER.exception("训练进程查找失败，可能已被外部终止")
             self.training_interrupted.emit("训练进程异常终止")
+        except InterruptedError as e:
+            # 兜底：训练内不应再抛验证中断；若仍收到则按训练中断处理
+            msg = str(e) or "训练已被用户中断"
+            if "验证" in msg:
+                msg = "训练已被用户中断"
+            LOGGER.info(msg)
+            self._stop_requested = False
+            self.training_interrupted.emit(msg)
         except Exception:
             LOGGER.exception(
                 f"训练异常 task={task} "
@@ -155,6 +172,7 @@ class YoloModel(
             self.training_interrupted.emit("训练异常")
         finally:
             disable_tqdm_capture()
+            self._active_op = None
             self._train_lock.release()
             if self._stop_requested:
                 self._stop_requested = False
@@ -167,7 +185,14 @@ class YoloModel(
 
     @threaded
     def val(self) -> None:
-        """执行模型验证（@threaded 后台线程）。"""
+        """执行模型验证（@threaded 后台线程）。
+
+        独立验证支持 ``interrupt()``：由 ``_cb_val_batch_start`` 抛出
+        ``InterruptedError`` 跳出验证循环。
+        所选数据集为空时在 ``_prepare_configs`` 阶段拦截，不进入验证循环。
+        """
+        self._stop_requested = False
+        self._active_op = "val"
         try:
             LOGGER.valing = True
 
@@ -188,10 +213,20 @@ class YoloModel(
 
             model.val(**configs, **self._hook_engine_overrides("val"))
 
+        except InterruptedError as e:
+            msg = str(e) or "验证已被用户中断"
+            LOGGER.info(f"验证已停止: {msg}")
+            self.val_interrupted.emit(msg)
+        except (ValueError, AssertionError) as e:
+            msg = str(e) or "所选验证数据集为空"
+            LOGGER.warning(msg)
+            self.val_interrupted.emit(msg)
         except Exception:
             LOGGER.exception("验证异常")
             self.val_interrupted.emit("验证异常")
         finally:
+            self._stop_requested = False
+            self._active_op = None
             LOGGER.valing = False
 
     # ═══════════════════════════════════════════════════════
@@ -202,18 +237,24 @@ class YoloModel(
     def predict(self, source: str | list[str] | None = None) -> None:
         """执行模型预测（@threaded 后台线程）。
 
+        支持 ``interrupt()``：由 ``_cb_predict_batch_start`` 抛出
+        ``InterruptedError`` 跳出预测循环（SAHI 中断暂未单独处理）。
+
         Args:
             source: 图像路径或路径列表。
                     为 None 时从参数配置中的 source 键解析数据集分片。
         """
         self.pred_labels.clear()
         self._stop_requested = False
+        self._active_op = "predict"
+        self._predict_task = ""
         try:
             LOGGER.predicting = True
 
             configs = self._prepare_configs("predict")
             model_path = configs.pop("model")
             task = get_pt_task(model_path)
+            self._predict_task = task or ""
             model = self._load_model_with_callbacks(model_path, task)
 
             src = source
@@ -224,6 +265,11 @@ class YoloModel(
                 raise ValueError(f"未知的预测源: {source_key}")
 
             source_list = src if isinstance(src, (list, tuple)) else [src]
+            if not source_list:
+                raise ValueError(
+                    f"所选预测数据集为空 source={source_key}，"
+                    f"请至少添加一张图像后再预测"
+                )
             self.predict_started.emit(len(source_list))
 
             configs["save_txt"] = False
@@ -258,10 +304,22 @@ class YoloModel(
                         except OSError:
                             LOGGER.exception(f"删除预测清单失败 path={manifest}")
 
+        except InterruptedError as e:
+            msg = str(e) or "预测已被用户中断"
+            LOGGER.info(f"预测已停止: {msg}")
+            self.predict_interrupted.emit(msg)
+        except (ValueError, AssertionError) as e:
+            msg = str(e) or "所选预测数据集为空"
+            LOGGER.warning(msg)
+            self.predict_interrupted.emit(msg)
         except Exception:
             LOGGER.exception("预测异常")
+            self.predict_interrupted.emit("预测异常")
         finally:
+            # 正常结束或用户中断均提交已完成的部分结果
             self.predict_finished.emit(dict(self.pred_labels))
+            self._stop_requested = False
+            self._active_op = None
             LOGGER.predicting = False
 
     # ═══════════════════════════════════════════════════════
@@ -349,8 +407,9 @@ class YoloModel(
     def interrupt(self) -> None:
         """中断当前运行的模型操作（重写 TrainModel）。
 
-        仅设置中断请求标志，实际的 ``trainer.stop = True``
-        由 ``_cb_train_start`` 和 ``_cb_train_epoch_end`` 回调执行，
-        保证在安全的时机写入，不会被训练循环覆盖。
+        - 训练：仅设标志，由 ``_cb_train_start`` / ``_cb_train_epoch_end``
+          写入 ``trainer.stop = True``。
+        - 独立验证：由 ``_cb_val_batch_start`` 抛出 ``InterruptedError``。
+        - 预测：由 ``_cb_predict_batch_start`` 抛出 ``InterruptedError``。
         """
         self._stop_requested = True

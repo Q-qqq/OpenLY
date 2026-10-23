@@ -29,11 +29,71 @@ class ExperimentViewModel(Observable):
     experiment_removed = Signal(str)           # name
     experiment_renamed = Signal(str, str)      # old_name, new_name
     experiment_copied = Signal(str)            # new_name
-    experiment_selected = Signal(ExperimentSettings)  # 实验切换成功
+    experiment_selected = Signal(ExperimentSettings)  # 实验切换成功（PATHES 已更新）
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._model = ExperimentModel()
+        # 训练/验证/预测/导出进行中时锁定，避免 PATHES 被切走导致写错实验
+        self._ops_locked: bool = False
+        # 实验切换后各模块异步重载期间锁定，防止连点再切
+        self._switch_locked: bool = False
+
+    def set_ops_locked(self, locked: bool) -> None:
+        """训练相关操作占用中时锁定实验切换。
+
+        Args:
+            locked: True 表示禁止切换/改动当前实验路径。
+        """
+        self._ops_locked = locked
+
+    def begin_switch(self) -> None:
+        """实验切换开始：加操作锁（由 Shell 异步重载结束后 ``end_switch``）。"""
+        self._switch_locked = True
+
+    def end_switch(self) -> None:
+        """实验切换异步重载结束：解除切换锁。"""
+        self._switch_locked = False
+
+    @property
+    def ops_locked(self) -> bool:
+        """训练占用或实验切换重载中（此时禁止改实验）。"""
+        return self._ops_locked or self._switch_locked
+
+    def warn_ops_locked(self, action: str) -> None:
+        """忙碌锁定时弹出统一提示（由 View 在回滚选中后调用）。
+
+        Args:
+            action: 用户操作描述（用于弹窗文案）。
+        """
+        self._ensure_ops_unlocked(action)
+
+    def _ensure_ops_unlocked(self, action: str) -> bool:
+        """忙碌锁定时提示并拒绝操作。
+
+        Args:
+            action: 用户操作描述（用于弹窗文案）。
+
+        Returns:
+            未锁定返回 True；已锁定返回 False。
+        """
+        if self._switch_locked:
+            LOGGER.warning(f"实验切换进行中，禁止{action}")
+            MessageDialog.warning(
+                self.parent(),
+                "操作进行中",
+                f"正在切换实验，无法{action}。请稍候完成后再试。",
+            )
+            return False
+        if self._ops_locked:
+            LOGGER.warning(f"训练相关操作进行中，禁止{action}")
+            MessageDialog.warning(
+                self.parent(),
+                "操作进行中",
+                f"当前正在训练/验证/预测/导出，无法{action}。请等待完成或先停止后再试。",
+            )
+            return False
+        return True
 
     # ═══════════════════════════════════════════════════════
     # 项目绑定
@@ -71,6 +131,8 @@ class ExperimentViewModel(Observable):
     # ═══════════════════════════════════════════════════════
 
     def add_experiment(self, name: str = "") -> str:
+        if not self._ensure_ops_unlocked("添加实验"):
+            return ""
         result = self._model.add_experiment(name)
         if result:
             self.experiment_added.emit(result)
@@ -80,15 +142,42 @@ class ExperimentViewModel(Observable):
         return result
 
     def remove_experiment(self, name: str) -> bool:
+        """删除实验。
+
+        若删除的是当前打开的实验，先切换到相邻实验再删除；
+        仅剩一个实验时拒绝删除。
+        """
+        if not self._ensure_ops_unlocked("删除实验"):
+            return False
+        names = self._model.experiment_names
+        if name not in names:
+            LOGGER.warning(f"删除实验失败，实验不存在 name={name}")
+            MessageDialog.warning(self.parent(), "删除实验失败", f"实验 {name} 不存在")
+            return False
+
+        if len(names) <= 1:
+            LOGGER.warning(f"不能删除唯一实验 name={name}")
+            MessageDialog.warning(self.parent(), "删除实验失败", "无法删除唯一的实验")
+            return False
+
+        # 删除当前实验前先切走，避免 Model 拒绝删除，并让 shell 加载新实验
+        if name == self._model.current_experiment:
+            idx = names.index(name)
+            fallback = names[idx + 1] if idx + 1 < len(names) else names[idx - 1]
+            if not self.switch_experiment(fallback):
+                return False
+
         result = self._model.remove_experiment(name)
         if result:
             self.experiment_removed.emit(name)
         else:
             LOGGER.warning(f"删除实验失败 name={name}")
-            MessageDialog.warning(self.parent(), "删除实验失败", f"无法删除实验 {name}，可能是当前打开的实验")
+            MessageDialog.warning(self.parent(), "删除实验失败", f"无法删除实验 {name}")
         return result
 
     def rename_experiment(self, old_name: str, new_name: str) -> bool:
+        if not self._ensure_ops_unlocked("重命名实验"):
+            return False
         result = self._model.rename_experiment(old_name, new_name)
         if result:
             self.experiment_renamed.emit(old_name, new_name)
@@ -98,18 +187,39 @@ class ExperimentViewModel(Observable):
         return result
 
     def switch_experiment(self, name: str) -> bool:
+        """切换当前实验。
 
-        if self._model.switch_experiment(name):
-            PATHES.set_experiment_dir(name)
-            self.experiment_selected.emit(self._model.exp_settings)
+        与当前实验同名时直接视为成功（不重复发信号）。
+        训练占用或切换重载中禁止再切，避免全局 ``PATHES`` 被改写。
+        成功后加切换锁并发射 ``experiment_selected``；耗时重载由 Shell
+        异步完成，结束后调用 ``end_switch``。
+        """
+        if name == self._model.current_experiment:
             return True
-        LOGGER.warning(f"切换实验失败 name={name}")
-        MessageDialog.warning(self.parent(), "切换实验失败", f"无法切换到实验 {name}，目录不存在")
+        if not self._ensure_ops_unlocked("切换实验"):
+            return False
+        try:
+            if self._model.switch_experiment(name):
+                PATHES.set_experiment_dir(name)
+                self.begin_switch()
+                self.experiment_selected.emit(self._model.exp_settings)
+                return True
+            LOGGER.warning(f"切换实验失败 name={name}")
+        except Exception:
+            LOGGER.exception(f"切换实验失败 name={name}")
+        MessageDialog.warning(
+            self.parent(),
+            "切换实验失败",
+            f"无法切换到实验 {name}，目录不存在",
+        )
         return False
 
 
     def copy_experiment(self, source_name: str) -> str:
-        """复制实验，通过 ``increment_path`` 获取新的实验路径。
+        """复制实验。
+
+        优先使用 ``copy_{sourceName}``；若已存在则用
+        ``copy_{sourceName}___{i}``（i 从 1 递增）。
 
         Args:
             source_name: 源实验名称。
@@ -117,8 +227,10 @@ class ExperimentViewModel(Observable):
         Returns:
             新实验名称，失败返回空字符串。
         """
+        if not self._ensure_ops_unlocked("复制实验"):
+            return ""
         base = PATHES.get_experiments_root() / f"copy_{source_name}"
-        new_name = increment_path(base, sep="_").name
+        new_name = increment_path(base, sep="___").name
 
         if self._model.copy_experiment(source_name, new_name):
             self.experiment_copied.emit(new_name)
@@ -126,6 +238,23 @@ class ExperimentViewModel(Observable):
         LOGGER.warning(f"复制实验失败 src={source_name}")
         MessageDialog.warning(self.parent(), "复制实验失败", f"无法复制实验 {source_name}")
         return ""
+
+    def reorder_experiments(self, names: list[str]) -> bool:
+        """拖拽重排实验列表。
+
+        Args:
+            names: 拖拽后的完整名称顺序。
+
+        Returns:
+            成功返回 True。
+        """
+        if not self._ensure_ops_unlocked("重排实验"):
+            return False
+        if self._model.reorder_experiments(names):
+            return True
+        LOGGER.warning(f"重排实验失败 count={len(names)}")
+        MessageDialog.warning(self.parent(), "重排实验失败", "无法保存实验列表顺序")
+        return False
 
     # ═══════════════════════════════════════════════════════
     # 查询

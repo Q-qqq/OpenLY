@@ -121,6 +121,24 @@ class BaseTaskModel(ABC):
         """
         ...
 
+    def get_pred_label_from_record(
+        self,
+        img_info: ImageInfo,
+        record: dict,
+    ) -> AnnotationInstances | None:
+        """从实验预测库记录解析预测标签。
+
+        默认返回 None；YOLO / 分类任务模型覆写。
+
+        Args:
+            img_info: 图像信息对象。
+            record: ``ExperimentPredDatabase.get_prediction`` 返回的字典。
+
+        Returns:
+            预测标签；无几何数据时返回 None。
+        """
+        return None
+
     @abstractmethod
     def save_label(
         self,

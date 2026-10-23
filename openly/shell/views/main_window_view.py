@@ -6,12 +6,15 @@ VM 之间仅通过 Signal 交互，不进行直接方法调用。
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import qasync
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QGridLayout, QSplitter, QVBoxLayout, QWidget
 
+from openly.share import LOGGER
 from openly.ui.framework.base_window import MainWindow
 
 if TYPE_CHECKING:
@@ -181,6 +184,9 @@ class MainWindowView(MainWindow):
         # ── 训练等级变更 → 实验设置持久化 ──
         self._training_vm.level_changed.connect(self._on_training_level_changed)
 
+        # ── 训练/验证/预测/导出占用中 → 锁定实验切换（PATHES 全局路径）──
+        self._training_vm.busy_changed.connect(evm.set_ops_locked)
+
         # ── 类别变更 → 标注刷新 ──
         dvm.classes_changed.connect(avm.on_classes_changed)
 
@@ -238,14 +244,24 @@ class MainWindowView(MainWindow):
     # 实验切换
     # ═══════════════════════════════════════════════════════
 
-    def _on_experiment_changed(self, exp_settings) -> None:
-        """实验切换时重新初始化各模块实验数据。
+    @qasync.asyncSlot(object)
+    async def _on_experiment_changed(self, exp_settings) -> None:
+        """实验切换后异步重载数据集与训练历史，结束后解除切换锁。
 
         Args:
             exp_settings: 新选中的实验设置对象。
         """
-        self._dataset_vm.on_experiment_loaded()
-        self._training_vm.on_experiment_loaded(level=exp_settings.level)
+        try:
+            await asyncio.gather(
+                self._dataset_vm.on_experiment_loaded(),
+                self._training_vm.on_experiment_loaded(level=exp_settings.level),
+            )
+        except Exception:
+            LOGGER.exception(
+                f"实验切换后异步重载失败 name={getattr(exp_settings, 'name', '')}"
+            )
+        finally:
+            self._experiment_vm.end_switch()
 
     def _on_training_level_changed(self, level: str) -> None:
         """训练参数对话框中等级变化 → 更新实验设置并持久化到 YAML。

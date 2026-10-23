@@ -10,6 +10,9 @@ UI 由 trainQT_ui.py 纯代码构建。
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QButtonGroup, QPushButton, QWidget
 
 from openly.modules.training.views import trainQT_ui
@@ -17,12 +20,25 @@ from openly.modules.training.views.param_schema_dialog import ParamSchemaDialog
 from openly.modules.training.viewmodels.param_schema_vm import ParamSchemaViewModel
 from openly.modules.training.viewmodels.training_vm import TrainingViewModel
 
+# 任务 → 可见曲线按钮（objectName 后缀，与 QButtonGroup id 映射）
+# 公共：loss / val_loss / rates；检测系：P/R/mAP；分类：accuracy；语义：miou
+_TASK_CURVE_KEYS: dict[str, tuple[str, ...]] = {
+    "detect": ("loss", "val_loss", "precision", "recall", "map", "rates"),
+    "obb": ("loss", "val_loss", "precision", "recall", "map", "rates"),
+    "segment": ("loss", "val_loss", "precision", "recall", "map", "rates"),
+    "pose": ("loss", "val_loss", "precision", "recall", "map", "rates"),
+    "world": ("loss", "val_loss", "precision", "recall", "map", "rates"),
+    "classify": ("loss", "val_loss", "accuracy", "rates"),
+    "semantic": ("loss", "val_loss", "miou", "rates"),
+}
+_DEFAULT_CURVE_KEYS = _TASK_CURVE_KEYS["detect"]
+
 
 class TrainView(QWidget):
     """训练面板 View —— 自包含的指标监控面板。
 
-    指标区使用 QStackedWidget 容纳 4 个 PgPlotWidget（loss/precision/recall/mAP），
-    通过右侧按钮切换显示，QButtonGroup 保证互斥。
+    指标区使用 QStackedWidget 容纳多页 PgPlotWidget，
+    通过右侧按钮切换显示；按钮集合随任务类型显隐。
     """
 
     def __init__(
@@ -43,9 +59,13 @@ class TrainView(QWidget):
         self._train_confusion: dict | None = None
         self._val_confusion: dict | None = None
 
-        # 训练按钮状态
+        # 训练 / 独立验证 / 预测按钮状态
         self._training_active: bool = False
+        self._val_active: bool = False
+        self._predict_active: bool = False
         self._stopping: bool = False
+        # 指标全量初始化拆帧令牌（新请求作废未完成的旧泵）
+        self._metrics_init_token: int = 0
 
         # 1. 构建 UI
         self.ui = trainQT_ui.Ui_TrainPanel()
@@ -68,15 +88,17 @@ class TrainView(QWidget):
 
         # ── 操作按钮 → View 弹参数框后委托 VM ──
         ui.Train_pb.clicked.connect(self._on_train_clicked)
-        ui.Val_pb.clicked.connect(lambda: self._run_with_params("val"))
-        ui.Predict_pb.clicked.connect(lambda: self._run_with_params("predict"))
+        ui.Val_pb.clicked.connect(self._on_val_clicked)
+        ui.Predict_pb.clicked.connect(self._on_predict_clicked)
         ui.Export_pb.clicked.connect(lambda: self._run_with_params("export"))
 
         # ── 操作进行中 → 禁用按钮，防止重复点击 ──
         vm.busy_changed.connect(self._set_actions_enabled)
 
-        # ── 训练进行中 → Train 按钮切换为停止 ──
+        # ── 训练 / 独立验证 / 预测进行中 → 对应按钮切换为停止 ──
         vm.training_active.connect(self._on_training_active_changed)
+        vm.val_active.connect(self._on_val_active_changed)
+        vm.predict_active.connect(self._on_predict_active_changed)
 
         # ── ViewModel Signal → 统一指标更新 ──
         vm.metrics_init_requested.connect(self._on_metrics_init)
@@ -99,34 +121,48 @@ class TrainView(QWidget):
         ui.ConfTrain_pb.toggled.connect(self._on_conf_nav_toggled)
         ui.ConfVal_pb.toggled.connect(self._on_conf_nav_toggled)
 
-        # ── 指标切换按钮组（QButtonGroup 互斥） ──
+        # ── 指标切换按钮组（QButtonGroup 互斥；id = stacked index） ──
         self._metrics_btn_group = QButtonGroup(self)
         self._metrics_btn_group.setExclusive(True)
+        self._curve_btn_by_key: dict[str, QPushButton] = {
+            "loss": ui.metrics_loss_pb,
+            "val_loss": ui.metrics_val_loss_pb,
+            "precision": ui.metrics_precision_pb,
+            "recall": ui.metrics_recall_pb,
+            "map": ui.metrics_map_pb,
+            "rates": ui.metrics_rates_pb,
+            "accuracy": ui.metrics_accuracy_pb,
+            "miou": ui.metrics_miou_pb,
+        }
         self._metrics_btn_group.addButton(ui.metrics_loss_pb, 0)
         self._metrics_btn_group.addButton(ui.metrics_val_loss_pb, 1)
         self._metrics_btn_group.addButton(ui.metrics_precision_pb, 2)
         self._metrics_btn_group.addButton(ui.metrics_recall_pb, 3)
         self._metrics_btn_group.addButton(ui.metrics_map_pb, 4)
         self._metrics_btn_group.addButton(ui.metrics_rates_pb, 5)
+        self._metrics_btn_group.addButton(ui.metrics_accuracy_pb, 6)
+        self._metrics_btn_group.addButton(ui.metrics_miou_pb, 7)
         self._metrics_btn_group.buttonClicked.connect(self._on_metric_switched)
+        self._apply_task_curve_ui(self.vm.task)
 
     # ═══════════════════════════════════════════════════════
     # 操作按钮状态
     # ═══════════════════════════════════════════════════════
 
     def _set_actions_enabled(self, busy: bool) -> None:
-        """操作进行中禁用 Val/Predict/Export。
+        """操作进行中禁用 Export；Train/Val/Predict 由各自 active 信号管理。
 
-        Train 按钮由 ``_on_training_active_changed`` 单独管理，
-        训练中保持可用（切换为「停止」），其他操作中禁用。
+        进行中对应按钮保持可用（切换为「停止」）。
 
         Args:
             busy: True=操作进行中, False=操作结束。
         """
         enabled = not busy
-        self.ui.Val_pb.setEnabled(enabled)
-        self.ui.Predict_pb.setEnabled(enabled)
         self.ui.Export_pb.setEnabled(enabled)
+        if not self._predict_active:
+            self.ui.Predict_pb.setEnabled(enabled)
+        if not self._val_active:
+            self.ui.Val_pb.setEnabled(enabled)
         if not self._training_active:
             self.ui.Train_pb.setEnabled(enabled)
 
@@ -141,6 +177,28 @@ class TrainView(QWidget):
         self.ui.Train_pb.setText("停止" if active else "训练")
         self.ui.Train_pb.setEnabled(True)
 
+    def _on_val_active_changed(self, active: bool) -> None:
+        """独立验证开始/结束 → 切换 Val 按钮文本和状态。
+
+        Args:
+            active: True=验证开始, False=验证结束。
+        """
+        self._val_active = active
+        self._stopping = False
+        self.ui.Val_pb.setText("停止" if active else "验证")
+        self.ui.Val_pb.setEnabled(True)
+
+    def _on_predict_active_changed(self, active: bool) -> None:
+        """预测开始/结束 → 切换 Predict 按钮文本和状态。
+
+        Args:
+            active: True=预测开始, False=预测结束。
+        """
+        self._predict_active = active
+        self._stopping = False
+        self.ui.Predict_pb.setText("停止" if active else "预测")
+        self.ui.Predict_pb.setEnabled(True)
+
     def _on_train_clicked(self) -> None:
         """Train 按钮点击：训练时→停止，空闲时→训练。"""
         if self._stopping:
@@ -152,6 +210,28 @@ class TrainView(QWidget):
             self.vm.stop_training()
         else:
             self._run_with_params("train")
+
+    def _on_val_clicked(self) -> None:
+        """Val 按钮点击：独立验证中→停止，空闲时→验证。"""
+        if self._stopping:
+            return
+        if self._val_active:
+            self._stopping = True
+            self.ui.Val_pb.setEnabled(False)
+            self.vm.stop_validation()
+        else:
+            self._run_with_params("val")
+
+    def _on_predict_clicked(self) -> None:
+        """Predict 按钮点击：预测中→停止，空闲时→预测。"""
+        if self._stopping:
+            return
+        if self._predict_active:
+            self._stopping = True
+            self.ui.Predict_pb.setEnabled(False)
+            self.vm.stop_prediction()
+        else:
+            self._run_with_params("predict")
 
     def _run_with_params(self, param_group: str) -> None:
         """弹出参数配置对话框，确认后委托 VM 保存并启动操作。
@@ -174,7 +254,7 @@ class TrainView(QWidget):
             self.vm.on_params_confirmed(param_group, pvm.level, save_only=True)
 
     # ═══════════════════════════════════════════════════════
-    # 指标切换
+    # 指标切换 / 任务相关 UI
     # ═══════════════════════════════════════════════════════
 
     def _on_metric_switched(self, btn: QPushButton) -> None:
@@ -186,37 +266,138 @@ class TrainView(QWidget):
             self._metrics_btn_group.id(btn)
         )
 
+    def _apply_task_curve_ui(self, task: str) -> None:
+        """按任务显隐曲线按钮，并同步验证结果卡片标签。
+
+        Args:
+            task: 任务类型（detect / classify / semantic 等）。
+        """
+        visible = set(_TASK_CURVE_KEYS.get(task, _DEFAULT_CURVE_KEYS))
+        for key, btn in self._curve_btn_by_key.items():
+            btn.setVisible(key in visible)
+
+        # 当前选中按钮被隐藏时回退到训练损失页
+        checked = self._metrics_btn_group.checkedButton()
+        if checked is None or not checked.isVisible():
+            self.ui.metrics_loss_pb.setChecked(True)
+            self.ui.metrics_stacked.setCurrentIndex(0)
+
+        self._apply_val_card_labels(task)
+
+    def _apply_val_card_labels(self, task: str) -> None:
+        """按任务设置验证结果卡片的占位标签文案。
+
+        Args:
+            task: 任务类型。
+        """
+        ui = self.ui
+        if task == "classify":
+            ui.val_map_l.setText("Top1: -")
+            ui.val_precision_l.setText("Top5: -")
+            ui.val_recall_l.setVisible(False)
+            ui.val_f1_l.setVisible(False)
+        elif task == "semantic":
+            ui.val_map_l.setText("mIoU: -")
+            ui.val_precision_l.setText("PixAcc: -")
+            ui.val_recall_l.setVisible(False)
+            ui.val_f1_l.setVisible(False)
+        else:
+            ui.val_map_l.setText("mAP@0.5: -")
+            ui.val_precision_l.setText("Precision: -")
+            ui.val_recall_l.setVisible(True)
+            ui.val_recall_l.setText("Recall: -")
+            ui.val_f1_l.setVisible(True)
+            ui.val_f1_l.setText("F1: -")
+        ui.val_overkill_l.setText("过杀率: -")
+        ui.val_miss_l.setText("漏检率: -")
+
+    def _update_val_card(self, data: dict) -> None:
+        """用指标字典刷新验证结果卡片（文案随任务变化）。
+
+        Args:
+            data: ``build_val_metrics_dict`` 返回的统一指标字典。
+        """
+        ui = self.ui
+        task = self.vm.task
+        if task == "classify":
+            ui.val_map_l.setText(f"Top1: {data.get('accuracy_top1', 0):.4f}")
+            ui.val_precision_l.setText(f"Top5: {data.get('accuracy_top5', 0):.4f}")
+            ui.val_recall_l.setVisible(False)
+            ui.val_f1_l.setVisible(False)
+        elif task == "semantic":
+            ui.val_map_l.setText(f"mIoU: {data.get('miou_scalar', 0):.4f}")
+            ui.val_precision_l.setText(
+                f"PixAcc: {data.get('pixel_acc_scalar', 0):.4f}"
+            )
+            ui.val_recall_l.setVisible(False)
+            ui.val_f1_l.setVisible(False)
+        else:
+            ui.val_map_l.setText(f"mAP@0.5: {data.get('map_scalar', 0):.4f}")
+            ui.val_precision_l.setText(
+                f"Precision: {data.get('precision_scalar', 0):.4f}"
+            )
+            ui.val_recall_l.setVisible(True)
+            ui.val_recall_l.setText(f"Recall: {data.get('recall_scalar', 0):.4f}")
+            ui.val_f1_l.setVisible(True)
+            ui.val_f1_l.setText(f"F1: {data.get('f1', 0):.4f}")
+        ui.val_overkill_l.setText(f"过杀率: {data.get('overkill_rate', 0):.1%}")
+        ui.val_miss_l.setText(f"漏检率: {data.get('miss_rate', 0):.1%}")
+
     # ═══════════════════════════════════════════════════════
     # VM Signal 槽：指标初始化
     # ═══════════════════════════════════════════════════════
 
     def _on_metrics_init(self, data: dict) -> None:
-        """从 VM 获取历史指标并初始化各指标图表。
+        """从 VM 获取历史指标并分帧初始化各指标图表。
+
+        每帧只绑一张图 / 一块摘要，把事件循环让回 UI，避免实验切换时主线程长时间卡住。
 
         Args:
             data: {"train_loss": {epoch: {loss}}, "val_loss": {...},
-                   "metrics": {"map"/"precision"/"recall"/"rates":
-                               {指标名: [按验证顺序的值]}},
+                   "metrics": 各类别嵌套有序列表,
                    "summary": {最后 epoch 或 split: 完整指标条目}}。
         """
+        self._metrics_init_token += 1
+        token = self._metrics_init_token
+        self._apply_task_curve_ui(self.vm.task)
+
         ui = self.ui
         train_loss: dict = data.get("train_loss", {})
         val_loss: dict = data.get("val_loss", {})
-        # ── 训练/验证损失曲线 ──
-        ui.metrics_loss_plot.load_data(train_loss)
-        ui.metrics_val_loss_plot.load_data(val_loss)
+        curves = self._transpose_metrics(data.get("metrics", {}))
 
-        # ── 曲线：嵌套有序列表 → {index: {指标名: 值}} 后加载各子图 ──
-        map_all, precision_all, recall_all, rates_all = self._transpose_metrics(
-            data.get("metrics", {})
+        steps: list[Callable[[], None]] = [
+            lambda: ui.metrics_loss_plot.load_data(train_loss),
+            lambda: ui.metrics_val_loss_plot.load_data(val_loss),
+            lambda: ui.metrics_map_plot.load_data(curves["map"]),
+            lambda: ui.metrics_precision_plot.load_data(curves["precision"]),
+            lambda: ui.metrics_recall_plot.load_data(curves["recall"]),
+            lambda: ui.metrics_rates_plot.load_data(curves["rates"]),
+            lambda: ui.metrics_accuracy_plot.load_data(curves["accuracy"]),
+            lambda: ui.metrics_miou_plot.load_data(curves["miou"]),
+            lambda: self._apply_metrics_summary(data.get("summary", {})),
+        ]
+        self._pump_metrics_init_steps(steps, token, 0)
+
+    def _pump_metrics_init_steps(
+        self,
+        steps: list[Callable[[], None]],
+        token: int,
+        index: int,
+    ) -> None:
+        """按帧执行指标初始化步骤；新的 init 请求会作废旧泵。"""
+        if token != self._metrics_init_token:
+            return
+        if index >= len(steps):
+            return
+        steps[index]()
+        QTimer.singleShot(
+            0,
+            lambda: self._pump_metrics_init_steps(steps, token, index + 1),
         )
-        ui.metrics_map_plot.load_data(map_all)
-        ui.metrics_precision_plot.load_data(precision_all)
-        ui.metrics_recall_plot.load_data(recall_all)
-        ui.metrics_rates_plot.load_data(rates_all)
 
-        # ── 摘要：split 条目单独处理，epoch 条目（仅最后一条）用于卡片回退 ──
-        summary: dict = data.get("summary", {})
+    def _apply_metrics_summary(self, summary: dict) -> None:
+        """应用验证摘要卡片与混淆矩阵（指标初始化最后一帧）。"""
         if not summary:
             self._show_current_confusion()
             return
@@ -241,23 +422,10 @@ class TrainView(QWidget):
         elif epoch_entries:
             card_entry = epoch_entries[max(epoch_entries)]
 
-        latest_scalars: dict[str, float] = {}
         if card_entry:
-            latest_scalars = {
-                "map_scalar": card_entry.get("map_scalar", 0),
-                "precision_scalar": card_entry.get("precision_scalar", 0),
-                "recall_scalar": card_entry.get("recall_scalar", 0),
-                "f1": card_entry.get("f1", 0),
-                "overkill_rate": card_entry.get("overkill_rate", 0),
-                "miss_rate": card_entry.get("miss_rate", 0),
-            }
-
-        ui.val_map_l.setText(f"mAP@0.5: {latest_scalars.get('map_scalar', 0):.4f}")
-        ui.val_precision_l.setText(f"Precision: {latest_scalars.get('precision_scalar', 0):.4f}")
-        ui.val_recall_l.setText(f"Recall: {latest_scalars.get('recall_scalar', 0):.4f}")
-        ui.val_f1_l.setText(f"F1: {latest_scalars.get('f1', 0):.4f}")
-        ui.val_overkill_l.setText(f"过杀率: {latest_scalars.get('overkill_rate', 0):.1%}")
-        ui.val_miss_l.setText(f"漏检率: {latest_scalars.get('miss_rate', 0):.1%}")
+            self._update_val_card(card_entry)
+        else:
+            self._apply_val_card_labels(self.vm.task)
 
         # ── 混淆矩阵：train/val 各自独立更新自己的 split 条目；缺失时
         #    仅当最后一个 epoch 条目的 split 匹配时才回退（不交叉回退） ──
@@ -279,37 +447,43 @@ class TrainView(QWidget):
         self._show_current_confusion()
 
     @staticmethod
-    def _transpose_metrics(
-        metrics: dict,
-    ) -> tuple[dict[int, dict], dict[int, dict], dict[int, dict], dict[int, dict]]:
+    def _transpose_metrics(metrics: dict) -> dict[str, dict[int, dict]]:
         """将嵌套有序列表转置为 {index: {指标名: 值}}，供各曲线图加载。
 
         Args:
-            metrics: {"map": {指标名: [值...]}, "precision": {...},
-                      "recall": {...}, "rates": {...}}。
+            metrics: {"map": {指标名: [值...]}, "precision": {...}, ...}。
 
         Returns:
-            (map_all, precision_all, recall_all, rates_all) 四个转置字典；
-            rates 的指标名映射为中文（过杀率/漏检率），None 值跳过。
+            各类别转置字典；rates 的指标名映射为中文（过杀率/漏检率），
+            且将 0~1 比例转为百分数（与结果卡片 ``%.1%`` 同量纲）。
         """
-        def _transpose(category: dict, labels: dict | None = None) -> dict[int, dict]:
+        def _transpose(
+            category: dict,
+            labels: dict | None = None,
+            *,
+            as_percent: bool = False,
+        ) -> dict[int, dict]:
             result: dict[int, dict] = {}
             for name, values in category.items():
                 label = labels.get(name, name) if labels else name
                 for i, value in enumerate(values):
                     if value is not None:
-                        result.setdefault(i, {})[label] = value
+                        v = float(value) * 100.0 if as_percent else value
+                        result.setdefault(i, {})[label] = v
             return result
 
-        return (
-            _transpose(metrics.get("map", {})),
-            _transpose(metrics.get("precision", {})),
-            _transpose(metrics.get("recall", {})),
-            _transpose(
+        return {
+            "map": _transpose(metrics.get("map", {})),
+            "precision": _transpose(metrics.get("precision", {})),
+            "recall": _transpose(metrics.get("recall", {})),
+            "accuracy": _transpose(metrics.get("accuracy", {})),
+            "miou": _transpose(metrics.get("miou", {})),
+            "rates": _transpose(
                 metrics.get("rates", {}),
                 {"overkill_rate": "过杀率", "miss_rate": "漏检率"},
+                as_percent=True,
             ),
-        )
+        }
 
     # ═══════════════════════════════════════════════════════
     # VM Signal 槽：训练损失
@@ -369,12 +543,7 @@ class TrainView(QWidget):
         split = data.get("split", "val")
 
         # ── 验证结果卡片（训练和独立验证都更新） ──
-        ui.val_map_l.setText(f"mAP@0.5: {data.get('map_scalar', 0):.4f}")
-        ui.val_precision_l.setText(f"Precision: {data.get('precision_scalar', 0):.4f}")
-        ui.val_recall_l.setText(f"Recall: {data.get('recall_scalar', 0):.4f}")
-        ui.val_f1_l.setText(f"F1: {data.get('f1', 0):.4f}")
-        ui.val_overkill_l.setText(f"过杀率: {data.get('overkill_rate', 0):.1%}")
-        ui.val_miss_l.setText(f"漏检率: {data.get('miss_rate', 0):.1%}")
+        self._update_val_card(data)
 
         # ── 训练曲线（仅训练 epoch 更新；独立验证 epoch=-1 不进入曲线，
         #    否则训练结束时的 final_eval 会把 -1 点追加到曲线末尾） ──
@@ -388,9 +557,16 @@ class TrainView(QWidget):
             recall = data.get("recall")
             if recall:
                 ui.metrics_recall_plot.add_data(epoch, recall)
+            accuracy = data.get("accuracy")
+            if accuracy:
+                ui.metrics_accuracy_plot.add_data(epoch, accuracy)
+            miou = data.get("miou")
+            if miou:
+                ui.metrics_miou_plot.add_data(epoch, miou)
+            # 曲线用百分数，与结果卡片 ``过杀率: 0.6%`` 同量纲（存储仍为 0~1）
             ui.metrics_rates_plot.add_data(epoch, {
-                "过杀率": data.get("overkill_rate", 0),
-                "漏检率": data.get("miss_rate", 0),
+                "过杀率": float(data.get("overkill_rate", 0) or 0) * 100.0,
+                "漏检率": float(data.get("miss_rate", 0) or 0) * 100.0,
             })
 
         # ── 混淆矩阵（训练和独立验证都更新） ──
@@ -458,13 +634,7 @@ class TrainView(QWidget):
     def _reset_val_card(self) -> None:
         """训练开始时重置验证结果卡片 + 清空所有图表。"""
         ui = self.ui
-        # ── 验证结果卡片 ──
-        ui.val_map_l.setText("mAP@0.5: -")
-        ui.val_precision_l.setText("Precision: -")
-        ui.val_recall_l.setText("Recall: -")
-        ui.val_f1_l.setText("F1: -")
-        ui.val_overkill_l.setText("过杀率: -")
-        ui.val_miss_l.setText("漏检率: -")
+        self._apply_val_card_labels(self.vm.task)
 
         # ── 清空所有图表 ──
         ui.metrics_loss_plot._reset_plot()
@@ -473,6 +643,8 @@ class TrainView(QWidget):
         ui.metrics_map_plot._reset_plot()
         ui.metrics_rates_plot._reset_plot()
         ui.metrics_val_loss_plot._reset_plot()
+        ui.metrics_accuracy_plot._reset_plot()
+        ui.metrics_miou_plot._reset_plot()
 
         # ── 清空混淆矩阵 ──
         self._train_confusion = None

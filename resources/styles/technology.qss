@@ -477,6 +477,13 @@ QPushButton:checked {
     border: 2px solid #00ff9d; /* 选中霓虹绿边框 */
 }
 
+QPushButton:disabled {
+    color: #5b6867; /* 熵寂灭文字 */
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #1a1e24, stop:1 #0e1822); /* 暗化渐变 */
+    border: 1px solid #3a4554; /* 退相干边框 */
+}
+
 QPushButton[objectName^="Close_"],
 QPushButton[objectName^="Min_"],
 QPushButton[objectName^="Max_"],
@@ -1178,11 +1185,16 @@ QListView, QListWidget {
     border-radius: 6px;
     color: #00f3e6;                    /* 量子荧光 */
     outline: none;
+    alternate-background-color: #1a3550;
 }
 
 QListWidget::item {
-    background: #12283d;               /* 不透明背景 */
+    background: #12283d;               /* 偶数行 */
     border-radius: 4px;
+}
+
+QListWidget::item:alternate {
+    background: #1a3550;               /* 奇数行：略亮区分 */
 }
 
 QListWidget::item:hover {
@@ -1208,8 +1220,12 @@ QListWidget::item:selected {
 }
 
 QListView::item {
-    background: #12283d;               /* 不透明背景 */
+    background: #12283d;               /* 偶数行 */
     border-radius: 4px;
+}
+
+QListView::item:alternate {
+    background: #1a3550;               /* 奇数行：略亮区分 */
 }
 
 QListView::item:hover {
@@ -1448,13 +1464,8 @@ QPushButton#ConfTrain_pb:hover, QPushButton#ConfVal_pb:hover {
     border-color: rgba(0, 243, 230, 0.5);
 }
 
-/* ── 指标切换按钮 ── */
-QPushButton#metrics_loss_pb,
-QPushButton#metrics_val_loss_pb,
-QPushButton#metrics_precision_pb,
-QPushButton#metrics_recall_pb,
-QPushButton#metrics_map_pb,
-QPushButton#metrics_rates_pb {
+/* ── 指标切换按钮（metricToggle 属性，覆盖 TL/VL/P/R/M/F/Acc/IoU）── */
+QPushButton[metricToggle="true"] {
     background: transparent;
     border: 1px solid rgba(0, 243, 230, 0.2);
     color: #666;
@@ -1462,25 +1473,21 @@ QPushButton#metrics_rates_pb {
     padding: 1px 4px;
     border-radius: 2px;
 }
-QPushButton#metrics_loss_pb:checked,
-QPushButton#metrics_val_loss_pb:checked,
-QPushButton#metrics_precision_pb:checked,
-QPushButton#metrics_recall_pb:checked,
-QPushButton#metrics_map_pb:checked,
-QPushButton#metrics_rates_pb:checked {
+QPushButton[metricToggle="true"]:checked {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
         stop:0 #0077b6, stop:1 #00b4d8);
     color: #00f3e6;
     border-color: #00f3e6;
 }
-QPushButton#metrics_loss_pb:hover,
-QPushButton#metrics_val_loss_pb:hover,
-QPushButton#metrics_precision_pb:hover,
-QPushButton#metrics_recall_pb:hover,
-QPushButton#metrics_map_pb:hover,
-QPushButton#metrics_rates_pb:hover {
+QPushButton[metricToggle="true"]:hover {
     border-color: rgba(0, 243, 230, 0.5);
     color: #00f3e6;
+}
+QPushButton[metricToggle="true"]:checked:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #0077b6, stop:1 #00b4d8);
+    color: #00f3e6;
+    border-color: #00f3e6;
 }
 
 /* ── 混淆矩阵卡片 ── */

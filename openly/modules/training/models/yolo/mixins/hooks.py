@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING, Any
 from openly.share import LOGGER
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.share.datamodel.LYBox import Bboxes
-from openly.share.file_io import read_yaml, write_yaml, write_txt
+from openly.share.file_io import read_yaml, write_yaml
+from openly.share.ops.labels import format_yolo_lines
 from openly.share.Pathes import PATHES
 from openly.modules.training.models.slice_results import SliceResults
 
@@ -39,7 +40,7 @@ class YoloHooksMixin:
         return YOLO(model_path, task)
 
     def _hook_resolve_data_path(
-        self, data_parent: Path, split: str, param_group: str,  # noqa: ARG002
+        self, data_parent: Path, split: str, param_group: str,
     ) -> tuple[str, str]:
         """解析数据集路径，返回 (data_path, effective_split)。
 
@@ -47,10 +48,13 @@ class YoloHooksMixin:
         与空集检查。训练期 ``split=train`` / val 为空时真正的验证路径对齐
         由 ``_cb_pretrain_routine_start`` 在内存中完成，不改写 yaml 的 val。
 
+        - ``train``：val 为空可回退为 train；训练集必须非空。
+        - ``val``：所选 split 为空则禁止操作（不回退）。
+
         Args:
             data_parent: 数据集根目录。
             split: 用户选择的分割方式（"train" / "val"）。
-            param_group: 当前操作分组（"train" / "val"），保留供子类区分。
+            param_group: 当前操作分组（"train" / "val"）。
 
         Returns:
             (data_path, effective_split): yaml 路径和实际生效的 split。
@@ -74,23 +78,53 @@ class YoloHooksMixin:
                 data["val"] = "val/images"
                 corrected = True
 
-            # ── val 为空时回退 split（训练期路径对齐交给回调） ──
-            if split == "val":
-                val_path = self._hook_resolve_val_path(str(yaml_path))
-                try:
-                    self._hook_validate_val_exists(val_path)
-                except AssertionError:
-                    LOGGER.warning(f"验证集为空 path={val_path}，回退为 train")
-                    effective_split = "train"
-
             if corrected:
                 write_yaml(yaml_path, data)
                 LOGGER.info(f"已修正数据集 YAML 路径配置 path={yaml_path}")
 
-            # ── 检查训练集非空 ──
-            self._hook_validate_train_exists(yaml_path)
-
+        # ── 空集检查（独立验证不允许回退） ──
+        effective_split = self._hook_ensure_split_nonempty(
+            yaml_path, split, param_group,
+        )
         return str(yaml_path), effective_split
+
+    def _hook_ensure_split_nonempty(
+        self, yaml_path: Path, split: str, param_group: str,
+    ) -> str:
+        """按操作检查所选数据集非空，返回实际生效的 split。
+
+        Args:
+            yaml_path: dataset.yaml 路径（父目录即数据集根）。
+            split: 用户选择的分割方式。
+            param_group: ``train`` / ``val``。
+
+        Returns:
+            实际生效的 split。
+
+        Raises:
+            AssertionError: 所选数据集为空且不允许回退时。
+        """
+        if param_group == "val":
+            # 独立验证：所选 split 为空则禁止，不回退到另一分片
+            if split == "val":
+                self._hook_validate_val_exists(
+                    self._hook_resolve_val_path(str(yaml_path)),
+                )
+            else:
+                self._hook_validate_train_exists(yaml_path)
+            return split
+
+        # 训练：val 为空可回退 train；训练集必须非空
+        effective_split = split
+        if split == "val":
+            val_path = self._hook_resolve_val_path(str(yaml_path))
+            try:
+                self._hook_validate_val_exists(val_path)
+            except AssertionError:
+                LOGGER.warning(f"验证集为空 path={val_path}，回退为 train")
+                effective_split = "train"
+        self._hook_validate_train_exists(yaml_path)
+        return effective_split
 
     def _hook_resolve_val_path(self, data_path: str) -> Path:
         """解析验证集路径。
@@ -110,7 +144,7 @@ class YoloHooksMixin:
             val_path: 验证集目录路径。
         """
         vals = glob_module.glob(str(val_path / "**" / "**.txt"), recursive=True)
-        assert vals, "数据集中不存在验证样本，请至少添加一个验证集样本再开始训练"
+        assert vals, "所选验证集为空，请至少添加一个验证集样本"
 
     def _hook_validate_train_exists(self, yaml_path: Path) -> None:
         """验证训练集样本存在性，不存在则抛出 AssertionError。
@@ -122,7 +156,7 @@ class YoloHooksMixin:
         imgs = glob_module.glob(str(train_path / "**" / "*.jpg"), recursive=True)
         imgs += glob_module.glob(str(train_path / "**" / "*.png"), recursive=True)
         imgs += glob_module.glob(str(train_path / "**" / "*.bmp"), recursive=True)
-        assert imgs, "数据集中不存在训练样本，请至少添加一个训练集样本"
+        assert imgs, "所选训练集为空，请至少添加一个训练集样本"
 
     def _hook_supports_sahi(self) -> bool:
         """是否支持 SAHI 切片预测/训练。"""
@@ -216,21 +250,21 @@ class YoloHooksMixin:
                 )
         return nkpt, ndim, keypoints
 
-    def _hook_save_pred_label(self, anno: AnnotationInstances) -> None:
-        """保存预测标签为 YOLO TXT 格式。
-
-        标签输出路径通过 ``_pred_path_for(anno.im_file)`` 推导。
+    def _hook_cache_pred_label(self, anno: AnnotationInstances) -> None:
+        """将预测几何写入内存 ``pred_labels``（由 Dataset 落库）。
 
         Args:
             anno: AnnotationInstances 对象。
         """
         try:
-            label_file = self._pred_path_for(anno.im_file)
-            if not Path(label_file).parent.exists():
-                Path(label_file).parent.mkdir(parents=True, exist_ok=True)
-            write_txt(label_file, anno.get_yolo_data())
+            filename = Path(anno.im_file).name
+            entry = self.pred_labels.setdefault(filename, {})
+            entry["task"] = getattr(self, "_predict_task", "") or entry.get("task", "")
+            entry["yolo_lines"] = format_yolo_lines(anno.get_yolo_data())
+            entry.setdefault("classify", None)
+            entry.setdefault("pred_cls", "")
         except Exception:
-            LOGGER.exception(f"保存预测标签失败 file={anno.im_file}")
+            LOGGER.exception(f"缓存预测标签失败 file={anno.im_file}")
 
     def _hook_get_model_items(self, task: str) -> list[str] | None:
         """获取模型选项列表（用于 UI）。

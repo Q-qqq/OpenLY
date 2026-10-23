@@ -244,7 +244,7 @@ class Ui_TrainPanel:
         metrics_row.setSpacing(2)
         metrics_row.setContentsMargins(0, 0, 0, 0)
 
-        # QStackedWidget 容纳 4 个指标图
+        # QStackedWidget：loss / val_loss / P / R / mAP / rates / accuracy / mIoU
         self.metrics_stacked = QStackedWidget()
         self.metrics_stacked.setObjectName("metrics_stacked")
         self.metrics_stacked.setMinimumSize(QSize(0, 220))
@@ -276,23 +276,36 @@ class Ui_TrainPanel:
 
         self.metrics_rates_plot = PgPlotWidget()
         self.metrics_rates_plot.setObjectName("metrics_rates_plot")
-        self.metrics_rates_plot.getPlotItem().setTitle("过杀率/漏检率")
+        self.metrics_rates_plot.getPlotItem().setTitle("过杀率/漏检率 (%)")
         self.metrics_stacked.addWidget(self.metrics_rates_plot)  # index 5
+
+        self.metrics_accuracy_plot = PgPlotWidget()
+        self.metrics_accuracy_plot.setObjectName("metrics_accuracy_plot")
+        self.metrics_accuracy_plot.getPlotItem().setTitle("accuracy")
+        self.metrics_stacked.addWidget(self.metrics_accuracy_plot)  # index 6
+
+        self.metrics_miou_plot = PgPlotWidget()
+        self.metrics_miou_plot.setObjectName("metrics_miou_plot")
+        self.metrics_miou_plot.getPlotItem().setTitle("mIoU")
+        self.metrics_stacked.addWidget(self.metrics_miou_plot)  # index 7
 
         metrics_row.addWidget(self.metrics_stacked, 1)
 
-        # 右侧切换按钮组
+        # 右侧切换按钮组（按任务在 View 层显隐）
         metrics_btn_layout = QVBoxLayout()
         metrics_btn_layout.setSpacing(2)
         metrics_btn_layout.setContentsMargins(2, 0, 0, 0)
 
+        # 统一宽度，避免 TL/IoU 与 F 等视觉宽窄不一
         self.metrics_loss_pb = self._make_metric_toggle("metrics_loss_pb", "▼ TL", 52)
         self.metrics_loss_pb.setChecked(True)
         self.metrics_val_loss_pb = self._make_metric_toggle("metrics_val_loss_pb", "▽ VL", 52)
-        self.metrics_precision_pb = self._make_metric_toggle("metrics_precision_pb", "◆ P", 44)
-        self.metrics_recall_pb = self._make_metric_toggle("metrics_recall_pb", "◎ R", 44)
-        self.metrics_map_pb = self._make_metric_toggle("metrics_map_pb", "⊞ M", 44)
-        self.metrics_rates_pb = self._make_metric_toggle("metrics_rates_pb", "☒ F", 44)
+        self.metrics_precision_pb = self._make_metric_toggle("metrics_precision_pb", "◆ P", 52)
+        self.metrics_recall_pb = self._make_metric_toggle("metrics_recall_pb", "◎ R", 52)
+        self.metrics_map_pb = self._make_metric_toggle("metrics_map_pb", "⊞ M", 52)
+        self.metrics_rates_pb = self._make_metric_toggle("metrics_rates_pb", "☒ F", 52)
+        self.metrics_accuracy_pb = self._make_metric_toggle("metrics_accuracy_pb", "◆ Acc", 52)
+        self.metrics_miou_pb = self._make_metric_toggle("metrics_miou_pb", "⊞ IoU", 52)
 
         metrics_btn_layout.addWidget(self.metrics_loss_pb)
         metrics_btn_layout.addWidget(self.metrics_val_loss_pb)
@@ -300,6 +313,8 @@ class Ui_TrainPanel:
         metrics_btn_layout.addWidget(self.metrics_recall_pb)
         metrics_btn_layout.addWidget(self.metrics_map_pb)
         metrics_btn_layout.addWidget(self.metrics_rates_pb)
+        metrics_btn_layout.addWidget(self.metrics_accuracy_pb)
+        metrics_btn_layout.addWidget(self.metrics_miou_pb)
         metrics_btn_layout.addStretch()
 
         metrics_row.addLayout(metrics_btn_layout)
@@ -429,6 +444,8 @@ class Ui_TrainPanel:
         btn.setText(label)
         btn.setCheckable(True)
         btn.setFixedSize(QSize(width, 22))
+        # 供 QSS 统一套用指标切换外观（含后增的 Acc / IoU）
+        btn.setProperty("metricToggle", True)
         return btn
 
     @staticmethod

@@ -84,7 +84,3 @@ class ExperimentSettings:
 
     def predict_cfg_path_for(self, proj_root: str | Path) -> Path:
         return self.path_for(proj_root) / "cfgs" / "predict_cfg.yaml"
-
-    def get_pred_path_for(self, im_file: str | Path, proj_root: str | Path) -> Path:
-        im_name = Path(im_file).stem
-        return self.path_for(proj_root) / "labels" / f"{im_name}.txt"

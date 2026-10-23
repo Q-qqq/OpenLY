@@ -40,7 +40,7 @@ class YoloPredictIoMixin:
         for split in splits:
             split_dir = dataset_dir / split
             # YOLO 布局优先只扫 images/，避免 semantic 的 masks/*.png
-            # 被当成预测源（同 stem 会覆盖 pred_labels/*.txt）
+            # 被当成预测源（同 stem 会覆盖预测记录）
             images_dir = split_dir / "images"
             search_dir = images_dir if images_dir.is_dir() else split_dir
             if search_dir.exists():
@@ -55,7 +55,7 @@ class YoloPredictIoMixin:
 
         if not img_paths:
             LOGGER.warning(
-                f"未找到任何图像 source={source_key} "
+                f"所选预测数据集为空 source={source_key} "
                 f"dataset_dir={dataset_dir} splits={splits}"
             )
 
@@ -66,7 +66,7 @@ class YoloPredictIoMixin:
         results: Any,
         source: str | list[str],
     ) -> list[str]:
-        """将 ultralytics 预测结果转换为标签格式并保存。
+        """将 ultralytics 预测结果转换为标签格式并缓存到 ``pred_labels``。
 
         Args:
             results: ultralytics Results 生成器。
@@ -95,7 +95,7 @@ class YoloPredictIoMixin:
             pred = self._hook_extract_prediction(result)
             pred.im_file = img_path
 
-            self._hook_save_pred_label(pred)
+            self._hook_cache_pred_label(pred)
             self._collect_pred_cls(img_path, result)
 
             predict_ims.append(img_path)
@@ -104,7 +104,7 @@ class YoloPredictIoMixin:
         return predict_ims
 
     def _collect_pred_cls(self, img_path: str, result: Any) -> None:
-        """从预测结果中提取 per-image pred_cls 并存入 self.pred_labels。
+        """从预测结果中提取 per-image pred_cls 并合并进 self.pred_labels。
 
         Args:
             img_path: 图像文件路径。
@@ -117,6 +117,8 @@ class YoloPredictIoMixin:
             return
         unique_cls = cls_tensor.unique().cpu().int().tolist()
         im_name = Path(img_path).name
-        self.pred_labels[im_name] = {
-            "pred_cls": ",".join(str(c) for c in sorted(unique_cls)) + ",",
-        }
+        entry = self.pred_labels.setdefault(im_name, {})
+        entry["pred_cls"] = ",".join(str(c) for c in sorted(unique_cls)) + ","
+        entry.setdefault("task", getattr(self, "_predict_task", ""))
+        entry.setdefault("yolo_lines", None)
+        entry.setdefault("classify", None)

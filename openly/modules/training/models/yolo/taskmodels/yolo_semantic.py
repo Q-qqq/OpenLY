@@ -223,9 +223,11 @@ class YoloSemantic(YoloSegment):
         if not keep:
             return
         im_name = Path(img_path).name
-        self.pred_labels[im_name] = {
-            "pred_cls": ",".join(str(c) for c in keep) + ","
-        }
+        entry = self.pred_labels.setdefault(im_name, {})
+        entry["pred_cls"] = ",".join(str(c) for c in keep) + ","
+        entry.setdefault("task", getattr(self, "_predict_task", "semantic"))
+        entry.setdefault("yolo_lines", None)
+        entry.setdefault("classify", None)
 
     def _hook_supports_sahi(self) -> bool:
         """语义分割不支持 SAHI 切片（依赖 boxes 合并）。"""

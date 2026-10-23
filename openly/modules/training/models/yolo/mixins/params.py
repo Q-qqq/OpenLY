@@ -21,13 +21,6 @@ if TYPE_CHECKING:
 class YoloParamMixin:
     """参数加载、迁移与 train/val/predict/export 共用的配置组装。"""
 
-    def _make_default_params(self) -> dict:
-        """首次运行时自动填入 project/name 的默认参数（重写 TrainModel）。"""
-        result = super()._make_default_params()
-        result["values"]["project"] = str(PATHES.get_experiments_root())
-        result["values"]["name"] = PATHES.experiment_dir.name
-        return result
-
     def load_params(self, param_group: str = "train") -> None:
         """加载参数，并将旧版单参数 imgsz 迁移到 imgsz_w / imgsz_h（重写 TrainModel）。"""
         super().load_params(param_group)

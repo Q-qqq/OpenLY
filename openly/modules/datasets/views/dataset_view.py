@@ -6,7 +6,7 @@ MVVM 原则：View 纯 UI，不处理业务逻辑，通过信号委托给 ViewMo
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, Qt, QTimer
+from PySide6.QtCore import QEvent, QModelIndex, QObject, QPoint, Qt, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QWidget, QListView, QAbstractItemView, QMenu, QDialogButtonBox, QStyle,
@@ -104,7 +104,7 @@ class DatasetView(QObject):
         lv.setFlow(QListView.Flow.LeftToRight)
         lv.setWrapping(False)
         lv.setResizeMode(QListView.ResizeMode.Adjust)
-        lv.setSpacing(10)
+        lv.setSpacing(5)
         lv.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         lv.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         lv.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -113,7 +113,10 @@ class DatasetView(QObject):
         lv.installEventFilter(self)             # 监听自身尺寸变化 → 同步 item 高度
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        """拦截滚轮事件 → 水平滚动；拦截 resize 事件 → 自适应缩略图高度。"""
+        """拦截滚轮事件 → 水平滚动；拦截 resize 事件 → 自适应缩略图高度。
+
+        空白区域左键点击 → 就近选中图像，避免清空选区导致 annotation 变空白。
+        """
         # ── 根 widget 尺寸变化 → 同步 item 高度 ──
         if event.type() == QEvent.Type.Resize and watched is self._widget:
             self._sync_item_height()
@@ -131,7 +134,73 @@ class DatasetView(QObject):
                 delta = event.angleDelta().y()
                 hbar.setValue(hbar.value() - delta)
             return True  # 吞掉原始事件，防止垂直滚动
+        # ── 空白区域左键 → 就近选中，阻止 Qt 清空选区 ──
+        if (
+            event.type() == QEvent.Type.MouseButtonPress
+            and watched is self.ui.images_lv.viewport()
+            and event.button() == Qt.MouseButton.LeftButton
+        ):
+            pos = event.position().toPoint()
+            if not self.ui.images_lv.indexAt(pos).isValid():
+                nearest = self._nearest_index_at(pos)
+                if nearest.isValid():
+                    self.ui.images_lv.setCurrentIndex(nearest)
+                return True  # 吞掉，避免 ExtendedSelection 在空白处清空选区
         return super().eventFilter(watched, event)
+
+    def _nearest_index_at(self, pos: QPoint) -> QModelIndex:
+        """在空白点击位置附近查找最近的列表项索引。
+
+        IconMode 单行水平布局：先沿视口中线左右探测（覆盖 spacing 间隙），
+        再回退到可视范围内按中心点距离取最近项。
+
+        Args:
+            pos: 相对 viewport 的点击坐标。
+
+        Returns:
+            最近项的 QModelIndex；列表为空时返回无效索引。
+        """
+        lv = self.ui.images_lv
+        model = self._lv_model
+        n = model.rowCount()
+        if n == 0:
+            return QModelIndex()
+
+        mid_y = max(0, lv.viewport().height() // 2)
+        hit = lv.indexAt(QPoint(pos.x(), mid_y))
+        if hit.isValid():
+            return hit
+
+        # 向左右扩展探测，覆盖项间隙与两端空白
+        step = 8
+        max_dx = max(lv.viewport().width(), 200)
+        for dx in range(step, max_dx + 1, step):
+            for x in (pos.x() - dx, pos.x() + dx):
+                idx = lv.indexAt(QPoint(x, mid_y))
+                if idx.isValid():
+                    return idx
+
+        # 回退：在可视行范围内按欧氏距离取最近
+        first = lv.indexAt(QPoint(0, mid_y))
+        last = lv.indexAt(QPoint(max(0, lv.viewport().width() - 1), mid_y))
+        start = first.row() if first.isValid() else 0
+        end = last.row() if last.isValid() else n - 1
+        if start > end:
+            start, end = 0, n - 1
+
+        best = QModelIndex()
+        best_d2: float | None = None
+        for row in range(start, end + 1):
+            idx = model.index(row, 0)
+            rect = lv.visualRect(idx)
+            if rect.isEmpty():
+                continue
+            c = rect.center()
+            d2 = float((c.x() - pos.x()) ** 2 + (c.y() - pos.y()) ** 2)
+            if best_d2 is None or d2 < best_d2:
+                best_d2 = d2
+                best = idx
+        return best
 
     def _sync_item_height(self) -> None:
         """将列表项高度同步为 images_lv 视口高度（扣除水平滚动条）。
@@ -157,23 +226,12 @@ class DatasetView(QObject):
         self._sync_item_height()
 
     def _on_experiment_loaded(self) -> None:
-        """VM 实验设置完成 → 重置指标筛选 + 更新预测标注 + 重新选中。"""
+        """VM 实验设置完成 → 重置指标筛选。
+
+        列表与预测标注由随后的异步 ``_apply_filters`` / 数据块加载重建，
+        避免在主线程同步 enrich 全量图像导致卡顿。
+        """
         self.ui.metric_cbb.setCurrentText("all")
-
-        # ── 重新加载已显示图像的预测标注（实验切换后预测标签目录变更）──
-        if self._lv_model.images:
-            self.vm.enrich_image_infos(self._lv_model.images)
-            # 通知 Delegate 重绘所有行（pred_annotations 已更新）
-            top_left = self._lv_model.index(0, 0)
-            bottom_right = self._lv_model.index(len(self._lv_model.images) - 1, 0)
-            self._lv_model.dataChanged.emit(top_left, bottom_right, [])
-
-        # ── 重新选中当前图像以刷新标注面板（pred_instances 已更新）──
-        current = self.ui.images_lv.currentIndex()
-        if current.isValid():
-            info = current.data(Qt.ItemDataRole.UserRole)
-            if info:
-                self.vm.on_image_selected(info)
 
     # ═══════════════════════════════════════════════════════
     # 信号连接
@@ -441,8 +499,8 @@ class DatasetView(QObject):
     def _on_selection_changed(self) -> None:
         """选中图像变更 → 记录文件名、更新序号并委托 VM 加载标注数据。
 
-        选区为空（全部删除/筛选无结果）时通知 VM 清空当前标注会话，
-        避免 annotation 画布残留上一张图像。
+        选区为空且列表确实无数据（全部删除/筛选无结果）时才通知 VM 清空标注；
+        空白点击导致的空选区由 eventFilter 就近重选，此处兜底不发空信号。
         """
         indexes = self.ui.images_lv.selectedIndexes()
         if indexes:
@@ -451,7 +509,7 @@ class DatasetView(QObject):
             info = idx.data(Qt.ItemDataRole.UserRole)
             if info:
                 self.vm.on_image_selected(info)
-        else:
+        elif self._lv_model.rowCount() == 0:
             self.vm.on_selection_cleared()
 
     def _on_index_jump(self) -> None:

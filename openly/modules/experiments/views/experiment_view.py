@@ -8,11 +8,12 @@ MVVM 原则：View 拥有自己的控件树，不接收外部传入的裸控件�
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, Signal, Qt, QTimer, QUrl
+from PySide6.QtCore import QObject, QItemSelectionModel, Signal, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QWidget, QMenu, QTextEdit
+from PySide6.QtWidgets import QAbstractItemView, QDialogButtonBox, QWidget, QMenu, QTextEdit
 
 from openly.share.Pathes import PATHES
+from openly.ui.framework.dialogs import MessageDialog
 from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
 from openly.modules.experiments.viewmodels.experiment_list_vm import ExperimentListModel
 from openly.modules.experiments.viewmodels.experiment_vm import ExperimentViewModel
@@ -48,6 +49,15 @@ class ExperimentView(QObject):
         self._list_delegate = ExperimentDelegate()
         self.ui.experiments_lv.setItemDelegate(self._list_delegate)
 
+        # ── 启用列表内拖拽重排（落点在项上/下半区插入，而非落到项上）──
+        lv = self.ui.experiments_lv
+        lv.setDragEnabled(True)
+        lv.setAcceptDrops(True)
+        lv.setDropIndicatorShown(True)
+        lv.setDragDropOverwriteMode(False)
+        lv.setDefaultDropAction(Qt.DropAction.MoveAction)
+        lv.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+
         # ── 描述编辑状态 ──
         self._desc_editing = False
         self._current_selected_name: str | None = None
@@ -82,6 +92,7 @@ class ExperimentView(QObject):
         self.ui.desc_l.mouseDoubleClickEvent = self._on_desc_double_click
         self.ui.experiments_lv.customContextMenuRequested.connect(self._on_context_menu)
         self._list_model.rename_requested.connect(self._on_rename_requested)
+        self._list_model.reorder_requested.connect(self._on_reorder_requested)
 
         # ── VM 增删改信号 → View UI 更新 ──
         self.vm.experiments_refresh.connect(self._sync_list_model)
@@ -113,15 +124,30 @@ class ExperimentView(QObject):
     def _on_selection(self, current, previous) -> None:
         """列表项选择变化 → 更新描述 + 切换实验。
 
-        描述编辑中禁止切换。
+        描述编辑中禁止切换；训练相关操作占用中切换失败时回滚高亮。
         """
         if not current.isValid() or self._desc_editing:
             return
 
         name = self.vm.experiment_names[current.row()]
-        self._current_selected_name = name
+        if name == self.vm.current_experiment:
+            self._current_selected_name = name
+            self.ui.desc_l.setText(self.vm.exp_settings.description)
+            return
 
-        self.vm.switch_experiment(name)
+        # 忙碌锁定：先预约回滚选中，再弹窗（exec 进事件循环时 timer 会先生效）
+        if self.vm.ops_locked:
+            current_name = self.vm.current_experiment
+            QTimer.singleShot(0, lambda n=current_name: self._highlight_name(n))
+            self.vm.warn_ops_locked("切换实验")
+            return
+
+        if not self.vm.switch_experiment(name):
+            current_name = self.vm.current_experiment
+            QTimer.singleShot(0, lambda n=current_name: self._highlight_name(n))
+            return
+
+        self._current_selected_name = name
         self.ui.desc_l.setText(self.vm.exp_settings.description)
 
     # ═══════════════════════════════════════════════════════
@@ -132,24 +158,38 @@ class ExperimentView(QObject):
         """ListModel 重命名信号 → 委托 VM，成功后由 ``experiment_renamed`` 驱动刷新。"""
         self.vm.rename_experiment(old_name, new_name)
 
+    def _on_reorder_requested(self, names: list[str]) -> None:
+        """列表拖拽重排 → 持久化到 VM；失败则从 VM 恢复列表。"""
+        if not self.vm.reorder_experiments(names):
+            self._sync_list_model()
+
     def _highlight_name(self, name: str) -> None:
         """按名称恢复列表高亮，不触发实验切换。
 
         列表刷新和 ``experiment_selected`` 都会走到这里。当前行已经是目标时
-        不再 ``setCurrentIndex``，避免把同一次选中再发回去。
+        不再改选中，避免把同一次选中再发回去。
         """
         if not name or name not in self.vm.experiment_names:
             return
 
         row = self.vm.experiment_names.index(name)
         view = self.ui.experiments_lv
+        index = self._list_model.index(row)
         self._current_selected_name = name
-        if view.currentIndex().row() == row:
+        selection = view.selectionModel()
+        if (
+            view.currentIndex().row() == row
+            and selection.isSelected(index)
+        ):
             return
 
-        selection = view.selectionModel()
+        # ClearAndSelect：同时纠正 current 与 selected，避免只改 current 仍高亮其它项
         selection.blockSignals(True)
-        view.setCurrentIndex(self._list_model.index(row))
+        selection.setCurrentIndex(
+            index,
+            QItemSelectionModel.SelectionFlag.ClearAndSelect
+            | QItemSelectionModel.SelectionFlag.Current,
+        )
         selection.blockSignals(False)
 
     def _on_vm_experiment_selected(self, settings: ExperimentSettings) -> None:
@@ -290,12 +330,22 @@ class ExperimentView(QObject):
         copy_action.triggered.connect(lambda checked, n=name: self.vm.copy_experiment(n))
 
         del_action = menu.addAction("删除")
-        del_action.triggered.connect(lambda checked, n=name: self.vm.remove_experiment(n))
+        del_action.triggered.connect(lambda checked, n=name: self._confirm_remove_experiment(n))
 
         show_action = menu.addAction("在文件资源管理器中显示")
         show_action.triggered.connect(lambda: self._show_in_explorer(name))
 
         menu.exec(self.ui.experiments_lv.mapToGlobal(pos))
+
+    def _confirm_remove_experiment(self, name: str) -> None:
+        """删除实验前二次确认。"""
+        ans = MessageDialog.question(
+            self._widget,
+            "确认删除实验",
+            f"确定要删除实验「{name}」吗？\n此操作将从磁盘移除实验目录，不可恢复。",
+        )
+        if ans == QDialogButtonBox.StandardButton.Yes:
+            self.vm.remove_experiment(name)
 
     # ═══════════════════════════════════════════════════════
     # VM 增删改信号 → UI 精确更新

@@ -31,6 +31,7 @@ from PIL import Image
 from openly.share import IMG_FORMATS, LOGGER, _run_in_thread
 from openly.share.enums.tasks import canonical_task
 from openly.modules.datasets.models.image_db import ImageDatabase
+from openly.modules.datasets.models.experiment_pred_db import ExperimentPredDatabase
 from openly.share.file_io import write_yaml
 from openly.share.Pathes import PATHES
 from openly.modules.datasets.contracts.ConfusionMatrix import ConfusionMatrix
@@ -82,6 +83,7 @@ class DatasetModel(CancellableOperationMixin):
         """
         # ── 外部依赖 ──
         self.db = db or ImageDatabase()
+        self.pred_db = ExperimentPredDatabase()
         self._confusion_matrix: ConfusionMatrix | None = None  # 混淆矩阵，由 on_experiment_loaded 初始化
 
         # ── 任务状态 ──
@@ -95,11 +97,23 @@ class DatasetModel(CancellableOperationMixin):
         self._init_cancellable()
 
     def on_experiment_loaded(self) -> None:
-        """初始化混淆矩阵。
+        """挂载实验预测库并初始化混淆矩阵。
 
         从 ``PATHES.get_confusion_matrix_imfiles_path()`` 加载混淆矩阵。
         实验路径由 ``PATHES.set_experiment_dir()`` 在源头配置。
         """
+        try:
+            if PATHES.experiment_dir:
+                pred_path = PATHES.get_predictions_db_path()
+                self.pred_db.set_db_path(pred_path)
+                self.db.set_predictions_db_path(pred_path)
+            else:
+                self.pred_db.set_db_path("")
+                self.db.set_predictions_db_path(None)
+        except Exception:
+            LOGGER.exception("挂载实验预测库失败")
+            self.db.set_predictions_db_path(None)
+
         try:
             self._confusion_matrix = ConfusionMatrix.load(
                 PATHES.get_confusion_matrix_imfiles_path(), self.class_names,
@@ -139,6 +153,9 @@ class DatasetModel(CancellableOperationMixin):
             task_cls = TASK_MODEL_MAP.get(canonical_task(task), DetectTaskModel)
             self._task_model = task_cls(str(PATHES.project_dir))
             self.db.set_db_path(str(PATHES.get_database_path()))
+            # 切换项目时先卸下上一实验的预测库，等 on_experiment_loaded 再挂
+            self.pred_db.set_db_path("")
+            self.db.set_predictions_db_path(None)
             # 分类任务：names 必须与 ultralytics 字母序索引对齐
             self._sync_classify_class_order()
         except Exception:
@@ -488,12 +505,14 @@ class DatasetModel(CancellableOperationMixin):
         true_label = self._task_model.get_true_label(info)
         true_label.ori_shape = (info.height, info.width)
         true_label.class_names = self.class_names
-        # ── 预测标签 ──
+        # ── 预测标签（实验 predictions.db）──
         pred_label = None
         if PATHES.experiment_dir:
-            pred_label = self._task_model.get_pred_label(
-                info, str(PATHES.get_predict_labels_dir()),
-            )
+            record = self.pred_db.get_prediction(info.filename)
+            if record is not None:
+                pred_label = self._task_model.get_pred_label_from_record(
+                    info, record,
+                )
             if pred_label is not None:
                 pred_label.ori_shape = (info.height, info.width)
                 pred_label.class_names = self.class_names
@@ -1040,7 +1059,7 @@ class DatasetModel(CancellableOperationMixin):
         return counts
 
     def update_image_metrics(self, metrics: dict[str, dict[str, int]]) -> set[str]:
-        """批量更新图像的 TP/FP/FN 指标，返回被更新的 filename 集合。
+        """批量更新实验库中的 TP/FP/FN 指标，返回被更新的 filename 集合。
 
         Args:
             metrics: {filename: {tp, fp, fn}} 映射。
@@ -1048,23 +1067,40 @@ class DatasetModel(CancellableOperationMixin):
         Returns:
             成功更新的文件名集合。
         """
-        updated = self.db.update_image_metrics_batch(metrics)
+        if not PATHES.experiment_dir:
+            LOGGER.warning("更新图像指标失败：未设置实验目录")
+            return set()
+        # 确保路径与 ATTACH 指向当前实验
+        pred_path = PATHES.get_predictions_db_path()
+        if self.pred_db.db_path != str(pred_path):
+            self.pred_db.set_db_path(pred_path)
+            self.db.set_predictions_db_path(pred_path)
+        updated = self.pred_db.upsert_metrics(metrics)
         if updated:
             return set(metrics.keys())
         return set()
 
-    def update_image_pred_cls(self, pred_cls_map: dict[str, dict]) -> set[str]:
-        """批量更新图像的 pred_cls 字段，返回被更新的 filename 集合。
+    def upsert_predictions(self, records: dict[str, dict]) -> set[str]:
+        """将预测结果写入当前实验 predictions.db。
 
         Args:
-            pred_cls_map: {filename: {pred_cls}} 映射。
+            records: {filename: {task, yolo_lines, classify, pred_cls}}。
 
         Returns:
-            成功更新的文件名集合。
+            写入的文件名集合。
         """
-        updated = self.db.update_image_pred_cls_batch(pred_cls_map)
+        if not records:
+            return set()
+        if not PATHES.experiment_dir:
+            LOGGER.warning("写入预测结果失败：未设置实验目录")
+            return set()
+        pred_path = PATHES.get_predictions_db_path()
+        if self.pred_db.db_path != str(pred_path):
+            self.pred_db.set_db_path(pred_path)
+            self.db.set_predictions_db_path(pred_path)
+        updated = self.pred_db.upsert_predictions(records)
         if updated:
-            return set(pred_cls_map.keys())
+            return set(records.keys())
         return set()
 
     def query_metric_totals(
@@ -1086,40 +1122,47 @@ class DatasetModel(CancellableOperationMixin):
     ) -> tuple[str, tuple]:
         """根据筛选会话构建参数化 WHERE 子句。
 
+        已挂载实验预测库时，图像列加 ``images.`` 前缀，
+        ``pred_cls`` / ``tp``/``fp``/``fn`` 使用 ``predictions.`` 前缀。
+
         Args:
             session: 当前筛选条件。
 
         Returns:
             ``(where_sql, params)``。无条件时 ``where_sql`` 为空字符串。
         """
+        join = self.db.predictions_attached
+        img = "images." if join else ""
+        pred = "predictions." if join else ""
+
         conditions: list[str] = []
         params: list = []
 
         id_text = session.selected_id
         if id_text and id_text.isnumeric():
-            conditions.append("id = ?")
+            conditions.append(f"{img}id = ?")
             params.append(int(id_text))
 
         added_day = session.selected_date
         if added_day and added_day != "all":
             conditions.append(
-                "date(datetime(added_date, 'unixepoch', 'localtime')) = date(?)"
+                f"date(datetime({img}added_date, 'unixepoch', 'localtime')) = date(?)"
             )
             params.append(added_day)
 
         ds = session.selected_dataset
         if ds and ds != "all" and ds != "总样本集":
             if ds == "训练集":
-                conditions.append("train_val = ?")
+                conditions.append(f"{img}train_val = ?")
                 params.append("train")
             elif ds == "验证集":
-                conditions.append("train_val = ?")
+                conditions.append(f"{img}train_val = ?")
                 params.append("val")
             elif ds in ("非训练集", "not_train"):
-                conditions.append("train_val = ?")
+                conditions.append(f"{img}train_val = ?")
                 params.append("not_train")
             else:
-                conditions.append("train_val = ?")
+                conditions.append(f"{img}train_val = ?")
                 params.append(ds)
 
         cls = session.selected_class
@@ -1128,32 +1171,32 @@ class DatasetModel(CancellableOperationMixin):
                 sub = [c.strip() for c in cls.split(",") if c.strip()]
                 if sub:
                     conditions.append(
-                        "(" + " OR ".join("classes LIKE ?" for _ in sub) + ")"
+                        "(" + " OR ".join(f"{img}classes LIKE ?" for _ in sub) + ")"
                     )
                     params.extend(f"%{c},%" for c in sub)
             else:
-                conditions.append("classes LIKE ?")
+                conditions.append(f"{img}classes LIKE ?")
                 params.append(f"%{cls},%")
 
         metric = session.selected_metric
         if metric and metric != "all":
             if metric == "TP>0":
-                conditions.append("tp > 0")
+                conditions.append(f"{pred}tp > 0")
             elif metric == "FP>0":
-                conditions.append("fp > 0")
+                conditions.append(f"{pred}fp > 0")
             elif metric == "FN>0":
-                conditions.append("fn > 0")
+                conditions.append(f"{pred}fn > 0")
 
         pred_cls = session.selected_pred_cls
         if pred_cls and pred_cls != "all":
-            conditions.append("pred_cls LIKE ?")
+            conditions.append(f"{pred}pred_cls LIKE ?")
             params.append(f"%{pred_cls},%")
 
         # 有种类（去掉逗号后非空，且不是旧数据占位 not_train）视为已标注
         annotated = session.selected_annotated
         if annotated in ("annotated", "unannotated"):
             has_class = (
-                "TRIM(REPLACE(IFNULL(classes, ''), ',', '')) "
+                f"TRIM(REPLACE(IFNULL({img}classes, ''), ',', '')) "
                 "NOT IN ('', 'not_train')"
             )
             if annotated == "annotated":
@@ -1163,12 +1206,12 @@ class DatasetModel(CancellableOperationMixin):
 
         tag = session.selected_tags
         if tag:
-            conditions.append("tags LIKE ?")
+            conditions.append(f"{img}tags LIKE ?")
             params.append(f"%{tag}%")
 
         search = session.search_text
         if search:
-            conditions.append("filename LIKE ?")
+            conditions.append(f"{img}filename LIKE ?")
             params.append(f"%{search}%")
 
         if not conditions:

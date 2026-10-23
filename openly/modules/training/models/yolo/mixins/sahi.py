@@ -30,7 +30,7 @@ class YoloSahiMixin:
         slice_overlap_h_r: float,
         configs: dict[str, Any],
     ) -> list[str]:
-        """SAHI 切片预测：对每张图切片→推理→合并→保存标签。
+        """SAHI 切片预测：对每张图切片→推理→合并→缓存标签。
 
         Args:
             model: 已加载的模型。
@@ -101,14 +101,20 @@ class YoloSahiMixin:
                 ori_shape=(ori_h, ori_w),
                 im_file=img_p,
             )
-            self._hook_save_pred_label(anno)
+            self._hook_cache_pred_label(anno)
 
             if results.cls is not None and len(results.cls):
                 unique_cls = results.cls.unique().cpu().int().tolist()
                 im_name = Path(img_p).name
-                self.pred_labels[im_name] = {
-                    "pred_cls": ",".join(str(c) for c in sorted(unique_cls)) + ",",
-                }
+                entry = self.pred_labels.setdefault(im_name, {})
+                entry["pred_cls"] = (
+                    ",".join(str(c) for c in sorted(unique_cls)) + ","
+                )
+                entry.setdefault(
+                    "task", getattr(self, "_predict_task", ""),
+                )
+                entry.setdefault("yolo_lines", None)
+                entry.setdefault("classify", None)
 
             predict_ims.append(str(Path(img_p)))
             self.predict_image_finished.emit(i, str(img_p), results)

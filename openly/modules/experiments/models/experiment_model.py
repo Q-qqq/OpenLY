@@ -14,11 +14,13 @@ import time
 from pathlib import Path
 
 from openly.share import LOGGER
-from openly.share.file_io import read_yaml, write_yaml
+from openly.share.file_io import read_json, read_yaml, write_json, write_yaml
 from openly.share.Pathes import PATHES
 from openly.share.ops.paths import increment_path
 
 from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
+
+_ORDER_FILENAME = "order.json"
 
 
 class ExperimentModel:
@@ -26,9 +28,9 @@ class ExperimentModel:
 
     职责边界：
     - 通过 init_project 绑定项目目录，扫描并缓存实验列表
-    - 提供实验的创建、删除、重命名、复制、切换等纯逻辑
+    - 提供实验的创建、删除、重命名、复制、切换、重排等纯逻辑
     - 持有当前实验的 ExperimentSettings 实例
-    - CRUD 操作同步更新缓存的实验名称列表
+    - CRUD 操作同步更新缓存的实验名称列表，并通过 order.json 持久化顺序
 
     无 Qt 依赖。信号由 ``ExperimentViewModel`` 按需发射。
     """
@@ -59,7 +61,7 @@ class ExperimentModel:
 
     @property
     def experiment_names(self) -> list[str]:
-        """缓存的实验名称列表（由 init_project 和 CRUD 操作维护）。"""
+        """缓存的实验名称列表（顺序由 order.json 与 CRUD 维护，不做自动排序）。"""
         return self._experiment_names
 
     @property
@@ -80,9 +82,38 @@ class ExperimentModel:
     # 内部
     # ═══════════════════════════════════════════════════════
 
+    def _order_path(self) -> Path:
+        return PATHES.get_experiments_root() / _ORDER_FILENAME
+
+    def _save_order(self) -> None:
+        """将当前实验顺序写入 order.json。"""
+        if not PATHES.project_dir:
+            return
+        path = self._order_path()
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            write_json(path, {"order": list(self._experiment_names)})
+        except Exception:
+            LOGGER.exception(f"保存实验顺序失败 path={path}")
+
+    def _load_order(self) -> list[str]:
+        """从 order.json 读取顺序；文件不存在或无效时返回空列表。"""
+        path = self._order_path()
+        if not path.exists():
+            return []
+        try:
+            data = read_json(path)
+            order = data.get("order", [])
+            if isinstance(order, list):
+                return [str(n) for n in order]
+        except Exception:
+            LOGGER.exception(f"读取实验顺序失败 path={path}")
+        return []
+
     def _scan(self) -> None:
         """扫描磁盘目录，刷新实验名称缓存。
 
+        优先按 order.json 恢复顺序；磁盘上新增的实验追加到末尾。
         若实验目录或实验不存在，自动创建。
         """
         if not PATHES.project_dir:
@@ -90,13 +121,21 @@ class ExperimentModel:
             return
         exp_dir = PATHES.get_experiments_root()
         exp_dir.mkdir(parents=True, exist_ok=True)
-        self._experiment_names = sorted([
+        discovered = {
             d.name for d in exp_dir.iterdir()
             if d.is_dir() and (d / "SETTINGS.json").exists()
-        ])
+        }
+        saved = self._load_order()
+        names = [n for n in saved if n in discovered]
+        for name in discovered:
+            if name not in names:
+                names.append(name)
+        self._experiment_names = names
         if not self._experiment_names:
             LOGGER.info(f"实验列表为空，自动创建默认实验 project={PATHES.project_dir}")
             self.add_experiment()
+        else:
+            self._save_order()
 
     def _exp_path(self, name: str) -> Path:
         return PATHES.get_experiment_dir(name)
@@ -106,7 +145,11 @@ class ExperimentModel:
     # ═══════════════════════════════════════════════════════
 
     def _load_settings(self, name: str) -> None:
-        """从 YAML 加载实验设置到 ``self._exp_settings``。"""
+        """从 YAML 加载实验设置到 ``self._exp_settings``。
+
+        目录名是实验身份的唯一来源；文件内的 ``name`` 字段若过期
+        （例如复制后未改写），一律以目录名为准。
+        """
         file_path = PATHES.get_experiment_settings_path(name)
         new_settings = ExperimentSettings(name=name)
 
@@ -118,6 +161,9 @@ class ExperimentModel:
                         setattr(new_settings, k, data[k])
             except Exception:
                 LOGGER.exception(f"加载实验设置失败 name={name} path={file_path}")
+
+        # 目录名覆盖文件内可能过期的 name，避免高亮/重命名落到错误项
+        new_settings.name = name
 
         for field_name in new_settings.keys():
             if hasattr(self._exp_settings, field_name):
@@ -165,12 +211,16 @@ class ExperimentModel:
         self.save_settings()
 
         self._experiment_names.append(name)
-        self._experiment_names.sort()
+        self._save_order()
         LOGGER.info(f"创建实验成功 name={name}")
         return name
 
     def remove_experiment(self, name: str) -> bool:
-        """删除实验。不能删除当前打开的实验。"""
+        """删除实验目录并更新缓存。
+
+        调用方应保证不删除当前打开的实验（由 ViewModel 先切换再删）。
+        此处仍保留防护，避免误删正在使用的实验目录。
+        """
         if name == self._exp_settings.name:
             LOGGER.warning(f"不能删除当前打开的实验 name={name}")
             return False
@@ -185,6 +235,7 @@ class ExperimentModel:
 
         if name in self._experiment_names:
             self._experiment_names.remove(name)
+            self._save_order()
         LOGGER.info(f"删除实验成功 name={name}")
         return True
 
@@ -214,8 +265,28 @@ class ExperimentModel:
         if old_name in self._experiment_names:
             idx = self._experiment_names.index(old_name)
             self._experiment_names[idx] = new_name
-            self._experiment_names.sort()
+            self._save_order()
         LOGGER.info(f"重命名实验成功 old={old_name} new={new_name}")
+        return True
+
+    def reorder_experiments(self, names: list[str]) -> bool:
+        """按给定顺序重排实验列表并持久化。
+
+        Args:
+            names: 与当前实验集合相同的新顺序。
+
+        Returns:
+            成功返回 True。
+        """
+        if sorted(names) != sorted(self._experiment_names):
+            LOGGER.warning(
+                f"重排实验失败，名称集合不一致 "
+                f"current={self._experiment_names} new={names}"
+            )
+            return False
+        self._experiment_names = list(names)
+        self._save_order()
+        LOGGER.info(f"重排实验成功 count={len(names)}")
         return True
 
     def switch_experiment(self, name: str) -> bool:
@@ -259,12 +330,20 @@ class ExperimentModel:
         if settings_path.exists():
             try:
                 data = read_yaml(str(settings_path))
+                # 必须改写 name，否则切换到副本时会按源实验名恢复列表高亮
+                data["name"] = target_name
                 data["description"] = f"{source_name}的复制实验"
+                data["time"] = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
                 write_yaml(str(settings_path), data)
             except Exception:
                 LOGGER.exception(f"更新复制实验设置失败 src={source_name} tgt={target_name}")
 
-        self._experiment_names.append(target_name)
-        self._experiment_names.sort()
+        # 插入到被复制实验正下方，而不是追加到列表末尾
+        if source_name in self._experiment_names:
+            idx = self._experiment_names.index(source_name) + 1
+            self._experiment_names.insert(idx, target_name)
+        else:
+            self._experiment_names.append(target_name)
+        self._save_order()
         LOGGER.info(f"复制实验成功 src={source_name} tgt={target_name}")
         return True

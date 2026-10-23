@@ -34,6 +34,19 @@ def img2label_paths(
     return [sb.join(x.rsplit(sa, 1)).rsplit(".", 1)[0] + suffix for x in img_paths]
 
 
+def parse_label_lines(lines: list[str]) -> list[np.ndarray]:
+    """将 YOLO 标签文本行解析为 numpy 数组列表。
+
+    Args:
+        lines: 每行为一条 YOLO 标签（空格分隔）。
+
+    Returns:
+        numpy 数组列表，每个数组代表一个标签行。
+    """
+    lb = [x.split() for x in lines if x and len(x.strip())]
+    return [np.array(b, dtype=np.float32) for b in lb]
+
+
 def read_label_file(label_file: str | Path) -> list[np.ndarray]:
     """读取 YOLO 格式的标签文件。
 
@@ -47,6 +60,24 @@ def read_label_file(label_file: str | Path) -> list[np.ndarray]:
     if not Path(label_file).exists():
         return []
     with open(label_file) as f:
-        lb = [x.split() for x in f.read().strip().splitlines() if len(x)]
-        lb = [np.array(b, dtype=np.float32) for b in lb]
-    return lb
+        return parse_label_lines(f.read().strip().splitlines())
+
+
+def format_yolo_lines(rows: list[list | tuple]) -> list[str]:
+    """将 ``get_yolo_data()`` 行格式化为 YOLO txt 文本行。
+
+    Args:
+        rows: 标签数据列表，每项为 list 或 tuple。
+
+    Returns:
+        文本行列表（首列 cls 为整数，其余 ``%g``）。
+    """
+    lines: list[str] = []
+    for line in rows:
+        parts = list(line)
+        if not parts:
+            continue
+        parts[0] = int(parts[0])
+        text = ("%g " * len(parts)).rstrip() % tuple(parts)
+        lines.append(text)
+    return lines

@@ -79,7 +79,7 @@ class YoloDetectTaskModel(YoloTaskModel):
     def get_pred_label(self, img_info: ImageInfo, pred_label_dir: str) -> AnnotationInstances | None:
         """获取 YOLO 任务的预测标签。
 
-        从预测目录读取 .txt 标签文件。
+        从预测目录读取 .txt 标签文件（旧路径兼容）。
         ``im_file`` 始终设为对应图像路径（而非 .txt），以便后续保存/查库。
         """
         im_file = str(self.get_image_full_path(img_info.filename, img_info.train_val))
@@ -89,6 +89,47 @@ class YoloDetectTaskModel(YoloTaskModel):
         instances = self._read_label(str(pred_path), pred=True)
         instances.im_file = im_file
         return instances
+
+    def get_pred_label_from_record(
+        self,
+        img_info: ImageInfo,
+        record: dict,
+    ) -> AnnotationInstances | None:
+        """从实验预测库记录解析 YOLO 预测标签。
+
+        将 ``yolo_lines`` 写入临时文件后复用 ``_read_label(pred=True)``。
+        """
+        yolo_lines = record.get("yolo_lines")
+        if yolo_lines is None:
+            return None
+        im_file = str(self.get_image_full_path(img_info.filename, img_info.train_val))
+        if not yolo_lines:
+            return AnnotationInstances(normalized=True, im_file=im_file)
+
+        import tempfile
+
+        tmp_path: str | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                suffix=".txt",
+                delete=False,
+                encoding="utf-8",
+            ) as tmp:
+                tmp.write("\n".join(str(line) for line in yolo_lines))
+                tmp.write("\n")
+                tmp_path = tmp.name
+            instances = self._read_label(tmp_path, pred=True)
+            instances.im_file = im_file
+            return instances
+        except Exception:
+            LOGGER.exception(
+                f"从预测库解析标签失败 filename={img_info.filename}"
+            )
+            return None
+        finally:
+            if tmp_path:
+                Path(tmp_path).unlink(missing_ok=True)
 
     def save_label(
         self,

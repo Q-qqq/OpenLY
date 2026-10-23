@@ -140,6 +140,97 @@ def resolve_pt_path(model_name: str) -> str | None:
     return None
 
 
+def check_resume_checkpoint(
+    model_path: str,
+    *,
+    experiment_dir: Path | str | None = None,
+) -> tuple[list[str], list[str]]:
+    """检测 .pt 是否满足 ultralytics 恢复训练条件。
+
+    与 ``YOLO.train`` 中 ``resume=True`` 分支一致：需要 checkpoint 含
+    ``epoch >= 0`` 且带 ``optimizer`` 状态。另检查是否属于当前实验、
+    训练是否已完成。
+
+    Args:
+        model_path: .pt 权重完整路径。
+        experiment_dir: 当前实验目录；提供时校验 ``train_args.save_dir``。
+
+    Returns:
+        ``(errors, warnings)`` 文案列表；均可为空表示可安全恢复。
+    """
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    ckpt = _load_pt_checkpoint(model_path)
+    if ckpt is None:
+        errors.append(
+            f"无法加载权重文件「{Path(model_path).name}」，"
+            f"请确认文件完整且为有效的 YOLO 训练 checkpoint。"
+        )
+        return errors, warnings
+
+    epoch = ckpt.get("epoch", -1)
+    try:
+        epoch_i = int(epoch)
+    except (TypeError, ValueError):
+        epoch_i = -1
+    has_optimizer = ckpt.get("optimizer") is not None
+
+    # 与 ultralytics/engine/model.py resume=True 判定对齐
+    if epoch_i < 0 or not has_optimizer:
+        missing: list[str] = []
+        if epoch_i < 0:
+            missing.append("epoch（训练轮次）")
+        if not has_optimizer:
+            missing.append("optimizer（优化器状态）")
+        warnings.append(
+            f"所选模型「{Path(model_path).name}」不是可恢复的训练 checkpoint"
+            f"（缺少: {', '.join(missing)}）。"
+            f"常见于仅导出的推理权重或未完整保存的节点。"
+            f"引擎侧可能无法恢复优化器与轮次，而改为继承该 .pt 权重开训；"
+            f"建议改选含完整训练状态的 last.pt，或取消勾选「恢复训练」。"
+        )
+
+    train_args = ckpt.get("train_args") or {}
+    if not isinstance(train_args, dict):
+        train_args = {}
+
+    # 训练已跑满 epochs → resume 无意义（对齐 trainer.resume_training assert）
+    total_epochs = train_args.get("epochs")
+    if (
+        has_optimizer
+        and epoch_i >= 0
+        and isinstance(total_epochs, (int, float))
+        and int(total_epochs) > 0
+        and epoch_i + 1 >= int(total_epochs)
+    ):
+        warnings.append(
+            f"所选模型已完成全部 {int(total_epochs)} 轮训练"
+            f"（当前 epoch={epoch_i + 1}），没有可继续的轮次。"
+            f"建议取消勾选「恢复训练」，或将目标 epochs 调大后再恢复。"
+        )
+
+    # 权重须来自当前实验目录
+    if experiment_dir is not None:
+        ckpt_save = train_args.get("save_dir")
+        if ckpt_save:
+            try:
+                if Path(ckpt_save).resolve() != Path(experiment_dir).resolve():
+                    errors.append(
+                        f"所选权重不属于当前实验。\n"
+                        f"checkpoint 实验: {ckpt_save}\n"
+                        f"当前实验: {experiment_dir}\n"
+                        f"请选择当前实验 weights 目录下的模型。"
+                    )
+            except OSError:
+                warnings.append(
+                    f"无法比较 checkpoint 实验路径与当前实验 "
+                    f"（checkpoint={ckpt_save}），请确认所选权重来自本实验。"
+                )
+
+    return errors, warnings
+
+
 # ═══════════════════════════════════════════════════════
 # 模型 stride 推导
 # ═══════════════════════════════════════════════════════

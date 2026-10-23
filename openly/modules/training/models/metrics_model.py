@@ -21,11 +21,17 @@ class MetricsModel:
     - 训练损失：train_loss.csv，每 epoch 一行追加
     - 验证损失：val_loss.csv，每 epoch 一行追加
     - 验证指标曲线：val_curve.csv，嵌套有序列表整文件重写
-      （``{"map": {指标名: [值...]}, "precision": {...}, "recall": {...},
+      （``{"map": {...}, "precision": {...}, "recall": {...},
+      "accuracy": {...}, "miou": {...},
       "rates": {"overkill_rate": [...], "miss_rate": [...]}}``）
     - 摘要：val_metrics.json，仅最后 epoch、train、val 三条目
     - 混淆矩阵：仅存内存，随摘要条目持久化
     """
+
+    # 曲线类别（除 rates 外均从 raw metrics 键名分流）
+    CURVE_CATEGORIES: tuple[str, ...] = (
+        "map", "precision", "recall", "accuracy", "miou", "rates",
+    )
 
     def __init__(self) -> None:
         self._loss: dict[int, dict[str, float]] = {}       # {epoch: {loss_name: value}}
@@ -58,7 +64,8 @@ class MetricsModel:
 
         按类别分组，每类为 指标名 → 按验证顺序的值列表：
         ``{"map": {"metrics/mAP50(B)": [0.1, 0.3]}, "precision": {...},
-        "recall": {...}, "rates": {"overkill_rate": [...], "miss_rate": [...]}}``。
+        "recall": {...}, "accuracy": {...}, "miou": {...},
+        "rates": {"overkill_rate": [...], "miss_rate": [...]}}``。
 
         每类内所有列表等长（``_curve_points``），本轮缺失的指标补 None；
         仅训练中验证写入，独立验证（split 键）不进入曲线。
@@ -177,7 +184,7 @@ class MetricsModel:
             col: CSV 列名（指标名）。
 
         Returns:
-            类别名（"map" / "precision" / "recall" / "rates"），
+            类别名（map / precision / recall / accuracy / miou / rates），
             无法识别的列返回 None（加载时忽略）。
         """
         lower = col.lower()
@@ -189,7 +196,36 @@ class MetricsModel:
             return "precision"
         if "recall" in lower:
             return "recall"
+        if "accuracy" in lower:
+            return "accuracy"
+        if "miou" in lower or "pixel_acc" in lower:
+            return "miou"
         return None
+
+    @classmethod
+    def split_raw_metrics(cls, raw_metrics: dict[str, Any]) -> dict[str, dict[str, float]]:
+        """将 raw metrics 按类别拆分为曲线/摘要子字典。
+
+        Args:
+            raw_metrics: ultralytics ``results_dict`` 或同类指标字典。
+
+        Returns:
+            各类别 → {指标名: 值}；不含 rates（由过杀/漏检单独写入）。
+        """
+        result: dict[str, dict[str, float]] = {
+            c: {} for c in cls.CURVE_CATEGORIES if c != "rates"
+        }
+        for key, value in raw_metrics.items():
+            if key == "fitness":
+                continue
+            category = cls._metric_category(key)
+            if category is None or category == "rates":
+                continue
+            try:
+                result[category][key] = float(value)
+            except (TypeError, ValueError):
+                continue
+        return result
 
     def _load_val_curve_csv(self) -> None:
         """从 val_curve.csv 读取验证指标曲线，填充嵌套有序列表。
@@ -289,21 +325,21 @@ class MetricsModel:
         self._save_val_loss_csv(epoch, loss_data)
 
     def update_metrics(self, raw_metrics: dict, overkill_rate: float, miss_rate: float) -> None:
-        """提取 mAP / precision / recall / 过杀漏检率，追加到各指标的有序列表。
+        """提取各任务主指标与过杀/漏检率，追加到曲线有序列表。
 
         更新后立即将曲线整文件持久化到 val_curve.csv，
         保证内存曲线与磁盘文件一致。
 
         Args:
-            raw_metrics: 原始指标字典。
-            overkill_rate: 过杀率（FP>0 图像占比）。
-            miss_rate: 漏检率（FN>0 图像占比）。
+            raw_metrics: 原始指标字典（detect: mAP/P/R；classify: accuracy；
+                semantic: mIoU/pixel_acc）。
+            overkill_rate: 过杀率（0~1）。
+            miss_rate: 漏检率（0~1）。
         """
-        round_data: dict[str, dict[str, float]] = {
-            "map":       {k: v for k, v in raw_metrics.items() if "map" in k.lower()},
-            "precision": {k: v for k, v in raw_metrics.items() if "precision" in k.lower()},
-            "recall":    {k: v for k, v in raw_metrics.items() if "recall" in k.lower()},
-            "rates":     {"overkill_rate": overkill_rate, "miss_rate": miss_rate},
+        round_data = self.split_raw_metrics(raw_metrics)
+        round_data["rates"] = {
+            "overkill_rate": overkill_rate,
+            "miss_rate": miss_rate,
         }
         for category, data in round_data.items():
             series = self._metrics.setdefault(category, {})
@@ -449,20 +485,32 @@ class MetricsModel:
         Returns:
             统一指标字典，VM 层追加 ``is_training`` 后转发给 View。
         """
-        # ── 按关键字分流 mAP / precision / recall ──
-        map_data = {k: v for k, v in metrics_dict.items() if "map" in k.lower()}
-        precision_data = {k: v for k, v in metrics_dict.items() if "precision" in k.lower()}
-        recall_data = {k: v for k, v in metrics_dict.items() if "recall" in k.lower()}
+        cats = MetricsModel.split_raw_metrics(metrics_dict)
+        map_data = cats["map"]
+        precision_data = cats["precision"]
+        recall_data = cats["recall"]
+        accuracy_data = cats["accuracy"]
+        miou_data = cats["miou"]
 
         # ── 标量提取 ──
         def _scalar(d: dict) -> float:
             if not d:
                 return 0.0
-            return sum(d.values()) / len(d) if d else 0.0
+            return sum(d.values()) / len(d)
+
+        def _get(d: dict, *keys: str) -> float:
+            for key in keys:
+                if key in d:
+                    return float(d[key])
+            return 0.0
 
         p = _scalar(precision_data)
         r = _scalar(recall_data)
         f1 = 2 * p * r / (p + r) if (p + r) > 0 else 0.0
+        top1 = _get(accuracy_data, "metrics/accuracy_top1")
+        top5 = _get(accuracy_data, "metrics/accuracy_top5")
+        miou_scalar = _get(miou_data, "metrics/mIoU")
+        pixel_acc = _get(miou_data, "metrics/pixel_acc")
 
         return {
             "epoch":            epoch,
@@ -474,6 +522,12 @@ class MetricsModel:
             "recall":           recall_data or None,
             "recall_scalar":    r,
             "f1":               f1,
+            "accuracy":         accuracy_data or None,
+            "accuracy_top1":    top1,
+            "accuracy_top5":    top5,
+            "miou":             miou_data or None,
+            "miou_scalar":      miou_scalar,
+            "pixel_acc_scalar": pixel_acc,
             "overkill_rate":    overkill_rate,
             "miss_rate":        miss_rate,
             "confusion":        confusion,

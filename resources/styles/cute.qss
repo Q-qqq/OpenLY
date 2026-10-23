@@ -453,6 +453,16 @@ QPushButton:checked {
     border-bottom: 3px solid #FFD700;
 }
 
+QPushButton:disabled {
+    color: #B0A8B8;
+    background-color: #EDE7F6;
+    border: 2px solid #E0D4EA;
+    border-radius: 8px;
+    padding: 3px;
+    min-width: 20px;
+    border-bottom: 4px solid rgba(176, 168, 184, 0.25);
+}
+
 QPushButton[objectName^="Panel_"],
 QPushButton#Train_close_pb {
     background: transparent;
@@ -587,6 +597,42 @@ QScrollBar::handle:vertical {
     min-height: 30px;
 }
 
+
+/* ===== QListWidget / QListView ===== */
+QListView, QListWidget {
+    background-color: #FFFFFF;
+    border: 2px solid #CD7F32;
+    border-radius: 8px;
+    outline: none;
+    color: #4A4453;
+    alternate-background-color: #EDE7F6;
+}
+
+QListWidget::item,
+QListView::item {
+    background-color: #F8F4FF;         /* 偶数行 */
+    border-radius: 6px;
+    margin: 1px 2px;
+}
+
+QListWidget::item:alternate,
+QListView::item:alternate {
+    background-color: #EDE7F6;         /* 奇数行：浅紫灰区分 */
+}
+
+QListWidget::item:hover,
+QListView::item:hover {
+    background-color: #E6E0FF;
+    border: 1px solid #CD7F32;
+}
+
+QListWidget::item:selected,
+QListView::item:selected {
+    background-color: #B19CD9;
+    color: #FFFFFF;
+    border-left: 4px solid #CD7F32;
+    border-radius: 6px;
+}
 
 /* ===== QTreeWidget 主样式 ===== */
 QTreeWidget {

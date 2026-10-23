@@ -76,6 +76,8 @@ class DatasetViewModel(Observable):
 
         # 当前选中图像，供预测完成后判断是否需要重新选中
         self._selected_filename: str = ""
+        # 列表/筛选异步加载代数：新请求递增，过期的 to_thread 结果丢弃
+        self._data_gen: int = 0
 
     def _begin_busy(self, message: str) -> None:
         """进入忙碌状态并通知 View 弹出置顶等待窗。
@@ -200,24 +202,54 @@ class DatasetViewModel(Observable):
     # ImageListModel 信号槽（供 View 直接连接，View 层无逻辑）
     # ═══════════════════════════════════════════════════════
 
-    def on_count_requested(self, conditions: str) -> None:
+    @qasync.asyncSlot(str)
+    async def on_count_requested(self, conditions: str) -> None:
         """响应 ImageListModel.CountRequested 信号。
 
         始终按当前 ``DatasetFilterSession`` 查询，忽略列表回传的 conditions 文本。
+        计数在线程池执行，避免卡住 UI。
         """
+        gen = self._data_gen
         where, params = self._current_filter_query()
-        count = self._model.query_count(where, params)
+        try:
+            count = await asyncio.to_thread(self._model.query_count, where, params)
+        except Exception:
+            LOGGER.exception("图像列表计数查询失败")
+            return
+        if gen != self._data_gen:
+            return
         self.total_count_ready.emit(count)
 
-    def on_data_block_requested(self, offset: int, limit: int, conditions: str) -> None:
+    @qasync.asyncSlot(int, int, str)
+    async def on_data_block_requested(
+        self, offset: int, limit: int, conditions: str,
+    ) -> None:
         """响应 ImageListModel.DataBlockRequested 信号。
 
         始终按当前 ``DatasetFilterSession`` 查询。
+        查库与 enrich 在线程池执行，主线程只回填列表。
         """
+        gen = self._data_gen
         where, params = self._current_filter_query()
-        rows = self._model.query_images(where, offset, limit, params)
-        infos = [ImageInfo.from_dict(row) for row in rows]
-        self.enrich_image_infos(infos)
+
+        def _load() -> list[ImageInfo]:
+            rows = self._model.query_images(where, offset, limit, params)
+            infos = [ImageInfo.from_dict(row) for row in rows]
+            self.enrich_image_infos(infos)
+            return infos
+
+        try:
+            infos = await asyncio.to_thread(_load)
+        except Exception:
+            LOGGER.exception(
+                f"图像列表数据块加载失败 offset={offset} limit={limit}"
+            )
+            # 失败也要回填空列表，否则 ImageListModel._fetching 会卡死
+            if gen == self._data_gen:
+                self.data_block_ready.emit([])
+            return
+        if gen != self._data_gen:
+            return
         self.data_block_ready.emit(infos)
 
     # ═══════════════════════════════════════════════════════
@@ -253,14 +285,17 @@ class DatasetViewModel(Observable):
         except Exception:
             LOGGER.exception(f"数据集项目加载失败 task={init_task}")
 
-    def on_experiment_loaded(self) -> None:
-        """初始化实验混淆矩阵。委托给 Model，完成后通知 View。
+    async def on_experiment_loaded(self) -> None:
+        """挂载实验预测库、加载混淆矩阵，并按新实验重筛。
 
         实验路径由 ``PATHES.set_experiment_dir()`` 在源头配置。
+        耗时 I/O 与筛选计数在线程池执行；列表块加载走异步
+        ``on_data_block_requested``，主线程不卡在 enrich。
         """
         try:
-            self._model.on_experiment_loaded()
+            await asyncio.to_thread(self._model.on_experiment_loaded)
             self.experiment_loaded.emit()
+            await self._apply_filters_async()
         except Exception:
             LOGGER.exception("数据集实验加载失败")
 
@@ -580,14 +615,46 @@ class DatasetViewModel(Observable):
         self._apply_filters()
 
     def _apply_filters(self) -> None:
-        """按 session 查询并通知列表刷新。"""
+        """按 session 查询并通知列表刷新（调度到异步，避免卡住调用方）。"""
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            # 无事件循环时回退同步（测试/早期初始化）
+            self._apply_filters_sync()
+            return
+        loop.create_task(self._apply_filters_async())
+
+    def _apply_filters_sync(self) -> None:
+        """同步筛选刷新（无事件循环时的回退路径）。"""
+        self._data_gen += 1
         where, params = self._current_filter_query()
         total = self._model.query_count(where, params)
         self.total_count_changed.emit(total)
+        self.filter_conditions_changed.emit(where)
+        tp, fp, fn = self._model.query_metric_totals(where, params)
+        self.metric_totals_changed.emit(tp, fp, fn)
+
+    async def _apply_filters_async(self) -> None:
+        """线程池查询筛选总数/指标，主线程发射刷新信号。"""
+        self._data_gen += 1
+        gen = self._data_gen
+        where, params = self._current_filter_query()
+
+        def _query() -> tuple[int, int, int, int]:
+            total = self._model.query_count(where, params)
+            tp, fp, fn = self._model.query_metric_totals(where, params)
+            return total, tp, fp, fn
+
+        try:
+            total, tp, fp, fn = await asyncio.to_thread(_query)
+        except Exception:
+            LOGGER.exception("筛选条件查询失败")
+            return
+        if gen != self._data_gen:
+            return
+        self.total_count_changed.emit(total)
         # ImageListModel 只把这段当刷新令牌；实际查询走 session
         self.filter_conditions_changed.emit(where)
-
-        tp, fp, fn = self._model.query_metric_totals(where, params)
         self.metric_totals_changed.emit(tp, fp, fn)
 
     def _refresh_import_dates(self) -> None:
@@ -606,7 +673,12 @@ class DatasetViewModel(Observable):
             return set()
         where, params = self._current_filter_query()
         marks = ",".join("?" for _ in filenames)
-        clause = f"filename IN ({marks})"
+        fn_col = (
+            "images.filename"
+            if self._model.db.predictions_attached
+            else "filename"
+        )
+        clause = f"{fn_col} IN ({marks})"
         if where:
             where = f"{where} AND {clause}"
             params = (*params, *filenames)
@@ -1353,8 +1425,7 @@ class DatasetViewModel(Observable):
     def on_image_metrics_updated(self, metrics: dict[str, dict[str, int]]) -> None:
         """响应训练/验证的 per-image TP/FP/FN 更新。
 
-        将指标批量写入数据库，并发射 data_mutated 通知 View 刷新。
-        仅处理数据库中已存在的 filename。
+        将指标写入当前实验 ``predictions.db``，并发射 data_mutated 刷新。
 
         Args:
             metrics: {filename: {tp, fp, fn}} 映射。
@@ -1365,7 +1436,6 @@ class DatasetViewModel(Observable):
             updated_filenames = self._model.update_image_metrics(metrics)
             if not updated_filenames:
                 return
-            # 查询更新后的 ImageInfo 以构建 DataMutation
             rows = self._model.query_images_by_filenames(list(updated_filenames))
             new_infos = [ImageInfo.from_dict(r) for r in rows]
             self.enrich_image_infos(new_infos)
@@ -1375,31 +1445,26 @@ class DatasetViewModel(Observable):
                 new_infos=new_infos,
             )
             self.data_mutated.emit(mutation)
-            where, params = self._current_filter_query()
-            tp, fp, fn = self._model.query_metric_totals(where, params)
-            self.metric_totals_changed.emit(tp, fp, fn)
+            self._apply_filters()
             LOGGER.info(
-                f"图像 TP/FP/FN 指标已同步到数据库 count={len(updated_filenames)}"
+                f"图像 TP/FP/FN 已同步到实验预测库 count={len(updated_filenames)}"
             )
         except Exception:
             LOGGER.exception("更新图像 TP/FP/FN 指标失败")
 
-    def on_predicted_images_updated(self, pred_cls_map: dict[str, dict]) -> None:
-        """预测完成后更新 pred_cls 并刷新图像列表。
-
-        先将 pred_cls 批量写入数据库，再查询更新后的图像记录，
-        发射 ``data_mutated`` 通知 View 刷新缩略图。
+    def on_predicted_images_updated(self, records: dict[str, dict]) -> None:
+        """预测完成后将结果写入实验库并刷新图像列表。
 
         Args:
-            pred_cls_map: {filename: {pred_cls}} 映射。
+            records: {filename: {task, yolo_lines, classify, pred_cls}}。
         """
-        if not pred_cls_map:
+        if not records:
             return
         try:
-            # ── 先更新 pred_cls 到 DB ──
-            self._model.update_image_pred_cls(pred_cls_map)
-            # ── 再查询更新后的完整 ImageInfo ──
-            filenames = list(pred_cls_map.keys())
+            updated_set = self._model.upsert_predictions(records)
+            if not updated_set:
+                return
+            filenames = list(updated_set)
             rows = self._model.query_images_by_filenames(filenames)
             if not rows:
                 return
@@ -1412,11 +1477,11 @@ class DatasetViewModel(Observable):
                 new_infos=new_infos,
             )
             self.data_mutated.emit(mutation)
-            # ── 若当前选中图像在更新列表中 → 通知 View 重新选中 ──
-            if self._selected_filename in pred_cls_map:
+            self._apply_filters()
+            if self._selected_filename in updated_set:
                 self.reselect_requested.emit()
-            LOGGER.info(f"预测标签已同步到数据集 count={len(updated)}")
+            LOGGER.info(f"预测标签已同步到实验预测库 count={len(updated)}")
         except Exception:
-            LOGGER.exception(f"更新预测标签失败 count={len(pred_cls_map)}")
+            LOGGER.exception(f"更新预测标签失败 count={len(records)}")
 
 

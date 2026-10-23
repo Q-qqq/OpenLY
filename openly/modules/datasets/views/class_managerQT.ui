@@ -6,14 +6,14 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>420</width>
-    <height>385</height>
+    <width>460</width>
+    <height>420</height>
    </rect>
   </property>
   <property name="minimumSize">
    <size>
-    <width>380</width>
-    <height>350</height>
+    <width>420</width>
+    <height>360</height>
    </size>
   </property>
   <property name="windowTitle">
@@ -107,12 +107,6 @@
          </item>
          <item>
           <widget class="QLabel" name="Dialog_title_l">
-           <property name="minimumSize">
-            <size>
-             <width>0</width>
-             <height>0</height>
-            </size>
-           </property>
            <property name="maximumSize">
             <size>
              <width>16777215</width>
@@ -166,24 +160,34 @@
     <widget class="QWidget" name="content_w" native="true">
      <layout class="QVBoxLayout" name="content_layout">
       <property name="spacing">
-       <number>6</number>
+       <number>8</number>
       </property>
       <property name="leftMargin">
-       <number>8</number>
+       <number>12</number>
       </property>
       <property name="topMargin">
-       <number>4</number>
+       <number>8</number>
       </property>
       <property name="rightMargin">
-       <number>8</number>
+       <number>12</number>
       </property>
       <property name="bottomMargin">
-       <number>8</number>
+       <number>12</number>
       </property>
+      <item>
+       <widget class="QLabel" name="hint_l">
+        <property name="text">
+         <string>拖拽列表项可调整顺序；双击可重命名。</string>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
       <item>
        <layout class="QHBoxLayout" name="main_row">
         <property name="spacing">
-         <number>6</number>
+         <number>8</number>
         </property>
         <item>
          <widget class="QListWidget" name="class_lw">
@@ -192,6 +196,15 @@
             <family>Segoe UI</family>
             <pointsize>12</pointsize>
            </font>
+          </property>
+          <property name="styleSheet">
+           <string notr="true">QListWidget#class_lw::item {
+	padding: 8px 10px;
+	min-height: 28px;
+}</string>
+          </property>
+          <property name="alternatingRowColors">
+           <bool>true</bool>
           </property>
           <property name="dragDropMode">
            <enum>QAbstractItemView::DragDropMode::InternalMove</enum>
@@ -202,24 +215,27 @@
           <property name="selectionMode">
            <enum>QAbstractItemView::SelectionMode::SingleSelection</enum>
           </property>
+          <property name="uniformItemSizes">
+           <bool>true</bool>
+          </property>
          </widget>
         </item>
         <item>
          <layout class="QVBoxLayout" name="btn_panel">
           <property name="spacing">
-           <number>4</number>
+           <number>6</number>
           </property>
           <item>
            <widget class="QPushButton" name="add_pb">
-            <property name="maximumSize">
+            <property name="minimumSize">
              <size>
-              <width>72</width>
+              <width>88</width>
               <height>32</height>
              </size>
             </property>
-            <property name="minimumSize">
+            <property name="maximumSize">
              <size>
-              <width>72</width>
+              <width>88</width>
               <height>32</height>
              </size>
             </property>
@@ -236,15 +252,15 @@
           </item>
           <item>
            <widget class="QPushButton" name="delete_pb">
-            <property name="maximumSize">
+            <property name="minimumSize">
              <size>
-              <width>72</width>
+              <width>88</width>
               <height>32</height>
              </size>
             </property>
-            <property name="minimumSize">
+            <property name="maximumSize">
              <size>
-              <width>72</width>
+              <width>88</width>
               <height>32</height>
              </size>
             </property>
@@ -261,15 +277,15 @@
           </item>
           <item>
            <widget class="QPushButton" name="rename_pb">
-            <property name="maximumSize">
+            <property name="minimumSize">
              <size>
-              <width>96</width>
+              <width>88</width>
               <height>32</height>
              </size>
             </property>
-            <property name="minimumSize">
+            <property name="maximumSize">
              <size>
-              <width>96</width>
+              <width>88</width>
               <height>32</height>
              </size>
             </property>
@@ -285,14 +301,30 @@
            </widget>
           </item>
           <item>
+           <spacer name="btn_mid_spacer">
+            <property name="orientation">
+             <enum>Qt::Orientation::Vertical</enum>
+            </property>
+            <property name="sizeType">
+             <enum>QSizePolicy::Policy::Fixed</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>20</width>
+              <height>8</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+          <item>
            <widget class="QPushButton" name="up_pb">
-            <property name="maximumSize">
+            <property name="minimumSize">
              <size>
               <width>88</width>
               <height>32</height>
              </size>
             </property>
-            <property name="minimumSize">
+            <property name="maximumSize">
              <size>
               <width>88</width>
               <height>32</height>
@@ -311,13 +343,13 @@
           </item>
           <item>
            <widget class="QPushButton" name="down_pb">
-            <property name="maximumSize">
+            <property name="minimumSize">
              <size>
               <width>88</width>
               <height>32</height>
              </size>
             </property>
-            <property name="minimumSize">
+            <property name="maximumSize">
              <size>
               <width>88</width>
               <height>32</height>
@@ -354,8 +386,15 @@
       <item>
        <layout class="QHBoxLayout" name="bottom_row">
         <property name="spacing">
-         <number>6</number>
+         <number>8</number>
         </property>
+        <item>
+         <widget class="QLabel" name="count_l">
+          <property name="text">
+           <string>共 0 个种类</string>
+          </property>
+         </widget>
+        </item>
         <item>
          <spacer name="bottom_spacer">
           <property name="orientation">
@@ -371,15 +410,15 @@
         </item>
         <item>
          <widget class="QPushButton" name="ok_pb">
-          <property name="maximumSize">
+          <property name="minimumSize">
            <size>
-            <width>72</width>
+            <width>80</width>
             <height>32</height>
            </size>
           </property>
-          <property name="minimumSize">
+          <property name="maximumSize">
            <size>
-            <width>72</width>
+            <width>80</width>
             <height>32</height>
            </size>
           </property>
@@ -392,19 +431,22 @@
           <property name="text">
            <string>确定</string>
           </property>
+          <property name="default">
+           <bool>true</bool>
+          </property>
          </widget>
         </item>
         <item>
          <widget class="QPushButton" name="cancel_pb">
-          <property name="maximumSize">
+          <property name="minimumSize">
            <size>
-            <width>72</width>
+            <width>80</width>
             <height>32</height>
            </size>
           </property>
-          <property name="minimumSize">
+          <property name="maximumSize">
            <size>
-            <width>72</width>
+            <width>80</width>
             <height>32</height>
            </size>
           </property>

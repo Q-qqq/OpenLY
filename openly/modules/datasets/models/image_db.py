@@ -19,8 +19,13 @@ class ImageDatabase:
     管理 IMAGES 表及其 CRUD 操作和查询。
     """
 
+    # 实验预测库 ATTACH 别名；JOIN 时覆盖项目库中的 pred/metrics 列
+    _PRED_ATTACH = "exp_pred"
+    _PRED_METRIC_COLS = ("tp", "fp", "fn", "pred_cls")
+
     def __init__(self, db_path: str | Path = "") -> None:
         self.db_path: str = str(db_path) if db_path else ""
+        self._pred_db_path: str = ""  # 当前 ATTACH 的实验 predictions.db
         self._write_lock = threading.Lock()  # SQLite 只允许一个写者，写操作需互斥
         if self.db_path:
             self._init_db()
@@ -30,11 +35,68 @@ class ImageDatabase:
         self.db_path = str(db_path)
         self._init_db()
 
+    def set_predictions_db_path(self, pred_db_path: str | Path | None) -> None:
+        """设置实验预测库路径（查询时 ATTACH）。
+
+        Args:
+            pred_db_path: ``predictions.db`` 路径；空则取消 ATTACH。
+        """
+        self._pred_db_path = str(pred_db_path) if pred_db_path else ""
+
+    @property
+    def predictions_attached(self) -> bool:
+        """当前是否配置了实验预测库路径。"""
+        return bool(self._pred_db_path)
+
     def _connect(self) -> sqlite3.Connection:
-        """创建带超时的数据库连接（支持并发）。"""
+        """创建带超时的数据库连接（支持并发），并按需 ATTACH 实验库。"""
         conn = sqlite3.connect(self.db_path, timeout=10)
         conn.execute("PRAGMA busy_timeout=5000")
+        if self._pred_db_path:
+            # ATTACH 不支持占位符，路径内单引号加倍转义
+            path = self._pred_db_path.replace("'", "''")
+            try:
+                conn.execute(
+                    f"ATTACH DATABASE '{path}' AS {self._PRED_ATTACH}"
+                )
+            except sqlite3.Error:
+                LOGGER.exception(
+                    f"ATTACH 实验预测库失败 path={self._pred_db_path}"
+                )
         return conn
+
+    def _images_column_names(self, conn: sqlite3.Connection) -> list[str]:
+        """返回 images 表列名。"""
+        c = conn.cursor()
+        c.execute("PRAGMA table_info(images)")
+        return [col[1] for col in c.fetchall()]
+
+    def _select_from_sql(self, col_names: list[str]) -> tuple[str, str]:
+        """构建 SELECT / FROM 片段。
+
+        已 ATTACH 实验库时用 LEFT JOIN，以实验库的 tp/fp/fn/pred_cls 覆盖项目列。
+
+        Returns:
+            ``(select_list, from_clause)``。
+        """
+        if not self._pred_db_path:
+            return ", ".join(col_names), "FROM images"
+
+        base_cols = [c for c in col_names if c not in self._PRED_METRIC_COLS]
+        select_parts = [f"images.{c}" for c in base_cols]
+        select_parts.extend(
+            [
+                "COALESCE(predictions.tp, 0) AS tp",
+                "COALESCE(predictions.fp, 0) AS fp",
+                "COALESCE(predictions.fn, 0) AS fn",
+                "COALESCE(predictions.pred_cls, '') AS pred_cls",
+            ]
+        )
+        from_clause = (
+            f"FROM images LEFT JOIN {self._PRED_ATTACH}.predictions AS predictions "
+            "ON images.filename = predictions.filename"
+        )
+        return ", ".join(select_parts), from_clause
 
     def _init_db(self) -> None:
         """创建 IMAGES 表及索引（如尚不存在）。"""
@@ -207,26 +269,41 @@ class ImageDatabase:
     ) -> list[dict]:
         """查询图像记录，返回字典列表。
 
+        已 ATTACH 实验预测库时，``tp/fp/fn/pred_cls`` 取自实验库（LEFT JOIN）。
+
         Args:
             conditions: SQL WHERE 片段（含 ``WHERE`` 关键字，可为空）。
+                JOIN 模式下列名须带 ``images.`` / ``predictions.`` 前缀。
             start_row: 分页起始行。
             load_count: 最大返回行数。
             params: 与 ``conditions`` 中 ``?`` 对应的绑定参数。
         """
         conn = self._connect()
-        c = conn.cursor()
-        c.execute("PRAGMA table_info(images)")
-        col_names = [col[1] for col in c.fetchall()]
-        query = (
-            f"SELECT {', '.join(col_names)} FROM images {conditions} "
-            f"ORDER BY added_date DESC LIMIT ? OFFSET ?"
-        )
-        c.execute(query, (*params, load_count, start_row))
-        rows = []
-        for row in c.fetchall():
-            rows.append({col_names[i]: row[i] for i in range(len(col_names))})
-        conn.close()
-        return rows
+        try:
+            col_names = self._images_column_names(conn)
+            select_list, from_clause = self._select_from_sql(col_names)
+            order_col = (
+                "images.added_date" if self._pred_db_path else "added_date"
+            )
+            query = (
+                f"SELECT {select_list} {from_clause} {conditions} "
+                f"ORDER BY {order_col} DESC LIMIT ? OFFSET ?"
+            )
+            c = conn.cursor()
+            c.execute(query, (*params, load_count, start_row))
+            # 结果列顺序：base_cols + tp/fp/fn/pred_cls（JOIN）或原表顺序
+            if self._pred_db_path:
+                out_cols = [
+                    c for c in col_names if c not in self._PRED_METRIC_COLS
+                ] + list(self._PRED_METRIC_COLS)
+            else:
+                out_cols = col_names
+            rows = []
+            for row in c.fetchall():
+                rows.append({out_cols[i]: row[i] for i in range(len(out_cols))})
+            return rows
+        finally:
+            conn.close()
 
     def query_import_dates(self) -> list[str]:
         """返回样本导入日期（本地日历日）的去重列表，新的在前。"""
@@ -247,11 +324,19 @@ class ImageDatabase:
     def query_count(self, conditions: str = "", params: tuple = ()) -> int:
         """查询符合条件的记录总数。"""
         conn = self._connect()
-        c = conn.cursor()
-        c.execute(f"SELECT COUNT(*) FROM images {conditions}", params)
-        count = c.fetchone()[0]
-        conn.close()
-        return count
+        try:
+            c = conn.cursor()
+            if self._pred_db_path:
+                from_clause = (
+                    f"FROM images LEFT JOIN {self._PRED_ATTACH}.predictions "
+                    "AS predictions ON images.filename = predictions.filename"
+                )
+                c.execute(f"SELECT COUNT(*) {from_clause} {conditions}", params)
+            else:
+                c.execute(f"SELECT COUNT(*) FROM images {conditions}", params)
+            return c.fetchone()[0]
+        finally:
+            conn.close()
 
     # ── 更新 ──
 
@@ -384,6 +469,7 @@ class ImageDatabase:
         """批量按文件名查询图像记录。
 
         分批使用 IN 子句避免 SQL 语句过长。
+        已 ATTACH 时 ``tp/fp/fn/pred_cls`` 取自实验库。
 
         Args:
             filenames: 文件名列表。
@@ -395,102 +481,42 @@ class ImageDatabase:
             return []
         conn = self._connect()
         try:
-            c = conn.cursor()
-            c.execute("PRAGMA table_info(images)")
-            col_names = [col[1] for col in c.fetchall()]
-            cols_str = ", ".join(col_names)
+            col_names = self._images_column_names(conn)
+            select_list, from_clause = self._select_from_sql(col_names)
+            if self._pred_db_path:
+                out_cols = [
+                    c for c in col_names if c not in self._PRED_METRIC_COLS
+                ] + list(self._PRED_METRIC_COLS)
+                fn_col = "images.filename"
+            else:
+                out_cols = col_names
+                fn_col = "filename"
 
             results: list[dict] = []
             batch_size = 500
+            c = conn.cursor()
             for i in range(0, len(filenames), batch_size):
                 batch = filenames[i:i + batch_size]
                 placeholders = ",".join("?" * len(batch))
-                sql = f"SELECT {cols_str} FROM images WHERE filename IN ({placeholders})"
+                sql = (
+                    f"SELECT {select_list} {from_clause} "
+                    f"WHERE {fn_col} IN ({placeholders})"
+                )
                 c.execute(sql, batch)
                 for row in c.fetchall():
-                    results.append({col_names[j]: row[j] for j in range(len(col_names))})
+                    results.append(
+                        {out_cols[j]: row[j] for j in range(len(out_cols))}
+                    )
             return results
         finally:
             conn.close()
-
-    def update_image_metrics_batch(self, metrics: dict[str, dict[str, int]]) -> int:
-        """批量更新图像的 TP/FP/FN/pred_cls 指标值。
-
-        单事务执行，以 filename 匹配目标行。
-
-        Args:
-            metrics: {filename: {tp, fp, fn, pred_cls}} 映射。
-
-        Returns:
-            成功更新的行数。
-        """
-        if not metrics:
-            return 0
-        with self._write_lock:
-            conn = self._connect()
-            try:
-                c = conn.cursor()
-                updated = 0
-                for filename, vals in metrics.items():
-                    tp = vals.get("tp", 0)
-                    fp = vals.get("fp", 0)
-                    fn = vals.get("fn", 0)
-                    pred_cls = vals.get("pred_cls", "")
-                    c.execute(
-                        "UPDATE images SET tp = ?, fp = ?, fn = ?, pred_cls = ?"
-                        " WHERE filename = ?",
-                        (tp, fp, fn, pred_cls, filename),
-                    )
-                    updated += c.rowcount
-                conn.commit()
-                if updated:
-                    LOGGER.info(f"批量更新图像 TP/FP/FN/pred_cls 完成 updated={updated}")
-                return updated
-            except sqlite3.Error:
-                LOGGER.exception(f"批量更新图像 TP/FP/FN/pred_cls 失败 count={len(metrics)}")
-                return 0
-            finally:
-                conn.close()
-
-    def update_image_pred_cls_batch(self, pred_cls_map: dict[str, dict]) -> int:
-        """批量更新图像的 pred_cls 字段（仅更新 pred_cls，不动 TP/FP/FN）。
-
-        单事务执行，以 filename 匹配目标行。
-
-        Args:
-            pred_cls_map: {filename: {pred_cls}} 映射。
-
-        Returns:
-            成功更新的行数。
-        """
-        if not pred_cls_map:
-            return 0
-        with self._write_lock:
-            conn = self._connect()
-            try:
-                c = conn.cursor()
-                updated = 0
-                for filename, vals in pred_cls_map.items():
-                    pred_cls = vals.get("pred_cls", "")
-                    c.execute(
-                        "UPDATE images SET pred_cls = ? WHERE filename = ?",
-                        (pred_cls, filename),
-                    )
-                    updated += c.rowcount
-                conn.commit()
-                if updated:
-                    LOGGER.info(f"批量更新图像 pred_cls 完成 updated={updated}")
-                return updated
-            except sqlite3.Error:
-                LOGGER.exception(f"批量更新图像 pred_cls 失败 count={len(pred_cls_map)}")
-                return 0
-            finally:
-                conn.close()
 
     def query_metric_totals(
         self, conditions: str = "", params: tuple = (),
     ) -> tuple[int, int, int]:
         """查询 TP/FP/FN 的总和。
+
+        已 ATTACH 实验库时从 ``predictions`` 汇总；否则回退项目库列。
 
         Args:
             conditions: SQL WHERE 条件字符串（含 "WHERE" 关键字）。
@@ -502,15 +528,26 @@ class ImageDatabase:
         conn = self._connect()
         try:
             c = conn.cursor()
-            sql = (
-                "SELECT COALESCE(SUM(tp), 0), COALESCE(SUM(fp), 0), "
-                f"COALESCE(SUM(fn), 0) FROM images {conditions}"
-            )
+            if self._pred_db_path:
+                from_clause = (
+                    f"FROM images LEFT JOIN {self._PRED_ATTACH}.predictions "
+                    "AS predictions ON images.filename = predictions.filename"
+                )
+                sql = (
+                    "SELECT COALESCE(SUM(predictions.tp), 0), "
+                    "COALESCE(SUM(predictions.fp), 0), "
+                    f"COALESCE(SUM(predictions.fn), 0) {from_clause} {conditions}"
+                )
+            else:
+                sql = (
+                    "SELECT COALESCE(SUM(tp), 0), COALESCE(SUM(fp), 0), "
+                    f"COALESCE(SUM(fn), 0) FROM images {conditions}"
+                )
             c.execute(sql, params)
             row = c.fetchone()
             return (row[0], row[1], row[2]) if row else (0, 0, 0)
         except sqlite3.Error:
-            LOGGER.exception(f"查询 TP/FP/FN 总数失败")
+            LOGGER.exception("查询 TP/FP/FN 总数失败")
             return (0, 0, 0)
         finally:
             conn.close()

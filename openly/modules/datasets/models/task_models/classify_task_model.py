@@ -164,7 +164,7 @@ class ClassifyTaskModel(YoloTaskModel):
     def get_pred_label(self, img_info: ImageInfo, pred_label_dir: str) -> AnnotationInstances | None:
         """获取分类任务的预测标签。
 
-        解析 "conf,cls_id" 文本格式。
+        解析 "conf,cls_id" 文本格式（旧路径兼容）。
         ``im_file`` 始终设为对应图像路径（而非 .txt），以便后续保存/查库。
         """
         pred_path = Path(pred_label_dir) / f"{Path(img_info.filename).stem}.txt"
@@ -173,6 +173,25 @@ class ClassifyTaskModel(YoloTaskModel):
 
         with open(pred_path) as f:
             pred_lb = f.read()
+        return self._pred_instances_from_classify_text(img_info, pred_lb)
+
+    def get_pred_label_from_record(
+        self,
+        img_info: ImageInfo,
+        record: dict,
+    ) -> AnnotationInstances | None:
+        """从实验预测库记录解析分类预测。"""
+        classify = record.get("classify")
+        if classify is None or classify == "":
+            return None
+        return self._pred_instances_from_classify_text(img_info, str(classify))
+
+    def _pred_instances_from_classify_text(
+        self,
+        img_info: ImageInfo,
+        pred_lb: str,
+    ) -> AnnotationInstances:
+        """解析 ``conf,cls_id`` 文本为 AnnotationInstances。"""
         conf, cls_name = pred_lb.split(",")
         cls_id = int(cls_name) if cls_name else -1
         conf_val = float(conf) if conf else 0.0

@@ -55,6 +55,36 @@ class PgPlotWidget(pg.PlotWidget):
         self.showGrid(x=True, y=True)
         self.addLegend(offset=(0, 0))
 
+    @staticmethod
+    def _strip_mu_suffix(title: str) -> str:
+        """去掉标题中已有的 ``μ=`` 均值后缀，避免叠加。"""
+        marker = "  μ="
+        if marker in title:
+            return title.split(marker, 1)[0]
+        # 旧 bug 残留：标题只剩 ``μ=...`` / ``μ=... μ=...``
+        if title.lstrip().startswith("μ="):
+            return ""
+        return title
+
+    def _capture_base_title_if_needed(self) -> None:
+        """在标题仍可用时捕获不含均值后缀的基准标题。
+
+        仅接受非空文本；空串保持未捕获状态，避免后续把 ``μ=...`` 误当成基准。
+        """
+        if self._base_title:
+            return
+        text = self._strip_mu_suffix(
+            self.getPlotItem().titleLabel.text or "",
+        ).strip()
+        if text:
+            self._base_title = text
+
+    def _restore_base_title(self) -> None:
+        """恢复基准标题（无数据或重置时调用，不清空原标题）。"""
+        self._capture_base_title_if_needed()
+        if self._base_title:
+            self.getPlotItem().setTitle(self._base_title)
+
     def load_initial_data(self, metrics_csv) -> None:
         """从 CSV 文件加载历史数据并绘图。
 
@@ -67,7 +97,7 @@ class PgPlotWidget(pg.PlotWidget):
             plot_item = self.getPlotItem()
             plot_item.setLabel("bottom", "")
             plot_item.setLabel("left", "")
-            plot_item.setTitle("")
+            self._restore_base_title()
             return
 
         font = QFont("Times", 10)
@@ -95,6 +125,8 @@ class PgPlotWidget(pg.PlotWidget):
             else:
                 self.lines[col_name].setData(self.x_data, self.y_data[col_name])
 
+        self._update_title()
+
     def load_data(self, data: dict[int, dict[str, float]]) -> None:
         """从内存数据字典加载历史数据并绘图。
 
@@ -107,7 +139,7 @@ class PgPlotWidget(pg.PlotWidget):
             plot_item = self.getPlotItem()
             plot_item.setLabel("bottom", "")
             plot_item.setLabel("left", "")
-            plot_item.setTitle("")
+            self._restore_base_title()
             return
 
         font = QFont("Times", 10)
@@ -134,30 +166,31 @@ class PgPlotWidget(pg.PlotWidget):
                     self.y_data[col_name],
                     pen=pg.mkPen(pen_color, width=2),
                     name=col_name,
+                    connect="finite",
                 )
             else:
-                self.lines[col_name].setData(self.x_data, self.y_data[col_name])
+                self.lines[col_name].setData(
+                    self.x_data, self.y_data[col_name], connect="finite",
+                )
 
         self._update_title()
 
     def _reset_plot(self) -> None:
         """重置图表状态。"""
+        # 清空前先锁住基准标题，避免后续空数据路径丢失中文标题
+        self._capture_base_title_if_needed()
         self.clear()
         self.lines = {}
         self.x_data = []
         self.y_data = {}
-        if self._base_title:
-            self.getPlotItem().setTitle(self._base_title)
+        self._restore_base_title()
 
     def _update_title(self) -> None:
         """用最后一个 epoch 所有曲线的均值更新标题后缀。
 
         标题格式：``基准标题  μ=均值``。首次调用时自动捕获 setTitle 设置的基准标题。
         """
-        # 首次调用时捕获基准标题
-        if not self._base_title:
-            plot_item = self.getPlotItem()
-            self._base_title = plot_item.titleLabel.text or ""
+        self._capture_base_title_if_needed()
 
         if not self.y_data:
             return
@@ -171,7 +204,11 @@ class PgPlotWidget(pg.PlotWidget):
 
         if last_values:
             avg = sum(last_values) / len(last_values)
-            self.getPlotItem().setTitle(f"{self._base_title}  μ={avg:.4f}")
+            prefix = self._base_title or self._strip_mu_suffix(
+                self.getPlotItem().titleLabel.text or "",
+            ).strip()
+            title = f"{prefix}  μ={avg:.4f}".strip() if prefix else f"μ={avg:.4f}"
+            self.getPlotItem().setTitle(title)
 
     def add_data(self, epoch: float, new_data: dict) -> None:
         """添加新数据点并更新图表。
@@ -181,23 +218,33 @@ class PgPlotWidget(pg.PlotWidget):
             new_data: 指标名称到值的字典，例如 ``{"train_loss": 0.5}``。
         """
         self.x_data.append(epoch)
+        n = len(self.x_data)
 
         for i, (key, value) in enumerate(new_data.items()):
             key = key.lower()
+            # 缺测点用 nan：pyqtgraph 对 list 中的 None 会在 boundingRect 崩溃
+            y = float(value) if value is not None else float("nan")
             if key not in self.y_data:
-                self.y_data[key] = [None] * (len(self.x_data) - 1)
-            self.y_data[key].append(value)
+                self.y_data[key] = [float("nan")] * (n - 1)
+            self.y_data[key].append(y)
 
+            ys = self.y_data[key]
             if key not in self.lines:
                 pen_color = self.PEN_COLORS[i % len(self.PEN_COLORS)]
                 self.lines[key] = self.plot(
                     self.x_data,
-                    self.y_data[key],
+                    ys,
                     pen=pg.mkPen(pen_color, width=2),
                     name=key,
+                    connect="finite",
                 )
             else:
-                self.lines[key].setData(self.x_data, self.y_data[key])
+                self.lines[key].setData(self.x_data, ys, connect="finite")
+
+        # 本轮未出现的曲线补 nan，保持与 x_data 等长
+        for other_vals in self.y_data.values():
+            if len(other_vals) < n:
+                other_vals.extend([float("nan")] * (n - len(other_vals)))
 
         self._update_title()
 

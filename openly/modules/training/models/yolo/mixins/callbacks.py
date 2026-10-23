@@ -67,6 +67,7 @@ class YoloCallbackMixin:
         model.add_callback("on_val_end", self._cb_val_end)
         # ── 预测 ──
         model.add_callback("on_predict_start", self._cb_predict_start)
+        model.add_callback("on_predict_batch_start", self._cb_predict_batch_start)
         model.add_callback("on_predict_end", self._cb_predict_end)
         # ── 导出 ──
         model.add_callback("on_export_start", self._cb_export_start)
@@ -104,6 +105,7 @@ class YoloCallbackMixin:
     def _cb_train_start(self, trainer: BaseTrainer) -> None:
         if self._stop_requested:
             trainer.stop = True  # interrupt() 在 on_train_start 之前被调用，补设 stop
+        # loss_names 在首个 batch 才由 criterion 填充，此处可能仍为空
         self._train_loss_names = tuple(trainer.loss_names)
         self._metrics_model.clear()
         self.training_started.emit(trainer.epochs)
@@ -116,6 +118,9 @@ class YoloCallbackMixin:
         if self._stop_requested:
             trainer.stop = True
         self._current_epoch = trainer.epoch
+        # 首个 epoch 结束后补齐 loss 分量名（on_train_start 时尚不可用）
+        if not self._train_loss_names and trainer.loss_names:
+            self._train_loss_names = tuple(trainer.loss_names)
         loss_dict = trainer.label_loss_items(trainer.loss_items)
         if loss_dict and isinstance(loss_dict, dict):
             self._metrics_model.update_loss(trainer.epoch, loss_dict)
@@ -183,6 +188,19 @@ class YoloCallbackMixin:
         self.val_started.emit(len(validator.dataloader))
 
     def _cb_val_batch_start(self, validator: BaseValidator) -> None:
+        """验证 batch 开始 → 仅独立验证时检查中断请求。
+
+        不能用 ``validator.training`` 区分：训练结束的 ``final_eval``
+        以 ``validator(model=best.pt)`` 调用，会把 ``training`` 置为
+        False，若此时仍按独立验证抛错，会把「训练中断」误报成
+        「验证已被用户中断」。
+
+        训练内验证（含 epoch val / final_eval）一律不在此打断，
+        由 ``trainer.stop`` 在 epoch 边界生效；仅 ``_active_op=="val"``
+        的独立 ``model.val()`` 抛出 ``InterruptedError``。
+        """
+        if self._stop_requested and getattr(self, "_active_op", None) == "val":
+            raise InterruptedError("验证已被用户中断")
         self.val_batch_started.emit(validator.batch_i)
 
     def _cb_val_batch_end(self, validator: BaseValidator) -> None:
@@ -222,27 +240,39 @@ class YoloCallbackMixin:
     def _update_val_loss(self, validator: BaseValidator) -> None:
         """训练中验证结束 → 提取验证损失，持久化（val_loss.csv）并发独立曲线信号。
 
-        仅在 ``validator.training=True`` 时调用，
-        从 validator 累计的 loss 张量按 batch 数取平均后按分量命名。
-
-        分类任务的 loss 是 0 维标量张量，检测等任务是 1 维多分项张量，
-        统一 ``flatten()`` 后再按 ``_train_loss_names`` 对齐。
+        仅在 ``validator.training=True`` 时调用。
+        当前 ultralytics 的 ``validator.loss`` 为 ``{name: tensor}`` 字典
+        （各分量已按 batch 累加，尚未取平均）；兼容旧版一维/标量张量。
 
         Args:
             validator: ultralytics BaseValidator 实例。
         """
+        val_loss = getattr(validator, "loss", None)
+        dataloader = getattr(validator, "dataloader", None)
+        if val_loss is None or dataloader is None:
+            return
+
+        n_batches = max(len(dataloader), 1)
         val_loss_dict: dict[str, float] = {}
-        if self._train_loss_names:
-            val_loss = getattr(validator, "loss", None)
-            if val_loss is not None and getattr(validator, "dataloader", None) is not None:
-                loss_tensor = val_loss.detach().cpu().flatten()
-                if loss_tensor.numel() == len(self._train_loss_names):
-                    n_batches = len(validator.dataloader)
-                    loss_tensor = loss_tensor / max(n_batches, 1)
-                    val_loss_dict = {
-                        f"val/{name}": round(float(v), 5)
-                        for name, v in zip(self._train_loss_names, loss_tensor)
-                    }
+
+        if isinstance(val_loss, dict):
+            # 现行 API：{ce_loss: Σ, dice_loss: Σ, ...}，按 batch 数取平均
+            if not self._train_loss_names:
+                self._train_loss_names = tuple(val_loss.keys())
+            for name, value in val_loss.items():
+                val_loss_dict[f"val/{name}"] = round(
+                    float(value.detach().cpu()) / n_batches, 5,
+                )
+        elif self._train_loss_names:
+            # 旧版 API：累加后的标量/向量张量，按 _train_loss_names 对齐
+            loss_tensor = val_loss.detach().cpu().flatten()
+            if loss_tensor.numel() == len(self._train_loss_names):
+                loss_tensor = loss_tensor / n_batches
+                val_loss_dict = {
+                    f"val/{name}": round(float(v), 5)
+                    for name, v in zip(self._train_loss_names, loss_tensor)
+                }
+
         if not val_loss_dict:
             return
         self._metrics_model.update_val_loss(self._current_epoch, val_loss_dict)
@@ -286,15 +316,15 @@ class YoloCallbackMixin:
         obb         OBBMetrics            box.image_metrics
         segment     SegmentMetrics        box + seg.image_metrics 合并
         pose        PoseMetrics           box + pose.image_metrics 合并
-        classify    ClassifyMetrics       无 → 返回空 tuple
-        semantic    SemanticMetrics       无 → 返回空 tuple
+        classify    ClassifyMetrics       无 → 改走混淆矩阵聚合
+        semantic    SemanticMetrics       无 → 改走混淆矩阵聚合
         ==========  ====================  ==========================================
 
         Args:
             task: 任务类型字符串（detect / obb / segment / pose / classify / semantic）。
 
         Returns:
-            Metric 子对象属性名 tuple，如 ``("box", "seg")``。空 tuple 表示跳过。
+            Metric 子对象属性名 tuple，如 ``("box", "seg")``。空 tuple 表示改用混淆矩阵。
         """
         return {
             "detect": ("box",),
@@ -303,10 +333,64 @@ class YoloCallbackMixin:
             "pose": ("box", "pose"),
         }.get(task, ())
 
+    @staticmethod
+    def _rates_from_confusion(conf_matrix: Any) -> tuple[float, float]:
+        """从混淆矩阵按类宏平均计算过杀率 / 漏检率。
+
+        矩阵布局为 ``[pred, true]``（classify / semantic 导出格式）。
+        - 过杀率 = 1 - macro precision（各类 FP/(TP+FP) 均值）
+        - 漏检率 = 1 - macro recall（各类 FN/(TP+FN) 均值）
+        无样本的类别不参与平均。
+
+        Args:
+            conf_matrix: ultralytics ``ConfusionMatrix`` 实例。
+
+        Returns:
+            (overkill_rate, miss_rate)。矩阵为空时返回 (0.0, 0.0)。
+        """
+        import numpy as np
+
+        matrix = getattr(conf_matrix, "matrix", None)
+        if matrix is None:
+            return 0.0, 0.0
+        if hasattr(matrix, "detach"):
+            matrix = matrix.detach().cpu().numpy()
+        arr = np.asarray(matrix, dtype=float)
+        if arr.size == 0:
+            return 0.0, 0.0
+
+        task = getattr(conf_matrix, "task", "detect")
+        # detect/obb 末行末列为 background，计算时剔除
+        if task not in {"classify", "semantic"} and arr.shape[0] > 1:
+            arr = arr[:-1, :-1]
+
+        tp = np.diag(arr)
+        fp = arr.sum(axis=1) - tp
+        fn = arr.sum(axis=0) - tp
+        with np.errstate(divide="ignore", invalid="ignore"):
+            precision = np.where(tp + fp > 0, tp / (tp + fp), np.nan)
+            recall = np.where(tp + fn > 0, tp / (tp + fn), np.nan)
+        overkill = (
+            float(1.0 - np.nanmean(precision))
+            if np.any(~np.isnan(precision))
+            else 0.0
+        )
+        miss = (
+            float(1.0 - np.nanmean(recall))
+            if np.any(~np.isnan(recall))
+            else 0.0
+        )
+        return overkill, miss
+
     def _compute_val_rates(
         self, validator: BaseValidator,
     ) -> tuple[float, float, dict | None]:
-        """从 validator.metrics 实时计算过杀率/漏检率。
+        """从 validator 实时计算过杀率/漏检率。
+
+        - detect / obb / segment / pose：按逐图 TP/FP/FN（image_metrics）
+          统计「含 FP / 含 FN 的图像占比」。
+        - classify / semantic：无逐图指标，从混淆矩阵微平均 FP/FN 率。
+          不返回 merged_metrics（不写库）。
 
         仅在主进程（RANK ∈ {-1, 0}）执行，避免 DDP 重复。
 
@@ -315,16 +399,11 @@ class YoloCallbackMixin:
 
         Returns:
             (overkill_rate, miss_rate, merged_metrics):
-            - overkill_rate: FP>0 的图像占比 (0~1)
-            - miss_rate: FN>0 的图像占比 (0~1)
+            - overkill_rate / miss_rate: 0~1
             - merged_metrics: {filename: {tp, fp, fn}} 或 None
         """
         from openly.modules.training.models.yolo.ultralytics.utils import RANK
         if RANK not in {-1, 0}:
-            return 0.0, 0.0, None
-
-        metrics_obj = getattr(validator, "metrics", None)
-        if metrics_obj is None:
             return 0.0, 0.0, None
 
         task = getattr(
@@ -332,7 +411,16 @@ class YoloCallbackMixin:
         ) or getattr(validator, "args", type("_Args", (), {"task": "detect"})()).task
         attr_names = self._get_task_metric_attrs(task)
 
+        # ── classify / semantic：混淆矩阵聚合，不输出逐图 TP/FP/FN ──
         if not attr_names:
+            conf_matrix = getattr(validator, "confusion_matrix", None)
+            if conf_matrix is None:
+                return 0.0, 0.0, None
+            overkill, miss = self._rates_from_confusion(conf_matrix)
+            return overkill, miss, None
+
+        metrics_obj = getattr(validator, "metrics", None)
+        if metrics_obj is None:
             return 0.0, 0.0, None
 
         merged: dict[str, dict[str, int]] = {}
@@ -361,6 +449,15 @@ class YoloCallbackMixin:
     def _cb_predict_start(self, predictor: BasePredictor) -> None:
         """预测引擎启动 → 记录日志。"""
         LOGGER.info("ultralytics 预测引擎启动")
+
+    def _cb_predict_batch_start(self, predictor: BasePredictor) -> None:
+        """预测 batch 开始 → 检查中断请求。
+
+        与独立验证相同：抛出 ``InterruptedError`` 跳出 ultralytics
+        ``stream_inference`` 循环（不改 vendor；SAHI 路径暂不依赖此回调）。
+        """
+        if self._stop_requested:
+            raise InterruptedError("预测已被用户中断")
 
     def _cb_predict_end(self, predictor: BasePredictor) -> None:
         """预测引擎结束 → 记录日志。"""
