@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import locale
 import tempfile
 import threading
 from pathlib import Path
@@ -52,6 +53,8 @@ class YoloModel(
         self._batch_idx: int = -1
         self._train_lock = threading.Lock()
         self._train_loss_names: tuple[str, ...] | None = None
+        # 本次预测勾选的 YOLOE 视觉示例图像，不写入参数文件
+        self.yoloe_refer_images: list[str] = []
 
     @property
     def param_schema(self):
@@ -252,10 +255,20 @@ class YoloModel(
             LOGGER.predicting = True
 
             configs = self._prepare_configs("predict")
+            configs.pop("yoloe_prompt", None)
             model_path = configs.pop("model")
+            is_yoloe = "yoloe" in Path(model_path).stem.lower()
             task = get_pt_task(model_path)
             self._predict_task = task or ""
             model = self._load_model_with_callbacks(model_path, task)
+            if is_yoloe and self.params.get("slice", False):
+                LOGGER.warning("YOLOE 预测不使用切片，已忽略 slice")
+            if is_yoloe:
+                self._prepare_yoloe_prompts(
+                    model,
+                    imgsz=configs.get("imgsz", 640),
+                    device=configs.get("device", ""),
+                )
 
             src = source
             source_key = configs.pop("source", "val")
@@ -274,7 +287,11 @@ class YoloModel(
 
             configs["save_txt"] = False
 
-            if self.params.get("slice", False) and self._hook_supports_sahi():
+            if (
+                not is_yoloe
+                and self.params.get("slice", False)
+                and self._hook_supports_sahi()
+            ):
                 slice_w = self.params.get("slice_w", 256)
                 slice_h = self.params.get("slice_h", 256)
                 slice_overlap_w_r = self.params.get("slice_overlap_w_r", 0.25)
@@ -331,11 +348,13 @@ class YoloModel(
         """导出模型（@threaded 后台线程）。"""
         try:
             configs = self._prepare_configs("export")
+            prompt_mode = str(configs.pop("yoloe_prompt", "") or self.params.get("yoloe_prompt", "text") or "text")
             model_path = configs.pop("model")
+            is_yoloe = "yoloe" in Path(model_path).stem.lower()
             task = get_pt_task(model_path)
             model = self._load_model_with_callbacks(model_path, task)
 
-            device = "cpu" if configs.get("device", "").lower() == "cpu" else "cuda"
+            device = "cpu" if str(configs.get("device", "")).lower() == "cpu" else "cuda"
             configs["device"] = device
 
             if self.params.get("slice", False):
@@ -344,9 +363,22 @@ class YoloModel(
                     self.params.get("slice_h", 256),
                 )
 
-            self._drop_unsupported_export_args(configs)
-            model.export(**configs)
+            if is_yoloe:
+                self._prepare_yoloe_prompts(
+                    model,
+                    imgsz=configs.get("imgsz", 640),
+                    device=device,
+                )
 
+            self._drop_unsupported_export_args(configs)
+            exported = model.export(**configs)
+            if is_yoloe and prompt_mode == "visual":
+                self._save_yoloe_prompt_vectors(model, exported)
+
+        except (ValueError, AssertionError) as e:
+            msg = str(e) or "YOLOE 示例失败，数据集类别名称为空"
+            LOGGER.warning(msg)
+            self.export_interrupted.emit(msg)
         except Exception:
             LOGGER.exception("导出异常")
             self.export_interrupted.emit("导出异常")
@@ -376,6 +408,27 @@ class YoloModel(
         if dropped:
             LOGGER.debug(f"已忽略当前格式不支持的导出参数 format={fmt} keys={dropped}")
 
+    def _save_yoloe_prompt_vectors(self, model: Any, exported: str) -> None:
+        """把当前视觉示例向量写到导出文件旁边的 ``.npz``。
+
+        只在视觉示例已经写入模型之后调用。文本示例的向量留在导出的模型里，不另存文件。
+
+        Args:
+            model: 已 ``set_classes`` 的 YOLOE 实例。
+            exported: ``model.export`` 返回的文件或目录路径。
+        """
+        from openly.modules.training.models.yolo.mixins.predict_io import _yoloe_is_prompt_free
+
+        if _yoloe_is_prompt_free(model):
+            return
+        exported_path = Path(str(exported))
+        if exported_path.suffix:
+            vector_path = exported_path.with_suffix(".npz")
+        else:
+            vector_path = exported_path.parent / f"{exported_path.name}.npz"
+        saved = model.save_prompt_embeddings(vector_path)
+        LOGGER.info(f"YOLOE 视觉向量已导出 path={saved}", show_popups=True)
+
     def _predict_manifest(self, source: str | list[str]) -> tuple[str | list[str], Path | None]:
         """把多图路径列表写成清单文件，避免被当成单个大 batch。
 
@@ -392,7 +445,8 @@ class YoloModel(
         manifest = Path(name)
         written = False
         try:
-            with open(fd, "w", encoding="utf-8") as handle:
+            # LoadImagesAndVideos 用 Path.read_text()，编码是系统默认（中文 Windows 为 GBK）
+            with open(fd, "w", encoding=locale.getencoding()) as handle:
                 handle.write("\n".join(str(path) for path in source))
             written = True
         finally:

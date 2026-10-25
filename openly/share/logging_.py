@@ -292,11 +292,12 @@ def enable_error_popups() -> None:
     """启用 ERROR 及以上级别的自动弹窗提示。
 
     监听 ``signal_log_handler.log_emitted``，对 ERROR 和 CRITICAL
-    级别的日志自动弹出 ``MessageDialog.critical``。
+    级别的日志自动弹窗。弹窗样式跟级别走：INFO 为提示，WARNING 为警告，
+    ERROR / CRITICAL 为错误。
 
     ``show_popups`` 参数可覆盖默认行为：
 
-    - ``LOGGER.info("msg", show_popups=True)`` → 强制弹窗（不限级别）
+    - ``LOGGER.info("msg", show_popups=True)`` → 强制弹出提示（不限级别）
     - ``LOGGER.error("msg", show_popups=False)`` → 禁止弹窗（仅记录日志）
     - ``LOGGER.error("msg")`` → 默认行为：ERROR/CRITICAL 弹窗
 
@@ -341,7 +342,13 @@ def enable_error_popups() -> None:
         from PySide6.QtWidgets import QApplication
 
         parent = QApplication.activeWindow()
-        title = "严重错误" if level == "CRITICAL" else "错误"
-        MessageDialog.critical(parent, title, message)
+        if level == "CRITICAL":
+            MessageDialog.critical(parent, "严重错误", message)
+        elif level == "ERROR":
+            MessageDialog.critical(parent, "错误", message)
+        elif level == "WARNING":
+            MessageDialog.warning(parent, "警告", message)
+        else:
+            MessageDialog.information(parent, "提示", message)
 
     signal_log_handler.log_emitted.connect(_on_log)

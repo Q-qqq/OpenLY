@@ -238,7 +238,7 @@ class MainWindowView(MainWindow):
         self._training_vm.on_project_loaded(task)
 
         # 4. 初始化实验列表
-        self._experiment_vm.on_project_loaded(proj_settings.name)
+        self._experiment_vm.on_project_loaded(proj_settings.name, task)
 
     # ═══════════════════════════════════════════════════════
     # 实验切换

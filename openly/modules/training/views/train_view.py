@@ -11,14 +11,17 @@ UI 由 trainQT_ui.py 纯代码构建。
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QButtonGroup, QPushButton, QWidget
 
-from openly.modules.training.views import trainQT_ui
-from openly.modules.training.views.param_schema_dialog import ParamSchemaDialog
+from openly.ui.framework.dialogs import MessageDialog
 from openly.modules.training.viewmodels.param_schema_vm import ParamSchemaViewModel
 from openly.modules.training.viewmodels.training_vm import TrainingViewModel
+from openly.modules.training.views import trainQT_ui
+from openly.modules.training.views.param_schema_dialog import ParamSchemaDialog
+from openly.modules.training.views.yoloe_prompt_view import YoloePromptView
 
 # 任务 → 可见曲线按钮（objectName 后缀，与 QButtonGroup id 映射）
 # 公共：loss / val_loss / rates；检测系：P/R/mAP；分类：accuracy；语义：miou
@@ -249,9 +252,44 @@ class TrainView(QWidget):
         )
         dialog = ParamSchemaDialog(pvm, parent=self)
         if dialog.exec():
+            if param_group in ("predict", "export") and not self._confirm_yoloe_visual(pvm, param_group):
+                self.vm.on_params_confirmed(param_group, pvm.level, save_only=True)
+                return
             self.vm.on_params_confirmed(param_group, pvm.level, save_only=False)
         elif dialog.save_on_cancel:
             self.vm.on_params_confirmed(param_group, pvm.level, save_only=True)
+
+    def _confirm_yoloe_visual(self, pvm: ParamSchemaViewModel, param_group: str) -> bool:
+        """确定后，visual 模式先选示例图，再启动预测或导出。
+
+        Args:
+            pvm: 参数对话框的 ViewModel。
+            param_group: ``predict`` 或 ``export``。
+
+        Returns:
+            True 表示可以启动。text 模式直接返回 True。
+            模型不是 YOLOE、用户取消或没有有效选择时返回 False。
+        """
+        values = pvm.get_values()
+        if str(values.get("yoloe_prompt", "text") or "text") != "visual":
+            return True
+        action = "导出" if param_group == "export" else "预测"
+        model_name = str(values.get("model", "") or "")
+        if "yoloe" not in Path(model_name).stem.lower():
+            MessageDialog.warning(
+                self, f"无法{action}",
+                "视觉示例只用于 YOLOE 权重，请改选 YOLOE 模型或把示例改为 text",
+            )
+            return False
+        picker = YoloePromptView(self.vm.task, parent=self)
+        if not picker.exec():
+            return False
+        paths = picker.selected_paths()
+        if not paths:
+            MessageDialog.warning(self, f"无法{action}", "请至少选择一张带标注的图像")
+            return False
+        self.vm.set_yoloe_refer_images(paths)
+        return True
 
     # ═══════════════════════════════════════════════════════
     # 指标切换 / 任务相关 UI

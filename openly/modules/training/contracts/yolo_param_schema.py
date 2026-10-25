@@ -604,6 +604,15 @@ class YOLOParamSchema(ParamSchema):
         min_level=Level.BEGINNER, operations="predict", section="预测配置",
     )
 
+    yoloe_prompt = ParamDef(
+        key="yoloe_prompt", name="YOLOE示例",
+        description="YOLOE 预测和导出使用的示例：text=用数据集类别名生成文本嵌入，visual=确定后勾选带标注的图生成视觉嵌入，并在导出 ONNX 时另存向量文件。普通 YOLO 忽略此项",
+        widget_type="QComboBox", param_type="string", default="text",
+        edit=False, task="detect,segment", browsable=False,
+        items=["text", "visual"],
+        min_level=Level.BEGINNER, operations="predict,export", section="预测配置",
+    )
+
     vid_stride = ParamDef(
         key="vid_stride", name="视频帧间隔",
         description="视频源处理帧间隔，跳过指定数量的帧以提高处理速度",

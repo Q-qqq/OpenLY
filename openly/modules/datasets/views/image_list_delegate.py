@@ -12,21 +12,17 @@
 
 from __future__ import annotations
 
-import copy
-
 from PySide6.QtCore import (
     Qt, QRect, QSize, QModelIndex, QPersistentModelIndex,
 )
 from PySide6.QtGui import QPainter, QPixmap, QImage, QColor
 from PySide6.QtWidgets import QStyledItemDelegate, QStyle
 
-from openly.modules.annotation.contracts.draw_utils import (
-    draw_bboxes, draw_classify, draw_keypoints, draw_obbs, draw_segments,
-)
-from openly.modules.datasets.models.lru_cache import LRUCache
-from openly.modules.datasets.viewmodels.image_list_vm import ImageListModel
 from openly.share import LOGGER
 from openly.ui.widgets.geometry import generate_distinct_colors
+from openly.ui.widgets.thumbnail_annotations import paint_thumbnail_annotations
+from openly.modules.datasets.models.lru_cache import LRUCache
+from openly.modules.datasets.viewmodels.image_list_vm import ImageListModel
 
 # ═══════════════════════════════════════════════════════════
 # 常量
@@ -183,33 +179,12 @@ class ImageListDelegate(QStyledItemDelegate):
         colors = self._get_class_colors(n_cls)
 
         painter.save()
-
         for instances, is_pred in draw_list:
-            # 深拷贝后变换坐标 → 缩略图像素坐标
-            inst = copy.deepcopy(instances)
-            inst.transform_coords(
-                img_rect.width(), img_rect.height(),
-                img_rect.x(), img_rect.y(),
+            paint_thumbnail_annotations(
+                painter, instances, img_rect,
                 image_info.width, image_info.height,
+                pred=is_pred, colors=colors,
             )
-            # 确保 bboxes 可用（从 segments/keypoints/obbs 推导）
-            inst.getBoundingRect()
-
-            # 缩略图参数：细线、小点、无标签
-            draw_bboxes(painter, inst, colors, pred=is_pred,
-                         line_width=1, corner_size=0, show_labels=False)
-            draw_segments(painter, inst, colors, pred=is_pred,
-                           line_width=1, show_labels=False)
-            draw_keypoints(painter, inst, colors, pred=is_pred,
-                            point_size=2, show_labels=False)
-            draw_obbs(painter, inst, colors, pred=is_pred,
-                       line_width=1, show_controls=False)
-            # 分类标签：放在「已标注/未标注」标识下方，避免左上角重合
-            # 标识约 16px 高（option 顶 +4），缩略图顶约 +5，再留一行字高作间距
-            draw_classify(painter, inst, pred=is_pred,
-                           x=img_rect.x(), y=img_rect.y() + 28,
-                           font_size=12)
-
         painter.restore()
 
     # ═══════════════════════════════════════════════════════

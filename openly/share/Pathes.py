@@ -74,6 +74,10 @@ class Pathes:
         """缩略图目录：``<project>/data/thumbnails/``。"""
         return self.project_dir / "data" / "thumbnails"
 
+    def get_yoloe_prompts_path(self) -> Path:
+        """YOLOE 视觉示例提示库：``<project>/data/yoloe_prompts.json``。"""
+        return self.project_dir / "data" / "yoloe_prompts.json"
+
     # ═══════════════════════════════════════════════════════
     # 数据集子目录路径
     # ═══════════════════════════════════════════════════════

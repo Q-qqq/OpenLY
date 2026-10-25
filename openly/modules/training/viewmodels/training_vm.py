@@ -284,6 +284,18 @@ class TrainingViewModel(Observable):
         LOGGER.info("用户请求停止预测")
         self._model.interrupt()
 
+    def set_yoloe_refer_images(self, paths: list[str]) -> None:
+        """记录本次 YOLOE 视觉示例图像。不写入参数文件。
+
+        Args:
+            paths: 用户在选图对话框中确定的图像路径。
+        """
+        if self._model is None:
+            LOGGER.warning("set_yoloe_refer_images 调用时 model 为空")
+            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
+            return
+        self._model.yoloe_refer_images = list(paths)
+
     def predict(self) -> None:
         """保存参数后执行预测（不再弹对话框）。"""
         if self._model is None:
@@ -624,7 +636,12 @@ class TrainingViewModel(Observable):
         return any(token in msg for token in ("为空", "不存在", "请至少添加"))
 
     def _on_export_interrupted(self, msg: str) -> None:
+        """导出中断 → 解锁按钮。示例为空时按警告提示。"""
         self.busy_changed.emit(False)
+        if self._is_empty_dataset_msg(msg):
+            LOGGER.warning(msg)
+            MessageDialog.warning(self.parent(), "无法导出", msg)
+            return
         LOGGER.critical(f"导出中断: {msg}")
 
     def _on_predict_started(self, total_num: int) -> None:

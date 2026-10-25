@@ -99,16 +99,22 @@ class ExperimentViewModel(Observable):
     # 项目绑定
     # ═══════════════════════════════════════════════════════
 
-    def on_project_loaded(self, project_path: str) -> None:
+    def on_project_loaded(self, project_path: str, task: str) -> None:
+        """绑定项目并记下任务类型，随后刷新实验列表。
+
+        Args:
+            project_path: 项目根目录路径。
+            task: 项目任务类型（detect / segment / classify 等）。
+        """
         try:
-            self._model.on_project_loaded(project_path)
+            self._model.on_project_loaded(project_path, task)
             self.experiments_refresh.emit()
 
             # 项目加载后自动选中第一个实验
             if self._model.experiment_names:
                 self.switch_experiment(self._model.experiment_names[0])
         except Exception:
-            LOGGER.exception(f"实验模块项目加载失败 project_path={project_path}")
+            LOGGER.exception(f"实验模块项目加载失败 project_path={project_path} task={task}")
 
     # ═══════════════════════════════════════════════════════
     # 属性
