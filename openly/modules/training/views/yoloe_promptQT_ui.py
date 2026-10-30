@@ -15,10 +15,10 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QFont, QFontDatabase, QGradient, QIcon,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QDialog, QFrame,
-    QHBoxLayout, QLabel, QListView, QListWidget,
-    QListWidgetItem, QPushButton, QSizePolicy, QSlider,
-    QSpacerItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDialog,
+    QFrame, QHBoxLayout, QLabel, QListView,
+    QListWidget, QListWidgetItem, QPushButton, QSizePolicy,
+    QSlider, QSpacerItem, QVBoxLayout, QWidget)
 
 class Ui_YoloePrompt(object):
     def setupUi(self, YoloePrompt):
@@ -90,6 +90,19 @@ class Ui_YoloePrompt(object):
         self.toolbar_row = QHBoxLayout()
         self.toolbar_row.setSpacing(8)
         self.toolbar_row.setObjectName(u"toolbar_row")
+        self.Prompt_mode_l = QLabel(self.content_w)
+        self.Prompt_mode_l.setObjectName(u"Prompt_mode_l")
+
+        self.toolbar_row.addWidget(self.Prompt_mode_l)
+
+        self.Prompt_mode_cb = QComboBox(self.content_w)
+        self.Prompt_mode_cb.addItem("")
+        self.Prompt_mode_cb.addItem("")
+        self.Prompt_mode_cb.setObjectName(u"Prompt_mode_cb")
+        self.Prompt_mode_cb.setMinimumSize(QSize(100, 0))
+
+        self.toolbar_row.addWidget(self.Prompt_mode_cb)
+
         self.Thumb_size_l = QLabel(self.content_w)
         self.Thumb_size_l.setObjectName(u"Thumb_size_l")
 
@@ -203,6 +216,10 @@ class Ui_YoloePrompt(object):
         self.Dialog_title_l.setText(QCoreApplication.translate("YoloePrompt", u"\u9009\u62e9\u89c6\u89c9\u793a\u4f8b", None))
         self.Close_pb.setText("")
         self.Hint_l.setText(QCoreApplication.translate("YoloePrompt", u"\u70b9\u51fb\u56fe\u50cf\u4ee5\u9009\u62e9\u89c6\u89c9\u793a\u4f8b\u3002\u6ca1\u6709\u6807\u6ce8\u7684\u56fe\u50cf\u4e0d\u80fd\u4f5c\u4e3a\u793a\u4f8b\u3002", None))
+        self.Prompt_mode_l.setText(QCoreApplication.translate("YoloePrompt", u"\u793a\u4f8b\u65b9\u5f0f", None))
+        self.Prompt_mode_cb.setItemText(0, QCoreApplication.translate("YoloePrompt", u"text", None))
+        self.Prompt_mode_cb.setItemText(1, QCoreApplication.translate("YoloePrompt", u"visual", None))
+
         self.Thumb_size_l.setText(QCoreApplication.translate("YoloePrompt", u"\u56fe\u50cf\u5927\u5c0f", None))
         self.Thumb_px_l.setText(QCoreApplication.translate("YoloePrompt", u"180 px", None))
         self.Select_all_pb.setText(QCoreApplication.translate("YoloePrompt", u"\u5168\u9009", None))

@@ -23,7 +23,7 @@ from openly.modules.experiments.contracts.experiment_settings import ExperimentS
 
 _ORDER_FILENAME = "order.json"
 _YOLOE_PRESET = "yoloe-26s-seg.pt"
-_YOLOE_TASKS = frozenset({"detect", "segment"})
+_YOLOE_TASKS = frozenset({"yoloe"})
 
 
 class ExperimentModel:
@@ -147,7 +147,7 @@ class ExperimentModel:
         return PATHES.get_experiment_dir(name)
 
     def _seed_yoloe_weight(self, exp_path: Path) -> None:
-        """检测和分割实验创建时，把内置 YOLOE 权重复制到实验 weights 目录。
+        """YOLOE 实验创建时，把内置 YOLOE 权重复制到实验 weights 目录。
 
         任务类型在项目加载时写入 ``_task``。
 

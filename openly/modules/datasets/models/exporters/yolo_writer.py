@@ -17,7 +17,7 @@ class YoloExporter(BaseDatasetExporter):
 
     format_id = "yolo"
     supported_tasks = frozenset({
-        "detect", "segment", "obb", "pose", "keypoints", "classify", "semantic",
+        "detect", "segment", "yoloe", "obb", "pose", "keypoints", "classify", "semantic",
     })
 
     def prepare(self, out_dir: str | Path, class_names: list[str]) -> None:

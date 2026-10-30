@@ -12,6 +12,7 @@ from openly.modules.datasets.models.task_models.yolo_task_model import YoloTaskM
 from openly.modules.datasets.models.task_models.yolo_detect_task_model import YoloDetectTaskModel
 from openly.modules.datasets.models.task_models.detect_task_model import DetectTaskModel
 from openly.modules.datasets.models.task_models.segment_task_model import SegmentTaskModel
+from openly.modules.datasets.models.task_models.yoloe_task_model import YoloeTaskModel
 from openly.modules.datasets.models.task_models.semantic_task_model import SemanticTaskModel
 from openly.modules.datasets.models.task_models.keypoint_task_model import KeypointTaskModel
 from openly.modules.datasets.models.task_models.obb_task_model import ObbTaskModel
@@ -21,6 +22,7 @@ from openly.modules.datasets.models.task_models.classify_task_model import Class
 TASK_MODEL_MAP: dict[str, type[BaseTaskModel]] = {
     "detect": DetectTaskModel,
     "segment": SegmentTaskModel,
+    "yoloe": YoloeTaskModel,
     "semantic": SemanticTaskModel,
     "obb": ObbTaskModel,
     "pose": KeypointTaskModel,
@@ -33,6 +35,7 @@ __all__ = [
     "YoloDetectTaskModel",
     "DetectTaskModel",
     "SegmentTaskModel",
+    "YoloeTaskModel",
     "SemanticTaskModel",
     "KeypointTaskModel",
     "ObbTaskModel",

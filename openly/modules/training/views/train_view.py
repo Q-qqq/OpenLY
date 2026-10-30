@@ -11,7 +11,6 @@ UI 由 trainQT_ui.py 纯代码构建。
 from __future__ import annotations
 
 from collections.abc import Callable
-from pathlib import Path
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QButtonGroup, QPushButton, QWidget
@@ -29,6 +28,7 @@ _TASK_CURVE_KEYS: dict[str, tuple[str, ...]] = {
     "detect": ("loss", "val_loss", "precision", "recall", "map", "rates"),
     "obb": ("loss", "val_loss", "precision", "recall", "map", "rates"),
     "segment": ("loss", "val_loss", "precision", "recall", "map", "rates"),
+    "yoloe": ("loss", "val_loss", "precision", "recall", "map", "rates"),
     "pose": ("loss", "val_loss", "precision", "recall", "map", "rates"),
     "world": ("loss", "val_loss", "precision", "recall", "map", "rates"),
     "classify": ("loss", "val_loss", "accuracy", "rates"),
@@ -146,6 +146,7 @@ class TrainView(QWidget):
         self._metrics_btn_group.addButton(ui.metrics_accuracy_pb, 6)
         self._metrics_btn_group.addButton(ui.metrics_miou_pb, 7)
         self._metrics_btn_group.buttonClicked.connect(self._on_metric_switched)
+        vm.task_changed.connect(self._apply_task_curve_ui)
         self._apply_task_curve_ui(self.vm.task)
 
     # ═══════════════════════════════════════════════════════
@@ -252,43 +253,35 @@ class TrainView(QWidget):
         )
         dialog = ParamSchemaDialog(pvm, parent=self)
         if dialog.exec():
-            if param_group in ("predict", "export") and not self._confirm_yoloe_visual(pvm, param_group):
+            if param_group in ("predict", "export") and not self._confirm_yoloe_prompt(param_group):
                 self.vm.on_params_confirmed(param_group, pvm.level, save_only=True)
                 return
             self.vm.on_params_confirmed(param_group, pvm.level, save_only=False)
         elif dialog.save_on_cancel:
             self.vm.on_params_confirmed(param_group, pvm.level, save_only=True)
 
-    def _confirm_yoloe_visual(self, pvm: ParamSchemaViewModel, param_group: str) -> bool:
-        """确定后，visual 模式先选示例图，再启动预测或导出。
+    def _confirm_yoloe_prompt(self, param_group: str) -> bool:
+        """YOLOE 任务在预测/导出前弹出示例设置界面。
 
         Args:
-            pvm: 参数对话框的 ViewModel。
             param_group: ``predict`` 或 ``export``。
 
         Returns:
-            True 表示可以启动。text 模式直接返回 True。
-            模型不是 YOLOE、用户取消或没有有效选择时返回 False。
+            True 表示可以启动。非 yoloe 任务直接返回 True。
+            用户取消或 visual 未选图时返回 False。
         """
-        values = pvm.get_values()
-        if str(values.get("yoloe_prompt", "text") or "text") != "visual":
+        if self.vm.task != "yoloe":
             return True
         action = "导出" if param_group == "export" else "预测"
-        model_name = str(values.get("model", "") or "")
-        if "yoloe" not in Path(model_name).stem.lower():
-            MessageDialog.warning(
-                self, f"无法{action}",
-                "视觉示例只用于 YOLOE 权重，请改选 YOLOE 模型或把示例改为 text",
-            )
-            return False
         picker = YoloePromptView(self.vm.task, parent=self)
         if not picker.exec():
             return False
-        paths = picker.selected_paths()
-        if not paths:
+        mode = picker.selected_mode()
+        paths = picker.selected_paths() if mode == "visual" else []
+        if mode == "visual" and not paths:
             MessageDialog.warning(self, f"无法{action}", "请至少选择一张带标注的图像")
             return False
-        self.vm.set_yoloe_refer_images(paths)
+        self.vm.set_yoloe_prompt(mode, paths)
         return True
 
     # ═══════════════════════════════════════════════════════

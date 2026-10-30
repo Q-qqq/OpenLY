@@ -20,7 +20,7 @@ class CocoExporter(BaseDatasetExporter):
     """导出为 COCO instances JSON + 图像目录。"""
 
     format_id = "coco"
-    supported_tasks = frozenset({"detect", "segment", "obb", "pose"})
+    supported_tasks = frozenset({"detect", "segment", "yoloe", "obb", "pose"})
 
     def __init__(self, project_task: str) -> None:
         super().__init__(project_task)
@@ -70,7 +70,7 @@ class CocoExporter(BaseDatasetExporter):
             "height": h,
         })
 
-        if self.project_task == "segment":
+        if self.project_task in ("segment", "yoloe"):
             for cls_id, flat in iter_segment_polygons(instances):
                 abs_poly = []
                 for i in range(0, len(flat), 2):

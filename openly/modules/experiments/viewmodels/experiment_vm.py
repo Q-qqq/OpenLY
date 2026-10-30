@@ -110,9 +110,10 @@ class ExperimentViewModel(Observable):
             self._model.on_project_loaded(project_path, task)
             self.experiments_refresh.emit()
 
-            # 项目加载后自动选中第一个实验
+            # 项目加载后自动选中第一个实验。
+            # 不同项目的默认实验经常同名，必须强制重载，否则 PATHES 与训练曲线仍停在上一个项目。
             if self._model.experiment_names:
-                self.switch_experiment(self._model.experiment_names[0])
+                self.switch_experiment(self._model.experiment_names[0], force=True)
         except Exception:
             LOGGER.exception(f"实验模块项目加载失败 project_path={project_path} task={task}")
 
@@ -192,15 +193,23 @@ class ExperimentViewModel(Observable):
             MessageDialog.warning(self.parent(), "重命名实验失败", f"无法将 {old_name} 重命名为 {new_name}")
         return result
 
-    def switch_experiment(self, name: str) -> bool:
+    def switch_experiment(self, name: str, *, force: bool = False) -> bool:
         """切换当前实验。
 
-        与当前实验同名时直接视为成功（不重复发信号）。
+        与当前实验同名且非强制时直接视为成功（不重复发信号）。
+        换项目时实验名经常相同，调用方须传 ``force=True``，否则不会重载。
         训练占用或切换重载中禁止再切，避免全局 ``PATHES`` 被改写。
         成功后加切换锁并发射 ``experiment_selected``；耗时重载由 Shell
         异步完成，结束后调用 ``end_switch``。
+
+        Args:
+            name: 目标实验名称。
+            force: True 时即使同名也重新加载（用于切换项目）。
+
+        Returns:
+            切换成功或已在目标实验上返回 True。
         """
-        if name == self._model.current_experiment:
+        if not force and name == self._model.current_experiment:
             return True
         if not self._ensure_ops_unlocked("切换实验"):
             return False

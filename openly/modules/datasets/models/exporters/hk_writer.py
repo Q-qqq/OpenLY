@@ -19,7 +19,7 @@ class HkExporter(BaseDatasetExporter):
     """导出为海康 cereal JSON（Result/*.json + 同目录图像）。"""
 
     format_id = "hk"
-    supported_tasks = frozenset({"detect", "segment", "semantic", "classify"})
+    supported_tasks = frozenset({"detect", "segment", "yoloe", "semantic", "classify"})
 
     def __init__(self, project_task: str) -> None:
         super().__init__(project_task)
@@ -57,7 +57,7 @@ class HkExporter(BaseDatasetExporter):
                     cls_id = self._class_names.index(raw)
             if 0 <= cls_id < len(self._class_names):
                 targets.append(self._make_target(self._class_names[cls_id], vertices=None))
-        elif self.project_task in ("segment", "semantic"):
+        elif self.project_task in ("segment", "yoloe", "semantic"):
             polys = iter_segment_polygons(instances)
             if polys:
                 for cls_id, flat in polys:

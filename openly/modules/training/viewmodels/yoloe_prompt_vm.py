@@ -91,7 +91,7 @@ class YoloePromptViewModel(Observable):
         """加载当前数据集的图像和标注。
 
         Args:
-            task: 任务类型。``segment`` 时按多边形解析，其余按检测框解析。
+            task: 任务类型。``segment`` / ``yoloe`` 时按多边形解析，其余按检测框解析。
             parent: Qt 父对象。
         """
         super().__init__(parent)
@@ -101,6 +101,7 @@ class YoloePromptViewModel(Observable):
         self._prompts: list[SavedPrompt] = []
         self._active = ""
         self._last_paths: list[str] = []
+        self._mode = "text"
         self._known: dict[str, str] = {}
         self._load()
         self._load_prompts()
@@ -114,6 +115,19 @@ class YoloePromptViewModel(Observable):
     def active_name(self) -> str:
         """上次确定时正在使用的提示名。没有已命名提示时为空。"""
         return self._active
+
+    @property
+    def mode(self) -> str:
+        """示例方式：``text`` 或 ``visual``。"""
+        return self._mode
+
+    def set_mode(self, mode: str) -> None:
+        """设置示例方式（不立即写盘，确定时一并保存）。
+
+        Args:
+            mode: ``text`` 或 ``visual``。
+        """
+        self._mode = "visual" if str(mode or "").strip().lower() == "visual" else "text"
 
     def initial_paths(self) -> list[str]:
         """打开对话框时应勾选的图像。优先用上次的提示，否则用上次的勾选。"""
@@ -187,38 +201,46 @@ class YoloePromptViewModel(Observable):
         LOGGER.info(f"删除视觉示例提示 name={name}")
         return ""
 
-    def commit_selection(self, name: str, paths: list[str]) -> str:
-        """把当前勾选写回正在使用的提示，并记为下次打开时的选择。
+    def commit_selection(self, name: str, paths: list[str], mode: str = "text") -> str:
+        """把当前勾选与示例方式写回，并记为下次打开时的选择。
 
         Args:
             name: 正在编辑的提示名。为空则只更新上次勾选。
-            paths: 当前勾选的图像绝对路径。
+            paths: 当前勾选的图像绝对路径。``text`` 模式允许为空。
+            mode: ``text`` 或 ``visual``。
 
         Returns:
             失败原因。成功返回空字符串。
         """
-        cleaned = self._known_paths(paths)
-        if not cleaned:
-            return "请至少选择一张带标注的图像"
         previous_last = list(self._last_paths)
         previous_active = self._active
+        previous_mode = self._mode
         previous_paths = {
             prompt.name: list(prompt.paths) for prompt in self._prompts
         }
-        self._last_paths = cleaned
-        self._active = ""
-        for prompt in self._prompts:
-            if prompt.name == name:
-                prompt.paths = cleaned
-                self._active = name
-                break
+        self.set_mode(mode)
+        cleaned = self._known_paths(paths)
+        if self._mode == "visual" and not cleaned:
+            return "请至少选择一张带标注的图像"
+        if cleaned:
+            self._last_paths = cleaned
+            self._active = ""
+            for prompt in self._prompts:
+                if prompt.name == name:
+                    prompt.paths = cleaned
+                    self._active = name
+                    break
         if not self._save():
             self._last_paths = previous_last
             self._active = previous_active
+            self._mode = previous_mode
             for prompt in self._prompts:
                 prompt.paths = previous_paths.get(prompt.name, prompt.paths)
             return "保存提示失败"
-        LOGGER.info(f"视觉示例已记住 active={self._active or '-'} count={len(cleaned)}")
+        LOGGER.info(
+            f"YOLOE 示例已记住 mode={self._mode} active={self._active or '-'} "
+            f"count={len(cleaned)}"
+        )
         return ""
 
     @property
@@ -269,9 +291,13 @@ class YoloePromptViewModel(Observable):
         active = str(data.get("active", "") or "")
         if not any(prompt.name == active for prompt in prompts):
             active = ""
+        mode = str(data.get("mode", "text") or "text").strip().lower()
+        if mode not in ("text", "visual"):
+            mode = "text"
         self._prompts = prompts
         self._last_paths = last
         self._active = active
+        self._mode = mode
         if skipped:
             LOGGER.warning(f"视觉示例中的图像已不在数据集，已跳过 count={skipped} path={path}")
 
@@ -318,6 +344,7 @@ class YoloePromptViewModel(Observable):
         path = PATHES.get_yoloe_prompts_path()
         data = {
             "active": self._active,
+            "mode": self._mode,
             "last_paths": [_relative_path(item) for item in self._last_paths],
             "prompts": [
                 {"name": prompt.name, "paths": [_relative_path(item) for item in prompt.paths]}
@@ -375,7 +402,7 @@ def _read_instances(path: str, task: str, class_names: list[str]) -> AnnotationI
     rows = read_label_file(label_file)
     if not rows:
         return AnnotationInstances(normalized=True, im_file=path, class_names=list(class_names))
-    if task == "segment":
+    if task in ("segment", "yoloe"):
         return _segment_instances(path, rows, class_names)
     return _detect_instances(path, rows, class_names)
 

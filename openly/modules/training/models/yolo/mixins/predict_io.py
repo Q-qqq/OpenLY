@@ -161,7 +161,7 @@ class YoloPredictIoMixin:
         if not names:
             raise ValueError("YOLOE 示例失败，数据集类别名称为空")
 
-        mode = str(self.params.get("yoloe_prompt", "text") or "text")
+        mode = str(getattr(self, "yoloe_prompt_mode", None) or self.params.get("yoloe_prompt", "text") or "text")
         if mode == "visual":
             paths = [str(path) for path in getattr(self, "yoloe_refer_images", []) or []]
             if not paths:

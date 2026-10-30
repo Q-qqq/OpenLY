@@ -27,6 +27,7 @@ from openly.modules.training.models.yolo.taskmodels import (
     YoloOBB,
     YoloSegment,
     YoloSemantic,
+    YoloYoloe,
 )
 
 __all__ = [
@@ -34,6 +35,7 @@ __all__ = [
     "YoloDetect",
     "YoloClassify",
     "YoloSegment",
+    "YoloYoloe",
     "YoloKeypoints",
     "YoloOBB",
     "YoloSemantic",

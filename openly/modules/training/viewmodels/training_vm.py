@@ -51,6 +51,9 @@ class TrainingViewModel(Observable):
     # ── 等级变化信号 ──
     level_changed = Signal(str)
 
+    # ── 任务变化（切换项目）→ View 按任务显隐曲线按钮 ──
+    task_changed = Signal(str)
+
     # ── 统一指标信号（验证完成后一次性发射，训练和独立验证均触发） ──
     # dict 字段: epoch, is_training, split, map/precision/recall/f1（检测系）,
     #            accuracy/accuracy_top1/top5（classify）,
@@ -92,6 +95,8 @@ class TrainingViewModel(Observable):
         self._model: TrainModel | None = None
         self._run = TrainingRunSession()
         self._log_bridged = False
+        # 预测中断后 finally 仍会发射 predict_finished，用此标记避免再弹成功窗
+        self._predict_aborted = False
 
     # ═══════════════════════════════════════════════════════
     # 属性
@@ -131,6 +136,8 @@ class TrainingViewModel(Observable):
         """根据任务类型创建对应的 ``YoloModel`` 子类实例。
 
         根据 ``model`` 参数选择模型系列，根据 ``task`` 参数选择任务训练器。
+        任务写入会话后发射 ``task_changed``，供 View 立即按任务显隐曲线按钮。
+        实验指标加载是异步的，不能等 ``metrics_init_requested`` 才改按钮。
 
         Args:
             task: 任务类型（detect / classify / segment / pose / obb 等）。
@@ -145,6 +152,7 @@ class TrainingViewModel(Observable):
             if old is not None:
                 self._disconnect_model(old)
             self.connect_model()
+            self.task_changed.emit(task)
         except Exception:
             LOGGER.exception(f"训练模块项目加载失败 task={task}")
 
@@ -284,17 +292,29 @@ class TrainingViewModel(Observable):
         LOGGER.info("用户请求停止预测")
         self._model.interrupt()
 
+    def set_yoloe_prompt(self, mode: str, paths: list[str] | None = None) -> None:
+        """记录本次 YOLOE 示例方式与视觉示例图像。不写入训练参数文件。
+
+        Args:
+            mode: ``text`` 或 ``visual``。
+            paths: visual 模式下选中的图像路径；text 时可为空。
+        """
+        if self._model is None:
+            LOGGER.warning("set_yoloe_prompt 调用时 model 为空")
+            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
+            return
+        self._model.yoloe_prompt_mode = (
+            "visual" if str(mode or "").strip().lower() == "visual" else "text"
+        )
+        self._model.yoloe_refer_images = list(paths or [])
+
     def set_yoloe_refer_images(self, paths: list[str]) -> None:
-        """记录本次 YOLOE 视觉示例图像。不写入参数文件。
+        """记录本次 YOLOE 视觉示例图像（兼容旧调用）。
 
         Args:
             paths: 用户在选图对话框中确定的图像路径。
         """
-        if self._model is None:
-            LOGGER.warning("set_yoloe_refer_images 调用时 model 为空")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
-            return
-        self._model.yoloe_refer_images = list(paths)
+        self.set_yoloe_prompt("visual", paths)
 
     def predict(self) -> None:
         """保存参数后执行预测（不再弹对话框）。"""
@@ -302,6 +322,7 @@ class TrainingViewModel(Observable):
             LOGGER.warning("predict 调用时 model 为空")
             MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
             return
+        self._predict_aborted = False
         self.busy_changed.emit(True)
         self.predict_active.emit(True)
         self.val_progress_updated.emit(0, 0)
@@ -516,6 +537,7 @@ class TrainingViewModel(Observable):
             f"训练完成 task={run.task} epochs={run.current_epoch}"
         )
         self.training_finished.emit()
+        MessageDialog.information(self.parent(), "训练完成", "训练已成功完成。")
 
     def _on_val_started(self, batch_num: int) -> None:
         """验证开始 → 记录总 batch 数并归零验证进度条。"""
@@ -553,8 +575,10 @@ class TrainingViewModel(Observable):
 
         data["is_training"] = run.is_training
         self.metrics_updated.emit(data)
+        # 训练过程中的 epoch 验证不弹窗，只提示用户主动发起的独立验证
         if not run.is_training:
             LOGGER.info(f"验证完成 task={run.task}")
+            MessageDialog.information(self.parent(), "验证完成", "验证已成功完成。")
 
     def _on_image_metrics_updated(self, metrics: dict[str, dict[str, int]]) -> None:
         """per-image TP/FP/FN → 转发给外部 VM（DB 存储）。
@@ -604,31 +628,39 @@ class TrainingViewModel(Observable):
         self.training_active.emit(False)
         self.busy_changed.emit(False)
         if "用户中断" in msg:
-            LOGGER.info(f"训练已停止: {msg}", show_popups=True)
+            LOGGER.info(f"训练已停止: {msg}")
+            MessageDialog.information(self.parent(), "训练已停止", msg)
         else:
-            LOGGER.critical(f"训练中断: {msg}")
+            LOGGER.critical(f"训练中断: {msg}", show_popups=False)
+            MessageDialog.critical(self.parent(), "训练失败", msg)
 
     def _on_val_interrupted(self, msg: str) -> None:
         self.val_active.emit(False)
         self.busy_changed.emit(False)
         if "用户中断" in msg:
-            LOGGER.info(f"验证已停止: {msg}", show_popups=True)
+            LOGGER.info(f"验证已停止: {msg}")
+            MessageDialog.information(self.parent(), "验证已停止", msg)
         elif self._is_empty_dataset_msg(msg):
             LOGGER.warning(msg)
             MessageDialog.warning(self.parent(), "无法验证", msg)
         else:
-            LOGGER.critical(f"验证中断: {msg}")
+            LOGGER.critical(f"验证中断: {msg}", show_popups=False)
+            MessageDialog.critical(self.parent(), "验证失败", msg)
 
     def _on_predict_interrupted(self, msg: str) -> None:
+        # 须在弹窗之前置位：模态框会泵事件，predict_finished 可能嵌套进来
+        self._predict_aborted = True
         self.predict_active.emit(False)
         self.busy_changed.emit(False)
         if "用户中断" in msg:
-            LOGGER.info(f"预测已停止: {msg}", show_popups=True)
+            LOGGER.info(f"预测已停止: {msg}")
+            MessageDialog.information(self.parent(), "预测已停止", msg)
         elif self._is_empty_dataset_msg(msg):
             LOGGER.warning(msg)
             MessageDialog.warning(self.parent(), "无法预测", msg)
         else:
-            LOGGER.critical(f"预测中断: {msg}")
+            LOGGER.critical(f"预测中断: {msg}", show_popups=False)
+            MessageDialog.critical(self.parent(), "预测失败", msg)
 
     @staticmethod
     def _is_empty_dataset_msg(msg: str) -> bool:
@@ -642,7 +674,8 @@ class TrainingViewModel(Observable):
             LOGGER.warning(msg)
             MessageDialog.warning(self.parent(), "无法导出", msg)
             return
-        LOGGER.critical(f"导出中断: {msg}")
+        LOGGER.critical(f"导出中断: {msg}", show_popups=False)
+        MessageDialog.critical(self.parent(), "导出失败", msg)
 
     def _on_predict_started(self, total_num: int) -> None:
         """预测开始 → 记录总图像数，并重置验证进度条。"""
@@ -661,20 +694,31 @@ class TrainingViewModel(Observable):
     def _on_predict_finished(self, pred_labels: dict) -> None:
         """预测完成 → 解锁按钮 + 通知数据集写入实验预测库。
 
-        用户中断时也会走到此处（带上已完成的部分结果）。
+        用户中断或失败时也会走到此处（带上已完成的部分结果），
+        此时只提交已有结果，不再弹成功窗。
 
         Args:
             pred_labels: {filename: {task, yolo_lines, classify, pred_cls}}。
         """
+        aborted = self._predict_aborted
+        self._predict_aborted = False
         self.predict_active.emit(False)
         self.busy_changed.emit(False)
-        LOGGER.info(
-            f"预测完成 task={self._run.task} count={len(pred_labels)}"
-        )
+        if not aborted:
+            LOGGER.info(
+                f"预测完成 task={self._run.task} count={len(pred_labels)}"
+            )
+            MessageDialog.information(
+                self.parent(),
+                "预测完成",
+                f"预测已成功完成，共 {len(pred_labels)} 张图像。",
+            )
         if pred_labels:
             self.predicted_images_updated.emit(pred_labels)
 
     def _on_export_finished(self, path: str) -> None:
-        """导出完成 → 解锁按钮。"""
+        """导出完成 → 解锁按钮并提示成功。"""
         self.busy_changed.emit(False)
         LOGGER.info(f"导出完成 task={self._run.task} path={path}")
+        detail = f"模型已导出到：\n{path}" if path else "模型已导出。"
+        MessageDialog.information(self.parent(), "导出完成", detail)

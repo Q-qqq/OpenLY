@@ -30,7 +30,7 @@ class PngParser(BaseDatasetParser):
     """
 
     format_id = "png"
-    supported_tasks = frozenset({"segment", "semantic"})
+    supported_tasks = frozenset({"segment", "yoloe", "semantic"})
 
     def parse(self, dataset_path: str | Path) -> ParsedDataset:
         """解析 PNG 掩码数据集。

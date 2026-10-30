@@ -53,7 +53,8 @@ class YoloModel(
         self._batch_idx: int = -1
         self._train_lock = threading.Lock()
         self._train_loss_names: tuple[str, ...] | None = None
-        # 本次预测勾选的 YOLOE 视觉示例图像，不写入参数文件
+        # 本次预测/导出的 YOLOE 示例设置，不写入训练参数文件
+        self.yoloe_prompt_mode: str = "text"
         self.yoloe_refer_images: list[str] = []
 
     @property
@@ -348,7 +349,8 @@ class YoloModel(
         """导出模型（@threaded 后台线程）。"""
         try:
             configs = self._prepare_configs("export")
-            prompt_mode = str(configs.pop("yoloe_prompt", "") or self.params.get("yoloe_prompt", "text") or "text")
+            configs.pop("yoloe_prompt", None)
+            prompt_mode = str(getattr(self, "yoloe_prompt_mode", "text") or "text")
             model_path = configs.pop("model")
             is_yoloe = "yoloe" in Path(model_path).stem.lower()
             task = get_pt_task(model_path)

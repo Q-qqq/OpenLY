@@ -21,7 +21,7 @@ class YoloParser(BaseDatasetParser):
 
     format_id = "yolo"
     supported_tasks = frozenset({
-        "detect", "segment", "obb", "pose", "keypoints", "classify", "semantic",
+        "detect", "segment", "yoloe", "obb", "pose", "keypoints", "classify", "semantic",
     })
 
     def parse(self, dataset_path: str | Path) -> ParsedDataset:

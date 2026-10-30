@@ -193,7 +193,7 @@ class YoloePromptView(FramelessDialog):
         self.ui = yoloe_promptQT_ui.Ui_YoloePrompt()
         self.ui.setupUi(self)
         self.init_ui()
-        self.set_title("选择视觉示例")
+        self.set_title("YOLOE 示例设置")
 
         self._list_model = YoloePromptListModel(self.vm.images, parent=self)
         self._delegate = YoloePromptDelegate(self.ui.Images_lv)
@@ -211,11 +211,17 @@ class YoloePromptView(FramelessDialog):
         self._scroll_anim.setDuration(180)
         self._editing_name = self.vm.active_name
         self._filling_prompts = False
+        idx = self.ui.Prompt_mode_cb.findText(self.vm.mode)
+        self.ui.Prompt_mode_cb.setCurrentIndex(idx if idx >= 0 else 0)
         self._connect()
         self._reload_prompt_list()
         self._select_paths(self.vm.initial_paths())
-        self._refresh_hint()
+        self._on_mode_changed()
         self._prefetch_timer.start(0)
+
+    def selected_mode(self) -> str:
+        """当前选择的示例方式。"""
+        return self.ui.Prompt_mode_cb.currentText().strip() or "text"
 
     def showEvent(self, event) -> None:  # noqa: N802
         """显示后再预画视口附近的缩略图，此时才有真实的列表尺寸。"""
@@ -257,6 +263,7 @@ class YoloePromptView(FramelessDialog):
         """确定校验选择，取消关闭，滑块改尺寸，全选切换选中。"""
         self.ui.Ok_pb.clicked.connect(self._on_ok)
         self.ui.Cancel_pb.clicked.connect(self.reject)
+        self.ui.Prompt_mode_cb.currentTextChanged.connect(self._on_mode_changed)
         self.ui.Thumb_size_hs.valueChanged.connect(self._on_thumb_size_changed)
         self._size_timer.timeout.connect(self._apply_thumb_size)
         self.ui.Select_all_pb.clicked.connect(self._on_select_all)
@@ -268,6 +275,16 @@ class YoloePromptView(FramelessDialog):
             selection.selectionChanged.connect(self._refresh_hint)
         self.ui.Images_lv.verticalScrollBar().valueChanged.connect(self._schedule_prefetch)
         self._prefetch_timer.timeout.connect(self._prefetch_batch)
+
+    def _on_mode_changed(self, *_args: object) -> None:
+        """text 模式不要求选图；visual 模式启用选图区。"""
+        visual = self.selected_mode() == "visual"
+        self.ui.Images_lv.setEnabled(visual)
+        self.ui.Select_all_pb.setEnabled(visual)
+        self.ui.Prompts_lw.setEnabled(visual)
+        self.ui.New_prompt_pb.setEnabled(visual)
+        self.ui.Delete_prompt_pb.setEnabled(visual)
+        self._refresh_hint()
 
     def _on_thumb_size_changed(self, value: int) -> None:
         """拖动时先更新数字，松手前后再重排缩略图。"""
@@ -451,20 +468,27 @@ class YoloePromptView(FramelessDialog):
     def _refresh_hint(self, *_args: object) -> None:
         """同步提示文字和全选按钮。"""
         selected = len(self.selected_paths())
-        self.ui.Hint_l.setText(
-            f"共 {len(self.vm.images)} 张，其中 {self.vm.annotated_count} 张有标注，已选 {selected} 张。"
-            "点击图像选择视觉示例，没有标注的图像不能选。"
-        )
+        mode = self.selected_mode()
+        if mode == "text":
+            self.ui.Hint_l.setText(
+                "文本示例：用数据集类别名生成文本嵌入。切换为 visual 后可勾选带标注的图像。"
+            )
+        else:
+            self.ui.Hint_l.setText(
+                f"共 {len(self.vm.images)} 张，其中 {self.vm.annotated_count} 张有标注，已选 {selected} 张。"
+                "点击图像选择视觉示例，没有标注的图像不能选。"
+            )
         all_selected = self.vm.annotated_count > 0 and selected == self.vm.annotated_count
         self.ui.Select_all_pb.setText("取消全选" if all_selected else "全选")
 
     def _on_ok(self) -> None:
-        """记住当前勾选，至少一张带标注的图才接受。"""
+        """记住示例方式与勾选；visual 至少一张带标注的图。"""
+        mode = self.selected_mode()
         paths = self.selected_paths()
-        if not paths:
+        if mode == "visual" and not paths:
             MessageDialog.warning(self, "无法生成示例", "请至少选择一张带标注的图像")
             return
-        reason = self.vm.commit_selection(self._editing_name, paths)
+        reason = self.vm.commit_selection(self._editing_name, paths, mode=mode)
         if reason:
             MessageDialog.warning(self, "无法生成示例", reason)
             return

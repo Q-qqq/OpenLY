@@ -25,7 +25,7 @@ class HkParser(BaseDatasetParser):
     """
 
     format_id = "hk"
-    supported_tasks = frozenset({"detect", "segment", "semantic", "classify"})
+    supported_tasks = frozenset({"detect", "segment", "yoloe", "semantic", "classify"})
 
     def parse(self, dataset_path: str | Path) -> ParsedDataset:
         """解析海康 JSON 数据集。
@@ -131,7 +131,7 @@ class HkParser(BaseDatasetParser):
             LOGGER.warning(f"海康 JSON 缺少 VideoChannels path={json_path}")
             return results
 
-        want_poly = self.project_task in ("segment", "semantic")
+        want_poly = self.project_task in ("segment", "yoloe", "semantic")
         is_classify = self.project_task == "classify"
 
         for ch in channels:

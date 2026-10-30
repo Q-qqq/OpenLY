@@ -12,7 +12,7 @@ from pathlib import Path
 import shutil
 
 import qasync
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QDialogButtonBox
 
 from openly.core.observable import Observable
@@ -615,14 +615,40 @@ class DatasetViewModel(Observable):
         self._apply_filters()
 
     def _apply_filters(self) -> None:
-        """按 session 查询并通知列表刷新（调度到异步，避免卡住调用方）。"""
+        """按 session 查询并通知列表刷新（调度到异步，避免卡住调用方）。
+
+        必须推迟调度：qasync 不允许在当前正在执行的 Task（如
+        ``import_external_dataset``）内立刻步进新 Task。常见触发链是
+        asyncSlot 里 ``classes_changed.emit`` → View 同步槽 → 本方法。
+        """
         try:
             loop = asyncio.get_running_loop()
         except RuntimeError:
             # 无事件循环时回退同步（测试/早期初始化）
             self._apply_filters_sync()
             return
-        loop.create_task(self._apply_filters_async())
+        # 等到当前 Qt/asyncio 回调结束后再 create_task
+        QTimer.singleShot(0, lambda: self._spawn_apply_filters(loop))
+
+    def _spawn_apply_filters(self, loop: asyncio.AbstractEventLoop) -> None:
+        """在事件循环空闲时启动筛选协程，失败写入日志。"""
+        try:
+            if loop.is_closed():
+                return
+            task = loop.create_task(self._apply_filters_async())
+            task.add_done_callback(self._on_apply_filters_done)
+        except Exception:
+            LOGGER.exception("调度筛选刷新失败")
+
+    @staticmethod
+    def _on_apply_filters_done(task: asyncio.Task) -> None:
+        """把筛选 Task 未捕获的异常写入 LOGGER（否则只会出现在终端）。"""
+        if task.cancelled():
+            return
+        try:
+            task.result()
+        except Exception:
+            LOGGER.exception("筛选刷新任务失败")
 
     def _apply_filters_sync(self) -> None:
         """同步筛选刷新（无事件循环时的回退路径）。"""
@@ -1114,7 +1140,7 @@ class DatasetViewModel(Observable):
 
             ok = await self._run_cancellable("add", _work)
             if not ok:
-                self._apply_filters()
+                await self._apply_filters_async()
                 return
             LOGGER.info(f"添加图像完成 count={len(new_files)} train_val={train_val}")
             new_filenames = [Path(f).name for f in new_files]
@@ -1124,7 +1150,7 @@ class DatasetViewModel(Observable):
             mutation = DataMutation(action="added", new_infos=new_infos)
             self.data_mutated.emit(mutation)
             self._refresh_import_dates()
-            self._apply_filters()
+            await self._apply_filters_async()
         except Exception as e:
             LOGGER.exception(f"添加图像失败 count={len(new_files)} train_val={train_val}")
             MessageDialog.critical(self.parent(), "添加图像失败", f"无法添加 {len(new_files)} 张图像\n{e}")
@@ -1263,7 +1289,7 @@ class DatasetViewModel(Observable):
             ok = await self._run_cancellable("import", _work)
             if not ok:
                 self.classes_changed.emit(list(self._model.class_names))
-                self._apply_filters()
+                await self._apply_filters_async()
                 return
 
             LOGGER.info(
@@ -1280,7 +1306,8 @@ class DatasetViewModel(Observable):
                     DataMutation(action="added", new_infos=new_infos)
                 )
             self._refresh_import_dates()
-            self._apply_filters()
+            # 在当前 asyncSlot 内 await，避免 create_task 与 qasync 嵌套冲突
+            await self._apply_filters_async()
         except Exception as e:
             LOGGER.exception(
                 f"加载数据集失败 path={parsed.path} format={parsed.format}"

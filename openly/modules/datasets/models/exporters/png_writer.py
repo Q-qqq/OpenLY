@@ -20,7 +20,7 @@ class PngExporter(BaseDatasetExporter):
     """导出为按种类分子目录的 PNG 掩码 + 旁路原图。"""
 
     format_id = "png"
-    supported_tasks = frozenset({"segment", "semantic"})
+    supported_tasks = frozenset({"segment", "yoloe", "semantic"})
 
     def prepare(self, out_dir: str | Path, class_names: list[str]) -> None:
         super().prepare(out_dir, class_names)

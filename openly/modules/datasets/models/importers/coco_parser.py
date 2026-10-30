@@ -18,7 +18,7 @@ class CocoParser(BaseDatasetParser):
     """解析 COCO instances JSON（detect / segment）。"""
 
     format_id = "coco"
-    supported_tasks = frozenset({"detect", "segment", "obb", "pose"})
+    supported_tasks = frozenset({"detect", "segment", "yoloe", "obb", "pose"})
 
     def parse(self, dataset_path: str | Path) -> ParsedDataset:
         """解析 COCO 数据集。
@@ -122,7 +122,7 @@ class CocoParser(BaseDatasetParser):
         self, ann: dict, cls_idx: int, img_w: float, img_h: float,
     ) -> ParsedLabel | None:
         """将 COCO annotation 转为 ParsedLabel。"""
-        if self.project_task == "segment" and ann.get("segmentation"):
+        if self.project_task in ("segment", "yoloe") and ann.get("segmentation"):
             seg = ann["segmentation"]
             if not seg or not isinstance(seg[0], list):
                 return None

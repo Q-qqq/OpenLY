@@ -121,6 +121,9 @@ class YoloParamMixin:
         configs.pop("imgsz_w", None)
         configs.pop("imgsz_h", None)
         configs.pop("model_scale", None)
+        # ultralytics 不认识项目任务 yoloe，分割版权重的真实任务是 segment
+        if configs.get("task") == "yoloe":
+            configs["task"] = "segment"
         return configs
 
     def _compose_imgsz(self, configs: dict[str, Any], param_group: str) -> int | list[int]:

@@ -11,6 +11,7 @@ class TaskType(Enum):
 
     DETECT = "detect"  # 目标检测
     SEGMENT = "segment"  # 实例分割
+    YOLOE = "yoloe"  # YOLOE 开放词汇分割（标注/标签与 segment 相同）
     SEMANTIC = "semantic"  # 语义分割
     CLASSIFY = "classify"  # 图像分类
     OBB = "obb"  # 有向边界框检测

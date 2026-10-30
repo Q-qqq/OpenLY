@@ -330,6 +330,7 @@ class YoloCallbackMixin:
             "detect": ("box",),
             "obb": ("box",),
             "segment": ("box", "seg"),
+            "yoloe": ("box", "seg"),
             "pose": ("box", "pose"),
         }.get(task, ())
 

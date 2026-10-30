@@ -47,6 +47,7 @@ from openly.modules.training.contracts.yolo_utils import (
 _TASK_ITEMS: dict[str, list[str]] = {
     "detect": ["detect", "rt-detr"],
     "segment": ["segment", "detect", "rt-detr"],
+    "yoloe": ["yoloe"],
     "semantic": ["semantic"],
     "classify": ["classify"],
     "obb": ["obb", "detect", "rt-detr"],
@@ -58,8 +59,16 @@ _TASK_ITEMS: dict[str, list[str]] = {
 _KNOWN_TASK_SUFFIXES = ("-seg", "-pose", "-cls", "-obb", "-world", "-sem", "-rtdetr")
 
 
+def _is_yoloe_name(name: str) -> bool:
+    """文件名（无路径）是否为 YOLOE 模型。"""
+    return "yoloe" in Path(name).stem.lower()
+
+
 def _collect_train_models() -> dict[str, list[str]]:
     """遍历 ultralytics cfg/models/ 目录，按任务归类所有模型 YAML 文件。
+
+    YOLOE 仅归入 ``yoloe``（须同时含 ``yoloe`` 与 ``-seg``）；
+    检测头 yaml（如 ``yoloe-11.yaml``）不进入任何任务列表。
 
     Returns:
         {任务名: [模型文件名列表]} 的字典。
@@ -77,13 +86,22 @@ def _collect_train_models() -> dict[str, list[str]]:
 
     result: dict[str, list[str]] = {}
 
-    # detect：不含任何已知任务后缀的基础模型
+    # detect：不含任何已知任务后缀，且排除 yoloe
     result["detect"] = [
         f for f in files
         if not any(s in Path(f).stem for s in _KNOWN_TASK_SUFFIXES)
+        and not _is_yoloe_name(f)
     ]
-    # segment
-    result["segment"] = [f for f in files if "-seg" in Path(f).stem]
+    # segment：-seg 且排除 yoloe
+    result["segment"] = [
+        f for f in files
+        if "-seg" in Path(f).stem and not _is_yoloe_name(f)
+    ]
+    # yoloe：文件名同时含 yoloe 与 -seg
+    result["yoloe"] = [
+        f for f in files
+        if _is_yoloe_name(f) and "-seg" in Path(f).stem
+    ]
     # semantic
     result["semantic"] = [f for f in files if "-sem" in Path(f).stem]
     # pose
@@ -184,7 +202,7 @@ class YOLOParamSchema(ParamSchema):
         key="slice", name="切分",
         description="是否对数据集图像进行切片处理，将大图像分割为多个小图像以提高检测小目标的性能",
         widget_type="QCheckBox", param_type="bool", default=False,
-        task="detect,segment", browsable=False,
+        task="detect,segment,yoloe", browsable=False,
         min_level=Level.BEGINNER, operations="train", section="切分参数",
     )
 
@@ -192,7 +210,7 @@ class YOLOParamSchema(ParamSchema):
         key="slice_w", name="小图宽度",
         description="切片后每个小图像的宽度（像素）",
         widget_type="QSpinBox", param_type="int", default=256,
-        min=0, max=10000, task="detect,segment", browsable=False,
+        min=0, max=10000, task="detect,segment,yoloe", browsable=False,
         min_level=Level.BEGINNER, operations="train", section="切分参数",
     )
 
@@ -200,7 +218,7 @@ class YOLOParamSchema(ParamSchema):
         key="slice_h", name="小图高度",
         description="切片后每个小图像的高度（像素）",
         widget_type="QSpinBox", param_type="int", default=256,
-        min=0, max=10000, task="detect,segment", browsable=False,
+        min=0, max=10000, task="detect,segment,yoloe", browsable=False,
         min_level=Level.BEGINNER, operations="train", section="切分参数",
     )
 
@@ -208,7 +226,7 @@ class YOLOParamSchema(ParamSchema):
         key="slice_overlap_w_r", name="重叠宽度",
         description="相邻切片图像在水平方向的重叠比例，范围0~1，有助于减少边界效应",
         widget_type="QDoubleSpinBox", param_type="float", default=0.25,
-        min=0.0, max=1.0, decimal=3, step=0.1, task="detect,segment", browsable=False,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="detect,segment,yoloe", browsable=False,
         min_level=Level.BEGINNER, operations="train", section="切分参数",
     )
 
@@ -216,7 +234,7 @@ class YOLOParamSchema(ParamSchema):
         key="slice_overlap_h_r", name="重叠高度",
         description="相邻切片图像在垂直方向的重叠比例，范围0~1，有助于减少边界效应",
         widget_type="QDoubleSpinBox", param_type="float", default=0.25,
-        min=0.0, max=1.0, decimal=3, step=0.1, task="detect,segment", browsable=False,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="detect,segment,yoloe", browsable=False,
         min_level=Level.BEGINNER, operations="train", section="切分参数",
     )
 
@@ -224,7 +242,7 @@ class YOLOParamSchema(ParamSchema):
         key="bg_scale", name="背景样本比例",
         description="切分样本时，切分出来的小样本存在大量的无标签样本，只取指定比例数量的背景样本",
         widget_type="QDoubleSpinBox", param_type="float", default=0.5,
-        min=0.0, max=1.0, decimal=3, step=0.1, task="detect, segment", browsable=False,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="detect,segment,yoloe", browsable=False,
         min_level=Level.INTERMEDIATE, operations="train", section="切分参数",
     )
 
@@ -479,7 +497,7 @@ class YOLOParamSchema(ParamSchema):
         key="overlap_mask", name="掩膜叠加(seg)",
         description="分割任务掩膜叠加开关，将每个样本的所有掩膜叠加到单个图像中",
         widget_type="QCheckBox", param_type="bool", default=True,
-        task="segment", browsable=False,
+        task="segment,yoloe", browsable=False,
         min_level=Level.ADVANCED, operations="train", section="基础参数",
     )
 
@@ -487,7 +505,7 @@ class YOLOParamSchema(ParamSchema):
         key="mask_ratio", name="掩膜下采样(seg)",
         description="分割任务掩膜下采样比例，用于控制掩膜分辨率",
         widget_type="QSpinBox", param_type="int", default=4,
-        min=0, max=10000, task="segment", browsable=False,
+        min=0, max=10000, task="segment,yoloe", browsable=False,
         min_level=Level.ADVANCED, operations="train", section="基础参数",
     )
 
@@ -495,7 +513,7 @@ class YOLOParamSchema(ParamSchema):
         key="retina_masks", name="高精度掩膜",
         description="如果为True，将输出box和输出mask图像都填充缩放至输入图像大小，在裁剪mask在box内；如果为False，输出掩膜时，将输出box同比适应至输出mask图像大小，再裁剪mask在box内，然后缩放mask和box至输入图像大小",
         widget_type="QCheckBox", param_type="bool", default=False,
-        task="segment", browsable=False,
+        task="segment,yoloe", browsable=False,
         min_level=Level.ADVANCED, operations="predict", section="预测配置",
     )
 
@@ -602,15 +620,6 @@ class YOLOParamSchema(ParamSchema):
         edit=False, task="All", browsable=False,
         items=["train", "val", "not_train", "all"],
         min_level=Level.BEGINNER, operations="predict", section="预测配置",
-    )
-
-    yoloe_prompt = ParamDef(
-        key="yoloe_prompt", name="YOLOE示例",
-        description="YOLOE 预测和导出使用的示例：text=用数据集类别名生成文本嵌入，visual=确定后勾选带标注的图生成视觉嵌入，并在导出 ONNX 时另存向量文件。普通 YOLO 忽略此项",
-        widget_type="QComboBox", param_type="string", default="text",
-        edit=False, task="detect,segment", browsable=False,
-        items=["text", "visual"],
-        min_level=Level.BEGINNER, operations="predict,export", section="预测配置",
     )
 
     vid_stride = ParamDef(
@@ -1091,7 +1100,7 @@ class YOLOParamSchema(ParamSchema):
         key="copy_paste", name="复制黏贴概率",
         description="随机获取k个不对称的标签，左右翻转后将标签范围的分割掩膜复制至另一边（左边复制至右边，右边复制至左边），只适用于分割任务",
         widget_type="QDoubleSpinBox", param_type="float", default=0.0,
-        min=0.0, max=1.0, decimal=3, step=0.1, task="segment", browsable=False,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="segment,yoloe", browsable=False,
         min_level=Level.ADVANCED, operations="train", section="超参数",
     )
 
@@ -1150,15 +1159,32 @@ class YOLOParamSchema(ParamSchema):
         """按当前 param_group / task / resume 解析 model 下拉选项。"""
         if param_group == "train":
             if self._values.get("resume"):
-                # resume 选中：显示 weights 目录下所有 PT 文件
-                weights_dir = PATHES.get_weights_dir()
-                return [p.name for p in weights_dir.glob("*.pt")] if weights_dir.exists() else []
+                # resume：weights 下 PT，按项目任务过滤 YOLOE
+                return self._weight_pt_names(task)
             # 训练模式：从 ultralytics cfg/models/ 遍历获取对应任务的所有模型
             train_models = _collect_train_models()
             return train_models.get(self._values.get("task", task), [])
-        # 验证/预测/导出：显示 weights 目录下所有 PT 文件
+        # 验证/预测/导出：weights 下 PT，按项目任务过滤 YOLOE
+        return self._weight_pt_names(task)
+
+    @staticmethod
+    def _weight_pt_names(task: str) -> list[str]:
+        """列出实验 weights 目录下的 ``.pt``，并按任务过滤 YOLOE。
+
+        Args:
+            task: 项目任务。``yoloe`` 只保留文件名含 yoloe 的权重；
+                其它任务排除这些文件。
+
+        Returns:
+            权重文件名列表；目录不存在时为空列表。
+        """
         weights_dir = PATHES.get_weights_dir()
-        return [p.name for p in weights_dir.glob("*.pt")] if weights_dir.exists() else []
+        if not weights_dir.exists():
+            return []
+        names = [p.name for p in weights_dir.glob("*.pt")]
+        if task == "yoloe":
+            return [n for n in names if _is_yoloe_name(n)]
+        return [n for n in names if not _is_yoloe_name(n)]
 
     def _coerce_combo_value(self, key: str, items: list[str], preferred: str | None = None) -> bool:
         """若当前值不在选项中，回退到 preferred 或第一项。

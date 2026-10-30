@@ -22,6 +22,7 @@ from openly.modules.annotation.tools.classify_tool import ClassifyTool
 TOOL_MAP: dict[str, type[AnnotationTool]] = {
     "detect": DetectTool,
     "segment": SegmentTool,
+    "yoloe": SegmentTool,  # YOLOE 标注与实例分割相同
     "semantic": SemanticTool,
     "obb": ObbTool,
     "pose": KeypointTool,

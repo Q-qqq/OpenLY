@@ -187,6 +187,33 @@
          <number>8</number>
         </property>
         <item>
+         <widget class="QLabel" name="Prompt_mode_l">
+          <property name="text">
+           <string>示例方式</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QComboBox" name="Prompt_mode_cb">
+          <property name="minimumSize">
+           <size>
+            <width>100</width>
+            <height>0</height>
+           </size>
+          </property>
+          <item>
+           <property name="text">
+            <string>text</string>
+           </property>
+          </item>
+          <item>
+           <property name="text">
+            <string>visual</string>
+           </property>
+          </item>
+         </widget>
+        </item>
+        <item>
          <widget class="QLabel" name="Thumb_size_l">
           <property name="text">
            <string>图像大小</string>
