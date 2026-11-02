@@ -45,6 +45,8 @@ SETTINGS.json
 SETTINGS.yaml
 
 # ═══ Model Weights ═══
+weights/
+weights.zip
 *.pth
 *.onnx
 *.engine
