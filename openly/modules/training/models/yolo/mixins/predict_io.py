@@ -10,13 +10,31 @@ from openly.share import LOGGER
 from openly.share.Pathes import PATHES
 
 
+# 分片目录下这些子目录不是预测图像来源（语义掩膜、YOLO 标签）
+_NON_IMAGE_DIRS = frozenset({"masks", "labels"})
+
+# ``split`` 别名：磁盘上可能来自外部导入的 ``validation/``
+_SPLIT_ALIASES = {"val": ("val", "validation")}
+
+
+def _resolve_split_dir(dataset_dir: Path, split: str) -> Path:
+    """解析分片目录，兼容 ``val`` 的 ``validation/`` 别名。"""
+    for name in _SPLIT_ALIASES.get(split, (split,)):
+        candidate = dataset_dir / name
+        if candidate.is_dir():
+            return candidate
+    return dataset_dir / split
+
+
 def collect_dataset_images(splits: list[str]) -> list[tuple[str, str]]:
     """收集数据集分片中的图像。
 
     优先扫描 ``images/``，避免语义分割的 ``masks/*.png`` 被当成图像。
+    分类任务没有 ``images/``，回退到分片目录递归，此时会跳过 ``masks``
+    与 ``labels`` 子目录。
 
     Args:
-        splits: 分片名，如 ``train`` / ``val``。
+        splits: 分片名，如 ``train`` / ``val`` / ``not_train``。
 
     Returns:
         ``(绝对路径, split)`` 列表，按路径排序。同一路径只保留一次。
@@ -27,16 +45,19 @@ def collect_dataset_images(splits: list[str]) -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
     seen: set[str] = set()
     for split in splits:
-        split_dir = dataset_dir / split
+        split_dir = _resolve_split_dir(dataset_dir, split)
+        if not split_dir.exists():
+            LOGGER.warning(f"数据集分片目录不存在 split={split} path={dataset_dir / split}")
+            continue
         images_dir = split_dir / "images"
         search_dir = images_dir if images_dir.is_dir() else split_dir
-        if not search_dir.exists():
-            LOGGER.warning(f"数据集分片目录不存在 split={split} path={split_dir}")
-            continue
         for ext in IMG_FORMATS:
             for path in glob_module.glob(
                 str(search_dir / "**" / f"*.{ext}"), recursive=True,
             ):
+                rel_dirs = Path(path).relative_to(search_dir).parts[:-1]
+                if _NON_IMAGE_DIRS.intersection(rel_dirs):
+                    continue
                 if path in seen:
                     continue
                 seen.add(path)
@@ -65,9 +86,9 @@ class YoloPredictIoMixin:
         elif source_key == "val":
             splits = ["val"]
         elif source_key == "not_train":
-            splits = ["val"]
+            splits = ["not_train"]
         elif source_key == "all":
-            splits = ["train", "val"]
+            splits = ["train", "val", "not_train"]
 
         found = collect_dataset_images(splits)
         if not found:

@@ -233,8 +233,11 @@ class SegmentTool(AnnotationTool):
                 pt = QPointF(rd[0], rd[1]) if pred else QPointF(lu[0], lu[1])
                 if pred and seg.conf > 0:
                     mes += f" {seg.conf:3.2f}"
-                draw_text_with_background(painter, pt, mes, 12,
-                    Qt.GlobalColor.white if pred else Qt.GlobalColor.green)
+                draw_text_with_background(
+                    painter, pt, mes, 12,
+                    Qt.GlobalColor.white if pred else Qt.GlobalColor.green,
+                    anchor="top_left" if pred else "bottom_left",
+                )
 
     # ═══════════════════════════════════════════════════════
     # 命中检测

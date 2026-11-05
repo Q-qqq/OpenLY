@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import asyncio.tasks as tasks_mod
 from pathlib import Path
 
 from PySide6.QtCore import Property, Qt, QSize
@@ -91,6 +93,52 @@ class FramelessDialog(QDialog, ResizableWindowMixin):
 
     def on_exit(self) -> None:
         self.close()
+
+    def exec(self) -> int:
+        """模态执行，期间临时释放 asyncio 的 current-task 占用。
+
+        ``QDialog.exec()`` 会开一个嵌套的 Qt 事件循环，但 asyncio 并不知道；
+        它仍把调用方 Task 记为 ``_current_tasks[loop]``。此时任何协程被驱动
+        （例如 ``QTimer.singleShot(0, ...)`` 里 ``create_task`` 的任务、
+        或 ``asyncio.to_thread`` 完成后唤醒的任务）都会撞上
+        ``_enter_task`` 的守卫，抛出::
+
+            RuntimeError: Cannot enter into task <B> while another task <A>
+            is being executed.
+
+        典型触发链：asyncSlot 里 ``_apply_filters()`` 用 QTimer 推迟了筛选刷新，
+        紧接着弹出「转换完成」模态框；筛选协程在线程池返回时被唤醒，
+        于是报错、任务被丢弃。
+
+        这里在进入嵌套循环前把 current-task 记录摘下，退出时还原，
+        使嵌套循环期间被驱动的协程能正常运行。
+
+        Returns:
+            ``QDialog.exec()`` 的返回值。
+        """
+        loop = self._running_loop()
+        if loop is None:
+            return super().exec()
+
+        # 仅 Python 3.12+ 有此内部表；缺失时直接走原生实现
+        current_tasks = getattr(tasks_mod, "_current_tasks", None)
+        if current_tasks is None:
+            return super().exec()
+
+        saved = current_tasks.pop(loop, None)
+        try:
+            return super().exec()
+        finally:
+            if saved is not None:
+                current_tasks[loop] = saved
+
+    @staticmethod
+    def _running_loop() -> asyncio.AbstractEventLoop | None:
+        """返回正在运行的 asyncio 事件循环；无循环时返回 None。"""
+        try:
+            return asyncio.get_running_loop()
+        except RuntimeError:
+            return None
 
     def set_title(self, title: str) -> None:
         """设置标题栏文本。"""

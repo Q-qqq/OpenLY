@@ -18,6 +18,7 @@ from typing import Callable
 
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.models.operation_journal import (
+    OperationAborted,
     OperationCancelled,
     OperationJournal,
 )
@@ -34,12 +35,14 @@ class CancellableOperationMixin:
 
     # 由宿主 ``__init__`` 初始化；此处仅作类型提示
     _cancel_check: Callable[[], bool] | None
+    _abort_check: Callable[[], bool] | None
     _pause_check: Callable[[], bool] | None
     _journal: OperationJournal | None
 
     def _init_cancellable(self) -> None:
         """初始化可取消操作状态（宿主 ``__init__`` 中调用）。"""
         self._cancel_check = None
+        self._abort_check = None
         self._pause_check = None
         self._journal = None
 
@@ -52,12 +55,25 @@ class CancellableOperationMixin:
         op: str,
         cancel_check: Callable[[], bool] | None = None,
         pause_check: Callable[[], bool] | None = None,
+        snapshot: bool = True,
+        abort_check: Callable[[], bool] | None = None,
     ) -> OperationJournal:
-        """开始一次可取消操作：创建 DB/yaml 快照并返回 journal。"""
+        """开始一次可取消操作，按需创建 DB/yaml 快照并返回 journal。
+
+        Args:
+            op: journal 操作名。
+            cancel_check: 撤销检查回调（命中则回滚本次全部修改）。
+            pause_check: 暂停检查回调。
+            snapshot: 是否创建 DB/yaml 快照。默认 True；仅当操作完全不改动
+                DB（如只写磁盘的导出）时才可传 False。
+            abort_check: 中止检查回调（命中则停止但保留已完成部分）。
+        """
         self._cancel_check = cancel_check
+        self._abort_check = abort_check
         self._pause_check = pause_check
         self._journal = OperationJournal(op=op)
-        self._journal.snapshot_dir = str(self._create_operation_snapshot())
+        if snapshot:
+            self._journal.snapshot_dir = str(self._create_operation_snapshot())
         return self._journal
 
     async def commit_operation(self) -> None:
@@ -115,6 +131,7 @@ class CancellableOperationMixin:
             self._cleanup_operation_snapshot(journal)
             self._journal = None
             self._cancel_check = None
+            self._abort_check = None
             self._pause_check = None
 
     def end_cancellable(self) -> None:
@@ -127,6 +144,7 @@ class CancellableOperationMixin:
             self._cleanup_operation_snapshot(journal)
         self._journal = None
         self._cancel_check = None
+        self._abort_check = None
         self._pause_check = None
 
     # ═══════════════════════════════════════════════════════
@@ -136,18 +154,24 @@ class CancellableOperationMixin:
     def _should_cancel(self) -> bool:
         return bool(self._cancel_check and self._cancel_check())
 
+    def _should_abort(self) -> bool:
+        return bool(self._abort_check and self._abort_check())
+
     def _should_pause(self) -> bool:
         return bool(self._pause_check and self._pause_check())
 
     async def _checkpoint(self) -> None:
-        """暂停等待确认，若已确认取消则抛出。"""
+        """暂停等待确认，若已确认撤销或中止则抛出对应异常。"""
         while self._should_pause():
             await asyncio.sleep(0.05)
         self._raise_if_cancelled()
 
     def _raise_if_cancelled(self) -> None:
+        """按用户选择抛出撤销（回滚）或中止（保留）异常。"""
         if self._should_cancel():
             raise OperationCancelled()
+        if self._should_abort():
+            raise OperationAborted()
 
     # ═══════════════════════════════════════════════════════
     # 快照
@@ -304,6 +328,7 @@ class CancellableOperationMixin:
 
 __all__ = [
     "CancellableOperationMixin",
+    "OperationAborted",
     "OperationCancelled",
     "OperationJournal",
 ]

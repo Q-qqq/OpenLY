@@ -11,6 +11,10 @@ from PySide6.QtCore import QObject, Signal
 
 from openly.core.observable import Observable
 from openly.modules.datasets.models.importers import parse_dataset
+from openly.modules.datasets.models.importers.task_compat import (
+    DatasetTaskMismatchError,
+    task_display_name,
+)
 from openly.modules.datasets.models.importers.types import (
     ClassAction,
     ClassMapping,
@@ -43,7 +47,8 @@ class LoadDatasetViewModel(Observable):
     """加载数据集弹窗的 ViewModel。"""
 
     parse_finished = Signal(object)  # ParsedDataset
-    error_occurred = Signal(str)
+    error_occurred = Signal(str)     # 解析失败提示
+    task_mismatch = Signal(str)      # 数据集任务与项目任务不一致提示
 
     def __init__(
         self,
@@ -93,6 +98,22 @@ class LoadDatasetViewModel(Observable):
     @property
     def current_classes(self) -> list[str]:
         return list(self._current_classes)
+
+    @property
+    def project_task(self) -> str:
+        return self._project_task
+
+    @property
+    def project_task_name(self) -> str:
+        """当前项目任务的中文显示名。"""
+        return task_display_name(self._project_task)
+
+    @property
+    def parsed_task_name(self) -> str:
+        """已解析数据集的任务中文显示名（未解析或无法判断时为空串）。"""
+        if self._parsed is None or not self._parsed.task:
+            return ""
+        return task_display_name(self._parsed.task)
 
     @property
     def parsed(self) -> ParsedDataset | None:
@@ -172,6 +193,14 @@ class LoadDatasetViewModel(Observable):
             parsed = parse_dataset(
                 self._dataset_path, self._format, self._project_task,
             )
+        except DatasetTaskMismatchError as e:
+            # 数据集任务与项目任务不一致属于业务校验失败，非解析异常
+            LOGGER.warning(
+                f"数据集任务与项目任务不一致 path={self._dataset_path} "
+                f"format={self._format} project_task={self._project_task}"
+            )
+            self.task_mismatch.emit(str(e))
+            return None
         except ValueError as e:
             LOGGER.warning(f"解析外部数据集失败 path={self._dataset_path} format={self._format}: {e}")
             self.error_occurred.emit(str(e))

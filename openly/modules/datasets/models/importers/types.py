@@ -60,12 +60,18 @@ class ParsedItem:
 
 @dataclass
 class ParsedDataset:
-    """外部数据集解析结果。"""
+    """外部数据集解析结果。
+
+    ``task`` 为从标注内容推断出的数据集实际任务（detect / segment / obb /
+    pose / classify），用于导入前与当前项目任务比对；空串表示无法判断
+    （如标注全为空）。
+    """
 
     classes: list[str]
     items: list[ParsedItem] = field(default_factory=list)
     format: str = ""
     path: str = ""
+    task: str = ""
 
 
 @dataclass

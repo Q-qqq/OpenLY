@@ -129,10 +129,13 @@ class SamPrelabelService:
         if cls._predictor is not None:
             return cls._predictor
 
-        vendored = Path(__file__).resolve().parents[2] / "training" / "models" / "yolo"
-        vendored_s = str(vendored)
-        if vendored_s not in sys.path:
-            sys.path.insert(0, vendored_s)
+        # 开发环境靠 sys.path 找到 vendored ultralytics。
+        # 打包后顶层 ultralytics 已在 PYZ 中，再插入会把导入映射到不完整的嵌套包。
+        if not getattr(sys, "frozen", False):
+            vendored = Path(__file__).resolve().parents[2] / "training" / "models" / "yolo"
+            vendored_s = str(vendored)
+            if vendored_s not in sys.path:
+                sys.path.insert(0, vendored_s)
 
         from ultralytics.models.sam.build import build_sam2_s
         from ultralytics.models.sam.predict import SAM2Predictor

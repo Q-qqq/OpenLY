@@ -8,6 +8,11 @@ from openly.modules.datasets.models.importers.base import BaseDatasetParser
 from openly.modules.datasets.models.importers.coco_parser import CocoParser
 from openly.modules.datasets.models.importers.hk_parser import HkParser
 from openly.modules.datasets.models.importers.png_parser import PngParser
+from openly.modules.datasets.models.importers.task_compat import (
+    DatasetTaskMismatchError,
+    check_parsed_dataset_task,
+    task_display_name,
+)
 from openly.modules.datasets.models.importers.types import DatasetFormat, ParsedDataset
 from openly.modules.datasets.models.importers.voc_parser import VocParser
 from openly.modules.datasets.models.importers.yolo_parser import YoloParser
@@ -19,6 +24,22 @@ _PARSER_MAP: dict[str, type[BaseDatasetParser]] = {
     DatasetFormat.PNG.value: PngParser,
     DatasetFormat.HK.value: HkParser,
 }
+
+__all__ = [
+    "BaseDatasetParser",
+    "CocoParser",
+    "DatasetFormat",
+    "DatasetTaskMismatchError",
+    "HkParser",
+    "ParsedDataset",
+    "PngParser",
+    "VocParser",
+    "YoloParser",
+    "check_parsed_dataset_task",
+    "get_parser",
+    "parse_dataset",
+    "task_display_name",
+]
 
 
 def get_parser(fmt: str, project_task: str) -> BaseDatasetParser:

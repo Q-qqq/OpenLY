@@ -133,9 +133,9 @@ class VocParser(BaseDatasetParser):
 
         if not items:
             raise ValueError(f"VOC 数据集中未找到可导入图像 path={root}")
-        return ParsedDataset(
+        return self.finalize(ParsedDataset(
             classes=classes, items=items, format=self.format_id, path=str(root),
-        )
+        ))
 
     @staticmethod
     def _load_splits(root: Path) -> tuple[set[str], set[str]]:

@@ -20,6 +20,9 @@ from openly.modules.datasets.viewmodels.image_list_vm import ImageListModel
 from openly.modules.datasets.views.image_list_delegate import ImageListDelegate
 from openly.ui.framework.dialogs import InputDialog, MessageDialog, WaitDialog
 
+# 等待窗延迟显示阈值（毫秒）。短于此时长的操作不弹窗，避免闪烁。
+WAIT_DIALOG_DELAY_MS = 200
+
 
 class DatasetView(QObject):
     """数据集图像筛选主视图。
@@ -35,6 +38,12 @@ class DatasetView(QObject):
         super().__init__(parent)
         self.vm = view_model
         self._wait_dialog: WaitDialog | None = None
+        # 等待窗延迟显示：200ms 内完成的操作不弹窗，避免闪一下
+        self._pending_message: str | None = None
+        self._pending_timer = QTimer()
+        self._pending_timer.setSingleShot(True)
+        self._pending_timer.setInterval(WAIT_DIALOG_DELAY_MS)
+        self._pending_timer.timeout.connect(self._show_wait_dialog)
 
         # ── 创建根 widget 并加载 Designer UI ──
         self._widget = QWidget()
@@ -274,6 +283,8 @@ class DatasetView(QObject):
 
         # ── 耗时操作 → 置顶等待窗 ──
         self.vm.busy_started.connect(self._on_busy_started)
+        self.vm.busy_progress.connect(self._on_busy_progress)
+        self.vm.busy_mode_changed.connect(self._on_busy_mode_changed)
         self.vm.busy_finished.connect(self._on_busy_finished)
 
     # ═══════════════════════════════════════════════════════
@@ -567,35 +578,81 @@ class DatasetView(QObject):
         self.vm.set_class_filter(self.ui.class_cbb.currentText())
 
     def _on_busy_started(self, message: str) -> None:
-        """耗时操作开始 → 弹出置顶等待窗，屏蔽其他界面。"""
+        """耗时操作开始 → 延迟弹出置顶等待窗。
+
+        200ms 内就完成的操作不弹窗，避免「闪一下」的干扰。
+        """
         self._on_busy_finished()
+        self._pending_message = message
+        self._pending_timer.start()
+
+    def _show_wait_dialog(self) -> None:
+        """真正把等待窗显示出来（延迟到期或被后续信号提前唤醒）。"""
+        self._pending_timer.stop()
+        message = self._pending_message
+        if message is None:
+            return
+        self._pending_message = None
         parent = QApplication.activeWindow()
         if parent is None:
             parent = self._widget.window()
         self._wait_dialog = WaitDialog.start(parent, "请稍候", message)
         self._wait_dialog.cancel_requested.connect(self._on_wait_cancel)
+        self._wait_dialog.abort_requested.connect(self._on_wait_abort)
+
+    def _on_busy_mode_changed(self, simple: bool) -> None:
+        """等待窗模式切换：准备阶段纯文本 ↔ 处理阶段带进度条。"""
+        dialog = self._wait_dialog
+        if dialog is not None:
+            dialog.set_simple_mode(simple)
+            return
+        # 窗口还没弹（准备阶段 <200ms）：直接按目标模式弹出
+        if self._pending_message is not None:
+            self._show_wait_dialog()
+            if self._wait_dialog is not None:
+                self._wait_dialog.set_simple_mode(simple)
+
+    def _on_busy_progress(self, done: int, total: int, detail: str) -> None:
+        """耗时操作进度 → 刷新等待窗进度条。"""
+        dialog = self._wait_dialog
+        if dialog is None:
+            # 窗口还没弹：说明已进入实际处理，立刻弹出并直接显示进度
+            if self._pending_message is not None:
+                self._show_wait_dialog()
+                dialog = self._wait_dialog
+                if dialog is not None and total > 0:
+                    dialog.set_simple_mode(False)
+            if dialog is None:
+                return
+        dialog.set_progress(done, total, detail)
 
     def _on_busy_finished(self) -> None:
-        """耗时操作结束 → 关闭等待窗。"""
+        """耗时操作结束 → 关闭等待窗（或取消尚未弹出的延迟）。"""
+        self._pending_timer.stop()
+        self._pending_message = None
         dialog = self._wait_dialog
         if dialog is None:
             return
         self._wait_dialog = None
-        try:
-            dialog.cancel_requested.disconnect(self._on_wait_cancel)
-        except (RuntimeError, TypeError):
-            pass
+        for sig, slot in (
+            (dialog.cancel_requested, self._on_wait_cancel),
+            (dialog.abort_requested, self._on_wait_abort),
+        ):
+            try:
+                sig.disconnect(slot)
+            except (RuntimeError, TypeError):
+                pass
         dialog.finish()
 
     def _on_wait_cancel(self) -> None:
-        """等待窗取消 → 先暂停写入，二次确认后决定撤回或继续。"""
+        """撤销按钮 → 先暂停写入，二次确认后回滚全部修改。"""
         dialog = self._wait_dialog
         self.vm.begin_cancel_confirm()
         parent = dialog if dialog is not None else self._widget
         result = MessageDialog.question(
             parent,
-            "确认取消",
-            "确定取消并撤回本次已完成的修改？",
+            "确认撤销",
+            "确定要撤销吗？本次已完成的所有修改都会被恢复。",
             buttons=QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
         )
         if result == QDialogButtonBox.StandardButton.Yes:
@@ -603,6 +660,24 @@ class DatasetView(QObject):
             return
         self.vm.revoke_cancel()
         if dialog is not None:
-            dialog.set_cancel_enabled(True)
+            dialog.set_buttons_enabled(True)
+
+    def _on_wait_abort(self) -> None:
+        """中止按钮 → 二次确认后停止，已完成的部分保留。"""
+        dialog = self._wait_dialog
+        self.vm.begin_cancel_confirm()
+        parent = dialog if dialog is not None else self._widget
+        result = MessageDialog.question(
+            parent,
+            "确认中止",
+            "确定要中止吗？已处理的部分会保留，不再继续后续图像。",
+            buttons=QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
+        )
+        if result == QDialogButtonBox.StandardButton.Yes:
+            self.vm.confirm_abort()
+            return
+        self.vm.revoke_cancel()
+        if dialog is not None:
+            dialog.set_buttons_enabled(True)
 
 

@@ -32,40 +32,66 @@ class YoloParser(BaseDatasetParser):
 
         Returns:
             ``ParsedDataset``。
+
+        Raises:
+            ValueError: 结构无效或数据集任务与项目任务不一致。
         """
         self.check_task_compatible()
         root = Path(dataset_path).resolve()
         if not root.is_dir():
             raise ValueError(f"路径不存在或不是目录：{root}")
 
+        yaml_hit = self._find_names_yaml(root)
+        if yaml_hit is not None:
+            if self.project_task == "classify":
+                # 有 data.yaml 说明是检测/分割类数据集，与分类项目冲突
+                raise ValueError(
+                    "数据集任务不匹配：该数据集为「目标检测/分割」类 YOLO 数据集"
+                    "（含 names 的 yaml），当前项目任务为「图像分类」，无法导入。"
+                )
+            yaml_path, data = yaml_hit
+            return self._parse_detect(root, yaml_path, data)
+
         if self.project_task == "classify":
             return self._parse_classify(root)
-        return self._parse_detect(root)
+        raise ValueError(
+            "数据集任务不匹配：未找到含 names 的 YOLO yaml，该目录看起来是"
+            "「图像分类」ImageFolder 数据集，当前项目任务不是图像分类，无法导入。"
+        )
 
-    def _parse_detect(self, root: Path) -> ParsedDataset:
-        """解析检测/分割等 YOLO 数据集。"""
-        yamls = list(root.glob("*.yaml")) + list(root.glob("*.yml"))
-        if not yamls:
-            yamls = list(root.rglob("*.yaml")) + list(root.rglob("*.yml"))
-        # 优先 data.yaml / dataset.yaml，否则任选含 names 的 yaml
+    @staticmethod
+    def _find_names_yaml(root: Path) -> tuple[Path, dict] | None:
+        """查找含 ``names`` 的 YOLO yaml。
+
+        优先 ``data.yaml`` / ``dataset.yaml``，否则任选第一个含 names 的 yaml。
+
+        Returns:
+            (yaml 路径, yaml 内容)；未找到时返回 None。
+        """
+        candidates = list(root.glob("*.yaml")) + list(root.glob("*.yml"))
+        if not candidates:
+            candidates = list(root.rglob("*.yaml")) + list(root.rglob("*.yml"))
         preferred = [
-            y for y in yamls if y.name.lower() in ("data.yaml", "dataset.yaml")
+            y for y in candidates if y.name.lower() in ("data.yaml", "dataset.yaml")
         ]
-        yaml_path: Path | None = None
-        for candidate in preferred + yamls:
+        for candidate in preferred + candidates:
             try:
                 data = read_yaml(candidate)
             except Exception:
                 continue
             if isinstance(data, dict) and "names" in data:
-                yaml_path = candidate
-                break
-        if yaml_path is None:
-            raise ValueError(f"未找到含 names 的 YOLO yaml：{root}")
-        if len(yamls) > 1:
-            LOGGER.warning(f"发现多个 yaml，使用 path={yaml_path}")
+                if len(candidates) > 1:
+                    LOGGER.warning(f"发现多个 yaml，使用 path={candidate}")
+                return candidate, data
+        return None
 
-        data = read_yaml(yaml_path)
+    def _parse_detect(
+        self,
+        root: Path,
+        yaml_path: Path,
+        data: dict,
+    ) -> ParsedDataset:
+        """解析检测/分割等 YOLO 数据集。"""
         names_raw = data.get("names", [])
         if isinstance(names_raw, dict):
             classes = [names_raw[k] for k in sorted(names_raw, key=lambda x: int(x))]
@@ -88,9 +114,26 @@ class YoloParser(BaseDatasetParser):
         if not items:
             raise ValueError(f"未找到可导入的图像 path={root}")
 
-        return ParsedDataset(
-            classes=classes, items=items, format=self.format_id, path=str(root),
+        return self.finalize(
+            ParsedDataset(
+                classes=classes, items=items, format=self.format_id, path=str(root),
+            ),
+            declared_task=self._declared_task(data),
         )
+
+    @staticmethod
+    def _declared_task(data: dict) -> str:
+        """从 YOLO yaml 读取数据集声明的任务。
+
+        ``kpt_shape`` 存在即关键点数据集；``task`` 字段（Ultralytics 新版
+        yaml 会写）直接给出任务名。二者都没有时返回空串，交由几何推断。
+        """
+        if data.get("kpt_shape"):
+            return "pose"
+        task = data.get("task")
+        if isinstance(task, str) and task.strip():
+            return task.strip().lower()
+        return ""
 
     def _parse_classify(self, root: Path) -> ParsedDataset:
         """解析分类 ImageFolder：train/<class>/*.jpg。"""
@@ -108,9 +151,9 @@ class YoloParser(BaseDatasetParser):
                     items.append(ParsedItem(
                         path=im, split="train", labels=[], class_idx=i,
                     ))
-            return ParsedDataset(
+            return self.finalize(ParsedDataset(
                 classes=classes, items=items, format=self.format_id, path=str(root),
-            )
+            ))
 
         class_dirs = [d for d in train_dir.iterdir() if d.is_dir()]
         if not class_dirs:
@@ -136,9 +179,9 @@ class YoloParser(BaseDatasetParser):
 
         if not items:
             raise ValueError(f"未找到可导入的分类图像 path={root}")
-        return ParsedDataset(
+        return self.finalize(ParsedDataset(
             classes=classes, items=items, format=self.format_id, path=str(root),
-        )
+        ))
 
     def _resolve_split_images(self, yaml_dir: Path, split_val: str | list) -> list[str]:
         """解析 yaml 中 train/val 字段对应的图像列表。"""

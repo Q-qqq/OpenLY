@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from openly.share import IMG_FORMATS, LOGGER, NUM_THREADS, check_det_dataset
+from openly.share.file_io import move_file, move_file_to, fast_copy
 from openly.share.ops.labels import img2label_paths, read_label_file
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.modules.datasets.contracts import ImageInfo
@@ -61,12 +62,38 @@ class YoloDetectTaskModel(YoloTaskModel):
         末尾逗号用于 SQL LIKE '%idx,%' 精确匹配。
         """
         im_file = self.get_image_full_path(img_info.filename, img_info.train_val)
-        label_file = img2label_paths([str(im_file)])[0]
-        if not Path(label_file).exists():
+        return self.get_classes_from_label(img2label_paths([str(im_file)])[0])
+
+    def get_classes_from_label(self, label_file: str | Path) -> str:
+        """直接从标签文件路径解析类别索引（省掉路径推导与 exists 探测）。
+
+        批量添加图像时，标签文件刚由本进程写出，路径已知，
+        无需再走 ``get_image_full_path`` + ``img2label_paths`` + ``exists``。
+
+        Args:
+            label_file: 标签文件路径。
+
+        Returns:
+            逗号分隔的唯一类别索引（末尾带逗号）；无标签时返回空串。
+        """
+        try:
+            text = Path(label_file).read_text(encoding="utf-8", errors="ignore")
+        except OSError:
             return ""
-        lb = read_label_file(label_file)
-        cls = [int(l[0]) for l in lb]
-        return ",".join(str(c) for c in np.unique(cls)) + "," if cls else ""
+        if not text.strip():
+            return ""
+        # 只需每行的首列（类别索引），不做 numpy 解析
+        ids = set()
+        for line in text.splitlines():
+            head = line.split(None, 1)
+            if head:
+                try:
+                    ids.add(int(float(head[0])))
+                except ValueError:
+                    continue
+        if not ids:
+            return ""
+        return ",".join(str(c) for c in sorted(ids)) + ","
 
     def get_true_label(self, img_info: ImageInfo) -> AnnotationInstances:
         """获取 YOLO 任务的真实标签。
@@ -197,26 +224,44 @@ class YoloDetectTaskModel(YoloTaskModel):
         im_file: str,
         train_val: str,
         category: str = "",
+        target_dir: Path | None = None,
     ) -> str:
         """复制图像到数据集目录，同步复制标签文件。
 
         处理 train / val / not_train。
+        走 ``fast_copy``：同分区用硬链接（约快 5 倍），跨分区自动回退复制。
+
+        Args:
+            im_file: 源图像路径。
+            train_val: 目标划分。
+            category: 类别名称（分类任务使用）。
+            target_dir: 已解析的目标目录。批量调用时传入可省掉每张一次的
+                ``get_train_dir()``（含 mkdir 与多级 exists 探测，约 1.3ms/次）。
         """
-        import shutil
+        if target_dir is None:
+            target_dir = self.resolve_add_dir(train_val, category)
+
         if train_val == "not_train":
-            target_dir = self.get_not_train_images_dir()
-            target_dir.mkdir(parents=True, exist_ok=True)
             new_im_file = str(target_dir / Path(im_file).name)
-            shutil.copy(im_file, str(target_dir))
+            fast_copy(im_file, new_im_file)
             # not_train 新添加的图像不复制标签
             return new_im_file
 
-        target_dir = self.get_train_dir() if train_val == "train" else self.get_val_dir()
-        target_dir.mkdir(parents=True, exist_ok=True)
         new_im_file = str(target_dir / Path(im_file).name)
-        shutil.copy(im_file, str(target_dir))
+        fast_copy(im_file, new_im_file)
         self._copy_label(im_file, new_im_file)
         return new_im_file
+
+    def resolve_add_dir(self, train_val: str, category: str = "") -> Path:
+        """解析并创建 ``add_image`` 的目标目录（批量调用前解析一次）。"""
+        if train_val == "not_train":
+            target_dir = self.get_not_train_images_dir()
+        else:
+            target_dir = (
+                self.get_train_dir() if train_val == "train" else self.get_val_dir()
+            )
+        target_dir.mkdir(parents=True, exist_ok=True)
+        return target_dir
 
 
 
@@ -228,20 +273,18 @@ class YoloDetectTaskModel(YoloTaskModel):
         """移动图像及标签文件到新划分目录。
 
         处理 train / val / not_train 之间的移动。
+        走 ``move_file`` 而非 ``shutil.move``，规避过滤驱动对 rename 的放大开销。
         """
-        import shutil
-
         if train_val == "not_train":
             target_dir = self.get_not_train_images_dir()
         else:
             target_dir = self.get_train_dir() if train_val == "train" else self.get_val_dir()
-        target_dir.mkdir(parents=True, exist_ok=True)
 
         old_im_file = self.get_image_full_path(
             image_info.filename, image_info.train_val, image_info.classes,
         )
         dst = str(target_dir / image_info.filename)
-        shutil.move(str(old_im_file), str(target_dir))
+        move_file(old_im_file, target_dir)
         self._move_label(str(old_im_file), dst)
         return dst
     
@@ -264,24 +307,22 @@ class YoloDetectTaskModel(YoloTaskModel):
 
     def _copy_label(self, src_im_file: str, dst_im_file: str) -> None:
         """将源图像对应的标签文件复制到目标位置。"""
-        import shutil
         label_file = img2label_paths([src_im_file])[0]
         new_label_file = img2label_paths([dst_im_file])[0]
         if Path(label_file).exists():
             Path(new_label_file).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy(label_file, Path(new_label_file).parent)
+            fast_copy(label_file, new_label_file)
         else:
             from openly.share.file_io.txt_io import write_empty_txt
             write_empty_txt(new_label_file)
 
     def _move_label(self, src_im_file: str, dst_im_file: str) -> None:
         """将源图像对应的标签文件移动到目标位置。"""
-        import shutil
         label_file = img2label_paths([src_im_file])[0]
         new_label_file = img2label_paths([dst_im_file])[0]
         if Path(label_file).exists():
-            Path(new_label_file).parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(label_file, Path(new_label_file).parent)
+            # move_file_to 内部只在父目录缺失时才 mkdir
+            move_file_to(label_file, new_label_file)
         else:
             from openly.share.file_io.txt_io import write_empty_txt
             write_empty_txt(new_label_file)

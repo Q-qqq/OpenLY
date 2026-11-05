@@ -164,7 +164,7 @@
          <property name="bottomMargin">
           <number>16</number>
          </property>
-         <item>
+        <item>
           <widget class="QLabel" name="message_l">
            <property name="text">
             <string>正在处理…</string>
@@ -174,6 +174,47 @@
            </property>
            <property name="wordWrap">
             <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QProgressBar" name="progress_pb">
+           <property name="minimumSize">
+            <size>
+             <width>0</width>
+             <height>16</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>16777215</width>
+             <height>16</height>
+            </size>
+           </property>
+           <property name="minimum">
+            <number>0</number>
+           </property>
+           <property name="maximum">
+            <number>100</number>
+           </property>
+           <property name="value">
+            <number>0</number>
+           </property>
+           <property name="textVisible">
+            <bool>true</bool>
+           </property>
+           <property name="format">
+            <string>%p%</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLabel" name="progress_detail_l">
+           <property name="text">
+            <string/>
+           </property>
+           <property name="alignment">
+            <set>Qt::AlignCenter</set>
            </property>
           </widget>
          </item>
@@ -193,24 +234,46 @@
             </spacer>
            </item>
            <item>
-            <widget class="QPushButton" name="cancel_pb">
+            <widget class="QPushButton" name="abort_pb">
              <property name="minimumSize">
               <size>
-               <width>72</width>
+               <width>88</width>
                <height>32</height>
               </size>
              </property>
              <property name="maximumSize">
               <size>
-               <width>72</width>
+               <width>88</width>
                <height>32</height>
               </size>
              </property>
              <property name="text">
-              <string>取消</string>
+              <string>中止</string>
              </property>
              <property name="toolTip">
-              <string>取消并撤回本次已完成的修改</string>
+              <string>中止当前操作，已完成的部分保留</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QPushButton" name="cancel_pb">
+             <property name="minimumSize">
+              <size>
+               <width>88</width>
+               <height>32</height>
+              </size>
+             </property>
+             <property name="maximumSize">
+              <size>
+               <width>88</width>
+               <height>32</height>
+              </size>
+             </property>
+             <property name="text">
+              <string>撤销</string>
+             </property>
+             <property name="toolTip">
+              <string>中止并撤回本次已完成的所有修改</string>
              </property>
             </widget>
            </item>

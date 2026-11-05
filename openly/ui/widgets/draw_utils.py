@@ -267,18 +267,26 @@ def draw_text_with_background(
     text: str,
     font_size: int = 8,
     color: QColor = Qt.GlobalColor.green,
+    anchor: str = "bottom_left",
 ) -> None:
     """在指定位置绘制纯色胶囊种类徽章（浮点坐标）。
 
     样式与 ``draw_class_label`` 一致。
+
+    Args:
+        point: 徽章对齐的锚点（像素坐标）。
+        anchor: 徽章相对锚点的对齐方式。``"bottom_left"`` 时徽章左下角
+            贴合锚点（徽章画在锚点上方）；``"top_left"`` 时徽章左上角
+            贴合锚点（徽章画在锚点下方）。
     """
     if not text:
         return
 
     _, badge_h = _label_badge_size(text, font_size)
     px, py = float(point.x()), float(point.y())
+    top = py if anchor == "top_left" else py - badge_h
     _draw_label_badge(
-        painter, QPointF(px, py - badge_h), text, QColor(color), font_size,
+        painter, QPointF(px, top), text, QColor(color), font_size,
     )
 
 
@@ -402,6 +410,7 @@ def draw_segments(
             draw_text_with_background(
                 painter, pt, mes, font_size,
                 red if pred else color,
+                anchor="top_left" if pred else "bottom_left",
             )
 
 

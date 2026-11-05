@@ -5,8 +5,14 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from pathlib import Path
 
+from openly.modules.datasets.models.importers.task_compat import (
+    DatasetTaskMismatchError,
+    check_parsed_dataset_task,
+    task_display_name,
+)
 from openly.modules.datasets.models.importers.types import ParsedDataset
-from openly.share import IMG_FORMATS
+from openly.share import IMG_FORMATS, LOGGER
+from openly.share.enums.tasks import canonical_task
 
 
 class BaseDatasetParser(ABC):
@@ -22,7 +28,8 @@ class BaseDatasetParser(ABC):
         Args:
             project_task: 当前项目任务类型（detect / segment / classify 等）。
         """
-        self.project_task = project_task
+        # 统一规范为注册表使用的任务名，避免别名（如 keypoints → pose）导致比较失效
+        self.project_task = canonical_task(project_task)
 
     def check_task_compatible(self) -> None:
         """校验当前项目任务是否与本解析器兼容。
@@ -30,12 +37,40 @@ class BaseDatasetParser(ABC):
         Raises:
             ValueError: 任务不兼容时。
         """
-        if self.supported_tasks and self.project_task not in self.supported_tasks:
-            allowed = "、".join(sorted(self.supported_tasks))
+        if not self.supported_tasks:
+            return
+        allowed = {canonical_task(t) for t in self.supported_tasks}
+        if self.project_task not in allowed:
+            names = "、".join(task_display_name(t) for t in sorted(allowed))
             raise ValueError(
-                f"格式 {self.format_id} 不适用于当前任务「{self.project_task}」，"
-                f"仅支持：{allowed}"
+                f"格式 {self.format_id} 不适用于当前任务"
+                f"「{task_display_name(self.project_task)}」，仅支持：{names}"
             )
+
+    def finalize(self, parsed: ParsedDataset, declared_task: str = "") -> ParsedDataset:
+        """解析收尾：校验数据集实际任务与项目任务是否一致。
+
+        子类在 ``parse`` 返回前调用本方法，确保标注几何与项目任务匹配。
+
+        Args:
+            parsed: 原始解析结果。
+            declared_task: 数据集自身声明的任务（如 YOLO yaml 的 task 字段）。
+
+        Returns:
+            校验通过（已回写 ``task``）的解析结果。
+
+        Raises:
+            ValueError: 数据集任务与项目任务不一致时。
+        """
+        err = check_parsed_dataset_task(self.project_task, parsed, declared_task)
+        if err:
+            LOGGER.warning(
+                f"数据集任务校验失败 format={self.format_id} "
+                f"project_task={self.project_task} dataset_task={parsed.task} "
+                f"path={parsed.path}"
+            )
+            raise DatasetTaskMismatchError(err)
+        return parsed
 
     @abstractmethod
     def parse(self, dataset_path: str | Path) -> ParsedDataset:

@@ -73,19 +73,30 @@ class AppSettings:
         self.dedupe_projects()
 
     def dedupe_projects(self) -> None:
-        """删除不存在或重复的项目路径。"""
-        self.projects = [str(Path(p)) for p in self.projects]
+        """删除重复和空的项目路径。
+
+        这里只做去重和空值清理，**不**校验磁盘存在性：路径临时失效
+        （移动硬盘未挂载、网络盘断开等）时若静默丢弃，用户会永久
+        丢失项目记录。失效路径保留在列表中，由视图层禁用展示并
+        允许用户手动清理。
+        """
+        self.projects = [str(Path(p)) for p in self.projects if str(p).strip()]
         cleaned: list[str] = []
         for p in self.projects:
             if p in cleaned:
-                continue
-            if not Path(p).exists() or p == "":
                 continue
             cleaned.append(p)
         self.projects = cleaned
 
     @property
-    def valid_projects(self) -> list[str]:
+    def all_projects(self) -> list[str]:
+        """所有项目路径（去重，包含磁盘上已失效的路径）。"""
         self.dedupe_projects()
         return copy.deepcopy(self.projects)
+
+    @property
+    def valid_projects(self) -> list[str]:
+        """磁盘上仍存在的项目路径。"""
+        self.dedupe_projects()
+        return [p for p in self.projects if Path(p).exists()]
 

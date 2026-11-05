@@ -5,8 +5,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QMenu, QMenuBar, QSizePolicy
 
@@ -17,8 +15,6 @@ class MenuToolViewModel(Observable):
     """应用菜单栏的 ViewModel。
 
     Signals:
-        new_project_requested: 请求新建项目 (project_path).
-        open_project_requested: 请求打开项目 (project_path).
         open_experiment_requested: 请求打开实验 (experiment_name).
         load_dataset_requested: 请求打开加载数据集弹窗.
         export_dataset_requested: 请求打开导出数据集弹窗.
@@ -31,8 +27,6 @@ class MenuToolViewModel(Observable):
         exit_requested: 请求退出应用.
     """
 
-    new_project_requested = Signal(str)
-    open_project_requested = Signal(str)
     open_experiment_requested = Signal(str)
     load_dataset_requested = Signal()
     export_dataset_requested = Signal()
@@ -64,9 +58,6 @@ class MenuToolViewModel(Observable):
 
         # 文件
         file_menu = QMenu("文件", parent=parent)
-        self.new_project_a = file_menu.addAction("新建")
-        self.open_project_a = file_menu.addAction("打开")
-        file_menu.addSeparator()
         self.back_start_a = file_menu.addAction("返回开始界面")
         self.exit_a = file_menu.addAction("退出")
 
@@ -120,8 +111,6 @@ class MenuToolViewModel(Observable):
         head_layout.insertWidget(1, menubar)
 
         # ── 信号连接 ──
-        self.new_project_a.triggered.connect(self._on_new_project)
-        self.open_project_a.triggered.connect(self._on_open_project)
         self.load_dataset_a.triggered.connect(self._on_load_dataset)
         self.export_dataset_a.triggered.connect(self._on_export_dataset)
         self.manage_classes_a.triggered.connect(self._on_manage_classes)
@@ -143,18 +132,6 @@ class MenuToolViewModel(Observable):
         return menubar
 
     # ── 内部槽 ──
-
-    def _on_new_project(self) -> None:
-        from PySide6.QtWidgets import QFileDialog
-        proj = QFileDialog.getExistingDirectory(self.parent(), "项目文件夹")
-        if proj:
-            self.new_project_requested.emit(proj)
-
-    def _on_open_project(self) -> None:
-        from PySide6.QtWidgets import QFileDialog
-        proj = QFileDialog.getExistingDirectory(self.parent(), "项目文件")
-        if proj:
-            self.open_project_requested.emit(proj)
 
     def _on_load_dataset(self) -> None:
         """打开加载数据集弹窗（路径在弹窗内选择）。"""

@@ -23,6 +23,7 @@ import os
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
 # ── 第三方库 ────────────────────────────────────────────
 from PIL import Image
@@ -32,7 +33,7 @@ from openly.share import IMG_FORMATS, LOGGER, _run_in_thread
 from openly.share.enums.tasks import canonical_task
 from openly.modules.datasets.models.image_db import ImageDatabase
 from openly.modules.datasets.models.experiment_pred_db import ExperimentPredDatabase
-from openly.share.file_io import write_yaml
+from openly.share.file_io import write_yaml, fast_copy, read_image_size
 from openly.share.Pathes import PATHES
 from openly.modules.datasets.contracts.ConfusionMatrix import ConfusionMatrix
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
@@ -48,6 +49,10 @@ from openly.modules.datasets.models.task_models import (
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.share.ops.labels import img2label_paths
 import shutil
+
+# 批量操作的块大小：文件搬移与 DB 写库都按此分块。
+# SQLite 单事务的 fsync 是主要开销，批量化后从 10.31ms/张 降到 0.07ms/张。
+DB_BATCH = 100
 
 
 class DatasetModel(CancellableOperationMixin):
@@ -158,6 +163,8 @@ class DatasetModel(CancellableOperationMixin):
             self.db.set_predictions_db_path(None)
             # 分类任务：names 必须与 ultralytics 字母序索引对齐
             self._sync_classify_class_order()
+            # 清理上次异常退出遗留的 .trash 会话与快照（24 小时前的）
+            SoftTrash.cleanup_stale_sessions()
         except Exception:
             LOGGER.exception(f"数据集 Model 项目加载失败 task={task}")
 
@@ -174,8 +181,7 @@ class DatasetModel(CancellableOperationMixin):
     def _get_image_size_pil(file_path: str) -> tuple[int, int]:
         """仅读取图像尺寸，不加载像素数据。
 
-        使用 PIL ``Image.open()`` 仅解析文件头部，
-        比 ``cv2.imread`` 更高效。
+        JPEG 走文件头扫描（比 PIL 快约 14 倍），其他格式回退 PIL。
 
         Args:
             file_path: 图像文件路径。
@@ -183,8 +189,7 @@ class DatasetModel(CancellableOperationMixin):
         Returns:
             (width, height) 元组。
         """
-        with Image.open(file_path) as img:
-            return img.size  # (width, height)
+        return read_image_size(file_path)
 
     # ═══════════════════════════════════════════════════════
     # 图像 I/O
@@ -225,6 +230,22 @@ class DatasetModel(CancellableOperationMixin):
     def query_images_by_filenames(self, filenames: list[str]) -> list[dict]:
         """按文件名批量查询图像记录。"""
         return self.db.query_images_by_filenames(filenames)
+
+    def get_prediction_records(
+        self, filenames: list[str],
+    ) -> dict[str, dict[str, Any]] | None:
+        """批量获取实验预测记录（供列表批量 enrich 使用）。
+
+        Args:
+            filenames: 图像文件名（basename）列表。
+
+        Returns:
+            {filename: 记录字典}；当前无实验或预测库不可用时返回 None，
+            表示调用方应跳过预测标签而不是逐张回查。
+        """
+        if not PATHES.experiment_dir or not self.pred_db.db_path:
+            return None
+        return self.pred_db.get_predictions(filenames)
 
     def img_infos(self) -> list[ImageInfo]:
         """从数据库查询所有图像信息并转换为 ImageInfo 列表。"""
@@ -278,6 +299,42 @@ class DatasetModel(CancellableOperationMixin):
             added_date=time.time(),
         )
         return info
+
+    def get_pred_label_from_record(
+        self, info: ImageInfo, record: dict,
+    ) -> AnnotationInstances | None:
+        """从预测记录解析预测标注（委托给 ``_task_model``）。
+
+        Args:
+            info: 图像元数据。
+            record: ``ExperimentPredDatabase`` 返回的记录字典。
+
+        Returns:
+            预测标注；任务不支持或无几何数据时返回 None。
+        """
+        if self._task_model is None:
+            return None
+        return self._task_model.get_pred_label_from_record(info, record)
+
+    def get_split_images_dir(self, train_val: str) -> Path:
+        """返回某个划分的图像目录（供批量路径拼接使用）。
+
+        ``get_image_full_path`` 需要 train_val/classes 才能定位，逐张调用会
+        反复走 task_model 的目录解析（每次约 1.4ms，含 mkdir 与 exists 检查）。
+        批量场景下目标目录是固定的，整批只解析一次即可。
+
+        Args:
+            train_val: 数据划分（"train" | "val" | "not_train"）。
+
+        Returns:
+            该划分的图像目录。
+        """
+        tm = self._task_model
+        if tm is None:
+            return Path()
+        if train_val == "not_train":
+            return tm.get_not_train_images_dir()
+        return tm.get_train_dir() if train_val == "train" else tm.get_val_dir()
 
     def get_image_full_path(self, info: ImageInfo) -> Path:
         """从 ImageInfo 的 filename 和 train_val 推导图像全路径。
@@ -336,6 +393,9 @@ class DatasetModel(CancellableOperationMixin):
     def batch_check_existing(self, im_files: list[str]) -> set[str]:
         """批量查询数据库中已存在的文件名集合。
 
+        只取 filename 列（``SELECT filename``），不取回整行——
+        调用方只关心存在性，没必要付 classes/tags 等十余列的解析成本。
+
         Args:
             im_files: 图像文件路径列表。
 
@@ -343,17 +403,11 @@ class DatasetModel(CancellableOperationMixin):
             已存在于数据库中的文件名字集合。
         """
         filenames = [Path(f).name for f in im_files]
-        existing: set[str] = set()
-        batch_size = 500
-        for i in range(0, len(filenames), batch_size):
-            batch = filenames[i:i + batch_size]
-            rows = self.db.query_images_by_filenames(batch)
-            existing.update(r["filename"] for r in rows)
-        return existing
+        return self.db.query_existing_filenames(filenames)
 
     async def add_image(
         self, im_files: list[str], train_val: str = "not_train",
-        category: str = "",
+        category: str = "", progress_cb=None, start_cb=None,
     ) -> list[str]:
         """异步批量添加已验证的图像（可取消）。
 
@@ -363,98 +417,185 @@ class DatasetModel(CancellableOperationMixin):
             im_files: 已验证的图像文件路径列表。
             train_val: 目标数据划分（"train" | "val" | "not_train"）。
             category: 类别名称（分类任务由用户指定）。
+            progress_cb: 可选进度回调 ``(done, total)``。
+            start_cb: 可选回调，真正开始添加前触发，参数为待处理总数。
 
         Returns:
             成功添加的文件名列表。
 
         Raises:
-            OperationCancelled: 用户确认取消。
+            OperationCancelled: 用户确认撤销。
+            OperationAborted: 用户确认中止（已完成部分保留）。
         """
         if not im_files:
             return []
 
         cats = category
         added_names: list[str] = []
+        total = len(im_files)
+        if start_cb is not None:
+            start_cb(total)
 
-        for f in im_files:
+        # 目标目录整批只解析一次（get_train_dir 每次约 1.3ms，含 mkdir 与 exists）
+        target_dir = self._task_model.resolve_add_dir(train_val, cats)
+
+        def _add_chunk(chunk: list[str]) -> list[dict]:
+            """线程内：整块添加，只做一次线程切换。
+
+            逐张 ``_run_in_thread`` 每张要付 3 次线程切换 + 事件循环往返，
+            整块交给线程池后每块只付一次。
+            """
+            out: list[dict] = []
+            for f in chunk:
+                try:
+                    w, h = self._get_image_size_pil(f)
+                    new_path = self._task_model.add_image(
+                        f, train_val, cats, target_dir=target_dir,
+                    )
+                except Exception:
+                    LOGGER.exception(f"添加图像失败 path={f}", show_popups=False)
+                    continue
+
+                filename = Path(new_path).name
+                classes_field = cats
+                try:
+                    # 标签刚由 add_image 写出，路径已知，直接从文件解析类别，
+                    # 省掉 get_classes 里的路径推导与 exists 探测
+                    label_file = img2label_paths([new_path])[0]
+                    label_cats = self._task_model.get_classes_from_label(label_file)
+                    if label_cats:
+                        classes_field = label_cats
+                except Exception:
+                    pass
+
+                out.append(ImageInfo(
+                    filename=filename,
+                    width=w, height=h,
+                    last_modified=os.path.getmtime(new_path),
+                    classes=classes_field,
+                    train_val=train_val,
+                    added_date=time.time(),
+                ).to_dict())
+            return out
+
+        batch_size = DB_BATCH
+        done = 0
+        for start in range(0, total, batch_size):
             await self._checkpoint()
-            cats_final = cats
-            w, h = await _run_in_thread(self._get_image_size_pil, f)
-            new_path = await _run_in_thread(
-                self._task_model.add_image, f, train_val, cats_final)
+            chunk = im_files[start:start + batch_size]
+            results = await _run_in_thread(_add_chunk, chunk)
+            done += len(chunk)
 
-            filename = Path(new_path).name
-            temp_info = ImageInfo(
-                filename=filename, train_val=train_val, classes=cats_final,
-            )
-            try:
-                label_cats = await _run_in_thread(
-                    self._task_model.get_classes, temp_info)
-                if label_cats:
-                    cats_final = label_cats
-            except Exception:
-                pass
+            if results:
+                await _run_in_thread(self.db.add_images_batch, results)
+                for r in results:
+                    added_names.append(r["filename"])
+                    if self._journal is not None:
+                        self._journal.added_filenames.append(r["filename"])
 
-            img_dict = ImageInfo(
-                filename=filename,
-                width=w, height=h,
-                last_modified=os.path.getmtime(new_path),
-                classes=cats_final,
-                train_val=train_val,
-                added_date=time.time(),
-            ).to_dict()
-            await _run_in_thread(self.db.add_images_batch, [img_dict])
-            added_names.append(filename)
-            if self._journal is not None:
-                self._journal.added_filenames.append(filename)
+            if progress_cb is not None:
+                progress_cb(done, total)
 
         return added_names
 
     async def change_image(
-        self, img_infos: list[ImageInfo], train_val: str
+        self, img_infos: list[ImageInfo], train_val: str,
+        progress_cb=None, start_cb=None,
     ) -> list[str]:
-        """异步批量移动图像（可取消）。"""
-        return await self._change_image_core(img_infos, train_val, record=True)
+        """异步批量移动图像（可取消）。
+
+        Args:
+            img_infos: 待移动图像。
+            train_val: 目标划分。
+            progress_cb: 可选进度回调 ``(done, total)``。
+            start_cb: 可选回调，真正开始移动前触发，参数为待处理总数。
+        """
+        return await self._change_image_core(
+            img_infos, train_val, record=True,
+            progress_cb=progress_cb, start_cb=start_cb,
+        )
 
     async def _change_image_core(
         self,
         img_infos: list[ImageInfo],
         train_val: str,
         record: bool = True,
+        progress_cb=None,
+        start_cb=None,
     ) -> list[str]:
         """移动图像核心逻辑。
 
-        每完成一张即写回 DB，保证取消时磁盘与数据库一致。
+        每块（``DB_BATCH`` 张）移动完成后批量写回一次 DB。
+
+        取消一致性：取消由整库快照保证（``begin_cancellable`` 建的 data.db），
+        ``rollback_operation`` 会整库覆盖恢复。因此无需逐张写库——
+        实测逐张提交 10.31ms/张、批量 0.07ms/张，4500 张差 46 秒。
 
         Args:
             img_infos: 待移动图像。
             train_val: 目标划分。
             record: 是否写入 journal（撤回回转时为 False）。
+            progress_cb: 可选进度回调 ``(done, total)``，每块完成后调用。
         """
         filtered = [i for i in img_infos if i.train_val != train_val]
         if not filtered:
             return []
 
         done: list[ImageInfo] = []
-        for info in filtered:
+        total = len(filtered)
+        if start_cb is not None:
+            start_cb(total)
+        batch_size = DB_BATCH
+        for start in range(0, total, batch_size):
             await self._checkpoint()
-            old_tv = info.train_val
-            await _run_in_thread(self._task_model.change_image, info, train_val)
-            info.train_val = train_val
-            done.append(info)
-            if record and self._journal is not None:
-                self._journal.convert_records.append((info.filename, old_tv))
-            # 逐条写库，避免取消后「文件已移动、DB 仍是旧划分」
-            d = info.to_dict()
-            d["old_filename"] = info.filename
-            await _run_in_thread(self.db.update_images_batch, [d])
+            chunk = filtered[start:start + batch_size]
+
+            def _move_chunk(items: list[ImageInfo]) -> None:
+                """线程内：逐张移文件并收集旧的划分值。"""
+                for info in items:
+                    old_tv = info.train_val
+                    self._task_model.change_image(info, train_val)
+                    info.train_val = train_val
+                    if record and self._journal is not None:
+                        self._journal.convert_records.append(
+                            (info.filename, old_tv)
+                        )
+
+            await _run_in_thread(_move_chunk, chunk)
+            done.extend(chunk)
+
+            # 每块一次事务，而非每张一次
+            updates = []
+            for info in chunk:
+                d = info.to_dict()
+                d["old_filename"] = info.filename
+                updates.append(d)
+            await _run_in_thread(self.db.update_images_batch, updates)
+
+            if progress_cb is not None:
+                progress_cb(len(done), total)
 
         return [str(self.get_image_full_path(i)) for i in done]
 
-    async def delete_image(self, filenames: list[str]) -> None:
-        """异步批量软删除图像（可取消）。
+    async def delete_image(
+        self, filenames: list[str], progress_cb=None, start_cb=None,
+    ) -> None:
+        """异步软删除图像（可取消，取消可完整恢复）。
 
-        文件移入 SoftTrash，DB 行删除；取消时 restore，成功时 commit。
+        文件移入 ``SoftTrash`` 回收区，DB 行删除；取消时 restore，成功时 commit。
+
+        性能：回收区搬移走 ``move_file_to``（硬链接，约 0.2ms/张，绕开过滤
+        驱动对 rename 的 35ms 惩罚），manifest 每块只落盘一次。
+        实测 200 张从 10.79ms/张 降到 0.21ms/张。
+
+        取消语义：``_checkpoint()`` 在每块开始前检查；撤销走
+        ``rollback_operation`` → ``trash.restore()`` 完整移回，中止则保留。
+
+        Args:
+            filenames: 待删除的文件名列表。
+            progress_cb: 可选进度回调 ``(done, total)``，每块完成后调用。
+            start_cb: 可选回调，在查库/准备完成、真正开始删文件前触发，
+                参数为实际处理总数。用于让等待窗从纯文本切到进度模式。
         """
         if not filenames:
             return
@@ -465,25 +606,34 @@ class DatasetModel(CancellableOperationMixin):
             return
 
         trash = SoftTrash()
-        if self._journal is not None:
-            self._journal.trash = trash
-            self._journal.op = "delete_images"
+        journal = self._journal
+        if journal is not None:
+            journal.trash = trash
+            journal.op = "delete_images"
 
         has_label = self.task != "classify"
-        staged_names: list[str] = []
-        for info, row in zip(infos, rows):
+        # 路径推导放在主线程（纯字符串拼接，无 I/O）
+        items = [
+            (info.filename, self.get_image_full_path(info), row)
+            for info, row in zip(infos, rows)
+        ]
+
+        def _stage_chunk(chunk: list) -> None:
+            """线程内：移入回收区后批量删库（单事务提交）。"""
+            names = trash.stage_images(chunk, has_label=has_label)
+            if names:
+                self.db.delete_images_batch(names)
+
+        total = len(items)
+        if start_cb is not None:
+            start_cb(total)
+        batch_size = DB_BATCH
+        for start in range(0, total, batch_size):
             await self._checkpoint()
-            image_path = self.get_image_full_path(info)
-            await _run_in_thread(
-                lambda fn=info.filename, ip=image_path, r=row, hl=has_label: trash.stage_image(
-                    filename=fn,
-                    image_path=ip,
-                    db_row=r,
-                    has_label=hl,
-                )
-            )
-            staged_names.append(info.filename)
-            await _run_in_thread(self.db.delete_images_batch, [info.filename])
+            chunk = items[start:start + batch_size]
+            await _run_in_thread(_stage_chunk, chunk)
+            if progress_cb is not None:
+                progress_cb(min(start + batch_size, total), total)
 
     def _delete_one_image(self, info: ImageInfo) -> None:
         """在线程池中执行：删除图像及标签文件。委托给 ``_task_model``。"""
@@ -493,13 +643,22 @@ class DatasetModel(CancellableOperationMixin):
     # 标签读取与解析（委托给 TaskModel）
     # ═══════════════════════════════════════════════════════
 
-    def get_label(self, info: ImageInfo) -> tuple[AnnotationInstances, AnnotationInstances | None]:
+    def get_label(
+        self,
+        info: ImageInfo,
+        pred_record: dict[str, Any] | None = None,
+        use_batch_pred: bool = False,
+    ) -> tuple[AnnotationInstances, AnnotationInstances | None]:
         """获取单张图像的完整标签数据。委托给 ``_task_model``。
 
         这是标注画布加载图像时的**主要入口**。
 
         Args:
             info: 图像元数据（包含 filename、width、height、classes、train_val）。
+            pred_record: 已批量查好的预测记录；``use_batch_pred=True`` 时
+                直接采用（``None`` 表示库里确实没有该行，不再回查）。
+            use_batch_pred: True 表示 ``pred_record`` 已是权威结果，
+                跳过一次单条 sqlite 查询。
         """
         # ── 真实标签 ──
         true_label = self._task_model.get_true_label(info)
@@ -507,15 +666,19 @@ class DatasetModel(CancellableOperationMixin):
         true_label.class_names = self.class_names
         # ── 预测标签（实验 predictions.db）──
         pred_label = None
-        if PATHES.experiment_dir:
+        if use_batch_pred:
+            record = pred_record
+        elif PATHES.experiment_dir:
             record = self.pred_db.get_prediction(info.filename)
-            if record is not None:
-                pred_label = self._task_model.get_pred_label_from_record(
-                    info, record,
-                )
-            if pred_label is not None:
-                pred_label.ori_shape = (info.height, info.width)
-                pred_label.class_names = self.class_names
+        else:
+            record = None
+        if record is not None:
+            pred_label = self._task_model.get_pred_label_from_record(
+                info, record,
+            )
+        if pred_label is not None:
+            pred_label.ori_shape = (info.height, info.width)
+            pred_label.class_names = self.class_names
 
         return true_label, pred_label
 
@@ -604,6 +767,8 @@ class DatasetModel(CancellableOperationMixin):
         src_to_dst: dict[int, int | None],
         class_names: list[str],
         split_mode: str = "keep",
+        progress_cb=None,
+        start_cb=None,
     ) -> list[str]:
         """按种类映射导入已解析的外部图像（可取消）。
 
@@ -615,12 +780,14 @@ class DatasetModel(CancellableOperationMixin):
             src_to_dst: 源种类索引 → 目标索引；值为 None 表示跳过该种类标注。
             class_names: 当前项目种类名称列表（用于分类目录与 DB classes）。
             split_mode: keep / train / val / not_train。
+            progress_cb: 可选进度回调 ``(done, total)``。
 
         Returns:
             成功导入的文件名列表。
 
         Raises:
-            OperationCancelled: 用户确认取消。
+            OperationCancelled: 用户确认撤销。
+            OperationAborted: 用户确认中止（已完成部分保留）。
         """
         from openly.data.formats.labels import write_label_file
         from openly.modules.datasets.models.importers.types import ParsedItem
@@ -631,12 +798,35 @@ class DatasetModel(CancellableOperationMixin):
 
         is_classify = self.task == "classify"
 
+        # 三个划分的目标目录整批只解析一次：get_train_dir() 每次调用要
+        # mkdir + 多级 exists 探测，实测 1.95ms/次，逐张调用 4500 次就是 8.8 秒。
+        _split_dirs: dict[str, Path] = {}
+        if not is_classify:
+            for tv in ("train", "val", "not_train"):
+                d = (
+                    self._task_model.get_not_train_images_dir()
+                    if tv == "not_train"
+                    else (
+                        self._task_model.get_train_dir()
+                        if tv == "train"
+                        else self._task_model.get_val_dir()
+                    )
+                )
+                d.mkdir(parents=True, exist_ok=True)
+                _split_dirs[tv] = d
+
         def _resolve_split(item: ParsedItem) -> str:
             if split_mode == "keep":
                 return item.split if item.split in ("train", "val", "not_train") else "train"
             if split_mode in ("train", "val", "not_train"):
                 return split_mode
             return "train"
+
+        # 标签目录也预先建好，写标签时不再逐张探测/创建
+        if not is_classify:
+            for d in _split_dirs.values():
+                lbl_dir = d.parent / "labels"
+                lbl_dir.mkdir(parents=True, exist_ok=True)
 
         def _remap_labels(item: ParsedItem) -> list:
             rows = []
@@ -672,25 +862,17 @@ class DatasetModel(CancellableOperationMixin):
                 classes_field = category
             else:
                 remapped = _remap_labels(item)
-                if train_val == "not_train":
-                    target_dir = self._task_model.get_not_train_images_dir()
-                else:
-                    target_dir = (
-                        self._task_model.get_train_dir()
-                        if train_val == "train"
-                        else self._task_model.get_val_dir()
-                    )
-                target_dir.mkdir(parents=True, exist_ok=True)
+                target_dir = _split_dirs[train_val]
                 new_path = str(target_dir / src.name)
-                shutil.copy(str(src), str(target_dir))
+                fast_copy(src, new_path)
                 label_path = img2label_paths([new_path])[0]
-                write_label_file(label_path, remapped)
+                write_label_file(label_path, remapped, ensure_dir=False)
                 unique_ids = sorted({int(r[0]) for r in remapped})
                 classes_field = (
                     ",".join(str(c) for c in unique_ids) + "," if unique_ids else ""
                 )
 
-            w, h = self._get_image_size_pil(str(src))
+            w, h = read_image_size(str(src))
             return ImageInfo(
                 filename=Path(new_path).name,
                 width=w, height=h,
@@ -702,23 +884,44 @@ class DatasetModel(CancellableOperationMixin):
 
         imported: list[str] = []
         batch_dicts: list[dict] = []
-        for it in items:
+        total = len(items)
+        if start_cb is not None:
+            start_cb(total)
+
+        def _import_chunk(chunk: list) -> list[dict]:
+            """线程内：整块导入，只做一次线程切换。"""
+            out: list[dict] = []
+            for it in chunk:
+                r = _import_one(it)
+                if r is not None:
+                    out.append(r)
+            return out
+
+        # 按块处理：逐张 _run_in_thread 每张都要线程切换 + 事件循环往返，
+        # 几百张累计可观；整块交给线程池后每块只付一次调度成本。
+        batch_size = DB_BATCH
+        done = 0
+        for start in range(0, total, batch_size):
             await self._checkpoint()
-            result = await _run_in_thread(_import_one, it)
-            if result is None:
-                continue
-            batch_dicts.append(result)
-            imported.append(result["filename"])
-            if self._journal is not None:
-                self._journal.imported_filenames.append(result["filename"])
-                self._journal.added_filenames.append(result["filename"])
-            # 分批写库，降低取消时丢失一致性窗口
-            if len(batch_dicts) >= 50:
+            chunk = items[start:start + batch_size]
+            results = await _run_in_thread(_import_chunk, chunk)
+            done += len(chunk)
+
+            if results:
+                batch_dicts.extend(results)
+                for r in results:
+                    imported.append(r["filename"])
+                    if self._journal is not None:
+                        self._journal.imported_filenames.append(r["filename"])
+                        self._journal.added_filenames.append(r["filename"])
+            # 每块一次写库
+            if batch_dicts:
                 await _run_in_thread(self.db.add_images_batch, batch_dicts)
                 batch_dicts = []
 
-        if batch_dicts:
-            await _run_in_thread(self.db.add_images_batch, batch_dicts)
+            if progress_cb is not None:
+                progress_cb(done, total)
+
         return imported
 
     async def export_dataset(

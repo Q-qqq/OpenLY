@@ -16,8 +16,8 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
 from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout,
-    QLabel, QPushButton, QSizePolicy, QSpacerItem,
-    QVBoxLayout, QWidget)
+    QLabel, QProgressBar, QPushButton, QSizePolicy,
+    QSpacerItem, QVBoxLayout, QWidget)
 
 class Ui_WaitDialog(object):
     def setupUi(self, WaitDialog):
@@ -84,16 +84,40 @@ class Ui_WaitDialog(object):
 
         self.content_vlayout.addWidget(self.message_l)
 
+        self.progress_pb = QProgressBar(self.content_widget)
+        self.progress_pb.setObjectName(u"progress_pb")
+        self.progress_pb.setMinimumSize(QSize(0, 16))
+        self.progress_pb.setMaximumSize(QSize(16777215, 16))
+        self.progress_pb.setMinimum(0)
+        self.progress_pb.setMaximum(100)
+        self.progress_pb.setValue(0)
+        self.progress_pb.setTextVisible(True)
+
+        self.content_vlayout.addWidget(self.progress_pb)
+
+        self.progress_detail_l = QLabel(self.content_widget)
+        self.progress_detail_l.setObjectName(u"progress_detail_l")
+        self.progress_detail_l.setAlignment(Qt.AlignCenter)
+
+        self.content_vlayout.addWidget(self.progress_detail_l)
+
         self.cancel_layout = QHBoxLayout()
         self.cancel_layout.setObjectName(u"cancel_layout")
         self.cancel_spacer_l = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
         self.cancel_layout.addItem(self.cancel_spacer_l)
 
+        self.abort_pb = QPushButton(self.content_widget)
+        self.abort_pb.setObjectName(u"abort_pb")
+        self.abort_pb.setMinimumSize(QSize(88, 32))
+        self.abort_pb.setMaximumSize(QSize(88, 32))
+
+        self.cancel_layout.addWidget(self.abort_pb)
+
         self.cancel_pb = QPushButton(self.content_widget)
         self.cancel_pb.setObjectName(u"cancel_pb")
-        self.cancel_pb.setMinimumSize(QSize(72, 32))
-        self.cancel_pb.setMaximumSize(QSize(72, 32))
+        self.cancel_pb.setMinimumSize(QSize(88, 32))
+        self.cancel_pb.setMaximumSize(QSize(88, 32))
 
         self.cancel_layout.addWidget(self.cancel_pb)
 
@@ -122,9 +146,15 @@ class Ui_WaitDialog(object):
         self.Dialog_title_l.setText(QCoreApplication.translate("WaitDialog", u"\u8bf7\u7a0d\u5019", None))
         self.Close_pb.setText(QCoreApplication.translate("WaitDialog", u"X", None))
         self.message_l.setText(QCoreApplication.translate("WaitDialog", u"\u6b63\u5728\u5904\u7406\u2026", None))
-        self.cancel_pb.setText(QCoreApplication.translate("WaitDialog", u"\u53d6\u6d88", None))
+        self.progress_pb.setFormat(QCoreApplication.translate("WaitDialog", u"%p%", None))
+        self.progress_detail_l.setText("")
+        self.abort_pb.setText(QCoreApplication.translate("WaitDialog", u"\u4e2d\u6b62", None))
 #if QT_CONFIG(tooltip)
-        self.cancel_pb.setToolTip(QCoreApplication.translate("WaitDialog", u"\u53d6\u6d88\u5e76\u64a4\u56de\u672c\u6b21\u5df2\u5b8c\u6210\u7684\u4fee\u6539", None))
+        self.abort_pb.setToolTip(QCoreApplication.translate("WaitDialog", u"\u4e2d\u6b62\u5f53\u524d\u64cd\u4f5c\uff0c\u5df2\u5b8c\u6210\u7684\u90e8\u5206\u4fdd\u7559", None))
+#endif // QT_CONFIG(tooltip)
+        self.cancel_pb.setText(QCoreApplication.translate("WaitDialog", u"\u64a4\u9500", None))
+#if QT_CONFIG(tooltip)
+        self.cancel_pb.setToolTip(QCoreApplication.translate("WaitDialog", u"\u4e2d\u6b62\u5e76\u64a4\u56de\u672c\u6b21\u5df2\u5b8c\u6210\u7684\u6240\u6709\u4fee\u6539", None))
 #endif // QT_CONFIG(tooltip)
     # retranslateUi
 

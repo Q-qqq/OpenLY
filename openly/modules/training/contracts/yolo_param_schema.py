@@ -615,7 +615,7 @@ class YOLOParamSchema(ParamSchema):
 
     source = ParamDef(
         key="source", name="预测源",
-        description="预测数据源，从数据集中选择要预测的图像子集：train=训练集、val=验证集、not_train=非训练集（验证集）、all=全部数据",
+        description="预测数据源，从数据集中选择要预测的图像子集：train=训练集、val=验证集、not_train=非训练集、all=全部数据（train+val+not_train）",
         widget_type="QComboBox", param_type="string", default="val",
         edit=False, task="All", browsable=False,
         items=["train", "val", "not_train", "all"],

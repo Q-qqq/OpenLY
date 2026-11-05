@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QDialogButtonBox, QFileDialog, QListWidgetItem, QMenu, QWidget
 
 from openly.shell.contracts.project_settings import ProjectSettings
@@ -90,9 +91,9 @@ class StartDialog(FramelessDialog):
         """
         return self._vm.load_project(project_path)
 
-    def _remove_project(self, project_path: str) -> bool:
+    def _remove_project(self, project_path: str, *, from_disk: bool = True) -> bool:
         """删除项目（从列表和磁盘）。"""
-        return self._vm.delete_project(project_path, from_disk=True)
+        return self._vm.delete_project(project_path, from_disk=from_disk)
 
     def _validate_project(self, project_path: str) -> bool:
         """检查项目路径是否为有效的 OpenLY 项目。"""
@@ -103,13 +104,28 @@ class StartDialog(FramelessDialog):
     # =============================================================
 
     def _populate_projects(self) -> None:
+        """填充项目列表。
+
+        磁盘上已失效的项目路径同样会列出（避免用户丢失记录），
+        但对应项被禁用，不可选中/双击打开，仅可通过右键菜单移除。
+        应用运行根目录不是项目，一律不展示。
+        """
         self.ui.Projs_lw.clear()
-        for p in self._vm.valid_project_paths:
-            if Path(p).exists():
-                item = QListWidgetItem(p)
-                # 原 QSS height:30px + padding:15px*2 + margin:8px → 总高约 68px
-                item.setSizeHint(QSize(0, 68))
-                self.ui.Projs_lw.addItem(item)
+        for p in self._vm.all_project_paths:
+            # 历史版本可能把运行目录误注册为项目，这里直接过滤掉
+            if self._vm.is_app_root(p):
+                continue
+            exists = Path(p).exists()
+            item = QListWidgetItem(p if exists else f"{p}（路径不存在）")
+            # 路径单独存放在 UserRole，避免展示文本参与业务逻辑
+            item.setData(Qt.ItemDataRole.UserRole, p)
+            if not exists:
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
+                item.setForeground(QColor("#7d8590"))  # 失效项置灰，与可用项视觉区分
+                item.setToolTip(f"项目路径不存在：{p}\n可在右键菜单中移除该记录")
+            # 原 QSS height:30px + padding:15px*2 + margin:8px → 总高约 68px
+            item.setSizeHint(QSize(0, 68))
+            self.ui.Projs_lw.addItem(item)
 
     def _connect(self) -> None:
         self.ui.Projs_lw.doubleClicked.connect(self._on_open_project)
@@ -128,8 +144,17 @@ class StartDialog(FramelessDialog):
     def _on_create(self) -> None:
         project = self.ui.Proj_dir_le.text()
         if not project:
-            MessageDialog.warning(self, "警告", f"le 项目路径为空，请选择项目文件夹")
+            MessageDialog.warning(self, "警告", "项目路径为空，请选择项目文件夹")
             return
+
+        # 运行根目录下有应用级 SETTINGS.json，不能作为项目目录
+        if self._vm.is_app_root(project):
+            MessageDialog.warning(
+                self, "警告",
+                f"{project} 是软件运行目录，不能作为项目目录，请选择其他文件夹",
+            )
+            return
+
         sub = glob.glob(f"{project}\\*")
         if sub:
             MessageDialog.warning(self, "警告", f"{project} 路径下存在其他文件，请重新选择空白文件夹")
@@ -147,7 +172,17 @@ class StartDialog(FramelessDialog):
 
     def _on_open_project(self, index) -> None:
         item = self.ui.Projs_lw.item(index.row())
-        proj = item.text()
+        if item is None:
+            return
+        proj = item.data(Qt.ItemDataRole.UserRole) or item.text()
+
+        # 失效项已被禁用，正常不会走到这里；兜底再拦一次
+        if not Path(proj).exists():
+            MessageDialog.warning(
+                self, "无法打开", f"项目路径不存在：\n{proj}\n\n可在右键菜单中移除该记录",
+            )
+            return
+
         if not self._validate_project(proj):
             ans = MessageDialog.information(
                 self, "提示", f"{proj} 不是一个完整的项目，是否将其删除？",
@@ -166,6 +201,11 @@ class StartDialog(FramelessDialog):
         if not Path(project).exists():
             MessageDialog.warning(self, "警告", f"{project} 路径不存在")
             return
+        if self._vm.is_app_root(project):
+            MessageDialog.warning(
+                self, "警告", f"{project} 是软件运行目录，不是项目目录",
+            )
+            return
         if not self._validate_project(project):
             MessageDialog.warning(self, "警告", f"{project} 不是完整的项目")
             return
@@ -177,15 +217,35 @@ class StartDialog(FramelessDialog):
         item = self.ui.Projs_lw.itemAt(pos)
         if item is None:
             return
+        proj = item.data(Qt.ItemDataRole.UserRole) or item.text()
+        exists = Path(proj).exists()
+
         menu = QMenu(self)
-        del_action = menu.addAction("删除")
+        del_action = menu.addAction("删除" if exists else "移除记录")
         action = menu.exec(self.ui.Projs_lw.mapToGlobal(pos))
-        if action == del_action:
-            proj = item.text()
+        if action != del_action:
+            return
+
+        if exists:
             ans = MessageDialog.information(
                 self, "提示", f"是否删除项目 {proj}？\n此操作不可恢复",
                 QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
             )
-            if ans == QDialogButtonBox.StandardButton.Yes:
-                self._remove_project(proj)
-                self._populate_projects()
+            if ans != QDialogButtonBox.StandardButton.Yes:
+                return
+            if not self._remove_project(proj):
+                MessageDialog.warning(self, "删除失败", f"无法删除项目：\n{proj}\n\n该项目可能正在使用中")
+                return
+        else:
+            # 路径已失效，仅从应用设置中移除记录，不动磁盘
+            ans = MessageDialog.information(
+                self, "提示", f"项目路径不存在：\n{proj}\n\n是否仅移除该记录？",
+                QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
+            )
+            if ans != QDialogButtonBox.StandardButton.Yes:
+                return
+            if not self._remove_project(proj, from_disk=False):
+                MessageDialog.warning(self, "移除失败", f"无法移除记录：\n{proj}")
+                return
+
+        self._populate_projects()

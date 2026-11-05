@@ -6,6 +6,11 @@ import json
 from pathlib import Path
 
 from openly.modules.datasets.models.importers.base import BaseDatasetParser
+from openly.modules.datasets.models.importers.task_compat import (
+    DatasetTaskMismatchError,
+    is_classify_task,
+    task_display_name,
+)
 from openly.modules.datasets.models.importers.types import (
     ParsedDataset,
     ParsedItem,
@@ -49,6 +54,7 @@ class HkParser(BaseDatasetParser):
         # (im_path, targets)  targets: list of (cls_name, coords_or_None)
         # coords: detect=xywh; segment=flat polygon; classify=None
         parsed_frames: list[tuple[str, list[tuple[str, list[float] | None]]]] = []
+        has_geometry = False
         for jp in json_files:
             try:
                 with open(jp, encoding="utf-8") as f:
@@ -56,7 +62,8 @@ class HkParser(BaseDatasetParser):
             except Exception:
                 LOGGER.exception(f"读取海康 JSON 失败 path={jp}")
                 continue
-            frames = self._extract_frames(data, jp, root)
+            frames, geometry_found = self._extract_frames(data, jp, root)
+            has_geometry = has_geometry or geometry_found
             for im_path, targets in frames:
                 for cls_name, _coords in targets:
                     class_set.add(cls_name)
@@ -64,6 +71,15 @@ class HkParser(BaseDatasetParser):
 
         if not class_set:
             raise ValueError(f"海康 JSON 中未找到种类 path={root}")
+
+        if is_classify_task(self.project_task) and has_geometry:
+            # JSON 内含框/多边形顶点 → 实际是检测/分割数据集，不能当分类导入
+            raise DatasetTaskMismatchError(
+                "数据集任务不匹配：该海康数据集包含目标框/多边形标注，属于"
+                f"「{task_display_name('detect')}」等任务，"
+                f"当前项目任务为「{task_display_name(self.project_task)}」，无法导入。"
+            )
+
         classes = sorted(class_set)
         name_to_idx = {n: i for i, n in enumerate(classes)}
 
@@ -87,12 +103,12 @@ class HkParser(BaseDatasetParser):
         if not items_by_path:
             raise ValueError(f"海康数据集中未找到可导入图像 path={root}")
 
-        return ParsedDataset(
+        return self.finalize(ParsedDataset(
             classes=classes,
             items=list(items_by_path.values()),
             format=self.format_id,
             path=str(root),
-        )
+        ))
 
     def _find_json_files(self, root: Path) -> list[Path]:
         """查找 JSON 文件（含 Result/）。"""
@@ -113,15 +129,20 @@ class HkParser(BaseDatasetParser):
 
     def _extract_frames(
         self, data: dict, json_path: Path, root: Path,
-    ) -> list[tuple[str, list[tuple[str, list[float] | None]]]]:
+    ) -> tuple[list[tuple[str, list[tuple[str, list[float] | None]]]], bool]:
         """从 cereal JSON 提取 (图像路径, [(类名, coords|None), ...])。
 
         coords 含义：
         - detect：归一化 xywh
         - segment/semantic：归一化多边形扁平列表
         - classify：None（仅类名）
+
+        Returns:
+            (frames, has_geometry)：``has_geometry`` 表示 JSON 中是否
+            实际存在目标框/多边形顶点（分类项目据此判断任务不匹配）。
         """
         results: list[tuple[str, list[tuple[str, list[float] | None]]]] = []
+        has_geometry = False
         channels = (
             data.get("calibInfo", {}).get("VideoChannels")
             or data.get("VideoChannels")
@@ -129,7 +150,7 @@ class HkParser(BaseDatasetParser):
         )
         if not channels:
             LOGGER.warning(f"海康 JSON 缺少 VideoChannels path={json_path}")
-            return results
+            return results, has_geometry
 
         want_poly = self.project_task in ("segment", "yoloe", "semantic")
         is_classify = self.project_task == "classify"
@@ -165,6 +186,13 @@ class HkParser(BaseDatasetParser):
                     if not cls_name:
                         continue
                     if is_classify:
+                        # 分类模式仍需探测几何：JSON 里若真有框/多边形，
+                        # 说明数据集实际是检测/分割数据集，需要拒绝导入
+                        if not has_geometry and (
+                            self._get_polygon(tval) is not None
+                            or self._get_bbox(tval) is not None
+                        ):
+                            has_geometry = True
                         targets.append((cls_name, None))
                         continue
                     if want_poly:
@@ -179,7 +207,7 @@ class HkParser(BaseDatasetParser):
                         targets.append((cls_name, None))
                 results.append((im_path, targets))
 
-        return results
+        return results, has_geometry
 
     def _resolve_image(
         self,

@@ -11,6 +11,7 @@ import shutil
 import time
 from pathlib import Path
 
+from openly.share import LOGGER
 from openly.shell.contracts.app_settings import AppSettings
 from openly.shell.contracts.project_settings import ProjectSettings
 
@@ -49,6 +50,11 @@ class SettingsModel:
         return self.app_settings.current_project
 
     @property
+    def all_project_paths(self) -> list[str]:
+        """所有已记录的项目路径（含磁盘上已失效的路径）。"""
+        return self.app_settings.all_projects
+
+    @property
     def valid_project_paths(self) -> list[str]:
         """所有有效项目的路径列表（去重且存在）。"""
         return self.app_settings.valid_projects
@@ -56,10 +62,35 @@ class SettingsModel:
     # ── 项目验证 ──────────────────────────────────────
 
     @staticmethod
+    def is_app_root(project_path: str | Path) -> bool:
+        """判断路径是否为应用运行根目录。
+
+        运行根目录下也存在 ``SETTINGS.json``（应用级设置），仅凭文件名
+        无法与项目设置区分，必须显式排除，否则运行目录会被误判为项目。
+
+        Args:
+            project_path: 待判断的目录路径。
+
+        Returns:
+            True 表示该路径就是应用运行根目录。
+        """
+        from openly.share import ROOT
+
+        try:
+            return Path(project_path).resolve() == Path(ROOT).resolve()
+        except OSError:
+            return False
+
+    @staticmethod
     def check_project(project_path: str | Path) -> bool:
         """检查目录是否为有效的 OpenLY 项目。
 
-        一个有效的项目必须包含 ``SETTINGS.json`` 文件。
+        有效项目需同时满足：
+
+        1. 目录存在且不是应用运行根目录；
+        2. 目录下存在 ``SETTINGS.json``；
+        3. 该文件是**项目**设置（含 ``task`` 字段），而非应用级设置
+           （含 ``projects`` / ``style`` 字段）。
 
         Args:
             project_path: 要检查的目录路径。
@@ -67,11 +98,26 @@ class SettingsModel:
         Returns:
             True 表示是有效项目。
         """
+        from openly.share.file_io import read_json
+
         project_path = Path(project_path)
         if not project_path.exists() or not project_path.is_dir():
             return False
+        if SettingsModel.is_app_root(project_path):
+            return False
+
         settings_file = project_path / "SETTINGS.json"
-        return settings_file.exists() and settings_file.is_file()
+        if not settings_file.exists() or not settings_file.is_file():
+            return False
+
+        # 用字段内容区分项目设置与应用级设置，避免同名文件误判
+        try:
+            data = read_json(str(settings_file))
+        except Exception:
+            LOGGER.exception(f"读取项目设置失败 path={settings_file}")
+            return False
+
+        return isinstance(data, dict) and "task" in data
 
     def validate_project(self, project_path: str | Path) -> bool:
         """检查项目路径是否为有效的 OpenLY 项目。
@@ -107,6 +153,11 @@ class SettingsModel:
             创建的 ProjectSettings 实例，目标非空时返回 None。
         """
         project_path = Path(project_path)
+
+        # 应用运行根目录不能作为项目目录（会与应用级 SETTINGS.json 冲突）
+        if self.is_app_root(project_path):
+            LOGGER.warning(f"创建项目失败，目标是运行根目录 path={project_path}")
+            return None
 
         # 检查目标是否为空
         sub_files = glob.glob(str(project_path / "*"))
@@ -186,6 +237,11 @@ class SettingsModel:
         if self.app_settings.current_project == project_path_str:
             return False
 
+        # 运行根目录绝不允许从磁盘删除
+        if from_disk and self.is_app_root(project_path_str):
+            LOGGER.warning(f"拒绝从磁盘删除运行根目录 path={project_path_str}")
+            return False
+
         self.app_settings.remove_project(project_path_str)
         self.save_app_settings()
 
@@ -246,6 +302,7 @@ class SettingsModel:
                 try:
                     projects.append(ProjectSettings.load(p))
                 except Exception:
+                    LOGGER.exception(f"加载项目设置失败 path={p}")
                     continue
         return projects
 

@@ -96,6 +96,20 @@ class BaseTaskModel(ABC):
         """
         ...
 
+    def get_classes_from_label(self, label_file: str | Path) -> str:
+        """直接从标签文件解析类别索引（供批量流程复用已知路径）。
+
+        默认返回空串——分类任务没有标签文件，其类别由 ``get_classes``
+        基于 ``img_info.classes`` 推出。YOLO 系任务覆写此方法。
+
+        Args:
+            label_file: 标签文件路径。
+
+        Returns:
+            逗号分隔的类别索引（末尾带逗号）；无可用信息时返回空串。
+        """
+        return ""
+
     @abstractmethod
     def get_true_label(self, img_info: ImageInfo) -> AnnotationInstances:
         """获取单张图像的真实标签数据。
@@ -198,6 +212,7 @@ class BaseTaskModel(ABC):
         im_file: str,
         train_val: str,
         category: str = "",
+        target_dir: Path | None = None,
     ) -> str:
         """将单张图像复制到数据集目录。
 
@@ -207,11 +222,29 @@ class BaseTaskModel(ABC):
             im_file: 源图像文件路径。
             train_val: 数据划分（"train" | "val" | "not_train"）。
             category: 类别名称（分类任务必须指定）。
+            target_dir: 已解析的目标目录（批量调用时复用，可省掉每张的目录解析）。
 
         Returns:
             新位置的图像路径。
         """
         ...
+
+    def resolve_add_dir(self, train_val: str, category: str = "") -> Path:
+        """解析并创建 ``add_image`` 的目标目录。
+
+        批量添加时先调一次，再把结果作为 ``target_dir`` 传给每张
+        ``add_image``，避免逐张重复的 mkdir 与路径探测。
+
+        Args:
+            train_val: 数据划分。
+            category: 类别名称（分类任务使用）。
+
+        Returns:
+            目标目录。
+        """
+        raise NotImplementedError(
+            f"{self.__class__.__name__} 必须实现 resolve_add_dir()",
+        )
 
     @abstractmethod
     def delete_image(self, image_info: ImageInfo) -> None:

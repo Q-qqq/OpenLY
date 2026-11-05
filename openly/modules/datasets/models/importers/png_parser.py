@@ -64,9 +64,9 @@ class PngParser(BaseDatasetParser):
 
         if not items:
             raise ValueError(f"PNG 数据集中未找到可导入图像 path={root}")
-        return ParsedDataset(
+        return self.finalize(ParsedDataset(
             classes=classes, items=items, format=self.format_id, path=str(root),
-        )
+        ))
 
     def _parse_split(
         self,

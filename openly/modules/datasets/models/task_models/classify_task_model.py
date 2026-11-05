@@ -11,11 +11,10 @@
 from __future__ import annotations
 
 import os
-import shutil
 from pathlib import Path
 
 from openly.share import LOGGER, check_class_names, check_cls_dataset
-from openly.share.file_io import read_yaml
+from openly.share.file_io import read_yaml, move_file, fast_copy
 from openly.share.Pathes import PATHES
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.modules.datasets.contracts import ImageInfo
@@ -247,25 +246,40 @@ class ClassifyTaskModel(YoloTaskModel):
         im_file: str,
         train_val: str,
         category: str = "",
+        target_dir: Path | None = None,
     ) -> str:
         """复制图像到数据集目录（分类任务按类别分子目录）。
 
         处理 train / val / not_train。必须指定类别名称。
+        走 ``fast_copy``：同分区用硬链接（约快 5 倍），跨分区自动回退复制。
+
+        Args:
+            im_file: 源图像路径。
+            train_val: 目标划分。
+            category: 类别名称（必填）。
+            target_dir: 已解析的目标目录。批量调用时传入可省掉每张一次的
+                目录解析与 mkdir。
         """
-        import shutil
         if not category:
             raise ValueError("分类任务需要指定类别名称")
 
+        if target_dir is None:
+            target_dir = self.resolve_add_dir(train_val, category)
+
+        new_im_file = str(target_dir / Path(im_file).name)
+        fast_copy(im_file, new_im_file)
+        return new_im_file
+
+    def resolve_add_dir(self, train_val: str, category: str = "") -> Path:
+        """解析并创建 ``add_image`` 的目标目录（含类别子目录）。"""
         if train_val == "not_train":
             target_dir = self.get_not_train_images_dir()
         else:
             target_dir = self.get_train_dir() if train_val == "train" else self.get_val_dir()
 
-        target = target_dir / category
+        target = target_dir / category if category else target_dir
         target.mkdir(parents=True, exist_ok=True)
-        new_im_file = str(target / Path(im_file).name)
-        shutil.copy(im_file, str(target))
-        return new_im_file
+        return target
 
 
 
@@ -287,8 +301,6 @@ class ClassifyTaskModel(YoloTaskModel):
         Returns:
             新图像路径。
         """
-        import shutil
-
         # DB 的 classes 存索引（如 "0,"），目录必须用种类名称（如 ok）
         target_cat = self._resolve_category_name(
             category if category is not None else image_info.classes,
@@ -300,12 +312,10 @@ class ClassifyTaskModel(YoloTaskModel):
             target_dir = self.get_train_dir() if train_val == "train" else self.get_val_dir()
             target_dir = target_dir / target_cat
 
-        target_dir.mkdir(parents=True, exist_ok=True)
-
         old_im_file = self.get_image_full_path(
             image_info.filename, image_info.train_val, image_info.classes,
         )
-        shutil.move(str(old_im_file), str(target_dir))
+        move_file(old_im_file, target_dir)
         return str(target_dir / image_info.filename)
     
     def delete_image(self, image_info: ImageInfo) -> None:

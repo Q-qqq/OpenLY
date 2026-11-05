@@ -11,7 +11,15 @@ if TYPE_CHECKING:
 
 
 class OperationCancelled(Exception):
-    """用户确认取消后抛出，由 ViewModel 捕获并走撤回路径。"""
+    """用户确认撤销后抛出，由 ViewModel 捕获并走撤回路径。"""
+
+
+class OperationAborted(Exception):
+    """用户确认中止后抛出：停止后续处理，**已完成的修改保留**。
+
+    与 ``OperationCancelled`` 的区别是**不回滚**——批量操作里用户可能
+    只想停下，不想丢掉已经转好的那部分。
+    """
 
 
 @dataclass

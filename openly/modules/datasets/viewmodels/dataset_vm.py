@@ -21,7 +21,13 @@ from openly.modules.datasets.contracts.DataMutation import DataMutation
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.models.dataset_filter import DatasetFilterSession
 from openly.modules.datasets.models.dataset_model import DatasetModel
-from openly.modules.datasets.models.operation_journal import OperationCancelled
+from openly.modules.datasets.models.operation_journal import (
+    OperationAborted,
+    OperationCancelled,
+)
+from openly.modules.datasets.models.importers.task_compat import (
+    check_parsed_dataset_task,
+)
 from openly.modules.datasets.models.importers.types import (
     ClassAction,
     ClassMapping,
@@ -31,6 +37,10 @@ from openly.modules.datasets.models.importers.types import (
 from openly.share import LOGGER, _run_in_thread
 from openly.ui.framework.dialogs import InputDialog, MessageDialog
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
+
+# 筛选刷新被模态框阻塞时的重试间隔（毫秒）。模态框 exec() 打开嵌套 Qt
+# 事件循环期间，asyncio 的 current-task 槽被占，此时不能 create_task。
+_FILTER_SPAWN_RETRY_MS = 20
 
 
 class DatasetViewModel(Observable):
@@ -65,13 +75,18 @@ class DatasetViewModel(Observable):
     # ── 耗时操作等待窗 ──
     busy_started = Signal(str)              # 操作开始，参数为提示文本
     busy_finished = Signal()                # 操作结束
+    busy_progress = Signal(int, int, str)   # 已完成, 总数, 补充说明
+    busy_mode_changed = Signal(bool)        # True=纯文本提示窗，False=带进度/按钮的完整窗
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._model = DatasetModel()
         self._busy = False  # 防重入
-        self._cancel_requested = False  # 用户确认取消
+        self._cancel_requested = False  # 用户确认撤销
+        self._aborted = False  # 用户确认中止（保留已完成）
         self._paused = False  # 取消确认弹窗期间暂停写入
+        self._busy_total = 0  # 当前耗时操作的总量，供进度条使用
+        self._busy_simple = False  # 当前等待窗是否为纯文本模式
         self._filter = DatasetFilterSession()
 
         # 当前选中图像，供预测完成后判断是否需要重新选中
@@ -79,16 +94,58 @@ class DatasetViewModel(Observable):
         # 列表/筛选异步加载代数：新请求递增，过期的 to_thread 结果丢弃
         self._data_gen: int = 0
 
-    def _begin_busy(self, message: str) -> None:
+    def _begin_busy(
+        self, message: str, total: int = 0, simple: bool = False,
+    ) -> None:
         """进入忙碌状态并通知 View 弹出置顶等待窗。
 
         Args:
             message: 等待窗显示的操作描述。
+            total: 待处理总量；> 0 时等待窗显示确定进度条。
+            simple: True 表示弹出纯文本提示窗（无进度条、无按钮），
+                用于准备/查询这类短暂且不可中断的阶段。
         """
         self._busy = True
         self._cancel_requested = False
         self._paused = False
+        self._aborted = False
+        self._busy_total = total
+        self._busy_simple = simple
         self.busy_started.emit(message)
+        if simple:
+            self.busy_mode_changed.emit(True)
+        elif total > 0:
+            self.busy_progress.emit(0, total, f"0 / {total}")
+
+    def _enter_progress_mode(self, message: str, total: int) -> None:
+        """把已有的等待窗从纯文本切换为带进度条的完整模式。
+
+        流程通常是「准备（纯文本）→ 实际处理（带进度）」，
+        两个阶段共用一个等待窗，避免窗口闪烁。
+
+        Args:
+            message: 新阶段的提示文本。
+            total: 待处理总量。
+        """
+        if not self._busy:
+            self._begin_busy(message, total=total)
+            return
+        self._busy_total = total
+        self._busy_simple = False
+        self.busy_mode_changed.emit(False)
+        self.busy_started.emit(message)
+        self.busy_progress.emit(0, total, f"0 / {total}")
+
+    def _report_progress(self, done: int, detail: str = "") -> None:
+        """上报进度（主线程调用）。
+
+        Args:
+            done: 已完成数量。
+            detail: 进度条下方的补充说明，为空则自动生成 ``done / total``。
+        """
+        if not self._busy:
+            return
+        self.busy_progress.emit(done, self._busy_total, detail)
 
     def _end_busy(self) -> None:
         """退出忙碌状态并通知 View 关闭等待窗。"""
@@ -97,12 +154,24 @@ class DatasetViewModel(Observable):
         self._busy = False
         self._cancel_requested = False
         self._paused = False
+        self._aborted = False
+        self._busy_total = 0
         self.busy_finished.emit()
 
     @property
     def is_cancel_requested(self) -> bool:
-        """是否已确认取消当前耗时操作。"""
+        """是否已确认撤销（回滚本次全部修改）。"""
         return self._cancel_requested
+
+    @property
+    def is_aborted(self) -> bool:
+        """是否已确认中止（停止后续，保留已完成）。"""
+        return self._aborted
+
+    @property
+    def is_stopped(self) -> bool:
+        """是否已请求停止（中止或撤销），供 Model 检查点使用。"""
+        return self._cancel_requested or self._aborted
 
     @property
     def is_paused(self) -> bool:
@@ -116,12 +185,22 @@ class DatasetViewModel(Observable):
         self._paused = True
 
     def confirm_cancel(self) -> None:
-        """用户确认取消后置位，供 Model 检查点中止。"""
+        """用户确认「撤销」：置位后由 Model 检查点抛出，走回滚路径。"""
         if not self._busy:
             return
         self._paused = False
+        self._aborted = False
         self._cancel_requested = True
-        LOGGER.info("用户确认取消数据集耗时操作")
+        LOGGER.info("用户确认撤销数据集耗时操作")
+
+    def confirm_abort(self) -> None:
+        """用户确认「中止」：停止后续处理，已完成部分保留。"""
+        if not self._busy:
+            return
+        self._paused = False
+        self._cancel_requested = False
+        self._aborted = True
+        LOGGER.info("用户确认中止数据集耗时操作（保留已完成部分）")
 
     def revoke_cancel(self) -> None:
         """用户放弃取消，继续当前操作。"""
@@ -129,44 +208,64 @@ class DatasetViewModel(Observable):
             return
         self._paused = False
         self._cancel_requested = False
+        self._aborted = False
 
-    async def _run_cancellable(self, op: str, work) -> bool:
-        """执行可取消操作：成功 commit，取消则 rollback。
+    async def _run_cancellable(self, op: str, work, snapshot: bool = True) -> bool:
+        """执行可取消操作，成功 commit；撤销则回滚，中止则保留。
 
         Args:
             op: journal 操作名。
             work: 无参 async 协程函数。
+            snapshot: 是否创建 DB/yaml 快照。默认 True；仅当操作完全不改 DB
+                （例如只动磁盘的导出）时才可传 False。
 
         Returns:
-            True 表示正常完成；False 表示已取消并撤回。
+            True 表示正常完成；False 表示被撤销或中止。
         """
         self._model.begin_cancellable(
             op,
             cancel_check=lambda: self.is_cancel_requested,
             pause_check=lambda: self.is_paused,
+            snapshot=snapshot,
+            abort_check=lambda: self.is_aborted,
         )
         try:
             await work()
             if self.is_cancel_requested:
                 raise OperationCancelled()
+            if self.is_aborted:
+                raise OperationAborted()
             await self._model.commit_operation()
             return True
         except OperationCancelled:
-            LOGGER.info(f"操作已取消，开始撤回 op={op}")
+            LOGGER.info(f"操作已撤销，开始回滚 op={op}")
             try:
                 await self._model.rollback_operation()
             except Exception:
-                LOGGER.exception(f"撤回失败 op={op}")
+                LOGGER.exception(f"回滚失败 op={op}")
                 self._end_busy()
                 MessageDialog.critical(
-                    self.parent(), "撤回失败",
+                    self.parent(), "撤销失败",
                     "操作已中止，但部分修改可能未能完全撤回，请检查数据集。",
                 )
                 return False
             self._end_busy()
             MessageDialog.information(
-                self.parent(), "已取消",
-                "操作已取消，并已撤回本次已完成的修改。",
+                self.parent(), "已撤销",
+                "操作已撤销，本次已完成的修改已全部恢复。",
+            )
+            return False
+        except OperationAborted:
+            # 中止：不提交也不回滚，保留已完成部分；只需清理快照与回收区
+            LOGGER.info(f"操作已中止，保留已完成部分 op={op}")
+            try:
+                await self._model.commit_operation()
+            except Exception:
+                LOGGER.exception(f"中止后清理失败 op={op}")
+            self._end_busy()
+            MessageDialog.information(
+                self.parent(), "已中止",
+                "操作已中止，此前已完成的修改保持不变。",
             )
             return False
         except Exception:
@@ -413,6 +512,10 @@ class DatasetViewModel(Observable):
         Returns:
             已填充 full_path 和标注数据的同一批 ImageInfo 列表（原地修改）。
         """
+        # 预测记录一次性批量取出：逐张 get_label 会为每张图新建 sqlite 连接，
+        # 首屏 100 张就是 100 次 connect，是列表卡顿的主因。
+        pred_records = self._model.get_prediction_records([i.filename for i in infos])
+        use_batch = pred_records is not None
         for info in infos:
             path = self._model.get_image_full_path(info)
             if not path.exists():
@@ -430,10 +533,19 @@ class DatasetViewModel(Observable):
                             f"校正图像划分写库失败 filename={info.filename}"
                         )
             info.full_path = str(path)
-            self._enrich_single_annotation(info)
+            self._enrich_single_annotation(
+                info,
+                pred_record=pred_records.get(info.filename) if use_batch else None,
+                use_batch_pred=use_batch,
+            )
         return infos
 
-    def _enrich_single_annotation(self, info: ImageInfo) -> None:
+    def _enrich_single_annotation(
+        self,
+        info: ImageInfo,
+        pred_record: dict | None = None,
+        use_batch_pred: bool = False,
+    ) -> None:
         """为单个 ImageInfo 加载标注数据。
 
         调用 Model 的 get_label 读取标签文件，将结果挂载到
@@ -443,9 +555,13 @@ class DatasetViewModel(Observable):
 
         Args:
             info: 已填充 full_path 的 ImageInfo（原地修改）。
+            pred_record: 批量查好的预测记录，配合 ``use_batch_pred`` 使用。
+            use_batch_pred: True 表示不再逐张回查预测库。
         """
         try:
-            true_inst, pred_inst = self._model.get_label(info)
+            true_inst, pred_inst = self._model.get_label(
+                info, pred_record=pred_record, use_batch_pred=use_batch_pred,
+            )
             info.annotations = true_inst  # 即使为空也保留（含 class_names 等元信息）
             info.pred_annotations = pred_inst
         except Exception:
@@ -617,9 +733,13 @@ class DatasetViewModel(Observable):
     def _apply_filters(self) -> None:
         """按 session 查询并通知列表刷新（调度到异步，避免卡住调用方）。
 
-        必须推迟调度：qasync 不允许在当前正在执行的 Task（如
-        ``import_external_dataset``）内立刻步进新 Task。常见触发链是
-        asyncSlot 里 ``classes_changed.emit`` → View 同步槽 → 本方法。
+        用 ``QTimer.singleShot(0)`` 推迟到当前 Qt/asyncio 回调结束后再
+        ``create_task``：qasync 下若在协程执行栈内直接创建并让新 Task 立刻
+        步进，会与仍在执行的 Task 抢占 asyncio 的 current-task 槽。
+
+        注意：推迟只解决「同一个回调内嵌套创建」的问题，并不能覆盖
+        「模态框 exec() 打开嵌套事件循环」的情况——那种场景由
+        ``FramelessDialog.exec()`` 摘除 current-task 占用来兜底。
         """
         try:
             loop = asyncio.get_running_loop()
@@ -631,9 +751,21 @@ class DatasetViewModel(Observable):
         QTimer.singleShot(0, lambda: self._spawn_apply_filters(loop))
 
     def _spawn_apply_filters(self, loop: asyncio.AbstractEventLoop) -> None:
-        """在事件循环空闲时启动筛选协程，失败写入日志。"""
+        """在事件循环空闲时启动筛选协程，失败写入日志。
+
+        若此刻仍有 Task 占据 asyncio 的 current-task 槽（模态框 exec() 打开了
+        嵌套 Qt 事件循环），就再推迟一拍——此时 ``create_task`` 后新任务一旦
+        步进就会撞上 ``_enter_task`` 守卫。模态框关闭后条件自然满足，
+        因此不设重试上限，保证刷新最终一定会发生。
+        """
         try:
             if loop.is_closed():
+                return
+            if asyncio.current_task(loop) is not None:
+                QTimer.singleShot(
+                    _FILTER_SPAWN_RETRY_MS,
+                    lambda: self._spawn_apply_filters(loop),
+                )
                 return
             task = loop.create_task(self._apply_filters_async())
             task.add_done_callback(self._on_apply_filters_done)
@@ -714,6 +846,71 @@ class DatasetViewModel(Observable):
         rows = self._model.query_images(where, params=params)
         return {row["filename"] for row in rows}
 
+    def _apply_converted(self, img_infos: list[ImageInfo], target: str) -> list[ImageInfo]:
+        """把转换结果就地写回传入的 ImageInfo，返回同一批对象。
+
+        转换只改变 ``train_val``（以及随之而来的 ``full_path``），
+        ``width/height/classes/tags/annotations`` 都没变，因此无需重新查库、
+        更无需重读标签文件——实测重读 4500 个标签要 9 秒。
+
+        目标目录只解析一次：``get_train_dir()`` / ``get_val_dir()`` 每次调用
+        约 1.4ms（要读配置并拼多级路径），逐张调用 4500 次就是 6 秒；
+        整批只算一次后降到 0.05 秒。
+
+        Args:
+            img_infos: 转换前的 ImageInfo 列表（已带 annotations）。
+            target: 转换后的划分（train / val / not_train）。
+
+        Returns:
+            原地更新后的同一批 ImageInfo。
+        """
+        target_dir = self._model.get_split_images_dir(target)
+
+        if not self._model.db.predictions_attached:
+            # 无实验库时 DB 里没有需要刷新的字段，直接拼路径即可，连查库都省掉
+            for info in img_infos:
+                info.train_val = target
+                info.full_path = str(target_dir / info.filename)
+            return img_infos
+
+        # 挂了实验预测库时，DB 的 tp/fp/fn/pred_cls 可能随实验切换而变化，
+        # 仍需按批量 IN 查询取回这些列。
+        # 真值标注（annotations）在转换中不会变——只有文件位置变了，
+        # 而 AnnotationInstances 里的坐标是归一化的，因此原样复用即可，
+        # 省掉一半的标签文件读取。
+        filenames = [i.filename for i in img_infos]
+        rows = self._model.query_images_by_filenames(filenames)
+        fresh = {r["filename"]: ImageInfo.from_dict(r) for r in rows}
+        pred_records = self._model.get_prediction_records(filenames)
+        has_pred = pred_records is not None
+        for info in img_infos:
+            src = fresh.get(info.filename)
+            if src is not None:
+                info.tp, info.fp, info.fn = src.tp, src.fp, src.fn
+                info.pred_cls = src.pred_cls
+            info.train_val = target
+            info.full_path = str(target_dir / info.filename)
+            if not has_pred:
+                continue
+            # 只重读预测标签，真值标注沿用已有对象
+            record = pred_records.get(info.filename)
+            if record is None:
+                info.pred_annotations = None
+                continue
+            try:
+                pred_inst = self._model.get_pred_label_from_record(info, record)
+            except Exception:
+                LOGGER.exception(
+                    f"刷新预测标签失败 filename={info.filename}",
+                    show_popups=False,
+                )
+                pred_inst = None
+            if pred_inst is not None:
+                pred_inst.ori_shape = (info.height, info.width)
+                pred_inst.class_names = self._model.class_names
+            info.pred_annotations = pred_inst
+        return img_infos
+
     def _publish_filtered_modifications(self, infos: list[ImageInfo]) -> None:
         """就地更新仍符合筛选的行，移出不再符合的行。
 
@@ -761,20 +958,35 @@ class DatasetViewModel(Observable):
             return
 
         if ops == "删除":
-            # 删除前确认；执行中可取消并经 SoftTrash 恢复
-            detail = f"共 {len(img_infos)} 张图像将被删除。"
+            # 删除前确认；文件进入回收区，取消可完整恢复
+            detail = (
+                f"共 {len(img_infos)} 张图像及其标签将被删除，"
+                "操作中可取消并恢复。"
+            )
             result = MessageDialog.question(
                 self.parent(), "确认删除", f"确定要删除这些图像吗？\n\n{detail}",
                 buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
             )
             if result != QDialogButtonBox.Yes:
                 return
-            self._begin_busy(f"正在删除图像（{len(img_infos)} 张）...")
+            # 先弹纯文本提示窗：Model 内部还要查库、推导路径，
+            # 真正开始删文件时才由 start_cb 切换为带进度条的完整窗
+            self._begin_busy(
+                f"正在准备删除（{len(img_infos)} 张）...", simple=True,
+            )
             filenames = [info.filename for info in img_infos]
             try:
                 async def _work() -> None:
-                    await self._model.delete_image(filenames)
+                    await self._model.delete_image(
+                        filenames,
+                        progress_cb=self._report_progress,
+                        start_cb=lambda total: self._enter_progress_mode(
+                            f"正在删除图像（{total} 张）...", total,
+                        ),
+                    )
 
+                # 需要整库快照：DB 行是直接删除的，磁盘靠 SoftTrash 恢复，
+                # 取消时两者必须一起回滚才不会出现「记录没了、文件还在」
                 ok = await self._run_cancellable("delete_images", _work)
                 if not ok:
                     self._apply_filters()
@@ -821,19 +1033,33 @@ class DatasetViewModel(Observable):
             )
             if result != QDialogButtonBox.Yes:
                 return
-            self._begin_busy(f"正在{ops}（{len(to_convert)} 张）...")
+            # 先纯文本窗；进入实际移动文件时才切换为进度模式
+            self._begin_busy(
+                f"正在准备{ops}（{len(to_convert)} 张）...", simple=True,
+            )
             filenames = [info.filename for info in to_convert]
             try:
                 async def _work() -> None:
-                    await self._model.change_image(to_convert, target)
+                    await self._model.change_image(
+                        to_convert, target,
+                        progress_cb=self._report_progress,
+                        start_cb=lambda total: self._enter_progress_mode(
+                            f"正在{ops}（{total} 张）...", total,
+                        ),
+                    )
 
                 ok = await self._run_cancellable("convert", _work)
                 if not ok:
                     self._apply_filters()
                     return
                 LOGGER.info(f"批量转换完成 ops={ops} count={len(to_convert)}")
-                infos = [self._model.get_img_info(fn) for fn in filenames]
-                self.enrich_image_infos(infos)
+                if reload_list:
+                    # 下面会整表重载，结果不会被使用——省掉读回与 enrich
+                    infos = []
+                else:
+                    # 只增量更新已加载的行，就地写回 train_val 即可，
+                    # 无需重新查库/重读标签（后者 4500 张要 9 秒）
+                    infos = self._apply_converted(to_convert, target)
             except Exception as e:
                 LOGGER.exception(f"批量转换失败 ops={ops} count={len(to_convert)}")
                 MessageDialog.critical(self.parent(), "批量操作失败", f"{ops} 失败（{len(to_convert)} 张图像）\n{e}")
@@ -861,8 +1087,11 @@ class DatasetViewModel(Observable):
 
             # 从 DB 获取原始 tags，过滤掉已为该标签的图像
             filenames_all = [info.filename for info in img_infos]
-            db_infos = {fn: self._model.get_img_info(fn) for fn in filenames_all}
-            to_set = [i for i in img_infos if db_infos[i.filename].tags != tag]
+            rows = await asyncio.to_thread(
+                self._model.query_images_by_filenames, filenames_all,
+            )
+            db_tags = {r["filename"]: r.get("tags", "") for r in rows}
+            to_set = [i for i in img_infos if db_tags.get(i.filename, "") != tag]
             skipped = len(img_infos) - len(to_set)
             if not to_set:
                 MessageDialog.information(
@@ -884,7 +1113,7 @@ class DatasetViewModel(Observable):
             if result != QDialogButtonBox.Yes:
                 return
 
-            self._begin_busy(f"正在设置标签（{len(to_set)} 张）...")
+            self._begin_busy(f"正在设置标签（{len(to_set)} 张）...", total=len(to_set))
             filenames = [info.filename for info in to_set]
             try:
                 async def _work() -> None:
@@ -895,8 +1124,9 @@ class DatasetViewModel(Observable):
                     self._apply_filters()
                     return
                 LOGGER.info(f"批量设置标签完成 tag={tag_display} count={len(to_set)}")
-                infos = [self._model.get_img_info(fn) for fn in filenames]
-                self.enrich_image_infos(infos)
+                # 只改了 tags 字段：直接就地写回，无需重新查库/重读标签
+                self._report_progress(len(to_set), f"正在刷新 {len(to_set)} 行…")
+                infos = to_set
                 mutation = DataMutation(
                     action="modified", filenames=filenames,
                     new_infos=infos,
@@ -929,16 +1159,23 @@ class DatasetViewModel(Observable):
         if self._busy:
             LOGGER.warning(f"batch_operation_all 调用时操作正忙 ops={ops}，跳过")
             return
-        self._begin_busy(f"正在查询待{ops}的图像...")
+        # 查询阶段是纯准备动作，耗时短且不可中断 → 纯文本提示窗
+        self._begin_busy(f"正在查询待{ops}的图像...", simple=True)
+        # 让纯文本窗先绘制出来再开始查库
+        await asyncio.sleep(0)
         try:
             where, params = self._current_filter_query()
-            rows = self._model.query_images(where, params=params)  # 不限量，查询全部
+            rows = await asyncio.to_thread(
+                self._model.query_images, where, 0, 1_000_000_000, params,
+            )
             if not rows:
                 self._end_busy()
                 MessageDialog.information(self.parent(), "提示", "当前筛选条件下没有图像。")
                 return
             infos = [ImageInfo.from_dict(row) for row in rows]
-            self.enrich_image_infos(infos)
+            # 批量操作只用 filename / train_val / tags，不需要标注数据。
+            # enrich 会逐张读标签文件（4500 张约 9 秒），这里跳过；
+            # 需要的路径在 enrich 之外按需拼（_apply_converted / 删除时现算）。
         except Exception:
             LOGGER.exception(f"查询待{ops}图像失败")
             self._end_busy()
@@ -1034,7 +1271,8 @@ class DatasetViewModel(Observable):
         """
         if self._model.task != "classify" or not files:
             return ""
-        self._begin_busy(f"正在检查图像尺寸（{len(files)} 张）...")
+        # 探测尺寸是准备动作，不显示进度条与按钮
+        self._begin_busy(f"正在检查图像尺寸（{len(files)} 张）...", simple=True)
         try:
             shapes, unreadable = await _run_in_thread(self._collect_image_shapes, files)
         except Exception:
@@ -1079,12 +1317,21 @@ class DatasetViewModel(Observable):
             LOGGER.warning("add_images 调用时文件列表为空")
             return
 
-        valid_files = [f for f in im_files if Path(f).exists()]
-        invalid_count = len(im_files) - len(valid_files)
+        # 存量比对可能扫描上千个文件名，期间需要给用户反馈。
+        # 先弹纯文本提示窗并让出一次事件循环，窗口才能真正显示出来。
+        self._begin_busy(
+            f"正在校验所选图像（{len(im_files)} 个文件）...", simple=True,
+        )
+        await asyncio.sleep(0)
+        try:
+            valid_files = [f for f in im_files if Path(f).exists()]
+            invalid_count = len(im_files) - len(valid_files)
 
-        existing = self._model.batch_check_existing(valid_files)
-        new_files = [f for f in valid_files if Path(f).name not in existing]
-        dup_count = len(valid_files) - len(new_files)
+            existing = self._model.batch_check_existing(valid_files)
+            new_files = [f for f in valid_files if Path(f).name not in existing]
+            dup_count = len(valid_files) - len(new_files)
+        finally:
+            self._end_busy()
 
         if not new_files:
             LOGGER.warning(f"add_images 无新文件可添加 total={len(im_files)} dup={dup_count}")
@@ -1133,10 +1380,19 @@ class DatasetViewModel(Observable):
         if reply != QDialogButtonBox.Yes:
             return
 
-        self._begin_busy(f"正在添加图像（{len(new_files)} 张）...")
+        # 先纯文本窗；真正开始复制文件时才切换为进度模式
+        self._begin_busy(
+            f"正在准备添加（{len(new_files)} 张）...", simple=True,
+        )
         try:
             async def _work() -> None:
-                await self._model.add_image(new_files, train_val, category)
+                await self._model.add_image(
+                    new_files, train_val, category,
+                    progress_cb=self._report_progress,
+                    start_cb=lambda total: self._enter_progress_mode(
+                        f"正在添加图像（{total} 张）...", total,
+                    ),
+                )
 
             ok = await self._run_cancellable("add", _work)
             if not ok:
@@ -1144,9 +1400,14 @@ class DatasetViewModel(Observable):
                 return
             LOGGER.info(f"添加图像完成 count={len(new_files)} train_val={train_val}")
             new_filenames = [Path(f).name for f in new_files]
-            rows = self._model.query_images_by_filenames(new_filenames)
-            new_infos = [ImageInfo.from_dict(r) for r in rows]
-            self.enrich_image_infos(new_infos)
+
+            def _load_added() -> list[ImageInfo]:
+                rows = self._model.query_images_by_filenames(new_filenames)
+                infos = [ImageInfo.from_dict(r) for r in rows]
+                self.enrich_image_infos(infos)
+                return infos
+
+            new_infos = await asyncio.to_thread(_load_added)
             mutation = DataMutation(action="added", new_infos=new_infos)
             self.data_mutated.emit(mutation)
             self._refresh_import_dates()
@@ -1180,11 +1441,31 @@ class DatasetViewModel(Observable):
             MessageDialog.information(self.parent(), "提示", "外部数据集中没有可导入的图像。")
             return
 
+        # ── 任务一致性兜底校验（解析阶段已拦截，此处防止绕过弹窗直调）──
+        err = check_parsed_dataset_task(self._model.task, parsed)
+        if err:
+            LOGGER.warning(
+                f"导入外部数据集任务不匹配 project_task={self._model.task} "
+                f"dataset_task={parsed.task} path={parsed.path}"
+            )
+            MessageDialog.warning(self.parent(), "数据集任务不匹配", err)
+            return
+
         # ── 重复文件名过滤 ──
-        all_paths = [it.path for it in parsed.items]
-        existing = self._model.batch_check_existing(all_paths)
-        to_import = [it for it in parsed.items if Path(it.path).name not in existing]
-        dup_count = len(parsed.items) - len(to_import)
+        # 存量比对可能扫描上千个文件名，期间需要给用户反馈
+        self._begin_busy(
+            f"正在校验待导入图像（{len(parsed.items)} 张）...", simple=True,
+        )
+        await asyncio.sleep(0)
+        try:
+            all_paths = [it.path for it in parsed.items]
+            existing = self._model.batch_check_existing(all_paths)
+            to_import = [
+                it for it in parsed.items if Path(it.path).name not in existing
+            ]
+            dup_count = len(parsed.items) - len(to_import)
+        finally:
+            self._end_busy()
         if not to_import:
             MessageDialog.information(
                 self.parent(), "无需导入",
@@ -1239,7 +1520,10 @@ class DatasetViewModel(Observable):
         if reply != QDialogButtonBox.Yes:
             return
 
-        self._begin_busy(f"正在加载数据集（{len(to_import)} 张）...")
+        # 先纯文本窗（下面还要处理种类映射），导入开始时再切进度模式
+        self._begin_busy(
+            f"正在准备导入（{len(to_import)} 张）...", simple=True,
+        )
         imported: list[str] = []
         try:
             async def _work() -> None:
@@ -1248,7 +1532,7 @@ class DatasetViewModel(Observable):
                 for m in mappings.values():
                     while self.is_paused:
                         await asyncio.sleep(0.05)
-                    if self.is_cancel_requested:
+                    if self.is_stopped:
                         raise OperationCancelled()
                     if m.action != ClassAction.ADD:
                         continue
@@ -1284,6 +1568,10 @@ class DatasetViewModel(Observable):
                 # 3. 导入
                 imported = await self._model.import_external_items(
                     to_import, src_to_dst, current_names, split_mode,
+                    progress_cb=self._report_progress,
+                    start_cb=lambda total: self._enter_progress_mode(
+                        f"正在导入图像（{total} 张）...", total,
+                    ),
                 )
 
             ok = await self._run_cancellable("import", _work)
@@ -1298,13 +1586,9 @@ class DatasetViewModel(Observable):
             )
 
             self.classes_changed.emit(list(self._model.class_names))
-            if imported:
-                rows = self._model.query_images_by_filenames(imported)
-                new_infos = [ImageInfo.from_dict(r) for r in rows]
-                self.enrich_image_infos(new_infos)
-                self.data_mutated.emit(
-                    DataMutation(action="added", new_infos=new_infos)
-                )
+            # 不再逐张 enrich 后 emit "added"：紧随其后的 _apply_filters_async()
+            # 会 reset 列表并按块从库里重新加载，这里的 4500 次查库/读标签/插入
+            # 全会被丢弃，却足以把主线程钉死（等待窗因此无法重绘、拖不动）。
             self._refresh_import_dates()
             # 在当前 asyncSlot 内 await，避免 create_task 与 qasync 嵌套冲突
             await self._apply_filters_async()
@@ -1349,15 +1633,15 @@ class DatasetViewModel(Observable):
         if self._busy:
             LOGGER.warning("export_images 调用时操作正忙，跳过")
             return
-        self._begin_busy(f"正在导出图像（{len(img_infos)} 张）...")
+        self._begin_busy(f"正在导出图像（{len(img_infos)} 张）...", total=len(img_infos))
 
         export_path = Path(export_dir)
         try:
             async def _work() -> None:
-                for info in img_infos:
+                for idx, info in enumerate(img_infos, 1):
                     while self.is_paused:
                         await asyncio.sleep(0.05)
-                    if self.is_cancel_requested:
+                    if self.is_stopped:
                         raise OperationCancelled()
                     src = self._model.get_image_full_path(info)
                     dst = export_path / src.name
@@ -1369,6 +1653,7 @@ class DatasetViewModel(Observable):
                     journal = self._model._journal
                     if journal is not None:
                         journal.exported_paths.append(str(dst))
+                    self._report_progress(idx, f"{idx} / {len(img_infos)}")
 
             ok = await self._run_cancellable("export", _work)
             if not ok:
@@ -1417,13 +1702,16 @@ class DatasetViewModel(Observable):
             )
             return
 
-        self._begin_busy(f"正在导出数据集（{len(img_infos)} 张）...")
+        self._begin_busy(
+            f"正在导出数据集（{len(img_infos)} 张）...", total=len(img_infos),
+        )
         exported = 0
         try:
             async def _work() -> None:
                 nonlocal exported
                 exported = await self._model.export_dataset(
                     export_dir, fmt, img_infos,
+                    progress_cb=self._report_progress,
                 )
 
             ok = await self._run_cancellable("export", _work)

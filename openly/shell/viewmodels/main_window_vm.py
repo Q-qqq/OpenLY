@@ -57,8 +57,13 @@ class MainWindowViewModel(Observable):
         return self._model.current_project
 
     @property
+    def all_project_paths(self) -> list[str]:
+        """所有已记录的项目路径（含磁盘上已失效的路径）。"""
+        return self._model.all_project_paths
+
+    @property
     def valid_project_paths(self) -> list[str]:
-        """所有有效项目的路径列表。"""
+        """所有磁盘上仍存在的项目路径。"""
         return self._model.valid_project_paths
 
     # ═══════════════════════════════════════════════════════
@@ -97,6 +102,10 @@ class MainWindowViewModel(Observable):
     def validate_project(self, project_path: str) -> bool:
         """检查项目路径是否为有效的 OpenLY 项目。"""
         return self._model.validate_project(project_path)
+
+    def is_app_root(self, project_path: str) -> bool:
+        """判断路径是否为应用运行根目录（不能作为项目）。"""
+        return self._model.is_app_root(project_path)
 
     def save_app_settings(self) -> None:
         """持久化应用设置。"""

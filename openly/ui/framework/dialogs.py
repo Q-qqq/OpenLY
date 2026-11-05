@@ -480,15 +480,22 @@ class InputDialog(FramelessDialog):
 
 
 class WaitDialog(FramelessDialog):
-    """置顶等待对话框，可选「取消」按钮。
+    """置顶等待对话框，带进度条与「中止 / 撤销」两个按钮。
 
-    用于耗时操作期间提示用户并屏蔽其他界面。
+    用于耗时操作期间提示进度并屏蔽其他界面。
     使用 ``show()`` 而非 ``exec()``，避免嵌套事件循环阻塞异步任务。
-    标题栏关闭与 Esc 无效；用户可通过「取消」发射 ``cancel_requested``，
+    标题栏关闭与 Esc 无效，避免用户误触导致状态不明。
+
+    两个按钮的语义不同：
+
+    - **中止**（``abort_requested``）：停止后续处理，已完成的修改保留。
+    - **撤销**（``cancel_requested``）：停止并撤回本次全部修改。
+
     操作完成后由调用方 ``finish()`` 关闭。
     """
 
     cancel_requested = Signal()
+    abort_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -500,13 +507,14 @@ class WaitDialog(FramelessDialog):
         self.init_ui()
         self.ui.Close_pb.hide()
         self.ui.cancel_pb.clicked.connect(self._on_cancel_clicked)
+        self.ui.abort_pb.clicked.connect(self._on_abort_clicked)
         self.setWindowFlags(
             Qt.WindowType.Dialog
             | Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint
         )
         self.setWindowModality(Qt.WindowModality.ApplicationModal)
-        self.setFixedSize(QSize(360, 160))
+        self.setFixedSize(QSize(400, 210))
 
     def init_menu(self) -> None:
         """隐藏关闭按钮，禁止用户主动退出。"""
@@ -525,15 +533,81 @@ class WaitDialog(FramelessDialog):
         if self.ui:
             self.ui.message_l.setText(message)
 
+    def set_progress(self, done: int, total: int, detail: str = "") -> None:
+        """更新进度条。
+
+        Args:
+            done: 已完成数量。
+            total: 总数量；<= 0 时切换为不确定进度（忙碌指示）。
+            detail: 进度条下方的补充说明，如 ``"128 / 4500"``。
+        """
+        if not self.ui:
+            return
+        bar = self.ui.progress_pb
+        if total <= 0:
+            # 未知总量：用 0-max 区间表达“进行中”
+            bar.setRange(0, 0)
+            self.ui.progress_detail_l.setText(detail)
+            return
+        if bar.maximum() == 0:
+            bar.setRange(0, 100)
+        value = max(0, min(100, int(done * 100 / total)))
+        bar.setValue(value)
+        self.ui.progress_detail_l.setText(
+            detail or f"{done} / {total}（{value}%）"
+        )
+
+    def set_buttons_enabled(self, enabled: bool) -> None:
+        """启用或禁用两个操作按钮。"""
+        if self.ui:
+            self.ui.cancel_pb.setEnabled(enabled)
+            self.ui.abort_pb.setEnabled(enabled)
+
+    def set_simple_mode(self, simple: bool) -> None:
+        """切换为「纯文本提示」模式。
+
+        simple 模式下只保留一行提示文字：隐藏标题栏（Logo + 标题 + 关闭
+        按钮）、进度条与两个操作按钮，窗口紧凑。标题栏隐藏后外边框叠层
+        自然不可见，无需单独处理。用于准备/查询这类短暂且不可中断的阶段。
+
+        Args:
+            simple: True 表示纯文本提示；False 恢复完整模式。
+        """
+        if not self.ui:
+            return
+        if simple:
+            self.ui.Dialog_head_f.setVisible(False)
+            self.ui.progress_pb.setVisible(False)
+            self.ui.progress_detail_l.setVisible(False)
+            self.ui.abort_pb.setVisible(False)
+            self.ui.cancel_pb.setVisible(False)
+            # 只约束宽度，高度交给布局决定（固定高度会被布局的最小高度顶掉）
+            self.setMinimumHeight(0)
+            self.setMaximumHeight(16777215)
+            self.setFixedWidth(300)
+            self.adjustSize()
+        else:
+            self.ui.Dialog_head_f.setVisible(True)
+            self.ui.progress_pb.setVisible(True)
+            self.ui.progress_detail_l.setVisible(True)
+            self.ui.abort_pb.setVisible(True)
+            self.ui.cancel_pb.setVisible(True)
+            self.setFixedSize(QSize(400, 210))
+
     def set_cancel_enabled(self, enabled: bool) -> None:
-        """启用或禁用取消按钮。"""
+        """兼容旧接口：仅切换「撤销」按钮。"""
         if self.ui:
             self.ui.cancel_pb.setEnabled(enabled)
 
     def _on_cancel_clicked(self) -> None:
-        """取消按钮 → 仅发射信号，不关闭窗口。"""
-        self.ui.cancel_pb.setEnabled(False)
+        """撤销按钮 → 仅发射信号，不关闭窗口。"""
+        self.set_buttons_enabled(False)
         self.cancel_requested.emit()
+
+    def _on_abort_clicked(self) -> None:
+        """中止按钮 → 仅发射信号，不关闭窗口。"""
+        self.set_buttons_enabled(False)
+        self.abort_requested.emit()
 
     def finish(self) -> None:
         """允许关闭并关闭窗口。"""

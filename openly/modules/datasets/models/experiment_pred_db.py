@@ -177,6 +177,36 @@ class ExperimentPredDatabase:
             finally:
                 conn.close()
 
+    _SELECT_COLS = (
+        "SELECT filename, task, yolo_lines, classify, pred_cls, tp, fp, fn "
+        "FROM predictions"
+    )
+
+    @staticmethod
+    def _row_to_record(row: tuple) -> dict[str, Any]:
+        """把查询行转换为记录字典，``yolo_lines`` 解析为列表。"""
+        yolo_raw = row[2]
+        yolo_lines: list[str] | None = None
+        if yolo_raw:
+            try:
+                parsed = json.loads(yolo_raw)
+                if isinstance(parsed, list):
+                    yolo_lines = [str(x) for x in parsed]
+            except (json.JSONDecodeError, TypeError):
+                LOGGER.warning(
+                    f"预测 yolo_lines JSON 无效 filename={row[0]}"
+                )
+        return {
+            "filename": row[0],
+            "task": row[1] or "",
+            "yolo_lines": yolo_lines,
+            "classify": row[3],
+            "pred_cls": row[4] or "",
+            "tp": int(row[5] or 0),
+            "fp": int(row[6] or 0),
+            "fn": int(row[7] or 0),
+        }
+
     def get_prediction(self, filename: str) -> dict[str, Any] | None:
         """按文件名读取一条预测记录。
 
@@ -194,37 +224,50 @@ class ExperimentPredDatabase:
         conn = self._connect()
         try:
             c = conn.cursor()
-            c.execute(
-                "SELECT filename, task, yolo_lines, classify, pred_cls, tp, fp, fn "
-                "FROM predictions WHERE filename = ?",
-                (filename,),
-            )
+            c.execute(f"{self._SELECT_COLS} WHERE filename = ?", (filename,))
             row = c.fetchone()
             if row is None:
                 return None
-            yolo_raw = row[2]
-            yolo_lines: list[str] | None = None
-            if yolo_raw:
-                try:
-                    parsed = json.loads(yolo_raw)
-                    if isinstance(parsed, list):
-                        yolo_lines = [str(x) for x in parsed]
-                except (json.JSONDecodeError, TypeError):
-                    LOGGER.warning(
-                        f"预测 yolo_lines JSON 无效 filename={filename}"
-                    )
-            return {
-                "filename": row[0],
-                "task": row[1] or "",
-                "yolo_lines": yolo_lines,
-                "classify": row[3],
-                "pred_cls": row[4] or "",
-                "tp": int(row[5] or 0),
-                "fp": int(row[6] or 0),
-                "fn": int(row[7] or 0),
-            }
+            return self._row_to_record(row)
         except sqlite3.Error:
             LOGGER.exception(f"读取实验预测失败 filename={filename}")
             return None
+        finally:
+            conn.close()
+
+    def get_predictions(self, filenames: list[str]) -> dict[str, dict[str, Any]]:
+        """批量读取预测记录，单连接分块查询。
+
+        列表刷新时会一次装载上百张图像，逐条 ``get_prediction`` 会为每张图
+        新建一次 sqlite 连接，在主线程上足以拖垮界面。
+
+        Args:
+            filenames: 图像文件名（basename）列表。
+
+        Returns:
+            {filename: 记录字典}，仅包含库中存在的记录。
+        """
+        if not self.db_path or not filenames:
+            return {}
+        if not Path(self.db_path).is_file():
+            return {}
+        conn = self._connect()
+        try:
+            c = conn.cursor()
+            records: dict[str, dict[str, Any]] = {}
+            batch_size = 500
+            for i in range(0, len(filenames), batch_size):
+                batch = filenames[i:i + batch_size]
+                placeholders = ",".join("?" * len(batch))
+                c.execute(
+                    f"{self._SELECT_COLS} WHERE filename IN ({placeholders})",
+                    batch,
+                )
+                for row in c.fetchall():
+                    records[row[0]] = self._row_to_record(row)
+            return records
+        except sqlite3.Error:
+            LOGGER.exception(f"批量读取实验预测失败 count={len(filenames)}")
+            return {}
         finally:
             conn.close()

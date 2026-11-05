@@ -49,6 +49,7 @@ class CocoParser(BaseDatasetParser):
         classes: list[str] = []
         cat_id_to_idx: dict[int, int] = {}
         items_by_file: dict[str, ParsedItem] = {}
+        has_segmentation = False
 
         for ann_path in ann_files:
             split = self._infer_split(ann_path.stem)
@@ -102,6 +103,8 @@ class CocoParser(BaseDatasetParser):
                     continue
                 cls_idx = cat_id_to_idx[cat_id]
                 w, h = float(img_info["width"]), float(img_info["height"])
+                if ann.get("segmentation"):
+                    has_segmentation = True
                 label = self._ann_to_label(ann, cls_idx, w, h)
                 if label is not None:
                     items_by_file[key].labels.append(label)
@@ -111,11 +114,14 @@ class CocoParser(BaseDatasetParser):
         if not items_by_file:
             raise ValueError(f"COCO 数据集中未找到可导入图像 path={root}")
 
-        return ParsedDataset(
-            classes=classes,
-            items=list(items_by_file.values()),
-            format=self.format_id,
-            path=str(root),
+        return self.finalize(
+            ParsedDataset(
+                classes=classes,
+                items=list(items_by_file.values()),
+                format=self.format_id,
+                path=str(root),
+            ),
+            declared_task="segment" if has_segmentation else "detect",
         )
 
     def _ann_to_label(

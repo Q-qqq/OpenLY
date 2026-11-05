@@ -162,7 +162,6 @@ class MainWindowView(MainWindow):
         )
 
         # ── 菜单 → 项目操作 ──
-        mnu.new_project_requested.connect(self.show_start_dialog)
         mnu.show_start_requested.connect(self.show_start_dialog)
         mnu.exit_requested.connect(self.close)
 

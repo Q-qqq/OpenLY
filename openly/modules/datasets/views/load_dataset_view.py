@@ -22,6 +22,8 @@ from openly.modules.datasets.models.importers.types import ClassAction, ParsedDa
 from openly.ui.framework.base_dialog import FramelessDialog
 from openly.ui.framework.dialogs import MessageDialog
 
+_MAPPING_HINT = "种类映射（选择每种源类别的处理方式）"
+
 
 class LoadDatasetView(FramelessDialog):
     """加载外部数据集并配置种类映射。
@@ -63,6 +65,7 @@ class LoadDatasetView(FramelessDialog):
 
         self.vm.parse_finished.connect(self._on_parse_finished)
         self.vm.error_occurred.connect(self._on_error)
+        self.vm.task_mismatch.connect(self._on_task_mismatch)
 
     # ═══════════════════════════════════════════════════════
     # 槽
@@ -96,11 +99,22 @@ class LoadDatasetView(FramelessDialog):
         self.vm.parse()
 
     def _on_parse_finished(self, parsed: ParsedDataset) -> None:
-        """填充种类映射表。"""
+        """填充种类映射表，并在提示行显示项目任务与数据集任务。"""
         self._fill_mapping_table(parsed)
+        dataset_task = self.vm.parsed_task_name
+        hint = f"当前项目任务：{self.vm.project_task_name}"
+        if dataset_task:
+            hint += f"　数据集任务：{dataset_task}"
+        hint += f"　图像数：{len(parsed.items)}"
+        self.ui.map_hint_l.setText(hint + "\n种类映射（选择每种源类别的处理方式）")
 
     def _on_error(self, message: str) -> None:
         MessageDialog.warning(self, "解析失败", message)
+        self._clear_mapping_table()
+
+    def _on_task_mismatch(self, message: str) -> None:
+        """数据集任务与当前项目任务不一致 → 明确提示并清空映射表。"""
+        MessageDialog.warning(self, "数据集任务不匹配", message)
         self._clear_mapping_table()
 
     def _on_ok(self) -> None:
@@ -149,6 +163,7 @@ class LoadDatasetView(FramelessDialog):
 
     def _clear_mapping_table(self) -> None:
         self.ui.mapping_tw.setRowCount(0)
+        self.ui.map_hint_l.setText(_MAPPING_HINT)
 
     def _fill_mapping_table(self, parsed: ParsedDataset) -> None:
         """按默认映射填充表格。"""

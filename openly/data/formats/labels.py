@@ -26,7 +26,9 @@ def read_label_file(label_file: str | Path) -> list[np.ndarray]:
     return lb
 
 
-def write_label_file(label_file: str | Path, lb: list) -> None:
+def write_label_file(
+    label_file: str | Path, lb: list, *, ensure_dir: bool = True,
+) -> None:
     """将标签数据写入 YOLO 格式的标签文件。
 
     支持 ``list[np.ndarray]`` 或 ``(n, k, m)`` 形状的数据。
@@ -34,9 +36,13 @@ def write_label_file(label_file: str | Path, lb: list) -> None:
     Args:
         label_file: 输出标签文件路径。
         lb: 标签数据列表。
+        ensure_dir: 是否检查并创建父目录。批量写入时调用方通常已建好目录，
+            逐张调用 ``Path.exists()`` 会多付一次文件系统开销，可传 False。
     """
-    if not Path(label_file).parent.exists():
-        Path(label_file).parent.mkdir(parents=True, exist_ok=True)
+    if ensure_dir:
+        parent = Path(label_file).parent
+        if not parent.exists():
+            parent.mkdir(parents=True, exist_ok=True)
     with open(label_file, "w") as f:
         f.write(get_label_txt(lb))
 
