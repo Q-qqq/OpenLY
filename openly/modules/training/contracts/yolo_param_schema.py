@@ -39,10 +39,15 @@ from openly.modules.training.contracts.yolo_utils import (
     check_resume_checkpoint,
     get_model_stride,
     get_pt_model_info,
+    is_yoloe_name,
+    list_builtin_weights,
+    list_experiment_checkpoints,
+    list_experiment_weights,
+    list_weight_names,
+    pt_task_kind,
     resolve_pt_path,
     round_to_stride,
 )
-
 
 _TASK_ITEMS: dict[str, list[str]] = {
     "detect": ["detect", "rt-detr"],
@@ -57,11 +62,6 @@ _TASK_ITEMS: dict[str, list[str]] = {
 
 # 已知的任务后缀（用于归类 detect 时排除）
 _KNOWN_TASK_SUFFIXES = ("-seg", "-pose", "-cls", "-obb", "-world", "-sem", "-rtdetr")
-
-
-def _is_yoloe_name(name: str) -> bool:
-    """文件名（无路径）是否为 YOLOE 模型。"""
-    return "yoloe" in Path(name).stem.lower()
 
 
 def _collect_train_models() -> dict[str, list[str]]:
@@ -90,17 +90,17 @@ def _collect_train_models() -> dict[str, list[str]]:
     result["detect"] = [
         f for f in files
         if not any(s in Path(f).stem for s in _KNOWN_TASK_SUFFIXES)
-        and not _is_yoloe_name(f)
+        and not is_yoloe_name(f)
     ]
     # segment：-seg 且排除 yoloe
     result["segment"] = [
         f for f in files
-        if "-seg" in Path(f).stem and not _is_yoloe_name(f)
+        if "-seg" in Path(f).stem and not is_yoloe_name(f)
     ]
     # yoloe：文件名同时含 yoloe 与 -seg
     result["yoloe"] = [
         f for f in files
-        if _is_yoloe_name(f) and "-seg" in Path(f).stem
+        if is_yoloe_name(f) and "-seg" in Path(f).stem
     ]
     # semantic
     result["semantic"] = [f for f in files if "-sem" in Path(f).stem]
@@ -348,7 +348,11 @@ class YOLOParamSchema(ParamSchema):
 
     pretrained = ParamDef(
         key="pretrained", name="预训练",
-        description="预训练模型设置，可选择是否使用预训练权重或指定预训练模型路径",
+        description=(
+            "预训练权重：可从内置 weights 目录选择同任务的预训练模型，"
+            "或浏览自定义 .pt 文件。权重按形状与类别名迁移到当前网络，"
+            "类别数不同时不会直接覆盖分类头。"
+        ),
         widget_type="QComboBox", param_type="bool | string", default=False,
         edit=True, task="All", browsable=True,
         file_filter="预训练模型 (*.pt *.pth)",
@@ -764,6 +768,15 @@ class YOLOParamSchema(ParamSchema):
 
     # ── 导出参数 ────────────────────────────────
 
+    export_name = ParamDef(
+        key="export_name", name="导出文件名",
+        description="导出产物的文件名，不含扩展名（扩展名由导出格式决定）；留空时沿用所选权重的文件名。"
+                    "导出产物统一保存到当前实验的 weights 目录，与所选权重所在的目录无关",
+        widget_type="QLineEdit", param_type="string", default="",
+        edit=False, task="All", browsable=False,
+        min_level=Level.BEGINNER, operations="export", section="导出配置",
+    )
+
     format = ParamDef(
         key="format", name="导出格式",
         description="模型导出格式，支持多种推理框架",
@@ -811,7 +824,7 @@ class YOLOParamSchema(ParamSchema):
     opset = ParamDef(
         key="opset", name="opset",
         description="ONNX操作集版本，影响模型兼容性",
-        widget_type="QSpinBox", param_type="int", default=10,
+        widget_type="QSpinBox", param_type="int", default=15,
         min=1, max=20, task="All", browsable=False,
         min_level=Level.ADVANCED, operations="export", section="导出配置",
     )
@@ -994,7 +1007,7 @@ class YOLOParamSchema(ParamSchema):
     hsv_v = ParamDef(
         key="hsv_v", name="随机色调",
         description="HSV明度增强强度，随机调整图像明度值",
-        widget_type="QDoubleSpinBox", param_type="float", default=0.0,
+        widget_type="QDoubleSpinBox", param_type="float", default=0.5,
         min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
         min_level=Level.BEGINNER, operations="train", section="超参数",
     )
@@ -1002,7 +1015,7 @@ class YOLOParamSchema(ParamSchema):
     degrees = ParamDef(
         key="degrees", name="随机旋转角度",
         description="图像随机旋转角度范围，增强模型对旋转的鲁棒性，旋转范围[-180,180]",
-        widget_type="QDoubleSpinBox", param_type="float", default=10.0,
+        widget_type="QDoubleSpinBox", param_type="float", default=60.0,
         min=0.0, max=180.0, decimal=3, step=1.0, task="All", browsable=False,
         min_level=Level.BEGINNER, operations="train", section="超参数",
     )
@@ -1010,7 +1023,7 @@ class YOLOParamSchema(ParamSchema):
     translate = ParamDef(
         key="translate", name="随机平移比例",
         description="图像随机平移比例，沿水平和垂直方向随机平移图像，平移范围[0.5-t, 0.5+t]",
-        widget_type="QDoubleSpinBox", param_type="float", default=0.1,
+        widget_type="QDoubleSpinBox", param_type="float", default=0.2,
         min=0.0, max=0.5, decimal=3, step=0.1, task="All", browsable=False,
         min_level=Level.BEGINNER, operations="train", section="超参数",
     )
@@ -1018,7 +1031,7 @@ class YOLOParamSchema(ParamSchema):
     scale = ParamDef(
         key="scale", name="随机缩放比例",
         description="图像随机缩放比例，随机缩放图像尺寸，缩放范围[1-s, 1+s]",
-        widget_type="QDoubleSpinBox", param_type="float", default=0.2,
+        widget_type="QDoubleSpinBox", param_type="float", default=0.5,
         min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
         min_level=Level.BEGINNER, operations="train", section="超参数",
     )
@@ -1026,7 +1039,7 @@ class YOLOParamSchema(ParamSchema):
     shear = ParamDef(
         key="shear", name="随机斜切角度",
         description="图像随机斜切角度，对图像进行斜切变换增强，斜切范围[-180. 180]",
-        widget_type="QDoubleSpinBox", param_type="float", default=0.0,
+        widget_type="QDoubleSpinBox", param_type="float", default=0.1,
         min=0.0, max=180.0, decimal=3, step=1.0, task="All", browsable=False,
         min_level=Level.BEGINNER, operations="train", section="超参数",
     )
@@ -1034,7 +1047,7 @@ class YOLOParamSchema(ParamSchema):
     perspective = ParamDef(
         key="perspective", name="随机透视变换",
         description="图像随机透视变换强度，增加透视变换数据增强，透射范围[0. 0.001]",
-        widget_type="QDoubleSpinBox", param_type="float", default=0.0,
+        widget_type="QDoubleSpinBox", param_type="float", default=0.1,
         min=0.0, max=0.001, decimal=5, step=0.0001, task="All", browsable=False,
         min_level=Level.BEGINNER, operations="train", section="超参数",
     )
@@ -1058,7 +1071,7 @@ class YOLOParamSchema(ParamSchema):
     bgr = ParamDef(
         key="bgr", name="BGR图像概率",
         description="RGB转BGR概率，随机将RGB图像转换为BGR格式",
-        widget_type="QDoubleSpinBox", param_type="float", default=0,
+        widget_type="QDoubleSpinBox", param_type="float", default=0.01,
         min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
         min_level=Level.ADVANCED, operations="train", section="超参数",
     )
@@ -1074,7 +1087,7 @@ class YOLOParamSchema(ParamSchema):
     mixup = ParamDef(
         key="mixup", name="图像叠加概率",
         description="MixUp数据增强概率，将两张图像按权重叠加，权重随机",
-        widget_type="QDoubleSpinBox", param_type="float", default=0,
+        widget_type="QDoubleSpinBox", param_type="float", default=0.01,
         min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
         min_level=Level.INTERMEDIATE, operations="train", section="超参数",
     )
@@ -1082,7 +1095,7 @@ class YOLOParamSchema(ParamSchema):
     cutmix = ParamDef(
         key="cutmix", name="CutMix 概率",
         description="CutMix 数据增强概率，将两张图像按随机区域裁剪并拼接",
-        widget_type="QDoubleSpinBox", param_type="float", default=0.0,
+        widget_type="QDoubleSpinBox", param_type="float", default=0.1,
         min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
         min_level=Level.INTERMEDIATE, operations="train", section="超参数",
     )
@@ -1099,7 +1112,7 @@ class YOLOParamSchema(ParamSchema):
     copy_paste = ParamDef(
         key="copy_paste", name="复制黏贴概率",
         description="随机获取k个不对称的标签，左右翻转后将标签范围的分割掩膜复制至另一边（左边复制至右边，右边复制至左边），只适用于分割任务",
-        widget_type="QDoubleSpinBox", param_type="float", default=0.0,
+        widget_type="QDoubleSpinBox", param_type="float", default=0.1,
         min=0.0, max=1.0, decimal=3, step=0.1, task="segment,yoloe", browsable=False,
         min_level=Level.ADVANCED, operations="train", section="超参数",
     )
@@ -1116,7 +1129,7 @@ class YOLOParamSchema(ParamSchema):
     erasing = ParamDef(
         key="erasing", name="随机擦除概率",
         description="随机擦除增强概率，随机遮挡图像部分区域（仅分类任务）",
-        widget_type="QDoubleSpinBox", param_type="float", default=0.0,
+        widget_type="QDoubleSpinBox", param_type="float", default=0.1,
         min=0.0, max=1.0, decimal=3, step=0.1, task="classify", browsable=False,
         min_level=Level.ADVANCED, operations="train", section="超参数",
     )
@@ -1146,6 +1159,8 @@ class YOLOParamSchema(ParamSchema):
             items = _TASK_ITEMS.get(task)
         elif key == "model":
             items = self._resolve_model_items(param_group, task)
+        elif key == "pretrained":
+            items = self._resolve_pretrained_items(self._values.get("task", task))
         elif key == "model_scale":
             items = _get_model_scales(str(self._values.get("model", ""))) or []
         else:
@@ -1156,35 +1171,45 @@ class YOLOParamSchema(ParamSchema):
         return param
 
     def _resolve_model_items(self, param_group: str, task: str) -> list[str]:
-        """按当前 param_group / task / resume 解析 model 下拉选项。"""
+        """按当前 param_group / task / resume 解析 model 下拉选项。
+
+        ``model`` 是网络的**结构起点**，只列该任务自身的权重与结构 yaml：
+
+        - 训练：模型 yaml 结构列表（YOLOE 为内置 YOLOE 权重 + yaml）
+        - 恢复训练：当前实验的 checkpoint
+        - 验证/预测/导出：当前实验训练产出的权重
+
+        内置 ``weights/`` 里的预训练权重跨类别（COCO 80 类），不能作为结构
+        起点，只能通过 ``pretrained`` 迁移，见 ``_resolve_pretrained_items``。
+        """
+        model_task = self._values.get("task", task)
         if param_group == "train":
             if self._values.get("resume"):
-                # resume：weights 下 PT，按项目任务过滤 YOLOE
-                return self._weight_pt_names(task)
-            # 训练模式：从 ultralytics cfg/models/ 遍历获取对应任务的所有模型
-            train_models = _collect_train_models()
-            return train_models.get(self._values.get("task", task), [])
-        # 验证/预测/导出：weights 下 PT，按项目任务过滤 YOLOE
-        return self._weight_pt_names(task)
+                return list_experiment_checkpoints(model_task)
+            yamls = _collect_train_models().get(model_task, [])
+            if model_task == "yoloe":
+                # YOLOE 权重不复制进实验，预训练权重即结构起点；其后补 yaml 支持从零构建
+                return list_builtin_weights(model_task) + yamls
+            return yamls
+        # 验证/预测/导出只认实验产出；YOLOE 额外允许内置开放词汇权重直接推理
+        return list_weight_names(task)
 
-    @staticmethod
-    def _weight_pt_names(task: str) -> list[str]:
-        """列出实验 weights 目录下的 ``.pt``，并按任务过滤 YOLOE。
+    def _resolve_pretrained_items(self, task: str) -> list:
+        """解析 pretrained 下拉选项：关闭项 + 内置 weights 里该任务的预训练权重。
+
+        非 YOLOE 任务的类别头与项目类别数不一致，只能作为预训练权重迁移
+        （``YOLO.load()`` 按形状与类名重映射），故不列入 ``model``。
+        YOLOE 的权重本身即可作结构起点，无需在 pretrained 里重复。
 
         Args:
-            task: 项目任务。``yoloe`` 只保留文件名含 yoloe 的权重；
-                其它任务排除这些文件。
+            task: 当前任务类型。
 
         Returns:
-            权重文件名列表；目录不存在时为空列表。
+            选项列表，首项恒为 ``False``（不使用预训练）。
         """
-        weights_dir = PATHES.get_weights_dir()
-        if not weights_dir.exists():
-            return []
-        names = [p.name for p in weights_dir.glob("*.pt")]
         if task == "yoloe":
-            return [n for n in names if _is_yoloe_name(n)]
-        return [n for n in names if not _is_yoloe_name(n)]
+            return [False]
+        return [False, *list_builtin_weights(task)]
 
     def _coerce_combo_value(self, key: str, items: list[str], preferred: str | None = None) -> bool:
         """若当前值不在选项中，回退到 preferred 或第一项。
@@ -1210,20 +1235,22 @@ class YOLOParamSchema(ParamSchema):
         self._values[key] = fallback
         return True
 
-    @staticmethod
-    def _is_custom_model_path(model_name: str) -> bool:
+    def _is_custom_model_path(self, model_name: str) -> bool:
         """判断 model 是否为用户自定义路径，应保留而不回退。
 
-        裸文件名（如 ``yolo26.yaml``）视为库存选项，不在当前任务列表中则回退；
-        带目录的路径或 weights 目录下实际存在的 PT 文件视为用户指定，予以保留。
+        带目录的路径一律视为用户指定。裸文件名只在该文件属于「模型可选来源」时
+        保留：实验 weights 下的 checkpoint，或（仅 YOLOE）内置 weights 的权重。
+        其余裸文件名（如库存 yaml 被切到别的任务后残留）回退到当前任务首项。
         """
         if not model_name:
             return False
         path = Path(model_name)
         if path.is_absolute() or len(path.parts) > 1:
             return True
-        weights_dir = PATHES.get_weights_dir()
-        return bool(weights_dir) and (weights_dir / model_name).is_file()
+        current_task = str(self._values.get("task", ""))
+        if model_name in list_experiment_weights(current_task):
+            return True
+        return current_task == "yoloe" and model_name in list_builtin_weights(current_task)
 
     def sync_dynamic_values(
         self, param_group: str = "train", task: str = "detect",

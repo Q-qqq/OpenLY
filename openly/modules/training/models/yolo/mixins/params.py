@@ -11,6 +11,7 @@ from openly.share.Pathes import PATHES
 from openly.modules.training.contracts.yolo_utils import (
     get_pt_model_info,
     get_model_stride,
+    resolve_pt_path,
     round_to_stride,
 )
 
@@ -197,7 +198,7 @@ class YoloParamMixin:
         """原地解析 configs 中的 model 路径为绝对路径。
 
         .yaml/.yml/.yam → 解析模型尺度并写入 configs["model"]，
-        .pt/.pth 相对文件名 → weights 目录绝对路径。
+        .pt/.pth 相对文件名 → 实验 weights 目录，其次内置 weights 目录。
 
         Raises:
             ValueError: 未选择模型路径。
@@ -212,7 +213,12 @@ class YoloParamMixin:
             )
             return
         if model_path.endswith((".pt", ".pth")):
-            model_path = str(PATHES.get_weights_dir() / model_path)
+            # 内置 YOLOE 权重不进实验目录，需回退到程序根 weights/
+            resolved = resolve_pt_path(model_path)
+            if resolved is None:
+                raise FileNotFoundError(f"模型文件 {model_path} 不存在")
+            configs["model"] = resolved
+            return
         if not Path(model_path).exists():
             raise FileNotFoundError(f"模型文件 {model_path} 不存在")
         configs["model"] = model_path

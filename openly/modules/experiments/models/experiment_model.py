@@ -13,8 +13,7 @@ import shutil
 import time
 from pathlib import Path
 
-from openly.share import LOGGER, ROOT
-from openly.share.enums.tasks import canonical_task
+from openly.share import LOGGER
 from openly.share.file_io import read_json, read_yaml, write_json, write_yaml
 from openly.share.Pathes import PATHES
 from openly.share.ops.paths import increment_path
@@ -22,8 +21,6 @@ from openly.share.ops.paths import increment_path
 from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
 
 _ORDER_FILENAME = "order.json"
-_YOLOE_PRESET = "yoloe-26s-seg.pt"
-_YOLOE_TASKS = frozenset({"yoloe"})
 
 
 class ExperimentModel:
@@ -42,20 +39,18 @@ class ExperimentModel:
         """初始化实验模型（不绑定任何项目）。"""
         self._exp_settings: ExperimentSettings = ExperimentSettings()
         self._experiment_names: list[str] = []
-        self._task: str = ""
 
     # ═══════════════════════════════════════════════════════
     # 项目绑定
     # ═══════════════════════════════════════════════════════
 
     def on_project_loaded(self, project_path: str, task: str) -> None:
-        """绑定项目目录，记下任务类型并扫描实验列表。
+        """绑定项目目录并扫描实验列表。
 
         Args:
             project_path: 项目根目录路径。
-            task: 项目任务类型（detect / segment / classify 等）。
+            task: 项目任务类型（detect / segment / classify 等），仅用于日志。
         """
-        self._task = canonical_task(task)
         try:
             self._scan()
         except Exception:
@@ -146,29 +141,6 @@ class ExperimentModel:
     def _exp_path(self, name: str) -> Path:
         return PATHES.get_experiment_dir(name)
 
-    def _seed_yoloe_weight(self, exp_path: Path) -> None:
-        """YOLOE 实验创建时，把内置 YOLOE 权重复制到实验 weights 目录。
-
-        任务类型在项目加载时写入 ``_task``。
-
-        Args:
-            exp_path: 新建实验的目录。
-        """
-        if self._task not in _YOLOE_TASKS:
-            return
-        source = ROOT / "weights" / _YOLOE_PRESET
-        if not source.is_file():
-            LOGGER.warning(f"内置 YOLOE 权重不存在，跳过复制 path={source}")
-            return
-        dest = exp_path / "weights" / _YOLOE_PRESET
-        try:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, dest)
-        except Exception:
-            LOGGER.exception(f"复制 YOLOE 权重失败 src={source} dest={dest}")
-            return
-        LOGGER.info(f"已复制 YOLOE 权重到实验 path={dest}")
-
     # ═══════════════════════════════════════════════════════
     # 实验设置持久化
     # ═══════════════════════════════════════════════════════
@@ -237,7 +209,6 @@ class ExperimentModel:
 
         self._exp_settings.name = name
         self._exp_settings.description = "新建实验"
-        self._seed_yoloe_weight(exp_path)
         self.save_settings()
 
         self._experiment_names.append(name)

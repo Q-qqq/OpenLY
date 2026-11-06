@@ -261,6 +261,36 @@ def draw_delete_button(
     return QRect(round(x), round(y), size, size)
 
 
+def draw_convert_button_rect(painter: QPainter, rect: QRect, hovered: bool = False) -> None:
+    """按给定矩形绘制「转为真实标签」按钮（绿色圆角 + 白色 → 箭头）。
+
+    供分类任务等无法从包围盒推导位置、需要自定义落点的场景使用。
+
+    Args:
+        painter: Qt 绘制器。
+        rect: 按钮占据的矩形（整数坐标）。
+        hovered: True 表示鼠标悬停，背景更亮以提示可点击。
+    """
+    btn_rect_f = QRectF(rect)
+
+    # 半透明绿色背景（悬停时提亮）
+    bg = QColor(70, 200, 120, 235) if hovered else QColor(40, 150, 90, 200)
+    painter.setBrush(QBrush(bg, Qt.BrushStyle.SolidPattern))
+    painter.setPen(QPen(QColor(150, 235, 180) if not hovered else QColor(220, 255, 235), 1))
+    painter.drawRoundedRect(btn_rect_f, 3, 3)
+
+    # 白色 → 箭头标记
+    painter.setPen(QPen(Qt.GlobalColor.white, 2))
+    margin = 4.0
+    cy = btn_rect_f.center().y()
+    left = btn_rect_f.x() + margin
+    right = btn_rect_f.right() - margin
+    half = max((right - left) / 2.0, 1.0)
+    painter.drawLine(QPointF(left, cy), QPointF(right, cy))
+    painter.drawLine(QPointF(right, cy), QPointF(right - half, cy - half))
+    painter.drawLine(QPointF(right, cy), QPointF(right - half, cy + half))
+
+
 def draw_text_with_background(
     painter: QPainter,
     point: QPointF | QPoint,

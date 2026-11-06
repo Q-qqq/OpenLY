@@ -24,13 +24,16 @@ from PySide6.QtWidgets import QMenu
 
 from openly.share import LOGGER
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
-from openly.share.datamodel.LYBox import Box
+from openly.share.datamodel.LYBox import Box, Bboxes
+from openly.share.datamodel.LYOBB import OBBS
+from openly.share.datamodel.LYSegment import Segments
+from openly.share.datamodel.LYKeyPoint import KeyPoints
 from openly.ui.widgets.geometry import generate_distinct_colors
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 from openly.ui.widgets.canvas.tool_base import BaseTool
 from openly.modules.annotation.contracts.draw_utils import (
     draw_box, draw_corner_points, draw_class_label,
-    draw_delete_button,
+    draw_convert_button_rect, draw_delete_button,
 )
 from openly.modules.annotation.contracts.enums import AnnotationMode
 from openly.modules.annotation.models.annotation_history import AnnotationHistory
@@ -107,6 +110,8 @@ class AnnotationTool(BaseTool, QObject):
         self._drawing: bool = False
         self._active_index: int = -1
         self._hit_delete: bool = False     # 鼠标是否命中垃圾桶删除按钮
+        self._hit_convert: bool = False    # 鼠标是否命中预测标签的转换按钮
+        self._convert_index: int = -1      # 命中的预测实例索引（用于转换）
         self._last_mouse_pos: tuple[float, float] | None = None  # 绘制模式光标指示点位置
         self._suppress_context_menu = False  # 右键完成绘制后临时禁止菜单弹出
 
@@ -117,6 +122,8 @@ class AnnotationTool(BaseTool, QObject):
         # ── 屏幕坐标缓存（draw / find_hit 复用，避免每帧渲染深拷贝）──
         self._screen_cache: AnnotationInstances | None = None
         self._screen_cache_vp: tuple[int, int, int, int] = (0, 0, 0, 0)
+        self._pred_screen_cache: AnnotationInstances | None = None
+        self._pred_screen_cache_vp: tuple[int, int, int, int] = (0, 0, 0, 0)
 
         # ── emit 防抖 ──
         self._emit_timer = QTimer(self)
@@ -243,7 +250,7 @@ class AnnotationTool(BaseTool, QObject):
             self.cancel_drawing()
         if mode in (AnnotationMode.DISABLED, AnnotationMode.EDIT, AnnotationMode.CREATE):
             self._active_index = -1
-            self._hit_delete = False
+            self._clear_button_hits()
         if self._session is None:
             self._mode = mode
         LOGGER.info(f"Tool 应用标注模式 mode={mode.name} task={self.task}")
@@ -312,7 +319,7 @@ class AnnotationTool(BaseTool, QObject):
             self._delete_instance(self._active_index)
         self._drawing = False
         self._active_index = -1
-        self._hit_delete = False
+        self._clear_button_hits()
 
     @property
     def is_drawing(self) -> bool:
@@ -333,13 +340,19 @@ class AnnotationTool(BaseTool, QObject):
         子类可覆写以重置任务相关的锚点状态。
         """
         self._active_index = -1
-        self._hit_delete = False
+        self._clear_button_hits()
 
     def reset_state(self) -> None:
         """重置交互状态（取消当前绘制或编辑）。"""
         self._drawing = False
         self._active_index = -1
+        self._clear_button_hits()
+
+    def _clear_button_hits(self) -> None:
+        """清空删除/转换按钮的命中标志。"""
         self._hit_delete = False
+        self._hit_convert = False
+        self._convert_index = -1
 
     def _is_fast_select_blocking(self) -> bool:
         """快速选择窗口是否在阻止手动新增标签。
@@ -458,6 +471,7 @@ class AnnotationTool(BaseTool, QObject):
         # 类别颜色表走项目级 session（无 session / 列表为空时回退到当前图像）
         self.apply_class_names(self.class_names)
         self._screen_cache = None  # 实例变更后失效屏幕坐标缓存
+        self._pred_screen_cache = None
         self._on_instances_loaded()
         # 切图后以当前实例为基线，清空 undo/redo
         self._history.reset(self._true_instances)
@@ -682,6 +696,191 @@ class AnnotationTool(BaseTool, QObject):
             viewport_btn = min(viewport_btn, max(8, box_min))
         return viewport_btn
 
+    @staticmethod
+    def _convert_button_size(transform: CoordinateTransform, box: Box | None = None) -> int:
+        """计算预测标签转换按钮边长，与删除按钮同一套尺寸规则。
+
+        Args:
+            transform: 坐标变换器。
+            box: 标签包围盒（屏幕坐标），为 None 时仅按缩放计算。
+
+        Returns:
+            按钮边长（像素），范围 12～30。
+        """
+        return AnnotationTool._delete_button_size(transform, box)
+
+    # ── 预测标签转换按钮 ────────────────────────────────────
+
+    def _pred_screen_instances(self, transform: CoordinateTransform) -> AnnotationInstances | None:
+        """返回预测实例的屏幕坐标版本（带 viewport 缓存）。
+
+        Args:
+            transform: 坐标变换器。
+
+        Returns:
+            屏幕坐标下的预测实例；无预测数据时返回 None。
+        """
+        if self._pred_instances is None or not self.has_data(self._pred_instances):
+            return None
+        vp = (transform.viewport.x(), transform.viewport.y(),
+              transform.viewport.width(), transform.viewport.height())
+        if self._pred_screen_cache is None or self._pred_screen_cache_vp != vp:
+            self._pred_screen_cache = transform.instance_pix2screen(self._pred_instances)
+            self._pred_screen_cache_vp = vp
+        return self._pred_screen_cache
+
+    def _pred_button_rects(
+        self, transform: CoordinateTransform,
+    ) -> list[tuple[int, QRect]]:
+        """计算预测标签转换按钮的矩形列表。
+
+        按实例包围盒定位在左上角外侧，与删除按钮（右上角）对称。
+
+        Args:
+            transform: 坐标变换器。
+
+        Returns:
+            ``[(实例索引, 按钮矩形), ...]``，无预测数据时为空列表。
+        """
+        if not self.show_pred:
+            return []
+        pred = self._pred_screen_instances(transform)
+        if pred is None:
+            return []
+        rects: list[tuple[int, QRect]] = []
+        for i in range(len(pred)):
+            bbox = self._get_instance_bbox(pred[i])
+            if bbox is None:
+                continue
+            size = self._convert_button_size(transform, bbox)
+            rects.append((i, QRect(int(bbox.x1) - size, int(bbox.y1), size, size)))
+        return rects
+
+    def _draw_pred_convert_buttons(
+        self, painter: QPainter, transform: CoordinateTransform,
+    ) -> None:
+        """绘制预测标签的转换按钮（含悬停高亮）。
+
+        Args:
+            painter: Qt 绘制器。
+            transform: 坐标变换器。
+        """
+        for index, rect in self._pred_button_rects(transform):
+            hovered = self._hit_convert and index == self._convert_index
+            draw_convert_button_rect(painter, rect, hovered=hovered)
+
+    def _hit_convert_button(
+        self, mouse_pos: tuple[float, float], transform: CoordinateTransform,
+    ) -> Qt.CursorShape:
+        """检测鼠标是否命中预测标签的转换按钮。
+
+        命中时记录 ``_hit_convert`` 与 ``_convert_index``，仅用于点击判定，
+        不改变真实实例的 ``active_index``。
+
+        Args:
+            mouse_pos: 鼠标位置 (x, y)。
+            transform: 坐标变换器。
+
+        Returns:
+            命中返回 PointingHandCursor，否则返回 CrossCursor。
+        """
+        qpos = QPoint(int(mouse_pos[0]), int(mouse_pos[1]))
+        for index, rect in self._pred_button_rects(transform):
+            if rect.contains(qpos):
+                self._hit_convert = True
+                self._convert_index = index
+                return Qt.CursorShape.PointingHandCursor
+        return Qt.CursorShape.CrossCursor
+
+    def convert_pred_instance(self, index: int) -> bool:
+        """把指定预测实例转为真实标签。
+
+        追加到 ``true_instances`` 并清除其置信度（真实标签不保存 conf），
+        同时从预测叠加中移除该实例，避免与真实标签重复显示。
+
+        Args:
+            index: 预测实例索引。
+
+        Returns:
+            True 表示转换成功。
+        """
+        pred = self._pred_instances
+        true = self._true_instances
+        if pred is None or true is None:
+            LOGGER.warning(f"转换预测标签失败，实例未加载 index={index} task={self.task}")
+            return False
+        if not (0 <= index < len(pred)):
+            LOGGER.warning(f"转换预测标签失败，索引越界 index={index} count={len(pred)}")
+            return False
+
+        single = copy.deepcopy(pred[index])
+        if not self._append_true_instance(true, single):
+            LOGGER.warning(f"转换预测标签失败，实例无有效数据 index={index}")
+            return False
+        pred.remove_instance(index)
+        self._pred_screen_cache = None
+        self._screen_cache = None
+        self.emit_change(history=True)
+        LOGGER.info(
+            f"预测标签转真实完成 task={self.task} index={index} "
+            f"file={Path(true.im_file).name if true.im_file else '?'}"
+        )
+        return True
+
+    @staticmethod
+    def _append_true_instance(dst: AnnotationInstances, src: AnnotationInstances) -> bool:
+        """把单个实例追加到真实实例中，并清除置信度。
+
+        不调用 ``AnnotationInstances.add_instance`` —— 它按 ``isinstance`` 顺序
+        判断类型，而 ``OBB`` 继承自 ``Segment``，会被误写入 ``segments``。
+        这里直接写入与任务对应的集合，保证数据落在正确的字段上。
+
+        Args:
+            dst: 目标真实实例集合。
+            src: 源单个预测实例（已深拷贝）。
+
+        Returns:
+            True 表示追加了至少一个实例。
+        """
+        appended = False
+        if src.obbs is not None and len(src.obbs) > 0:
+            for obb in src.obbs.obbs:
+                obb.conf = -1.0
+                if dst.obbs is None:
+                    dst.obbs = OBBS([obb])
+                else:
+                    dst.obbs.addOBB(obb)
+                appended = True
+        if src.segments is not None and len(src.segments) > 0:
+            for seg in src.segments.segments:
+                seg.conf = -1.0
+                if dst.segments is None:
+                    dst.segments = Segments([seg])
+                else:
+                    dst.segments.addSegment(seg)
+                appended = True
+        if src.keypoints is not None and len(src.keypoints) > 0:
+            for kp in src.keypoints.keypoints:
+                kp.conf = -1.0
+                if dst.keypoints is None:
+                    dst.keypoints = KeyPoints(
+                        [kp], nkpt=len(kp), ndim=kp.points.shape[1],
+                    )
+                else:
+                    dst.keypoints.addKeyPoint(kp)
+                appended = True
+        if src.bboxes is not None and len(src.bboxes) > 0:
+            for box in src.bboxes.boxes:
+                box.conf = -1.0
+                if dst.bboxes is None:
+                    dst.bboxes = Bboxes([box])
+                else:
+                    dst.bboxes.addBox(box)
+                appended = True
+        if appended:
+            dst.getBoundingRect()
+        return appended
+
     # ═══════════════════════════════════════════════════════
     # 绘制管线
     # ═══════════════════════════════════════════════════════
@@ -765,14 +964,19 @@ class AnnotationTool(BaseTool, QObject):
             if bounding_rect:
                 inst.getBoundingRect()
                 self._draw_bboxes(painter, inst, show_cls, is_pred)
-            # 仅在编辑模式下绘制删除按钮（非编辑模式无意义）
-            if not is_pred and self.mode == AnnotationMode.EDIT:
-                for i in range(len(inst)):
-                    single = inst[i]
-                    bbox = self._get_instance_bbox(single)
-                    if bbox:
-                        btn_size = self._delete_button_size(transform, bbox)
-                        draw_delete_button(painter, bbox, btn_size)
+            # 仅在编辑模式下绘制按钮（非编辑模式无意义）
+            if self.mode == AnnotationMode.EDIT:
+                if not is_pred:
+                    # 真实标签：右上角删除按钮
+                    for i in range(len(inst)):
+                        single = inst[i]
+                        bbox = self._get_instance_bbox(single)
+                        if bbox:
+                            btn_size = self._delete_button_size(transform, bbox)
+                            draw_delete_button(painter, bbox, btn_size)
+                else:
+                    # 预测标签：左上角「转为真实标签」按钮
+                    self._draw_pred_convert_buttons(painter, transform)
 
         self._draw_active_plugin_overlays(painter, transform)
 
@@ -900,6 +1104,15 @@ class AnnotationTool(BaseTool, QObject):
             self.deselect()
             return Qt.CursorShape.CrossCursor
         self._hit_delete = False
+        self._hit_convert = False
+        self._convert_index = -1
+
+        # 1) 预测标签转换按钮（优先于真实标签，命中时无需 active_index）
+        cur = self._hit_convert_button(mouse_pos, transform)
+        if cur != Qt.CursorShape.CrossCursor:
+            # 悬停在预测按钮上不改变真实标注的选中状态，避免拖拽锚点丢失
+            return cur
+
         if not self._true_instances or len(self._true_instances) == 0:
             self.deselect()
             return Qt.CursorShape.CrossCursor
@@ -975,6 +1188,8 @@ class AnnotationTool(BaseTool, QObject):
             True 表示事件已处理（基类仅在 has_instances 时返回 True）。
         """
         self._event_consumed = False
+        if self._hit_convert:
+            return True  # 转换按钮不记录拖拽锚点（预测标签存在时无真实实例也可用）
         if not self.has_instances:
             return False
         if self._dispatch_plugin_event(event, transform, "on_mouse_press"):
@@ -1009,7 +1224,7 @@ class AnnotationTool(BaseTool, QObject):
         if self._dispatch_plugin_event(event, transform, "on_mouse_move"):
             self._event_consumed = True
             return True
-        if self._hit_delete:
+        if self._hit_convert or self._hit_delete:
             return False  # 跳过拖拽，让 canvas 调用 _hit_test
         if self._is_fast_select_blocking():
             return False
@@ -1032,6 +1247,13 @@ class AnnotationTool(BaseTool, QObject):
             True 表示事件已处理（基类仅在 has_instances 时返回 True）。
         """
         self._event_consumed = False
+        if self._hit_convert and not self._drawing and self._convert_index >= 0:
+            # 预测标签转换按钮：命中即把该预测实例转为真实标签
+            self.convert_pred_instance(self._convert_index)
+            self._hit_convert = False
+            self._convert_index = -1
+            self._edit_dirty = False
+            return True
         if not self.has_instances:
             return False
         if self._dispatch_plugin_event(event, transform, "on_mouse_release"):

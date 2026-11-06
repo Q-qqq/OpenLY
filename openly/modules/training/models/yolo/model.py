@@ -16,7 +16,11 @@ from openly.share import LOGGER
 from openly.share.file_io import read_yaml
 from openly.share.logging_ import disable_tqdm_capture, enable_tqdm_capture
 from openly.modules.training.contracts.yolo_param_schema import YOLOParamSchema
-from openly.modules.training.contracts.yolo_utils import get_pt_task
+from openly.modules.training.contracts.yolo_utils import (
+    get_pt_task,
+    resolve_pt_path,
+    sanitize_export_name,
+)
 from openly.modules.training.models.train_model import TrainModel
 from openly.modules.training.models.yolo.ultralytics.utils import threaded
 from openly.modules.training.models.yolo.mixins import (
@@ -108,8 +112,11 @@ class YoloModel(
             model = self._load_model_with_callbacks(model_path, task)
 
             pretrained = configs.pop("pretrained", "")
-            if isinstance(pretrained, str) and Path(pretrained).exists():
-                model.load(pretrained)
+            pretrained_path = self._resolve_pretrained_path(pretrained)
+            if pretrained_path is not None:
+                # load() 按张量形状与类别名迁移，类别数与项目不同时不会覆盖分类头
+                LOGGER.info(f"加载预训练权重 path={pretrained_path}")
+                model.load(pretrained_path)
 
             if self._stop_requested:
                 self._stop_requested = False
@@ -346,15 +353,22 @@ class YoloModel(
 
     @threaded
     def export(self) -> None:
-        """导出模型（@threaded 后台线程）。"""
+        """导出模型（@threaded 后台线程）。
+
+        导出产物统一放在当前实验的 ``weights/`` 目录：ultralytics 以模型的
+        ``pt_path`` 为基准拼接产物路径，因此导出前把基准路径改写为
+        ``weights/<导出文件名>.pt``，使选中的权重来自内置 weights 或其它
+        目录时，产物仍然落在当前实验下。
+        """
         try:
             configs = self._prepare_configs("export")
             configs.pop("yoloe_prompt", None)
-            prompt_mode = str(getattr(self, "yoloe_prompt_mode", "text") or "text")
+            export_name = str(configs.pop("export_name", "") or "")
             model_path = configs.pop("model")
             is_yoloe = "yoloe" in Path(model_path).stem.lower()
             task = get_pt_task(model_path)
             model = self._load_model_with_callbacks(model_path, task)
+            self._set_export_base_path(model, model_path, export_name)
 
             device = "cpu" if str(configs.get("device", "")).lower() == "cpu" else "cuda"
             configs["device"] = device
@@ -373,9 +387,10 @@ class YoloModel(
                 )
 
             self._drop_unsupported_export_args(configs)
+            # YOLOE 的示例向量在导出过程中由 Exporter 融合进分类头（head.fuse(pe)），
+            # 已固化在产物里，无需再额外写 .npz 旁文件
             exported = model.export(**configs)
-            if is_yoloe and prompt_mode == "visual":
-                self._save_yoloe_prompt_vectors(model, exported)
+            self.export_finished.emit(str(exported))
 
         except (ValueError, AssertionError) as e:
             msg = str(e) or "YOLOE 示例失败，数据集类别名称为空"
@@ -384,6 +399,68 @@ class YoloModel(
         except Exception:
             LOGGER.exception("导出异常")
             self.export_interrupted.emit("导出异常")
+
+    def _set_export_base_path(self, model: Any, model_path: str, export_name: str) -> None:
+        """把导出产物的基准路径改写到当前实验的 ``weights/`` 目录。
+
+        ultralytics ``Exporter`` 以模型模块自身的 ``pt_path`` 为基准拼接产物路径
+        （如 ``self.file.with_suffix(".onnx")``），因此改写该属性即可让任意来源的
+        权重（内置预训练、外部路径）把产物都落到当前实验目录。
+
+        Args:
+            model: 已加载的 YOLO/RTDETR 实例。
+            model_path: 本次导出使用的权重绝对路径。
+            export_name: 用户指定的文件名；为空时沿用权重文件名。
+        """
+        from openly.modules.training.contracts.yolo_utils import get_experiment_weights_dir
+
+        weights_dir = get_experiment_weights_dir()
+        if weights_dir is None:
+            # 未绑定实验时保持 ultralytics 默认行为（产物跟随权重所在目录）
+            LOGGER.warning(f"未绑定实验，导出产物沿用权重所在目录 model={model_path}")
+            return
+        try:
+            weights_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            LOGGER.exception(f"创建导出目录失败 path={weights_dir}")
+            return
+
+        name = sanitize_export_name(export_name) or Path(model_path).stem
+        network = getattr(model, "model", None)
+        if network is None:
+            LOGGER.warning(f"导出模型没有可写 pt_path 的网络对象 model={model_path}")
+            return
+        network.pt_path = str(weights_dir / f"{name}.pt")
+        LOGGER.info(f"导出产物目录已固定 dir={weights_dir} name={name} src={model_path}")
+
+    def _resolve_pretrained_path(self, pretrained: Any) -> str | None:
+        """解析「预训练」参数为权重文件路径。
+
+        该参数是 ``bool | string`` 联合类型：``False`` 表示不使用预训练，
+        字符串可以是内置 weights 下的文件名（下拉选项）或任意 .pt 路径。
+        旧参数文件里的 ``"False"`` / ``"True"`` 字符串按布尔值处理。
+
+        Args:
+            pretrained: 参数当前值。
+
+        Returns:
+            可用的权重路径；不使用预训练或文件不存在时返回 None。
+        """
+        if isinstance(pretrained, bool):
+            return None
+        if isinstance(pretrained, str):
+            text = pretrained.strip()
+            if text.lower() in ("", "false", "none"):
+                return None
+            if text.lower() == "true":
+                return None
+            path = resolve_pt_path(text)
+            if path is None:
+                LOGGER.warning(f"预训练权重不存在，已忽略 path={text}")
+            return path
+        if pretrained:
+            LOGGER.warning(f"预训练参数类型无效，已忽略 value={pretrained!r}")
+        return None
 
     def _drop_unsupported_export_args(self, configs: dict[str, Any]) -> None:
         """去掉当前导出格式不支持的专用参数。
@@ -409,27 +486,6 @@ class YoloModel(
             configs.pop(key)
         if dropped:
             LOGGER.debug(f"已忽略当前格式不支持的导出参数 format={fmt} keys={dropped}")
-
-    def _save_yoloe_prompt_vectors(self, model: Any, exported: str) -> None:
-        """把当前视觉示例向量写到导出文件旁边的 ``.npz``。
-
-        只在视觉示例已经写入模型之后调用。文本示例的向量留在导出的模型里，不另存文件。
-
-        Args:
-            model: 已 ``set_classes`` 的 YOLOE 实例。
-            exported: ``model.export`` 返回的文件或目录路径。
-        """
-        from openly.modules.training.models.yolo.mixins.predict_io import _yoloe_is_prompt_free
-
-        if _yoloe_is_prompt_free(model):
-            return
-        exported_path = Path(str(exported))
-        if exported_path.suffix:
-            vector_path = exported_path.with_suffix(".npz")
-        else:
-            vector_path = exported_path.parent / f"{exported_path.name}.npz"
-        saved = model.save_prompt_embeddings(vector_path)
-        LOGGER.info(f"YOLOE 视觉向量已导出 path={saved}", show_popups=True)
 
     def _predict_manifest(self, source: str | list[str]) -> tuple[str | list[str], Path | None]:
         """把多图路径列表写成清单文件，避免被当成单个大 batch。

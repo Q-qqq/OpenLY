@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from openly.share import LOGGER, ROOT
 from openly.share.Pathes import PATHES
 from openly.share.file_io import read_yaml
 
@@ -20,6 +21,216 @@ _ULTRA_MODELS_DIR = (
     Path(__file__).resolve().parent.parent / "models" / "yolo" / "ultralytics" / "cfg" / "models"
 )
 
+
+# ═══════════════════════════════════════════════════════
+# 权重目录
+# ═══════════════════════════════════════════════════════
+
+# 权重档位顺序（模型下拉列表按此排序）
+_SCALE_ORDER = ("n", "s", "m", "l", "x")
+
+# 内置 weights 目录只分发 YOLO 系权重；sam2 / mobileclip 等辅助权重不进模型选项
+_YOLO_FAMILY_KEYS = ("yolo", "rtdetr")
+
+# 非 YOLO 训练产物的辅助权重（SAM 预标注、CLIP 文本编码器等）
+_AUX_WEIGHT_KEYS = ("sam2", "sam3", "mobileclip", "clip")
+
+
+def is_aux_weight(name: str) -> bool:
+    """是否为辅助权重（SAM / CLIP 等），不可作为训练或推理模型选项。"""
+    stem = Path(name).stem.lower()
+    return any(key in stem for key in _AUX_WEIGHT_KEYS)
+
+
+def is_yoloe_name(name: str) -> bool:
+    """文件名（无路径）是否为 YOLOE 模型。"""
+    return "yoloe" in Path(name).stem.lower()
+
+
+def pt_task_kind(name: str) -> str:
+    """按文件名推断权重所属任务，供模型下拉列表归类。
+
+    后缀约定与 ``ultralytics cfg/models/`` 的 yaml 命名一致：
+    ``-seg`` 分割、``-cls`` 分类、``-pose`` 姿态、``-obb`` 旋转框、
+    ``-sem`` 语义分割、``rtdetr`` RT-DETR，其余为检测。
+
+    Args:
+        name: 权重文件名（可带路径）。
+
+    Returns:
+        任务名（detect / segment / yoloe / ...）；非 YOLO 系权重
+        （如 ``sam2_hiera_small.pt``）或开放词汇检测权重返回空字符串。
+    """
+    stem = Path(name).stem.lower()
+    if not any(key in stem for key in _YOLO_FAMILY_KEYS):
+        return ""
+    if "yoloe" in stem:
+        return "yoloe"
+    if "world" in stem:
+        # 开放词汇检测权重不在任何项目任务中直接可选
+        return ""
+    if "rtdetr" in stem:
+        return "rt-detr"
+    if "-cls" in stem:
+        return "classify"
+    if "-pose" in stem:
+        return "pose"
+    if "-obb" in stem:
+        return "obb"
+    if "-sem" in stem:
+        return "semantic"
+    if "-seg" in stem:
+        return "segment"
+    return "detect"
+
+
+def get_builtin_weights_dir() -> Path:
+    """内置权重目录：``<程序根>/weights/``。
+
+    YOLOE 预训练权重固定放在这里，不复制进实验目录。
+    """
+    return ROOT / "weights"
+
+
+def get_experiment_weights_dir() -> Path | None:
+    """当前实验的 weights 目录；未绑定实验时返回 None。"""
+    exp_dir = PATHES.experiment_dir
+    if not exp_dir or str(exp_dir) in ("", "."):
+        return None
+    return PATHES.get_weights_dir()
+
+
+# Windows 文件名非法字符（含路径分隔符，防止用户写出目录层级）
+_ILLEGAL_NAME_CHARS = '<>:"/\\|?*'
+
+
+def sanitize_export_name(name: str) -> str:
+    """清洗用户输入的导出文件名（不含扩展名）。
+
+    去掉路径分隔符与 Windows 非法字符，避免导出产物写到自己目录之外；
+    处理空白后为空时返回空字符串，由调用方回退到默认文件名。
+
+    Args:
+        name: 用户在「导出文件名」中输入的文本。
+
+    Returns:
+        可安全用于 ``weights/<name>.<后缀>`` 的文件名主干。
+    """
+    text = str(name or "").strip()
+    if not text:
+        return ""
+    cleaned = "".join("_" if ch in _ILLEGAL_NAME_CHARS else ch for ch in text)
+    cleaned = cleaned.strip().strip(".")
+    for suffix in (".pt", ".pth", ".onnx", ".engine", ".torchscript"):
+        if cleaned.lower().endswith(suffix):
+            cleaned = cleaned[: -len(suffix)]
+    if cleaned != text:
+        LOGGER.info(f"导出文件名已清洗 old={text!r} new={cleaned!r}")
+    return cleaned
+
+
+def _list_pt_names(directory: Path | None) -> list[str]:
+    """列出目录下的 .pt 文件名。
+
+    Args:
+        directory: 权重目录；None 或不存在时返回空列表。
+
+    Returns:
+        排序后的文件名列表。
+    """
+    if directory is None or not directory.exists():
+        return []
+    return sorted(p.name for p in directory.glob("*.pt"))
+
+
+def list_builtin_weights(task: str) -> list[str]:
+    """内置 weights 目录下属于指定任务的预训练权重，按档位排序。
+
+    Args:
+        task: 任务名（detect / segment / yoloe / classify / pose / obb / semantic）。
+            只有文件名归类与之一致的权重才会列出，避免跨任务误选。
+
+    Returns:
+        权重文件名列表；目录不存在或没有匹配项时为空列表。
+    """
+    names = [
+        name for name in _list_pt_names(get_builtin_weights_dir())
+        if pt_task_kind(name) == task
+    ]
+    return sorted(names, key=_scale_key)
+
+
+def _scale_key(name: str) -> tuple[int, str]:
+    """权重排序键：按 n/s/m/l/x 档位，未知档位排最后。"""
+    stem = Path(name).stem.lower()
+    for idx, scale in enumerate(_SCALE_ORDER):
+        if f"{scale}-" in stem or stem.endswith(scale):
+            return (idx, stem)
+    return (len(_SCALE_ORDER), stem)
+
+
+def list_experiment_checkpoints(task: str = "") -> list[str]:
+    """当前实验 weights 目录下可用于恢复训练的 .pt。
+
+    恢复训练需要含 epoch 与 optimizer 的 checkpoint，内置预训练权重不满足，
+    故只列实验目录；再按任务过滤掉遗留的其它任务副本与 SAM/CLIP 辅助权重。
+
+    Args:
+        task: 项目任务。空字符串时只过滤辅助权重。
+
+    Returns:
+        权重文件名列表。
+    """
+    return list_experiment_weights(task)
+
+
+def list_experiment_weights(task: str = "") -> list[str]:
+    """当前实验训练产出的权重文件名。
+
+    只保留无任务标识的 checkpoint（``best.pt`` / ``last.pt`` 等）与当前
+    任务的权重，过滤掉其它任务遗留的副本和 SAM/CLIP 辅助权重。
+
+    Args:
+        task: 项目任务。空字符串时不过滤。
+
+    Returns:
+        权重文件名列表。
+    """
+    names = _list_pt_names(get_experiment_weights_dir())
+    if not task:
+        return [n for n in names if not is_aux_weight(n)]
+    return [
+        n for n in names
+        if pt_task_kind(n) in ("", task) and not is_aux_weight(n)
+    ]
+
+
+def list_weight_names(task: str = "") -> list[str]:
+    """列出验证/预测/导出可选的权重文件名。
+
+    只列当前实验 ``weights/`` 下的训练产出（best.pt / last.pt 等）：
+
+    - ``best.pt`` / ``last.pt`` 这类无任务标识的 checkpoint 一律保留；
+    - 带其它任务标识的（例如旧实验遗留的 YOLOE 副本）、以及 SAM/CLIP
+      辅助权重都不列出。
+
+    YOLOE 是开放词汇任务，内置 ``weights/`` 里的 YOLOE 权重可直接用于
+    推理，故额外并入；其它任务的内置权重类别数不同，只能经 ``pretrained``
+    迁移，不在此列出。
+
+    Args:
+        task: 项目任务。空字符串时只列实验目录权重。
+
+    Returns:
+        去重后的文件名列表。
+    """
+    exp_names = list_experiment_weights(task)
+    if not task:
+        return exp_names
+    if task == "yoloe":
+        builtin = list_builtin_weights(task)
+        exp_names = [n for n in exp_names if n not in builtin] + builtin
+    return exp_names
 
 # ═══════════════════════════════════════════════════════
 # .pt checkpoint 读取（内部共享）
@@ -119,7 +330,7 @@ def get_pt_task(model_path: str) -> str:
 def resolve_pt_path(model_name: str) -> str | None:
     """将 .pt 模型名解析为完整路径。
 
-    依次尝试：直接路径 → weights 目录。
+    依次尝试：直接路径 → 实验 weights 目录 → 内置 weights 目录。
 
     Args:
         model_name: 模型文件名（如 ``best.pt``）。
@@ -132,11 +343,13 @@ def resolve_pt_path(model_name: str) -> str | None:
     # 直接是完整路径
     if Path(model_name).exists():
         return model_name
-    # 在 weights 目录下查找
-    weights_dir = PATHES.get_weights_dir()
-    candidate = weights_dir / model_name
-    if candidate.exists():
-        return str(candidate)
+    # 依次在实验 weights、内置 weights 目录下查找
+    for directory in (get_experiment_weights_dir(), get_builtin_weights_dir()):
+        if directory is None:
+            continue
+        candidate = directory / model_name
+        if candidate.exists():
+            return str(candidate)
     return None
 
 

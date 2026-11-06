@@ -468,4 +468,10 @@ class YoloCallbackMixin:
         self.export_started.emit()
 
     def _cb_export_end(self, exporter: Exporter) -> None:
-        self.export_finished.emit(str(exporter.file))
+        """导出引擎结束 → 记录日志。
+
+        产物路径由 ``YoloModel.export`` 在拿到 ``model.export()`` 返回值后发射，
+        此处只记录日志：``exporter.file`` 是导出前的基准路径（即输入的权重路径），
+        不能代表最终产物。
+        """
+        LOGGER.info(f"ultralytics 导出引擎结束 file={exporter.file}")
