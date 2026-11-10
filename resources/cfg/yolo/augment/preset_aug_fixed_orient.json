@@ -1,0 +1,15 @@
+{
+  "name": "固定朝向",
+  "description": "数据增强·几何变换：只关闭旋转 / 斜切 / 透视 / 上下翻转，其它增强保持当前值。适合装配极性、文字朝向敏感的场景",
+  "category": "augment",
+  "branch": "geometry",
+  "order": 111,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "degrees": 0.0,
+    "shear": 0.0,
+    "perspective": 0.0,
+    "flipud": 0.0
+  }
+}

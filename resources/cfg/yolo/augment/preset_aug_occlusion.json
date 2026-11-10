@@ -1,0 +1,13 @@
+{
+  "name": "强遮挡擦除",
+  "description": "数据增强·遮挡擦除：只提高随机擦除与轻度 cutmix，其它增强保持当前值。适合目标常被遮挡",
+  "category": "augment",
+  "branch": "occlusion",
+  "order": 140,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "erasing": 0.75,
+    "cutmix": 0.15
+  }
+}

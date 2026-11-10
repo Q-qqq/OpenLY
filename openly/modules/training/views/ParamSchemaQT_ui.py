@@ -15,16 +15,18 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QFont, QFontDatabase, QGradient, QIcon,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame,
-    QGridLayout, QHBoxLayout, QLabel, QListWidget,
-    QListWidgetItem, QPushButton, QSizePolicy, QSpacerItem,
-    QSplitter, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog,
+    QFrame, QGridLayout, QHBoxLayout, QLabel,
+    QLineEdit, QListWidget, QListWidgetItem, QPushButton,
+    QSizePolicy, QSpacerItem, QSplitter, QVBoxLayout,
+    QWidget)
 
 class Ui_Dialog(object):
     def setupUi(self, Dialog):
         if not Dialog.objectName():
             Dialog.setObjectName(u"Dialog")
-        Dialog.resize(830, 849)
+        Dialog.resize(900, 760)
+        Dialog.setMinimumSize(QSize(680, 480))
         self.gridLayout = QGridLayout(Dialog)
         self.gridLayout.setObjectName(u"gridLayout")
         self.gridLayout.setContentsMargins(0, 0, 0, 0)
@@ -32,59 +34,15 @@ class Ui_Dialog(object):
         self.widget.setObjectName(u"widget")
         self.gridLayout_2 = QGridLayout(self.widget)
         self.gridLayout_2.setObjectName(u"gridLayout_2")
-        self.gridLayout_2.setHorizontalSpacing(20)
+        self.gridLayout_2.setHorizontalSpacing(8)
+        self.gridLayout_2.setVerticalSpacing(6)
         self.gridLayout_2.setContentsMargins(9, 0, 9, 9)
-        self.Nav_splitter = QSplitter(self.widget)
-        self.Nav_splitter.setObjectName(u"Nav_splitter")
-        self.Nav_splitter.setOrientation(Qt.Horizontal)
-        self.Nav_lw = QListWidget(self.Nav_splitter)
-        self.Nav_lw.setObjectName(u"Nav_lw")
-        self.Nav_lw.setMinimumSize(QSize(110, 0))
-        self.Nav_lw.setMaximumSize(QSize(140, 16777215))
-        self.Nav_splitter.addWidget(self.Nav_lw)
-        self.Args_f = QFrame(self.Nav_splitter)
-        self.Args_f.setObjectName(u"Args_f")
-        self.Args_f.setFrameShape(QFrame.Shape.StyledPanel)
-        self.Args_f.setFrameShadow(QFrame.Shadow.Raised)
-        self.Args_layout = QVBoxLayout(self.Args_f)
-        self.Args_layout.setSpacing(6)
-        self.Args_layout.setObjectName(u"Args_layout")
-        self.Args_layout.setContentsMargins(9, 9, 9, 9)
-        self.Nav_splitter.addWidget(self.Args_f)
-
-        self.gridLayout_2.addWidget(self.Nav_splitter, 1, 0, 1, 4)
-
-        self.horizontalSpacer = QSpacerItem(456, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-
-        self.gridLayout_2.addItem(self.horizontalSpacer, 2, 0, 1, 1)
-
-        self.Ok_pb = QPushButton(self.widget)
-        self.Ok_pb.setObjectName(u"Ok_pb")
-        self.Ok_pb.setMaximumSize(QSize(72, 32))
-        self.Ok_pb.setMinimumSize(QSize(72, 32))
-
-        self.gridLayout_2.addWidget(self.Ok_pb, 2, 1, 1, 1)
-
-        self.Reset_pb = QPushButton(self.widget)
-        self.Reset_pb.setObjectName(u"Reset_pb")
-        self.Reset_pb.setMaximumSize(QSize(72, 32))
-        self.Reset_pb.setMinimumSize(QSize(72, 32))
-
-        self.gridLayout_2.addWidget(self.Reset_pb, 2, 2, 1, 1)
-
-        self.Cancel_pb = QPushButton(self.widget)
-        self.Cancel_pb.setObjectName(u"Cancel_pb")
-        self.Cancel_pb.setMaximumSize(QSize(72, 32))
-        self.Cancel_pb.setMinimumSize(QSize(72, 32))
-
-        self.gridLayout_2.addWidget(self.Cancel_pb, 2, 3, 1, 1)
-
         self.Dialog_head_f = QFrame(self.widget)
         self.Dialog_head_f.setObjectName(u"Dialog_head_f")
         self.Dialog_head_f.setFrameShape(QFrame.Shape.StyledPanel)
         self.Dialog_head_f.setFrameShadow(QFrame.Shadow.Raised)
         self.Head_layout = QHBoxLayout(self.Dialog_head_f)
-        self.Head_layout.setSpacing(15)
+        self.Head_layout.setSpacing(10)
         self.Head_layout.setObjectName(u"Head_layout")
         self.Head_layout.setContentsMargins(0, 0, 0, 0)
         self.Dialog_logo_l = QLabel(self.Dialog_head_f)
@@ -106,11 +64,14 @@ class Ui_Dialog(object):
 
         self.Head_layout.addItem(self.horizontalSpacer_7)
 
+        self.Level_l = QLabel(self.Dialog_head_f)
+        self.Level_l.setObjectName(u"Level_l")
+
+        self.Head_layout.addWidget(self.Level_l)
+
         self.Level_cbb = QComboBox(self.Dialog_head_f)
-        self.Level_cbb.addItem("")
-        self.Level_cbb.addItem("")
-        self.Level_cbb.addItem("")
         self.Level_cbb.setObjectName(u"Level_cbb")
+        self.Level_cbb.setMinimumSize(QSize(96, 0))
 
         self.Head_layout.addWidget(self.Level_cbb)
 
@@ -124,7 +85,93 @@ class Ui_Dialog(object):
 
         self.gridLayout_2.addWidget(self.Dialog_head_f, 0, 0, 1, 4)
 
-        self.gridLayout_2.setRowStretch(1, 1)
+        self.Toolbar_layout = QHBoxLayout()
+        self.Toolbar_layout.setSpacing(8)
+        self.Toolbar_layout.setObjectName(u"Toolbar_layout")
+        self.Toolbar_layout.setContentsMargins(0, 4, 0, 0)
+        self.Search_le = QLineEdit(self.widget)
+        self.Search_le.setObjectName(u"Search_le")
+        self.Search_le.setMinimumSize(QSize(180, 26))
+        self.Search_le.setMaximumSize(QSize(280, 26))
+        self.Search_le.setClearButtonEnabled(True)
+
+        self.Toolbar_layout.addWidget(self.Search_le)
+
+        self.PresetMenu_pb = QPushButton(self.widget)
+        self.PresetMenu_pb.setObjectName(u"PresetMenu_pb")
+        self.PresetMenu_pb.setMinimumSize(QSize(110, 26))
+
+        self.Toolbar_layout.addWidget(self.PresetMenu_pb)
+
+        self.ToggleAll_pb = QPushButton(self.widget)
+        self.ToggleAll_pb.setObjectName(u"ToggleAll_pb")
+        self.ToggleAll_pb.setMinimumSize(QSize(84, 26))
+
+        self.Toolbar_layout.addWidget(self.ToggleAll_pb)
+
+        self.Dev_cb = QCheckBox(self.widget)
+        self.Dev_cb.setObjectName(u"Dev_cb")
+
+        self.Toolbar_layout.addWidget(self.Dev_cb)
+
+        self.toolbar_spacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+
+        self.Toolbar_layout.addItem(self.toolbar_spacer)
+
+
+        self.gridLayout_2.addLayout(self.Toolbar_layout, 1, 0, 1, 4)
+
+        self.Nav_splitter = QSplitter(self.widget)
+        self.Nav_splitter.setObjectName(u"Nav_splitter")
+        self.Nav_splitter.setOrientation(Qt.Horizontal)
+        self.Nav_splitter.setChildrenCollapsible(False)
+        self.Nav_lw = QListWidget(self.Nav_splitter)
+        self.Nav_lw.setObjectName(u"Nav_lw")
+        self.Nav_lw.setMinimumSize(QSize(130, 0))
+        self.Nav_lw.setMaximumSize(QSize(200, 16777215))
+        self.Nav_lw.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.Nav_splitter.addWidget(self.Nav_lw)
+        self.Args_f = QFrame(self.Nav_splitter)
+        self.Args_f.setObjectName(u"Args_f")
+        self.Args_f.setFrameShape(QFrame.Shape.NoFrame)
+        self.Args_f.setFrameShadow(QFrame.Shadow.Plain)
+        self.Args_layout = QVBoxLayout(self.Args_f)
+        self.Args_layout.setSpacing(0)
+        self.Args_layout.setObjectName(u"Args_layout")
+        self.Args_layout.setContentsMargins(0, 0, 0, 0)
+        self.Nav_splitter.addWidget(self.Args_f)
+
+        self.gridLayout_2.addWidget(self.Nav_splitter, 2, 0, 1, 4)
+
+        self.Status_l = QLabel(self.widget)
+        self.Status_l.setObjectName(u"Status_l")
+        self.Status_l.setMinimumSize(QSize(0, 32))
+
+        self.gridLayout_2.addWidget(self.Status_l, 3, 0, 1, 1)
+
+        self.Reset_pb = QPushButton(self.widget)
+        self.Reset_pb.setObjectName(u"Reset_pb")
+        self.Reset_pb.setMinimumSize(QSize(72, 32))
+        self.Reset_pb.setMaximumSize(QSize(88, 32))
+
+        self.gridLayout_2.addWidget(self.Reset_pb, 3, 1, 1, 1)
+
+        self.Cancel_pb = QPushButton(self.widget)
+        self.Cancel_pb.setObjectName(u"Cancel_pb")
+        self.Cancel_pb.setMinimumSize(QSize(72, 32))
+        self.Cancel_pb.setMaximumSize(QSize(88, 32))
+
+        self.gridLayout_2.addWidget(self.Cancel_pb, 3, 2, 1, 1)
+
+        self.Ok_pb = QPushButton(self.widget)
+        self.Ok_pb.setObjectName(u"Ok_pb")
+        self.Ok_pb.setMinimumSize(QSize(88, 32))
+        self.Ok_pb.setMaximumSize(QSize(104, 32))
+
+        self.gridLayout_2.addWidget(self.Ok_pb, 3, 3, 1, 1)
+
+        self.gridLayout_2.setRowStretch(2, 1)
+        self.gridLayout_2.setColumnStretch(0, 1)
 
         self.gridLayout.addWidget(self.widget, 0, 0, 1, 1)
 
@@ -135,16 +182,31 @@ class Ui_Dialog(object):
     # setupUi
 
     def retranslateUi(self, Dialog):
-        Dialog.setWindowTitle(QCoreApplication.translate("Dialog", u"Dialog", None))
-        self.Ok_pb.setText(QCoreApplication.translate("Dialog", u"\u786e\u5b9a", None))
-        self.Reset_pb.setText(QCoreApplication.translate("Dialog", u"\u91cd\u7f6e", None))
-        self.Cancel_pb.setText(QCoreApplication.translate("Dialog", u"\u53d6\u6d88", None))
+        Dialog.setWindowTitle(QCoreApplication.translate("Dialog", u"\u53c2\u6570\u914d\u7f6e", None))
         self.Dialog_logo_l.setText("")
         self.Dialog_title_l.setText(QCoreApplication.translate("Dialog", u"\u53c2\u6570", None))
-        self.Level_cbb.setItemText(0, QCoreApplication.translate("Dialog", u"\u521d\u5b66\u8005", None))
-        self.Level_cbb.setItemText(1, QCoreApplication.translate("Dialog", u"\u719f\u7ec3", None))
-        self.Level_cbb.setItemText(2, QCoreApplication.translate("Dialog", u"\u5927\u5e08", None))
-
+        self.Level_l.setText(QCoreApplication.translate("Dialog", u"\u7ecf\u9a8c\u7b49\u7ea7", None))
         self.Close_pb.setText("")
+        self.Search_le.setPlaceholderText(QCoreApplication.translate("Dialog", u"\u641c\u7d22\u53c2\u6570\u540d\u79f0\u6216\u952e\u540d\u2026", None))
+#if QT_CONFIG(tooltip)
+        self.PresetMenu_pb.setToolTip(QCoreApplication.translate("Dialog", u"\u6309\u300c\u529f\u80fd\u6027 / \u7efc\u5408\u914d\u65b9 / \u6570\u636e\u589e\u5f3a\u300d\u4e09\u5927\u7c7b\u5957\u7528\u9884\u8bbe\u53c2\u6570", None))
+#endif // QT_CONFIG(tooltip)
+        self.PresetMenu_pb.setText(QCoreApplication.translate("Dialog", u"\u5957\u7528\u9884\u8bbe \u25be", None))
+#if QT_CONFIG(tooltip)
+        self.ToggleAll_pb.setToolTip(QCoreApplication.translate("Dialog", u"\u4e00\u6b21\u6027\u6298\u53e0\u6216\u5c55\u5f00\u5168\u90e8\u53c2\u6570\u5206\u7ec4", None))
+#endif // QT_CONFIG(tooltip)
+        self.ToggleAll_pb.setText(QCoreApplication.translate("Dialog", u"\u5168\u90e8\u6298\u53e0", None))
+#if QT_CONFIG(tooltip)
+        self.Dev_cb.setToolTip(QCoreApplication.translate("Dialog", u"\u663e\u793a\u6bcf\u4e2a\u53c2\u6570\u7684\u7c7b\u578b\u6807\u6ce8\u4e0e\u9ed8\u8ba4\u503c\uff0c\u4fbf\u4e8e\u5bf9\u7167 Ultralytics \u6587\u6863", None))
+#endif // QT_CONFIG(tooltip)
+        self.Dev_cb.setText(QCoreApplication.translate("Dialog", u"\u663e\u793a\u7c7b\u578b", None))
+        self.Status_l.setText("")
+#if QT_CONFIG(tooltip)
+        self.Reset_pb.setToolTip(QCoreApplication.translate("Dialog", u"\u5c06\u6240\u6709\u53c2\u6570\u6062\u590d\u4e3a\u9ed8\u8ba4\u503c", None))
+#endif // QT_CONFIG(tooltip)
+        self.Reset_pb.setText(QCoreApplication.translate("Dialog", u"\u91cd\u7f6e", None))
+        self.Cancel_pb.setText(QCoreApplication.translate("Dialog", u"\u53d6\u6d88", None))
+        self.Ok_pb.setProperty(u"role", QCoreApplication.translate("Dialog", u"primary", None))
+        self.Ok_pb.setText(QCoreApplication.translate("Dialog", u"\u786e\u5b9a", None))
     # retranslateUi
 

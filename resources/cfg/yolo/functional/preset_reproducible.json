@@ -1,0 +1,16 @@
+{
+  "name": "可复现 / 对标论文",
+  "description": "功能性·运行环境：只锁定确定性相关开关（固定种子、确定性算法、关 AMP 与 RAM 缓存）。训练轮次与增强保持当前设置不变",
+  "category": "functional",
+  "branch": "runtime",
+  "order": 42,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "seed": 0,
+    "deterministic": true,
+    "amp": false,
+    "cache": "disk",
+    "workers": 0
+  }
+}

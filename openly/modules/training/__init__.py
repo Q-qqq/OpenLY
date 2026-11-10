@@ -12,6 +12,11 @@ View 按需懒加载，避免 ``import TrainingViewModel`` 顺手拉起图表 / 
 
 from __future__ import annotations
 
+from openly.modules.training.contracts.param_preset import (
+    ParamPreset,
+    available_presets,
+    load_presets,
+)
 from openly.modules.training.contracts.param_schema import (
     Level,
     ParamDef,
@@ -27,7 +32,8 @@ from openly.modules.training.viewmodels import (
 
 __all__ = [
     # contracts
-    "Level", "ParamDef", "ParamSchema", "ParamUpdates", "ParamValidationResult",
+    "Level", "ParamDef", "ParamPreset", "ParamSchema", "ParamUpdates",
+    "ParamValidationResult", "available_presets", "load_presets",
     # models（运行态；训练器请走 models.create_yolo_trainer）
     "TrainingRunSession",
     # views（懒加载）

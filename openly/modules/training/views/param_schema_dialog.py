@@ -3,8 +3,9 @@
 由 ``ParamSchemaViewModel`` 驱动，通过 ``ParamWidgetFactory`` 创建控件。
 遵循 MVVM 原则：View 仅负责控件读写和信号桥接，业务逻辑在 ViewModel。
 
-参数按 section 用 CollapsibleBox 分组显示。每行参数包含：
-标签 + 控件 + 类型标注 + 默认值提示 + 描述。
+参数按 section 用 CollapsibleBox 分组显示。每行参数结构为：
+标签 + 控件 + 类型标注 + 默认值提示；描述另起一行。
+行容器使用 ``QFrame#ParamRow_f`` 透明背景，支持 hover / 已修改高亮。
 
 使用示例::
 
@@ -19,21 +20,27 @@ from __future__ import annotations
 import dataclasses
 from typing import Any
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, Qt, QTimer
+from PySide6.QtGui import QAction, QKeyEvent
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDialogButtonBox, QDoubleSpinBox,
-    QFileDialog, QFrame, QHBoxLayout, QLabel,
-    QLineEdit, QListWidgetItem, QPushButton, QScrollArea, QSizePolicy,
-    QSpinBox, QVBoxLayout, QWidget,
+    QComboBox, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFrame,
+    QHBoxLayout, QLabel, QLineEdit, QListWidgetItem, QMenu, QPushButton,
+    QScrollArea, QSizePolicy, QSpinBox, QToolButton, QVBoxLayout, QWidget,
 )
 
+from openly.modules.training.contracts.param_preset import ParamPreset
 from openly.modules.training.contracts.param_schema import ParamDef
+from openly.modules.training.viewmodels.param_schema_vm import ParamSchemaViewModel
 from openly.modules.training.views.ParamSchemaQT_ui import Ui_Dialog
 from openly.modules.training.views.param_widget_factory import ParamWidgetFactory
-from openly.modules.training.viewmodels.param_schema_vm import ParamSchemaViewModel
 from openly.ui.framework.base_dialog import FramelessDialog
 from openly.ui.framework.dialogs import MessageDialog
 from openly.ui.widgets.collapsible_box import CollapsibleBox, WheelEventFilter
+from openly.ui.widgets.slider_input import SliderInput
+from openly.ui.widgets.toggle_switch import ToggleSwitch
+
+# 搜索输入的去抖间隔（毫秒），避免每敲一键就重排 100+ 行
+_SEARCH_DEBOUNCE_MS = 180
 
 
 class ParamSchemaDialog(FramelessDialog):
@@ -41,11 +48,14 @@ class ParamSchemaDialog(FramelessDialog):
 
     以 ``ParamSchemaViewModel`` 为数据源，用 ``ParamWidgetFactory`` 动态生成控件。
     支持：
+
     - 按经验等级筛选可见参数
     - 按 operations 过滤 + section 分组显示（CollapsibleBox）
+    - 关键字搜索（名称 / 键名 / 描述），命中的分组自动展开
+    - 三大类预设菜单（功能性 / 综合配方 / 数据增强）
     - 控件值变更时通过 ViewModel 触发级联联动
-    - 多种控件类型：QLineEdit / QCheckBox / QComboBox / QSpinBox / QDoubleSpinBox
-    - 滚轮防护、等级切换确认、文件浏览类型过滤
+    - 已修改参数的行高亮 + 单行恢复默认
+    - 滚轮防护、等级切换保留已改参数与折叠状态、文件浏览类型过滤
     """
 
     def __init__(
@@ -64,10 +74,17 @@ class ParamSchemaDialog(FramelessDialog):
         self._ok: bool = False
         self._save_on_cancel: bool = False
         self._param_widgets: dict[str, QWidget] = {}
+        self._row_frames: dict[str, QFrame] = {}
+        self._reset_buttons: dict[str, QToolButton] = {}
+        self._dev_labels: list[QWidget] = []
         self._factory: ParamWidgetFactory = ParamWidgetFactory()
         self._wheel_filter: WheelEventFilter = WheelEventFilter()
         self._scroll_area: QScrollArea | None = None
         self._section_boxes: dict[str, CollapsibleBox] = {}
+        self._section_params: dict[str, list[ParamDef]] = {}
+        self._search_text: str = ""
+        self._preset_actions: list[QAction] = []
+        self._branch_menus: dict[str, QMenu] = {}
 
         # ═══════════════════════════════════════════
         # UI 加载
@@ -81,6 +98,8 @@ class ParamSchemaDialog(FramelessDialog):
         self.ui.Ok_pb.setDefault(False)
         self.ui.Reset_pb.setAutoDefault(False)
         self.ui.Cancel_pb.setAutoDefault(False)
+        self.ui.PresetMenu_pb.setAutoDefault(False)
+        self.ui.ToggleAll_pb.setAutoDefault(False)
 
         # ── 初始化等级下拉框 ──
         self.ui.Level_cbb.clear()
@@ -89,6 +108,9 @@ class ParamSchemaDialog(FramelessDialog):
             self.ui.Level_cbb.setCurrentText(self._vm.level)
         else:
             self.ui.Level_cbb.setCurrentIndex(0)
+
+        # ── 初始化预设菜单 ──
+        self._setup_presets()
 
         self._setup_ui()
         self._connect()
@@ -114,19 +136,25 @@ class ParamSchemaDialog(FramelessDialog):
     def _setup_ui(self) -> None:
         """根据当前等级和 schema 重建参数控件列表。
 
-        使用 QScrollArea + CollapsibleBox 分组结构，
-        每个 category 一个可折叠分组。
+        重建前记录折叠状态与滚动位置，重建后恢复，避免切等级 /
+        套预设后视图跳回顶部。
         """
         vm = self._vm
-        self.ui.Dialog_title_l.setText(f"{vm.task}: 参数配置 {vm.param_group}")
+        self.ui.Dialog_title_l.setText(f"{vm.task} · {vm.param_group} 参数配置")
 
         layout = self.ui.Args_f.layout()
         if layout is None:
             return
 
+        # ── 保存重建前的视图状态 ──
+        collapsed = {name: box.collapsed for name, box in self._section_boxes.items()}
+        scroll_pos = (
+            self._scroll_area.verticalScrollBar().value()
+            if self._scroll_area is not None else 0
+        )
+
         # ── 清空旧控件（含 scroll_area）──
-        self._param_widgets.clear()
-        self._section_boxes.clear()
+        self._clear_param_widgets()
         if self._scroll_area is not None:
             self._scroll_area.deleteLater()
             self._scroll_area = None
@@ -138,21 +166,25 @@ class ParamSchemaDialog(FramelessDialog):
         # ── 创建 QScrollArea ──
         scroll_area = QScrollArea(self.ui.Args_f)
         scroll_area.setWidgetResizable(True)
+        scroll_area.setFrameShape(QFrame.Shape.NoFrame)
+        scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll_area.setObjectName("args_scroll_area")
 
         container = QWidget()
         container.setObjectName("ParamsContainer")
         container_layout = QVBoxLayout(container)
-        container_layout.setSpacing(10)
-        container_layout.setContentsMargins(5, 5, 5, 5)
+        container_layout.setSpacing(6)
+        container_layout.setContentsMargins(4, 4, 8, 4)
 
         # ── 按 section 分组创建 CollapsibleBox ──
-        sections = vm.get_sections()
-        for section_name, params in sections.items():
+        self._section_params = vm.get_sections()
+        for section_name, params in self._section_params.items():
             box = self._create_collapsible_box(section_name, params)
             if box:
                 self._section_boxes[section_name] = box
+                if section_name in collapsed:
+                    box.collapsed = collapsed[section_name]
                 container_layout.addWidget(box)
 
         container_layout.addStretch(1)
@@ -162,18 +194,110 @@ class ParamSchemaDialog(FramelessDialog):
         self._scroll_area = scroll_area
 
         # ── 填充左侧导航列表（按 section 排序）──
+        self._populate_nav()
+        self._wire_scroll_sync()
+
+        # ── 恢复滚动位置 ──
+        QTimer.singleShot(
+            0, lambda: scroll_area.verticalScrollBar().setValue(scroll_pos),
+        )
+
+        # ── 应用当前搜索词 / 类型标注开关 ──
+        self._apply_search(self._search_text)
+        self._apply_dev_visibility(self.ui.Dev_cb.isChecked())
+        self._refresh_status()
+
+    def _clear_param_widgets(self) -> None:
+        """清空参数控件与索引字典。"""
+        self._param_widgets.clear()
+        self._row_frames.clear()
+        self._reset_buttons.clear()
+        self._dev_labels.clear()
+        self._section_boxes.clear()
+
+    def _populate_nav(self) -> None:
+        """按分组填充左侧导航列表，附带可见参数计数。"""
         nav = self.ui.Nav_lw
         nav.clear()
-        for section_name in self._section_boxes:
-            item = QListWidgetItem(section_name)
-            item.setData(Qt.ItemDataRole.UserRole, {"type": "section", "key": section_name})
+        for section_name, box in self._section_boxes.items():
+            params = self._section_params.get(section_name, [])
+            item = QListWidgetItem(f"{section_name}  ({len(params)})")
+            item.setData(
+                Qt.ItemDataRole.UserRole, {"type": "section", "key": section_name},
+            )
             nav.addItem(item)
+
+    def _wire_scroll_sync(self) -> None:
+        """滚动参数区时让左侧导航跟随高亮当前可见分组。"""
+        if self._scroll_area is None:
+            return
+        self._scroll_area.verticalScrollBar().valueChanged.connect(
+            self._on_scroll_changed,
+        )
+
+    # ═══════════════════════════════════════════════════════
+    # 预设菜单
+    # ═══════════════════════════════════════════════════════
+
+    def _setup_presets(self) -> None:
+        """把三大类预设构建成「套用预设 ▾」按钮下的二级菜单。
+
+        一级为大类标题（功能性 / 综合配方 / 数据增强），二级为分支分组，
+        分支内每项为一份预设。没有可用预设时按钮禁用并给出提示。
+        """
+        btn = self.ui.PresetMenu_pb
+        menu = QMenu(btn)
+        self._preset_actions.clear()
+        self._branch_menus.clear()
+
+        last_category = ""
+        for preset in self._vm.presets:
+            if preset.category != last_category:
+                last_category = preset.category
+                header = menu.addAction(preset.category_label)
+                header.setEnabled(False)
+            _append_preset_actions(
+                menu, preset, self._preset_actions, self._branch_menus,
+                self._on_preset_triggered,
+            )
+
+        btn.setMenu(menu)
+        has_presets = bool(self._vm.presets)
+        btn.setEnabled(has_presets)
+        if not has_presets:
+            btn.setToolTip("未找到预设：resources/cfg/yolo/{functional,hybrid,augment}/")
+
+    def _on_preset_triggered(self, preset: ParamPreset) -> None:
+        """预设菜单项被点击 → 确认后套用。
+
+        仅在用户已手工修改过参数时才弹确认，避免每次套用都打断操作。
+        """
+        if self._vm.modified_keys():
+            message = (
+                f"[{preset.group_label}]\n"
+                f"套用预设「{preset.name}」将覆盖其写入的参数值，是否继续？"
+            )
+            if preset.description:
+                message = f"{preset.description}\n\n{message}"
+            choice = MessageDialog.question(
+                self, "套用预设", message,
+                buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
+            )
+            if choice != QDialogButtonBox.StandardButton.Yes:
+                return
+
+        self._vm.apply_preset(preset)
+        self.ui.Status_l.setText(f"已套用预设「{preset.name}」，可点「重置」撤销")
+
+    # ═══════════════════════════════════════════════════════
+    # 分组 / 参数行
+    # ═══════════════════════════════════════════════════════
 
     def _create_collapsible_box(
         self, title: str, params: list[ParamDef],
         collapsed: bool = False,
     ) -> CollapsibleBox | None:
-        """创建可折叠的参数分组，内含参数行 QFrame。
+        """创建可折叠的参数分组，内含参数行。
 
         Args:
             title: 分组标题（如 "基础参数"、"超参数"）。
@@ -199,8 +323,13 @@ class ParamSchemaDialog(FramelessDialog):
     def _create_param_frame(self, param_def: ParamDef) -> QFrame | None:
         """创建单个参数的 QFrame 包装行。
 
-        行结构：Label | Widget | (type) | i.e. default
-        下方可选描述文本。
+        行结构恢复为原先布局::
+
+            第一行：标签 | 控件 | [浏览] | (类型) | i.e. 默认值 | ↺ | stretch
+            第二行：描述文本（可选，自动换行）
+
+        仅将外层容器改为 ``QFrame#ParamRow_f`` 透明背景，便于 hover /
+        已修改高亮，不改动原有控件排列。
 
         Args:
             param_def: 参数定义。
@@ -208,14 +337,14 @@ class ParamSchemaDialog(FramelessDialog):
         Returns:
             创建的 QFrame，创建失败返回 None。
         """
-        display_value = self._to_display_value(
-            self._vm.get_value(param_def.key), param_def
-        )
+        key = param_def.key
+        display_value = self._to_display_value(self._vm.get_value(key), param_def)
 
-        # ── 外层 QFrame ──
+        # ── 外层 QFrame（保留 ParamRow_f 透明背景，便于 QSS 高亮）──
         frame = QFrame()
-        frame.setFrameShape(QFrame.Shape.StyledPanel)
-        frame.setFrameShadow(QFrame.Shadow.Raised)
+        frame.setObjectName("ParamRow_f")
+        frame.setFrameShape(QFrame.Shape.NoFrame)
+        frame.setProperty("modified", False)
 
         frame_layout = QVBoxLayout(frame)
         frame_layout.setContentsMargins(5, 5, 5, 5)
@@ -227,6 +356,7 @@ class ParamSchemaDialog(FramelessDialog):
 
         # 标签（tooltip 显示参数键名）
         label = QLabel(param_def.name)
+        label.setObjectName(f"name_{key}")
         label.setToolTip(param_def.key)
         label.setMinimumWidth(160)
         row.addWidget(label)
@@ -235,38 +365,40 @@ class ParamSchemaDialog(FramelessDialog):
         param_with_value = dataclasses.replace(param_def, default=display_value)
         widget = self._factory.create(param_with_value, self._on_widget_value_changed)
         row.addWidget(widget)
-
-        # 安装滚轮过滤器（spinbox / combobox）
-        if isinstance(widget, (QSpinBox, QDoubleSpinBox, QComboBox)):
-            widget.installEventFilter(self._wheel_filter)
+        self._install_wheel_filter(widget)
 
         # 浏览按钮（browsable 参数）
         if param_def.browsable:
             browse_btn = QPushButton("…")
-            browse_btn.setObjectName(f"Browse_{param_def.key}_pb")
+            browse_btn.setObjectName(f"Browse_{key}_pb")
             browse_btn.setFixedWidth(32)
-            browse_btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+            browse_btn.setSizePolicy(
+                QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed,
+            )
+            browse_btn.setToolTip("浏览本地文件")
             browse_btn.clicked.connect(
-                lambda checked=None, k=param_def.key, w=widget:
-                self._on_browse(k, w)
+                lambda checked=None, k=key, w=widget: self._on_browse(k, w)
             )
             row.addWidget(browse_btn)
 
-        # 类型标签
+        # 类型标签（默认隐藏，由「显示类型」开关控制）
         type_label = QLabel(f"({param_def.param_type})")
-        type_label.setObjectName(f"type_{param_def.key}")
+        type_label.setObjectName(f"type_{key}")
         type_label.setMinimumWidth(80)
+        type_label.setVisible(self.ui.Dev_cb.isChecked())
         row.addWidget(type_label)
+        self._dev_labels.append(type_label)
 
         # 默认值提示
         default_val = param_def.default
         if default_val is not None and default_val != "":
-            default_str = str(default_val)
-            if isinstance(default_val, bool):
-                default_str = str(default_val)
-            default_label = QLabel(f"i.e. {default_str}")
-            default_label.setObjectName(f"i_e_{param_def.key}")
+            default_label = QLabel(f"i.e. {default_val}")
+            default_label.setObjectName(f"i_e_{key}")
             row.addWidget(default_label)
+
+        # 恢复默认按钮（仅在已修改时显示）
+        reset_btn = self._create_reset_button(key)
+        row.addWidget(reset_btn)
 
         row.addStretch(1)
         frame_layout.addLayout(row)
@@ -274,24 +406,92 @@ class ParamSchemaDialog(FramelessDialog):
         # ── 描述 ──
         if param_def.description:
             desc_label = QLabel(param_def.description)
-            desc_label.setObjectName(f"desc_{param_def.key}")
+            desc_label.setObjectName(f"desc_{key}")
             desc_label.setWordWrap(True)
             frame_layout.addWidget(desc_label)
 
-        self._param_widgets[param_def.key] = widget
+        self._param_widgets[key] = widget
+        self._row_frames[key] = frame
+        self._reset_buttons[key] = reset_btn
+        self._refresh_row_state(key)
         return frame
+
+    def _create_reset_button(self, key: str) -> QToolButton:
+        """创建行内「恢复默认」按钮，默认隐藏。"""
+        btn = QToolButton()
+        btn.setObjectName(f"Reset_{key}_pb")
+        btn.setText("↺")
+        btn.setToolTip("恢复此参数的默认值")
+        btn.setFixedSize(22, 22)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setVisible(False)
+        btn.clicked.connect(lambda checked=None, k=key: self._on_reset_param(k))
+        return btn
+
+    def _install_wheel_filter(self, widget: QWidget) -> None:
+        """给数值 / 下拉控件安装滚轮过滤器，防止误改值。"""
+        if isinstance(widget, (QSpinBox, QDoubleSpinBox, QComboBox)):
+            widget.installEventFilter(self._wheel_filter)
+        elif isinstance(widget, SliderInput):
+            widget.spinbox.installEventFilter(self._wheel_filter)
+            widget.slider.installEventFilter(self._wheel_filter)
+
+    # ═══════════════════════════════════════════════════════
+    # 行状态（已修改高亮）
+    # ═══════════════════════════════════════════════════════
+
+    def _refresh_row_state(self, key: str) -> None:
+        """刷新单个参数行的「已修改」视觉状态。"""
+        modified = self._vm.is_modified(key)
+
+        frame = self._row_frames.get(key)
+        if frame is not None:
+            frame.setProperty("modified", modified)
+            _repolish(frame)
+
+        btn = self._reset_buttons.get(key)
+        if btn is not None:
+            btn.setVisible(modified)
+
+    def _refresh_all_row_states(self) -> None:
+        """刷新所有参数行的「已修改」状态（值批量变化后调用）。"""
+        for key in self._row_frames:
+            self._refresh_row_state(key)
+        self._refresh_status()
+
+    def _refresh_status(self) -> None:
+        """更新底部状态提示：已修改参数数量。"""
+        if not self._row_frames:
+            self.ui.Status_l.setText("")
+            return
+        count = len([k for k in self._row_frames if self._vm.is_modified(k)])
+        if count:
+            self.ui.Status_l.setText(f"已修改 {count} 项参数")
+        else:
+            self.ui.Status_l.setText("全部参数为默认值")
 
     # ═══════════════════════════════════════════════════════
     # 信号连接
     # ═══════════════════════════════════════════════════════
 
     def _connect(self) -> None:
-        """连接对话框按钮、下拉框和 ViewModel 信号。"""
+        """连接对话框按钮、搜索框和 ViewModel 信号。"""
         # ── 按钮 ──
         self.ui.Ok_pb.clicked.connect(self._on_ok)
         self.ui.Cancel_pb.clicked.connect(self._on_cancel)
         self.ui.Reset_pb.clicked.connect(self._on_reset)
         self.ui.Level_cbb.currentTextChanged.connect(self._on_level_changed)
+        self.ui.ToggleAll_pb.clicked.connect(self._on_toggle_all)
+        self.ui.Dev_cb.toggled.connect(self._apply_dev_visibility)
+
+        # ── 搜索（去抖：避免每击键都重排上百行）──
+        self._search_timer = QTimer(self)
+        self._search_timer.setSingleShot(True)
+        self._search_timer.setInterval(_SEARCH_DEBOUNCE_MS)
+        self._search_timer.timeout.connect(
+            lambda: self._apply_search(self.ui.Search_le.text())
+        )
+        self.ui.Search_le.textChanged.connect(lambda _: self._search_timer.start())
 
         # ── 左侧导航（itemClicked 重复点击同一项也会触发）──
         self.ui.Nav_lw.itemClicked.connect(self._on_nav_select)
@@ -305,12 +505,69 @@ class ParamSchemaDialog(FramelessDialog):
         vm.warning_requested.connect(self._on_warning_requested)
 
     # ═══════════════════════════════════════════════════════
+    # 搜索 / 显示类型
+    # ═══════════════════════════════════════════════════════
+
+    def _apply_search(self, text: str) -> None:
+        """按关键字过滤参数行，命中的分组自动展开。
+
+        Args:
+            text: 搜索框文本；空串表示显示全部。
+        """
+        self._search_text = text.strip().lower()
+        keyword = self._search_text
+
+        for section_name, box in self._section_boxes.items():
+            params = self._section_params.get(section_name, [])
+            hit = 0
+            for param in params:
+                visible = self._vm.match_param(param.key, keyword)
+                frame = self._row_frames.get(param.key)
+                if frame is not None:
+                    frame.setVisible(visible)
+                if visible:
+                    hit += 1
+
+            box.setVisible(hit > 0 or not keyword)
+            if keyword and hit:
+                box.collapsed = False
+
+        if keyword:
+            total = sum(
+                1 for key in self._row_frames
+                if self._vm.match_param(key, keyword)
+            )
+            self.ui.Status_l.setText(f"匹配 {total} 项参数")
+        else:
+            self._refresh_status()
+
+    def _apply_dev_visibility(self, visible: bool) -> None:
+        """显示或隐藏类型标注。
+
+        Args:
+            visible: True 表示显示类型标注。
+        """
+        for label in self._dev_labels:
+            label.setVisible(visible)
+
+    def _on_toggle_all(self) -> None:
+        """全部折叠 / 全部展开。"""
+        if not self._section_boxes:
+            return
+        any_expanded = any(not box.collapsed for box in self._section_boxes.values())
+        for box in self._section_boxes.values():
+            box.collapsed = any_expanded
+        self.ui.ToggleAll_pb.setText("全部展开" if any_expanded else "全部折叠")
+
+    # ═══════════════════════════════════════════════════════
     # 控件值更新（View → VM 信号接线）
     # ═══════════════════════════════════════════════════════
 
     def _on_widget_value_changed(self, key: str, raw_value: Any, param_type: str) -> None:
-        """控件值变更 → 委托给 ViewModel 处理。"""
+        """控件值变更 → 委托给 ViewModel 处理，并刷新行状态。"""
         self._vm.on_widget_value_changed(key, raw_value, param_type)
+        self._refresh_row_state(key)
+        self._refresh_status()
 
     def _on_warning_requested(self, message: str) -> None:
         """ViewModel 警告信号 → 弹窗提示用户。"""
@@ -366,17 +623,20 @@ class ParamSchemaDialog(FramelessDialog):
 
         display = self._to_display_value(value, param_def)
         widget.blockSignals(True)
-        if isinstance(widget, QCheckBox):
-            widget.setChecked(display)
+        if isinstance(widget, ToggleSwitch):
+            widget.setChecked(bool(display))
         elif isinstance(widget, QComboBox):
             widget.setCurrentText(str(display))
         elif isinstance(widget, QSpinBox):
             widget.setValue(int(display))
+        elif isinstance(widget, SliderInput):
+            widget.setValue(float(display))
         elif isinstance(widget, QDoubleSpinBox):
             widget.setValue(float(display))
         elif isinstance(widget, QLineEdit):
             widget.setText(str(display))
         widget.blockSignals(False)
+        self._refresh_row_state(key)
 
     # ═══════════════════════════════════════════════════════
     # 值 → 显示格式
@@ -386,20 +646,20 @@ class ParamSchemaDialog(FramelessDialog):
     def _to_display_value(raw: Any, param_def: ParamDef | None) -> Any:
         """将原始值转换为控件可显示的格式。
 
-        - QCheckBox → bool
+        - ToggleSwitch / QCheckBox → bool
         - QSpinBox → int
-        - QDoubleSpinBox → float
+        - QDoubleSpinBox / SliderInput → float
         - QComboBox / QLineEdit → str（list 转为逗号分隔字符串）
         """
         if param_def is None:
             return str(raw) if raw is not None else ""
 
         wt = param_def.widget_type
-        if wt == "QCheckBox":
+        if wt in ("ToggleSwitch", "QCheckBox"):
             return bool(raw)
         elif wt == "QSpinBox":
             return int(raw) if raw is not None else 0
-        elif wt == "QDoubleSpinBox":
+        elif wt in ("SliderInput", "QDoubleSpinBox"):
             return float(raw) if raw is not None else 0.0
         elif wt == "QComboBox":
             return str(raw) if raw is not None else ""
@@ -425,10 +685,7 @@ class ParamSchemaDialog(FramelessDialog):
             file_filter = "所有文件 (*)"
         title = f"选择 {param_def.name}" if param_def else "选择文件"
 
-        file_path, _ = QFileDialog.getOpenFileName(
-            self, title, "", file_filter,
-        )
-
+        file_path, _ = QFileDialog.getOpenFileName(self, title, "", file_filter)
         if not file_path:
             return
 
@@ -439,7 +696,6 @@ class ParamSchemaDialog(FramelessDialog):
             widget.setEditText(file_path)
 
         # 通知 ViewModel 值已变更
-        param_def = self._vm.get_param(param_key)
         param_type = param_def.param_type if param_def else "string"
         self._on_widget_value_changed(param_key, file_path, param_type)
 
@@ -450,11 +706,12 @@ class ParamSchemaDialog(FramelessDialog):
     def _on_ok(self) -> None:
         """确认按钮：先做提交前校验。
 
-        - error：弹窗提示后默认不继续（停留在参数对话框）
+        - error：展开并定位到出错的参数，弹窗提示后停留在参数对话框
         - warning：询问是否继续，仅选择「是」才提交
         """
         result = self._vm.validate()
         if result.errors:
+            self._focus_error_params(result.error_params)
             MessageDialog.critical(self, "参数错误", "\n".join(result.errors))
             return
         if result.warnings:
@@ -468,6 +725,35 @@ class ParamSchemaDialog(FramelessDialog):
                 return
         self.accept()
         self.done(1)
+
+    def _focus_error_params(self, error_params: dict[str, str]) -> None:
+        """展开出错参数所在分组并滚动、聚焦到该控件。
+
+        Args:
+            error_params: 错误消息 → 参数键映射（可能为空）。
+        """
+        if not error_params:
+            return
+        key = next(iter(error_params))
+        target_widget = self._param_widgets.get(key)
+        frame = self._row_frames.get(key)
+        if frame is None or self._scroll_area is None:
+            return
+
+        # 先清空搜索，保证目标行未被过滤隐藏
+        if self._search_text:
+            self.ui.Search_le.clear()
+            self._apply_search("")
+
+        for box in self._section_boxes.values():
+            if box.isAncestorOf(frame):
+                box.collapsed = False
+                QTimer.singleShot(0, lambda b=box, f=frame: self._scroll_to_top(b))
+                break
+
+        if target_widget is not None:
+            target_widget.setFocus()
+        _flash_frame(frame)
 
     def _on_cancel(self) -> None:
         """取消按钮：询问用户是否保存修改后再关闭。
@@ -488,30 +774,30 @@ class ParamSchemaDialog(FramelessDialog):
     def _on_reset(self) -> None:
         """重置按钮：将所有参数恢复默认值并重建 UI。"""
         self._vm.reset_all()
+        self.ui.Status_l.setText("已恢复全部默认值")
+
+    def _on_reset_param(self, key: str) -> None:
+        """行内「恢复默认」按钮：只重置单个参数。
+
+        Args:
+            key: 参数键名。
+        """
+        default = self._vm.reset_param(key)
+        if default is None:
+            return
+        self._on_set_value(key, default)
+        self._refresh_row_state(key)
+        self._refresh_status()
 
     def _on_level_changed(self, level: str) -> None:
-        """经验等级下拉框切换 → 确认后委托给 ViewModel。
+        """经验等级下拉框切换 → 直接委托给 ViewModel。
 
-        与旧版 argsconfigM 一致：切换前询问是否保存当前编辑的参数。
-        取消/关闭弹窗时恢复原等级。
+        等级只控制参数可见范围，不重置任何值：当前 ``_values`` 原样保留，
+        切到更高等级时刚在低等级里设置的参数仍可见、值不变；切回更低等级
+        只是隐藏多出来的参数，值也不丢。因此无需再弹窗询问是否保存。
         """
         if not level or level == self._vm.level:
             return
-
-        # ── 弹窗确认是否保存 ──
-        result = MessageDialog.question(
-            self, "提示", "是否保存当前已编辑参数",
-        )
-        if result is None:  # 用户关闭弹窗（点击X按钮）
-            self.ui.Level_cbb.blockSignals(True)
-            self.ui.Level_cbb.setCurrentText(self._vm.level)
-            self.ui.Level_cbb.blockSignals(False)
-            return
-
-        if result == QDialogButtonBox.StandardButton.Yes:
-            # 保存由 Schema._values 维护，无需额外操作
-            pass
-
         self._vm.set_level(level)
 
     def _on_nav_select(self, item: QListWidgetItem) -> None:
@@ -523,19 +809,49 @@ class ParamSchemaDialog(FramelessDialog):
         if self._scroll_area is None:
             return
         data = item.data(Qt.ItemDataRole.UserRole)
-        if data is None:
+        if data is None or data.get("type") != "section":
             return
 
-        if data["type"] == "section":
-            target = self._section_boxes.get(data["key"])
-            # 若 CollapsibleBox 处于折叠状态则先展开
-            if isinstance(target, CollapsibleBox) and target.collapsed:
-                target.collapsed = False
-        else:
+        target = self._section_boxes.get(data["key"])
+        if target is None:
+            return
+        if target.collapsed:
+            target.collapsed = False
+        self._scroll_to_top(target)
+
+    def _on_scroll_changed(self, value: int) -> None:
+        """滚动参数区时同步左侧导航高亮到最上方的可见分组。
+
+        Args:
+            value: 垂直滚动条当前值（未直接使用，靠坐标反查）。
+        """
+        content = self._scroll_area.widget() if self._scroll_area else None
+        if content is None:
+            return
+        current: str | None = None
+        for name, box in self._section_boxes.items():
+            if not box.isVisible():
+                continue
+            pos = box.mapTo(content, QPoint(0, 0))
+            if pos.y() <= value + 8:
+                current = name
+            else:
+                break
+        if current is None:
+            current = next(iter(self._section_boxes), None)
+        if current is None:
             return
 
-        if target is not None:
-            self._scroll_to_top(target)
+        nav = self.ui.Nav_lw
+        for row in range(nav.count()):
+            item = nav.item(row)
+            data = item.data(Qt.ItemDataRole.UserRole) if item else None
+            if data and data.get("key") == current:
+                if nav.currentRow() != row:
+                    nav.blockSignals(True)
+                    nav.setCurrentRow(row)
+                    nav.blockSignals(False)
+                return
 
     def _scroll_to_top(self, target: QWidget) -> None:
         """将目标 widget 滚动到 QScrollArea 可视区域顶部。
@@ -543,7 +859,7 @@ class ParamSchemaDialog(FramelessDialog):
         使用坐标映射 + 直接设置滚动条值，确保目标始终对齐到顶部，
         避免 ``ensureWidgetVisible`` 在目标较大时居中显示的问题。
         """
-        content = self._scroll_area.widget()
+        content = self._scroll_area.widget() if self._scroll_area else None
         if content is None:
             return
         pos = target.mapTo(content, QPoint(0, 0))
@@ -574,8 +890,97 @@ class ParamSchemaDialog(FramelessDialog):
     # 事件处理
     # ═══════════════════════════════════════════════════════
 
-    def keyPressEvent(self, event) -> None:
-        """阻止回车键关闭对话框（防止误操作）。"""
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        """阻止回车键关闭对话框（防止误操作），但允许搜索框内回车。
+
+        Args:
+            event: 键盘事件。
+        """
         if event.key() in (Qt.Key_Return, Qt.Key_Enter):
+            if isinstance(self.focusWidget(), QLineEdit):
+                super().keyPressEvent(event)
             return
         super().keyPressEvent(event)
+
+
+# ═══════════════════════════════════════════════════════
+# 模块级辅助函数
+# ═══════════════════════════════════════════════════════
+
+def _append_preset_actions(
+    parent_menu: QMenu,
+    preset: ParamPreset,
+    store: list[QAction],
+    branch_store: dict[str, QMenu],
+    on_triggered,
+) -> None:
+    """把一份预设挂到菜单上，按 ``branch`` 归入二级子菜单。
+
+    Args:
+        parent_menu: 一级菜单（大类）。
+        preset: 待挂载的预设。
+        store: 已创建 Action 的收集列表（防止被垃圾回收）。
+        branch_store: 二级子菜单缓存（``QMenu.addMenu(str)`` 的返回值
+            在 Python 侧无强引用时会被回收，必须显式持有）。
+        on_triggered: 触发回调，签名 ``(preset) -> None``。
+    """
+    branch_menu = _find_or_add_branch_menu(parent_menu, preset.branch_label, branch_store)
+    action = branch_menu.addAction(preset.name)
+    if preset.description:
+        action.setToolTip(preset.description)
+        action.setStatusTip(preset.description)
+    action.triggered.connect(lambda checked=False, p=preset: on_triggered(p))
+    store.append(action)
+
+
+def _find_or_add_branch_menu(
+    menu: QMenu, branch_label: str, branch_store: dict[str, QMenu],
+) -> QMenu:
+    """在一级菜单中查找同名二级子菜单，不存在则创建。
+
+    Args:
+        menu: 一级菜单。
+        branch_label: 分支中文名。
+        branch_store: 二级子菜单缓存。
+
+    Returns:
+        找到或新建的二级子菜单。
+    """
+    if branch_label in branch_store:
+        return branch_store[branch_label]
+
+    branch_menu = QMenu(branch_label, menu)
+    menu.addMenu(branch_menu)
+    branch_store[branch_label] = branch_menu
+    return branch_menu
+
+
+def _repolish(widget: QWidget) -> None:
+    """强制重新应用 QSS，使动态属性（如 ``modified``）立即生效。
+
+    Args:
+        widget: 目标控件。
+    """
+    style = widget.style()
+    if style is None:
+        return
+    style.unpolish(widget)
+    style.polish(widget)
+    widget.update()
+
+
+def _flash_frame(frame: QFrame) -> None:
+    """短暂高亮一个参数行，提示用户校验出错的位置。
+
+    Args:
+        frame: 参数行 QFrame。
+    """
+    frame.setProperty("state", "error")
+    _repolish(frame)
+
+    def _clear() -> None:
+        frame.setProperty("state", "")
+        _repolish(frame)
+
+    QTimer.singleShot(1600, _clear)
+

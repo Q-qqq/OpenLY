@@ -1,0 +1,16 @@
+{
+  "name": "混合增强",
+  "description": "数据增强·组合混合：只提高 mosaic / mixup / cutmix / copy_paste，几何与色彩保持当前值。适合样本少、需增加组合多样性",
+  "category": "augment",
+  "branch": "composition",
+  "order": 130,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "close_mosaic": 20,
+    "mosaic": 1.0,
+    "mixup": 0.25,
+    "cutmix": 0.2,
+    "copy_paste": 0.1
+  }
+}

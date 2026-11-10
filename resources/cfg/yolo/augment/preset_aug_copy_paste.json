@@ -1,0 +1,13 @@
+{
+  "name": "实例粘贴",
+  "description": "数据增强·组合混合：只提高 copy_paste（mixup 模式），其它增强保持当前值。主要用于检测 / 分割",
+  "category": "augment",
+  "branch": "composition",
+  "order": 131,
+  "tasks": "detect,segment,yoloe,obb,pose",
+  "operations": "train",
+  "values": {
+    "copy_paste": 0.5,
+    "copy_paste_mode": "mixup"
+  }
+}

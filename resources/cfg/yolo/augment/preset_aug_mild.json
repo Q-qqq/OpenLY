@@ -1,0 +1,30 @@
+{
+  "name": "弱增强",
+  "description": "数据增强·增强强度：降低旋转/平移/mosaic，适合预训练微调或快速验证，避免破坏已学特征。只改增强相关键",
+  "category": "augment",
+  "branch": "intensity",
+  "order": 102,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "slice": false,
+    "close_mosaic": 5,
+    "multi_scale": 0.0,
+    "hsv_h": 0.015,
+    "hsv_s": 0.5,
+    "hsv_v": 0.3,
+    "bgr": 0.0,
+    "degrees": 5.0,
+    "translate": 0.1,
+    "scale": 0.3,
+    "shear": 0.0,
+    "perspective": 0.0,
+    "flipud": 0.0,
+    "fliplr": 0.5,
+    "mosaic": 0.3,
+    "mixup": 0.0,
+    "cutmix": 0.0,
+    "copy_paste": 0.0,
+    "erasing": 0.2
+  }
+}

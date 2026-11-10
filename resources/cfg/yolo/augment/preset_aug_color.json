@@ -1,0 +1,15 @@
+{
+  "name": "强色彩扰动",
+  "description": "数据增强·色彩扰动：只加大 hsv 与 BGR 通道随机，几何与 mosaic 等保持当前值。适合色温 / 白平衡多变",
+  "category": "augment",
+  "branch": "color",
+  "order": 120,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "hsv_h": 0.04,
+    "hsv_s": 0.9,
+    "hsv_v": 0.6,
+    "bgr": 0.15
+  }
+}

@@ -6,12 +6,18 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>830</width>
-    <height>849</height>
+    <width>1080</width>
+    <height>800</height>
    </rect>
   </property>
+  <property name="minimumSize">
+   <size>
+    <width>820</width>
+    <height>520</height>
+   </size>
+  </property>
   <property name="windowTitle">
-   <string>Dialog</string>
+   <string>参数配置</string>
   </property>
   <layout class="QGridLayout" name="gridLayout">
    <property name="leftMargin">
@@ -28,7 +34,7 @@
    </property>
    <item row="0" column="0">
     <widget class="QWidget" name="widget" native="true">
-     <layout class="QGridLayout" name="gridLayout_2" rowstretch="0,1,0">
+     <layout class="QGridLayout" name="gridLayout_2" rowstretch="0,0,1,0" columnstretch="1,0,0,0">
       <property name="leftMargin">
        <number>9</number>
       </property>
@@ -42,129 +48,12 @@
        <number>9</number>
       </property>
       <property name="horizontalSpacing">
-       <number>20</number>
+       <number>8</number>
       </property>
-      <!-- ═══════ Row 1: 左侧导航 + 右侧参数区 ═══════ -->
-      <item row="1" column="0" colspan="4">
-       <widget class="QSplitter" name="Nav_splitter">
-        <property name="orientation">
-         <enum>Qt::Horizontal</enum>
-        </property>
-        <!-- 左侧导航列表 -->
-        <widget class="QListWidget" name="Nav_lw">
-         <property name="minimumSize">
-          <size>
-           <width>110</width>
-           <height>0</height>
-          </size>
-         </property>
-         <property name="maximumSize">
-          <size>
-           <width>140</width>
-           <height>16777215</height>
-          </size>
-         </property>
-        </widget>
-        <!-- 右侧参数滚动区 -->
-        <widget class="QFrame" name="Args_f">
-         <property name="frameShape">
-          <enum>QFrame::Shape::StyledPanel</enum>
-         </property>
-         <property name="frameShadow">
-          <enum>QFrame::Shadow::Raised</enum>
-         </property>
-         <layout class="QVBoxLayout" name="Args_layout">
-          <property name="spacing">
-           <number>6</number>
-          </property>
-          <property name="leftMargin">
-           <number>9</number>
-          </property>
-          <property name="topMargin">
-           <number>9</number>
-          </property>
-          <property name="rightMargin">
-           <number>9</number>
-          </property>
-          <property name="bottomMargin">
-           <number>9</number>
-          </property>
-         </layout>
-        </widget>
-       </widget>
-      </item>
-      <!-- ═══════ Row 2: 底部按钮栏 ═══════ -->
-      <item row="2" column="0">
-       <spacer name="horizontalSpacer">
-        <property name="orientation">
-         <enum>Qt::Orientation::Horizontal</enum>
-        </property>
-        <property name="sizeHint" stdset="0">
-         <size>
-          <width>456</width>
-          <height>20</height>
-         </size>
-        </property>
-       </spacer>
-      </item>
-      <item row="2" column="1">
-       <widget class="QPushButton" name="Ok_pb">
-        <property name="maximumSize">
-         <size>
-          <width>72</width>
-          <height>32</height>
-         </size>
-        </property>
-        <property name="minimumSize">
-         <size>
-          <width>72</width>
-          <height>32</height>
-         </size>
-        </property>
-        <property name="text">
-         <string>确定</string>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="2">
-       <widget class="QPushButton" name="Reset_pb">
-        <property name="maximumSize">
-         <size>
-          <width>72</width>
-          <height>32</height>
-         </size>
-        </property>
-        <property name="minimumSize">
-         <size>
-          <width>72</width>
-          <height>32</height>
-         </size>
-        </property>
-        <property name="text">
-         <string>重置</string>
-        </property>
-       </widget>
-      </item>
-      <item row="2" column="3">
-       <widget class="QPushButton" name="Cancel_pb">
-        <property name="maximumSize">
-         <size>
-          <width>72</width>
-          <height>32</height>
-         </size>
-        </property>
-        <property name="minimumSize">
-         <size>
-          <width>72</width>
-          <height>32</height>
-         </size>
-        </property>
-        <property name="text">
-         <string>取消</string>
-        </property>
-       </widget>
-      </item>
-      <!-- ═══════ Row 0: 标题栏 ═══════ -->
+      <property name="verticalSpacing">
+       <number>6</number>
+      </property>
+      <!-- ═══════ Row 0: 标题栏（仅拖动区 + 等级 + 关闭） ═══════ -->
       <item row="0" column="0" colspan="4">
        <widget class="QFrame" name="Dialog_head_f">
         <property name="frameShape">
@@ -175,7 +64,7 @@
         </property>
         <layout class="QHBoxLayout" name="Head_layout">
          <property name="spacing">
-          <number>15</number>
+          <number>10</number>
          </property>
          <property name="leftMargin">
           <number>0</number>
@@ -244,22 +133,20 @@
           </spacer>
          </item>
          <item>
+          <widget class="QLabel" name="Level_l">
+           <property name="text">
+            <string>经验等级</string>
+           </property>
+          </widget>
+         </item>
+         <item>
           <widget class="QComboBox" name="Level_cbb">
-           <item>
-            <property name="text">
-             <string>初学者</string>
-            </property>
-           </item>
-           <item>
-            <property name="text">
-             <string>熟练</string>
-            </property>
-           </item>
-           <item>
-            <property name="text">
-             <string>大师</string>
-            </property>
-           </item>
+           <property name="minimumSize">
+            <size>
+             <width>96</width>
+             <height>0</height>
+            </size>
+           </property>
           </widget>
          </item>
          <item>
@@ -282,6 +169,233 @@
           </widget>
          </item>
         </layout>
+       </widget>
+      </item>
+      <!-- ═══════ Row 1: 工具条（搜索 + 预设菜单 + 视图操作） ═══════ -->
+      <item row="1" column="0" colspan="4">
+       <layout class="QHBoxLayout" name="Toolbar_layout">
+        <property name="spacing">
+         <number>8</number>
+        </property>
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>4</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <item>
+         <widget class="QLineEdit" name="Search_le">
+          <property name="minimumSize">
+           <size>
+            <width>180</width>
+            <height>26</height>
+           </size>
+          </property>
+          <property name="maximumSize">
+           <size>
+            <width>280</width>
+            <height>26</height>
+           </size>
+          </property>
+          <property name="placeholderText">
+           <string>搜索参数名称或键名…</string>
+          </property>
+          <property name="clearButtonEnabled">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="PresetMenu_pb">
+          <property name="minimumSize">
+           <size>
+            <width>110</width>
+            <height>26</height>
+           </size>
+          </property>
+          <property name="toolTip">
+           <string>按「功能性 / 综合配方 / 数据增强」三大类套用预设参数</string>
+          </property>
+          <property name="text">
+           <string>套用预设 ▾</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="ToggleAll_pb">
+          <property name="minimumSize">
+           <size>
+            <width>84</width>
+            <height>26</height>
+           </size>
+          </property>
+          <property name="toolTip">
+           <string>一次性折叠或展开全部参数分组</string>
+          </property>
+          <property name="text">
+           <string>全部折叠</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QCheckBox" name="Dev_cb">
+          <property name="toolTip">
+           <string>显示每个参数的类型标注与默认值，便于对照 Ultralytics 文档</string>
+          </property>
+          <property name="text">
+           <string>显示类型</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="toolbar_spacer">
+          <property name="orientation">
+           <enum>Qt::Orientation::Horizontal</enum>
+          </property>
+          <property name="sizeHint" stdset="0">
+           <size>
+            <width>40</width>
+            <height>20</height>
+           </size>
+          </property>
+         </spacer>
+        </item>
+       </layout>
+      </item>
+      <!-- ═══════ Row 2: 左侧导航 + 右侧参数区 ═══════ -->
+      <item row="2" column="0" colspan="4">
+       <widget class="QSplitter" name="Nav_splitter">
+        <property name="orientation">
+         <enum>Qt::Horizontal</enum>
+        </property>
+        <property name="childrenCollapsible">
+         <bool>false</bool>
+        </property>
+        <widget class="QListWidget" name="Nav_lw">
+         <property name="minimumSize">
+          <size>
+           <width>130</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="maximumSize">
+          <size>
+           <width>200</width>
+           <height>16777215</height>
+          </size>
+         </property>
+         <property name="focusPolicy">
+          <enum>Qt::FocusPolicy::NoFocus</enum>
+         </property>
+        </widget>
+        <widget class="QFrame" name="Args_f">
+         <property name="frameShape">
+          <enum>QFrame::Shape::NoFrame</enum>
+         </property>
+         <property name="frameShadow">
+          <enum>QFrame::Shadow::Plain</enum>
+         </property>
+         <layout class="QVBoxLayout" name="Args_layout">
+          <property name="spacing">
+           <number>0</number>
+          </property>
+          <property name="leftMargin">
+           <number>0</number>
+          </property>
+          <property name="topMargin">
+           <number>0</number>
+          </property>
+          <property name="rightMargin">
+           <number>0</number>
+          </property>
+          <property name="bottomMargin">
+           <number>0</number>
+          </property>
+         </layout>
+        </widget>
+       </widget>
+      </item>
+      <!-- ═══════ Row 3: 底部状态 + 按钮栏 ═══════ -->
+      <item row="3" column="0">
+       <widget class="QLabel" name="Status_l">
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>32</height>
+         </size>
+        </property>
+        <property name="text">
+         <string/>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="1">
+       <widget class="QPushButton" name="Reset_pb">
+        <property name="minimumSize">
+         <size>
+          <width>72</width>
+          <height>32</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>88</width>
+          <height>32</height>
+         </size>
+        </property>
+        <property name="toolTip">
+         <string>将所有参数恢复为默认值</string>
+        </property>
+        <property name="text">
+         <string>重置</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="2">
+       <widget class="QPushButton" name="Cancel_pb">
+        <property name="minimumSize">
+         <size>
+          <width>72</width>
+          <height>32</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>88</width>
+          <height>32</height>
+         </size>
+        </property>
+        <property name="text">
+         <string>取消</string>
+        </property>
+       </widget>
+      </item>
+      <item row="3" column="3">
+       <widget class="QPushButton" name="Ok_pb">
+        <property name="minimumSize">
+         <size>
+          <width>88</width>
+          <height>32</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>104</width>
+          <height>32</height>
+         </size>
+        </property>
+        <property name="role" stdset="0">
+         <string>primary</string>
+        </property>
+        <property name="text">
+         <string>确定</string>
+        </property>
        </widget>
       </item>
      </layout>

@@ -85,10 +85,12 @@ class ParamValidationResult:
     Attributes:
         warnings: 可继续提交的提醒（如尺寸与训练值不一致）。
         errors: 阻止提交的错误（须先修正）。
+        error_params: 错误消息 → 参数键。View 据此展开分组并定位到出错的控件。
     """
 
     warnings: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    error_params: dict[str, str] = field(default_factory=dict)
 
     @property
     def ok(self) -> bool:
@@ -99,9 +101,16 @@ class ParamValidationResult:
         """追加一条警告。"""
         self.warnings.append(message)
 
-    def add_error(self, message: str) -> None:
-        """追加一条错误。"""
+    def add_error(self, message: str, param_key: str = "") -> None:
+        """追加一条错误。
+
+        Args:
+            message: 错误描述。
+            param_key: 出错的参数键（可选）。提供后 View 可滚动并聚焦到该控件。
+        """
         self.errors.append(message)
+        if param_key:
+            self.error_params[param_key] = message
 
 
 # ═══════════════════════════════════════════════════════
@@ -132,7 +141,7 @@ class ParamDef:
     """提示文本（tooltip）。"""
 
     widget_type: str = "QLineEdit"
-    """Qt 控件类型: QComboBox | QCheckBox | QSpinBox | QDoubleSpinBox | QLineEdit。"""
+    """Qt 控件类型: QComboBox | ToggleSwitch | SliderInput | QSpinBox | QDoubleSpinBox | QLineEdit。"""
 
     param_type: str = "str"
     """数据类型: int | float | bool | string | list | dict 或复合类型。"""
@@ -186,6 +195,9 @@ class ParamDef:
 
     step: float | None = None
     """数值控件的步长。"""
+
+    unit: str = ""
+    """数值控件的单位后缀（如 ``"px"`` / ``"%"`` / ``"h"``），显示在输入框内。"""
 
     width: int | None = None
     """控件的最小宽度（像素）。"""
@@ -405,6 +417,23 @@ class ParamSchema:
     def set_value(self, key: str, value: Any) -> None:
         """程序化设置参数当前值（不触发 on_value_changed 事件）。"""
         self._values[key] = value
+
+    def get_value_or_default(self, key: str) -> Any:
+        """读取参数的当前值（实例 ``_values`` 优先，缺失时回退默认值）。
+
+        与 ``get(key).current_value`` 的区别：不解析动态选项、不构造副本，
+        开销极低，适合在「已修改」判断等高频调用路径使用。
+
+        Args:
+            key: 参数键名。
+
+        Returns:
+            当前值；参数不存在时返回 None。
+        """
+        if key in self._values:
+            return self._values[key]
+        param_def = getattr(type(self), key, None)
+        return param_def.default if isinstance(param_def, ParamDef) else None
 
     def reset_values(self) -> None:
         """将所有参数的当前值重置为各自的 default。"""

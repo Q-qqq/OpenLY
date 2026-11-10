@@ -1,0 +1,16 @@
+{
+  "name": "强几何变换",
+  "description": "数据增强·几何变换：只加大旋转 / 平移 / 斜切 / 透视 / 上下翻转，其它增强保持当前值。适合拍摄角度多变",
+  "category": "augment",
+  "branch": "geometry",
+  "order": 110,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "degrees": 45.0,
+    "translate": 0.25,
+    "shear": 5.0,
+    "perspective": 0.0005,
+    "flipud": 0.2
+  }
+}

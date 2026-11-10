@@ -1,0 +1,17 @@
+{
+  "name": "低显存 / 笔记本",
+  "description": "功能性·运行环境：只压缩显存占用（减小 batch、关闭 compile、长边适应）。训练策略与增强保持当前设置不变",
+  "category": "functional",
+  "branch": "runtime",
+  "order": 40,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "batch": 2,
+    "amp": true,
+    "cache": "disk",
+    "rect": true,
+    "compile": false,
+    "multi_scale": 0.0
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "快速验证",
+  "description": "功能性·训练目标：少轮次 + 小数据比例，用于快速跑通流程或粗调参，不出最终模型。不改数据增强，建议再叠加「弱增强」以加快单轮",
+  "category": "functional",
+  "branch": "train_goal",
+  "order": 12,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "epochs": 20,
+    "batch": 8,
+    "fraction": 0.3,
+    "patience": 10,
+    "optimizer": "auto",
+    "lr0": 0.01,
+    "lrf": 0.01,
+    "cos_lr": false,
+    "warmup_epochs": 1,
+    "amp": true,
+    "cache": true,
+    "workers": 0,
+    "save": true,
+    "save_period": -1,
+    "val": true,
+    "plots": true
+  }
+}

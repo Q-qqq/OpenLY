@@ -1,0 +1,16 @@
+{
+  "name": "夜间 / 低照度",
+  "description": "数据增强·场景光照：只加强明度 / 饱和度 / 色相、BGR 随机与随机擦除，几何与 mosaic 保持当前值",
+  "category": "augment",
+  "branch": "lighting",
+  "order": 160,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "hsv_h": 0.03,
+    "hsv_s": 0.9,
+    "hsv_v": 0.6,
+    "bgr": 0.1,
+    "erasing": 0.6
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "实例分割",
+  "description": "功能性·任务专用：开启 overlap_mask、mask_ratio=4（默认 proto 分辨率）。实例粘贴等增强请另选增强预设",
+  "category": "functional",
+  "branch": "task",
+  "order": 33,
+  "tasks": "segment,yoloe",
+  "operations": "train",
+  "values": {
+    "epochs": 200,
+    "batch": 8,
+    "patience": 50,
+    "optimizer": "auto",
+    "lr0": 0.01,
+    "lrf": 0.01,
+    "momentum": 0.937,
+    "weight_decay": 0.0005,
+    "warmup_epochs": 3,
+    "cos_lr": true,
+    "amp": true,
+    "cache": true,
+    "workers": 0,
+    "overlap_mask": true,
+    "mask_ratio": 4,
+    "box": 7.5,
+    "cls": 0.5,
+    "dfl": 1.5
+  }
+}

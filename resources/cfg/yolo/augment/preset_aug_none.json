@@ -1,0 +1,29 @@
+{
+  "name": "关闭增强",
+  "description": "数据增强·增强强度：关闭主要增强入口（mosaic / 几何 / 色彩 / 混合 / 擦除）。只写决定性开关，其它训练超参保持当前值",
+  "category": "augment",
+  "branch": "intensity",
+  "order": 103,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "close_mosaic": 0,
+    "multi_scale": 0.0,
+    "hsv_h": 0.0,
+    "hsv_s": 0.0,
+    "hsv_v": 0.0,
+    "bgr": 0.0,
+    "degrees": 0.0,
+    "translate": 0.0,
+    "scale": 0.0,
+    "shear": 0.0,
+    "perspective": 0.0,
+    "flipud": 0.0,
+    "fliplr": 0.0,
+    "mosaic": 0.0,
+    "mixup": 0.0,
+    "cutmix": 0.0,
+    "copy_paste": 0.0,
+    "erasing": 0.0
+  }
+}

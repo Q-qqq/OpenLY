@@ -1,0 +1,17 @@
+{
+  "name": "CPU 训练",
+  "description": "功能性·运行环境：只切换到 CPU 并按其限制收敛资源（关 AMP/缓存、减小 batch）。训练轮次、超参数与增强保持当前值不变",
+  "category": "functional",
+  "branch": "runtime",
+  "order": 41,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "device": "CPU",
+    "amp": false,
+    "cache": false,
+    "workers": 0,
+    "batch": 2,
+    "rect": true
+  }
+}

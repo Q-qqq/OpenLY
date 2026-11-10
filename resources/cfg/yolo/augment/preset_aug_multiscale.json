@@ -1,0 +1,13 @@
+{
+  "name": "多尺度抖动",
+  "description": "数据增强·尺度变化：只开 multi_scale 并加大 scale，其它增强保持当前值。适合目标尺度跨度大",
+  "category": "augment",
+  "branch": "scale",
+  "order": 150,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "multi_scale": 0.3,
+    "scale": 0.9
+  }
+}

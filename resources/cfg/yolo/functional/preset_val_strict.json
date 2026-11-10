@@ -1,0 +1,17 @@
+{
+  "name": "验证（严格）",
+  "description": "功能性·推理评估：官方评估口径 conf 0.001 + iou 0.7 + 保存 COCO JSON，用于横向对比实验指标",
+  "category": "functional",
+  "branch": "eval",
+  "order": 51,
+  "operations": "val",
+  "values": {
+    "split": "val",
+    "conf": 0.001,
+    "iou": 0.7,
+    "max_det": 300,
+    "save_json": true,
+    "plots": true,
+    "dnn": false
+  }
+}

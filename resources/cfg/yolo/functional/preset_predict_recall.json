@@ -1,0 +1,24 @@
+{
+  "name": "预测（高召回）",
+  "description": "功能性·推理评估：低置信度 + 大 max_det + TTA，尽量不漏检，适合人工复核",
+  "category": "functional",
+  "branch": "eval",
+  "order": 50,
+  "operations": "predict",
+  "values": {
+    "source": "val",
+    "conf": 0.1,
+    "iou": 0.6,
+    "max_det": 1000,
+    "augment": true,
+    "agnostic_nms": false,
+    "save_txt": true,
+    "save_conf": true,
+    "save_crop": false,
+    "show_labels": true,
+    "show_conf": true,
+    "show_boxes": true,
+    "line_width": 1,
+    "vid_stride": 1
+  }
+}

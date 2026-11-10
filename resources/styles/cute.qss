@@ -291,6 +291,134 @@ QWidget#ParamsContainer QWidget {
     font-size: 12px;
 }
 
+/* ═══════════════════════════════════════════════════
+   参数配置对话框 —— 参数行 / 搜索框 / 状态栏
+   ═══════════════════════════════════════════════════ */
+
+/* ── 参数行：透明行，靠 hover 与左缘高亮区分 ── */
+QFrame#ParamRow_f {
+    background: transparent;
+    border: none;
+    border-left: 2px solid transparent;
+    border-radius: 6px;
+}
+QFrame#ParamRow_f:hover {
+    background: rgba(205, 127, 50, 0.07);
+}
+/* 已修改：左缘铜色高亮条 + 极淡底色 */
+QFrame#ParamRow_f[modified="true"] {
+    background: rgba(205, 127, 50, 0.10);
+    border-left: 2px solid #CD7F32;
+}
+/* 校验出错：短暂闪红 */
+QFrame#ParamRow_f[state="error"] {
+    background: rgba(214, 69, 69, 0.14);
+    border-left: 2px solid #D64545;
+}
+
+/* ── 参数标签列（左对齐） ── */
+QWidget#ParamsContainer QLabel[objectName^="name_"] {
+    background: transparent;
+    color: #4A4453;
+    font-weight: bold;
+}
+
+/* ── 右侧描述：单行省略，弱化显示 ── */
+QWidget#ParamsContainer QLabel[objectName^="desc_"] {
+    background: transparent;
+    color: #9A93A6;
+    font-size: 11px;
+}
+
+/* ── i.e. 默认值提示 ── */
+QWidget#ParamsContainer QLabel[objectName^="i_e_"] {
+    background: transparent;
+    color: #9A93A6;
+    font-size: 11px;
+}
+
+/* ── 类型标注（默认隐藏） ── */
+QWidget#ParamsContainer QLabel[objectName^="type_"] {
+    background: transparent;
+    color: #B0A9BC;
+    font-size: 11px;
+}
+
+/* ── 行内「恢复默认」小按钮 ── */
+QToolButton[objectName^="Reset_"] {
+    background: transparent;
+    border: 1px solid #D9B48A;
+    border-radius: 11px;
+    color: #B5703A;
+    font-size: 13px;
+    padding: 0px;
+}
+QToolButton[objectName^="Reset_"]:hover {
+    background: rgba(205, 127, 50, 0.18);
+    border-color: #CD7F32;
+}
+
+/* ── 搜索框 ── */
+QLineEdit#Search_le {
+    background: #FFFFFF;
+    border: 2px solid #E0D5C8;
+    border-radius: 13px;
+    padding: 2px 10px;
+    color: #4A4453;
+}
+QLineEdit#Search_le:focus {
+    border-color: #CD7F32;
+}
+
+/* ── 工具条按钮与预设菜单按钮 ── */
+QPushButton#PresetMenu_pb, QPushButton#ToggleAll_pb {
+    background: transparent;
+    border: 2px solid #E0D5C8;
+    border-radius: 6px;
+    color: #7A5B3A;
+    padding: 2px 10px;
+}
+QPushButton#PresetMenu_pb:hover, QPushButton#ToggleAll_pb:hover {
+    background: rgba(205, 127, 50, 0.12);
+    border-color: #CD7F32;
+}
+QPushButton#PresetMenu_pb::menu-indicator {
+    image: none;
+    width: 0px;
+}
+QPushButton#PresetMenu_pb:disabled, QPushButton#ToggleAll_pb:disabled {
+    color: #C0B8B0;
+    border-color: #EDE7E0;
+}
+
+/* ── 主操作按钮（确定） ── */
+QPushButton[role="primary"] {
+    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #D99B5E, stop:1 #B5703A);
+    border: 2px solid #A05C28;
+    color: #FFFFFF;
+    font-weight: bold;
+    border-radius: 8px;
+}
+QPushButton[role="primary"]:hover {
+    background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #E5AC70, stop:1 #C97F45);
+}
+
+/* ── 底部状态提示 ── */
+QLabel#Status_l {
+    background: transparent;
+    color: #8A8494;
+    font-size: 11px;
+}
+
+/* ── 经验等级标签 ── */
+QLabel#Level_l {
+    background: transparent;
+    color: #6B6478;
+    font-size: 12px;
+}
+
 QTextEdit {
     border: 2px solid #CD7F32;
     border-radius: 10px;
@@ -532,13 +660,45 @@ QComboBox::drop-down {
     subcontrol-position: center right;
     width: 24px;
     border: none;
+    border-left: 1px solid transparent; /* 占位，悬停时才点亮分隔线 */
     border-top-right-radius: 8px;
     border-bottom-right-radius: 8px;
     background: transparent;
 }
 
+/* 悬停：下拉区点亮底色 + 左侧金色分隔线 */
+QComboBox::drop-down:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #F3E9FF, stop:1 #E4D4FF);
+    border-left: 1px solid #CD7F32;
+}
+
+QComboBox::drop-down:pressed {
+    background: #E4D4FF;
+    border-left: 1px solid #CD7F32;
+}
+
+/* 展开时保持高亮，提示列表已弹出 */
+QComboBox::drop-down:on {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 #F3E9FF, stop:1 #E4D4FF);
+    border-left: 1px solid #CD7F32;
+}
+
+QComboBox::drop-down:disabled {
+    background: transparent;
+    border-left: 1px solid transparent;
+}
+
 QComboBox::down-arrow {
     image: url(../icons/table_chevron_cute.svg);
+    width: 10px;
+    height: 8px;
+}
+
+QComboBox::down-arrow:hover,
+QComboBox::down-arrow:on {
+    image: url(../icons/table_chevron_cute_hover.svg);
     width: 10px;
     height: 8px;
 }
@@ -780,8 +940,23 @@ QTableWidget QComboBox::drop-down {
     background: transparent;
 }
 
+/* 表格内下拉框同样要有悬停/展开反馈，否则只有全局 QComboBox 会变 */
+QTableWidget QComboBox::drop-down:hover,
+QTableWidget QComboBox::drop-down:on {
+    background: rgba(205, 127, 50, 0.15);
+    border-top-right-radius: 4px;
+    border-bottom-right-radius: 4px;
+}
+
 QTableWidget QComboBox::down-arrow {
     image: url(../icons/table_chevron_cute.svg);
+    width: 10px;
+    height: 8px;
+}
+
+QTableWidget QComboBox::down-arrow:hover,
+QTableWidget QComboBox::down-arrow:on {
+    image: url(../icons/table_chevron_cute_hover.svg);
     width: 10px;
     height: 8px;
 }
@@ -1006,6 +1181,80 @@ SegmentedControl QPushButton[position="last"] {
 }
 SegmentedControl QPushButton[position="only"] {
     border-radius: 8px;
+}
+
+/*===== 自定义开关 =====*/
+ToggleSwitch {
+    qproperty-trackColor: #D8BFD8;
+    qproperty-onColor: #9B72C5;
+    qproperty-handleColor: #FFFFFF;
+}
+
+/*===== 参数对话框滑块复合控件 =====*/
+SliderInput {
+    background: transparent;
+    min-height: 28px;
+}
+
+SliderInput QSlider#SliderInput_hs {
+    background: transparent;
+    min-height: 28px;
+    max-height: 28px;
+}
+
+SliderInput QSlider#SliderInput_hs::groove:horizontal {
+    height: 6px;
+    background: #EDE7F6;
+    border: 1px solid #D8BFD8;
+    border-radius: 3px;
+    margin: 0;
+}
+
+SliderInput QSlider#SliderInput_hs::sub-page:horizontal {
+    background: qlineargradient(
+        x1:0, y1:0, x2:1, y2:0,
+        stop:0 #67E8F9,
+        stop:1 #818CF8
+    );
+    border-radius: 3px;
+}
+
+SliderInput QSlider#SliderInput_hs::add-page:horizontal {
+    background: #F8F4FF;
+    border-radius: 3px;
+}
+
+SliderInput QSlider#SliderInput_hs::handle:horizontal {
+    width: 14px;
+    height: 14px;
+    margin: -5px 0;
+    background: #FFFFFF;
+    border: 2px solid #818CF8;
+    border-radius: 7px;
+}
+
+SliderInput QSlider#SliderInput_hs::handle:horizontal:hover {
+    border-color: #22D3EE;
+    border-width: 2px;
+}
+
+SliderInput QSlider#SliderInput_hs::handle:horizontal:pressed {
+    background: #FFFFFF;
+    border: 2px solid #C4B5FD;
+}
+
+SliderInput QDoubleSpinBox#SliderInput_dsb {
+    background: #F8F4FF;
+    color: #4A4453;
+    border: 1px solid #D8BFD8;
+    border-radius: 6px;
+    padding: 0 6px;
+    min-height: 24px;
+    max-height: 26px;
+}
+
+SliderInput QDoubleSpinBox#SliderInput_dsb:focus {
+    border-color: #9B72C5;
 }
 
 /* 日历内部是 QTableView。全局 item 左右 padding 后，

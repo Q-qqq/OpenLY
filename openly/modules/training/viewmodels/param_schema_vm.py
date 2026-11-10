@@ -21,6 +21,10 @@ from PySide6.QtCore import Signal
 
 from openly.core.observable import Observable
 from openly.share import LOGGER
+from openly.modules.training.contracts.param_preset import (
+    ParamPreset,
+    available_presets,
+)
 from openly.modules.training.contracts.param_schema import (
     Level,
     ParamDef,
@@ -28,6 +32,13 @@ from openly.modules.training.contracts.param_schema import (
     ParamUpdates,
     ParamValidationResult,
 )
+
+# 预设值不合法（不属于下拉选项 / 无法解析）时的哨兵
+_SKIP = object()
+
+# 预设不允许改写的参数：图像尺寸与模型强耦合（stride、预训练尺寸），
+# 应由用户按当前模型和显存自行设定，预设只负责训练策略
+_PROTECTED_KEYS = frozenset({"imgsz_w", "imgsz_h"})
 
 
 class ParamSchemaViewModel(Observable):
@@ -101,6 +112,8 @@ class ParamSchemaViewModel(Observable):
         self._param_group: str = param_group
         self._task: str = task
         self._level: str = level
+        # 预设列表在构造时加载一次，避免每次展开下拉框都读盘
+        self._presets: list[ParamPreset] = available_presets(task, param_group)
 
         # 确保等级有效，否则使用第一个（最低）等级
         available_levels = self.available_levels
@@ -248,6 +261,66 @@ class ParamSchemaViewModel(Observable):
         """获取所有参数的当前值字典。"""
         return self._schema.get_values()
 
+    def is_modified(self, key: str) -> bool:
+        """参数当前值是否偏离 schema 默认值。
+
+        Args:
+            key: 参数键名。
+
+        Returns:
+            True 表示用户已修改该参数（用于行高亮与「恢复默认」按钮）。
+        """
+        param = self.get_param(key)
+        if param is None:
+            return False
+        return self._schema.get_value_or_default(key) != param.default
+
+    def reset_param(self, key: str) -> Any:
+        """将单个参数恢复为 schema 默认值。
+
+        不触发 ``on_value_changed`` 级联：默认值本身即合法状态，
+        逐控件重发信号反而会引起下拉框反复刷新。
+
+        Args:
+            key: 参数键名。
+
+        Returns:
+            恢复后的默认值；参数不存在时返回 None。
+        """
+        param = self.get_param(key)
+        if param is None:
+            LOGGER.warning(f"重置参数失败，参数不存在 key={key}")
+            return None
+        self._schema.set_value(key, param.default)
+        LOGGER.info(f"重置参数为默认值 key={key} default={param.default!r}")
+        return param.default
+
+    def modified_keys(self) -> list[str]:
+        """当前所有被修改过的参数键列表。"""
+        return [k for k in self._schema.get_values() if self.is_modified(k)]
+
+    # ═══════════════════════════════════════════════════════
+    # 搜索过滤
+    # ═══════════════════════════════════════════════════════
+
+    def match_param(self, key: str, keyword: str) -> bool:
+        """参数是否匹配搜索关键字（键名 / 中文名 / 描述 三者任一包含）。
+
+        Args:
+            key: 参数键名。
+            keyword: 已转小写的搜索关键字；空串表示全部匹配。
+
+        Returns:
+            True 表示该参数应显示。
+        """
+        if not keyword:
+            return True
+        param = self.get_param(key)
+        if param is None:
+            return False
+        haystack = f"{param.key} {param.name} {param.description}".lower()
+        return keyword in haystack
+
     # ═══════════════════════════════════════════════════════
     # 值变更
     # ═══════════════════════════════════════════════════════
@@ -314,6 +387,103 @@ class ParamSchemaViewModel(Observable):
         self._schema.reset_values()
         self._schema.sync_dynamic_values(self._param_group, self._task)
         self.params_rebuild.emit()
+
+    # ═══════════════════════════════════════════════════════
+    # 预设
+    # ═══════════════════════════════════════════════════════
+
+    @property
+    def presets(self) -> list[ParamPreset]:
+        """当前任务 / 参数分组下可用的预设列表。"""
+        return self._presets
+
+    def reload_presets(self) -> None:
+        """重新扫描预设目录（用户新增或修改 JSON 后调用）。"""
+        self._presets = available_presets(self._task, self._param_group)
+
+    def apply_preset(self, preset: ParamPreset) -> list[str]:
+        """把预设值套用到当前 schema。
+
+        只覆盖预设声明的键；未声明的参数保持原值。跳过四类值：
+        参数不属于当前 schema、属于不可覆盖的参数（``imgsz_w`` / ``imgsz_h``）、
+        值不在下拉选项内、值无法解析为目标类型。跳过项会记录 warning 日志
+        并在 View 层弹窗提示，便于发现预设写错。
+
+        图像尺寸不在预设可改范围：它与所选模型的 stride 和预训练尺寸强相关，
+        由用户按显存自行设定；预设只负责训练策略。
+
+        注意语义是"在此基础上覆盖"：预设未写的键（如 ``slice``）会保留当前
+        值。因此每份预设应把同一维度上的键写全，切换倾向时才不会受上一个
+        预设的残留值影响。
+
+        套用后按依赖链同步动态选项（task → model → model_scale → imgsz），
+        并通过 ``params_rebuild`` 让 View 整体重建控件树——预设会同时改动
+        几十个参数，逐控件发信号既不必要也容易漏。
+
+        Args:
+            preset: 待套用的预设。
+
+        Returns:
+            被跳过的参数键列表（空列表表示全部生效）。
+        """
+        skipped: list[str] = []
+        for key, raw in preset.values.items():
+            if key in _PROTECTED_KEYS:
+                skipped.append(key)
+                LOGGER.warning(f"预设试图改写受保护参数，已忽略 key={key} preset={preset.key}")
+                continue
+            param = self._schema.get(key, self._param_group, self._task)
+            if param is None:
+                skipped.append(key)
+                continue
+            parsed = self._coerce_preset_value(key, raw, param)
+            if parsed is _SKIP:
+                skipped.append(key)
+                continue
+            self._schema.set_value(key, parsed)
+
+        self._schema.sync_dynamic_values(self._param_group, self._task)
+        if skipped:
+            LOGGER.warning(f"预设部分参数未生效 preset={preset.key} skipped={skipped}")
+        LOGGER.info(
+            f"套用参数预设完成 preset={preset.key} "
+            f"applied={len(preset.values) - len(skipped)}"
+        )
+        self.params_rebuild.emit()
+        if skipped:
+            self.warning_requested.emit(
+                f"预设「{preset.name}」有 {len(skipped)} 项参数未生效：\n"
+                + "\n".join(f"· {k}" for k in skipped)
+            )
+        return skipped
+
+    def _coerce_preset_value(self, key: str, raw: Any, param: ParamDef) -> Any:
+        """将预设中的原始值转换为控件可接受的值。
+
+        Args:
+            key: 参数键。
+            raw: 预设中的原始值。
+            param: 参数定义（用于取得 items / param_type）。
+
+        Returns:
+            转换后的值；无法使用时返回 ``_SKIP``。
+        """
+        try:
+            parsed = self._parse_value(raw, param.param_type)
+        except (ValueError, TypeError):
+            LOGGER.warning(
+                f"预设值类型不匹配 key={key} value={raw!r} type={param.param_type}"
+            )
+            return _SKIP
+
+        # 不可编辑的 ComboBox：值必须落在选项内，否则控件会静默选中第一项
+        if param.widget_type == "QComboBox" and param.items and not param.edit:
+            if str(parsed) not in [str(x) for x in param.items]:
+                LOGGER.warning(
+                    f"预设值不在可选项中 key={key} value={parsed!r} items={param.items}"
+                )
+                return _SKIP
+        return parsed
 
     # ═══════════════════════════════════════════════════════
     # 值解析（从 ParamSchemaDialog 迁移）

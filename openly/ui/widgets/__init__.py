@@ -19,6 +19,8 @@ from openly.ui.widgets.collapsible_box import CollapsibleBox, WheelEventFilter
 from openly.ui.widgets.editable_list import EditableListWidget
 from openly.ui.widgets.segmented_control import SegmentedControl
 from openly.ui.widgets.range_slider import QRangeSlider
+from openly.ui.widgets.slider_input import SliderInput
+from openly.ui.widgets.toggle_switch import ToggleSwitch
 
 from openly.ui.widgets.geometry import (
     cvImg2Qpix,
@@ -44,6 +46,10 @@ __all__ = [
     "SegmentedControl",
     # Range slider
     "QRangeSlider",
+    # Slider + spin composite
+    "SliderInput",
+    # Toggle switch
+    "ToggleSwitch",
     # Labels
     "ConfusionMatrixLabel",
 ]

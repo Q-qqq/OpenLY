@@ -1,0 +1,28 @@
+{
+  "name": "旋转框（OBB）",
+  "description": "功能性·任务专用：加强角度损失权重。旋转几何增强请另选「强增强」或场景增强（注意勿叠加上下翻转破坏角度语义）",
+  "category": "functional",
+  "branch": "task",
+  "order": 32,
+  "tasks": "obb",
+  "operations": "train",
+  "values": {
+    "epochs": 200,
+    "batch": 8,
+    "patience": 50,
+    "optimizer": "auto",
+    "lr0": 0.01,
+    "lrf": 0.01,
+    "momentum": 0.937,
+    "weight_decay": 0.0005,
+    "warmup_epochs": 3,
+    "cos_lr": true,
+    "amp": true,
+    "cache": true,
+    "workers": 0,
+    "angle": 2.0,
+    "box": 7.5,
+    "cls": 0.5,
+    "dfl": 1.5
+  }
+}
