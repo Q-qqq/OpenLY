@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import glob as glob_module
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -230,5 +231,30 @@ class YoloSemantic(YoloSegment):
         entry.setdefault("classify", None)
 
     def _hook_supports_sahi(self) -> bool:
-        """语义分割不支持 SAHI 切片（依赖 boxes 合并）。"""
-        return False
+        """语义分割支持在线切片（掩膜裁切 + class map 拼回原图）。"""
+        return True
+
+    def _hook_engine_overrides(self, mode: str) -> dict[str, Any]:
+        """``slice=True`` 时注入语义在线切片引擎。
+
+        Args:
+            mode: ``train`` / ``val`` / ``predict``。
+
+        Returns:
+            传给 ultralytics 的自定义类字典。
+        """
+        if not self.params.get("slice", False) or not self._hook_supports_sahi():
+            return {}
+        from openly.modules.training.models.yolo.slice_semantic import (
+            SliceSemanticPredictor,
+            SliceSemanticTrainer,
+            SliceSemanticValidator,
+        )
+
+        if mode == "train":
+            return {"trainer": SliceSemanticTrainer}
+        if mode == "val":
+            return {"validator": SliceSemanticValidator}
+        if mode == "predict":
+            return {"predictor": SliceSemanticPredictor}
+        return {}

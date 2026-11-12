@@ -1,7 +1,7 @@
 """YOLO 模型训练基类 —— train/val/predict/export 编排入口。
 
 任务差异通过 ``mixins.hooks`` 的 ``_hook_*`` 由子类覆盖。
-参数、回调、预测 I/O、SAHI 见 ``mixins/``。
+参数、回调、预测 I/O 见 ``mixins/``；在线切片经 ``_hook_engine_overrides`` 注入。
 """
 
 from __future__ import annotations
@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any
 
 from openly.share import LOGGER
-from openly.share.file_io import read_yaml
 from openly.share.logging_ import disable_tqdm_capture, enable_tqdm_capture
 from openly.modules.training.contracts.yolo_param_schema import YOLOParamSchema
 from openly.modules.training.contracts.yolo_utils import (
@@ -28,12 +27,10 @@ from openly.modules.training.models.yolo.mixins import (
     YoloHooksMixin,
     YoloParamMixin,
     YoloPredictIoMixin,
-    YoloSahiMixin,
 )
 
 
 class YoloModel(
-    YoloSahiMixin,
     YoloPredictIoMixin,
     YoloCallbackMixin,
     YoloParamMixin,
@@ -56,6 +53,8 @@ class YoloModel(
         self._active_op: str | None = None
         self._batch_idx: int = -1
         self._train_lock = threading.Lock()
+        # _prepare_configs 解析后的模型绝对路径，供 RT-DETR 架构判断
+        self._resolved_model_path: str = ""
         self._train_loss_names: tuple[str, ...] | None = None
         # 本次预测/导出的 YOLOE 示例设置，不写入训练参数文件
         self.yoloe_prompt_mode: str = "text"
@@ -80,7 +79,7 @@ class YoloModel(
         """执行模型训练（@threaded 后台线程）。
 
         组装数据集路径、校验 resume、选择模型尺度、
-        处理预训练权重、创建切片数据集。
+        处理预训练权重；``slice=True`` 时注入在线切片 Trainer。
         """
         if not self._train_lock.acquire(blocking=False):
             LOGGER.warning("训练已在运行中，忽略重复调用")
@@ -124,31 +123,7 @@ class YoloModel(
                 self.training_interrupted.emit("训练已被用户中断")
                 return
 
-            do_slice = configs.pop("slice", False)
-            slice_w = configs.pop("slice_w", max(256, configs.get("imgsz", 640)))
-            slice_h = configs.pop("slice_h", max(256, configs.get("imgsz", 640)))
-            slice_overlap_w_r = configs.pop("slice_overlap_w_r", 0.25)
-            slice_overlap_h_r = configs.pop("slice_overlap_h_r", 0.25)
-            bg_scale = configs.pop("bg_scale", 0.5)
-
-            if do_slice and self._hook_supports_sahi():
-                if configs.get("resume"):
-                    slice_data = read_yaml(self._slice_dataset_path)
-                    slice_sz = max(
-                        slice_data.get("slice_w", 256),
-                        slice_data.get("slice_h", 256),
-                    )
-                    configs["imgsz"] = slice_sz
-                    configs["data"] = self._slice_dataset_path
-                else:
-                    if self._slice_dataset(
-                        slice_w, slice_h, slice_overlap_w_r,
-                        slice_overlap_h_r, bg_scale,
-                    ):
-                        configs["imgsz"] = max(slice_w, slice_h)
-                        configs["data"] = self._slice_dataset_path
-                    else:
-                        LOGGER.warning("切分数据集失败，将默认不使用切分数据集")
+            self._apply_slice_configs(configs, model=model)
 
             if self._stop_requested:
                 self._stop_requested = False
@@ -212,12 +187,7 @@ class YoloModel(
             task = get_pt_task(model_path)
             model = self._load_model_with_callbacks(model_path, task)
 
-            if self.params.get("slice", False):
-                configs["imgsz"] = max(
-                    self.params.get("slice_w", 256),
-                    self.params.get("slice_h", 256),
-                )
-                configs["data"] = self._slice_dataset_path
+            self._apply_slice_configs(configs, model=model)
 
             if task == "semantic":
                 configs["data"] = self._hook_ensure_semantic_masks(configs["data"])
@@ -249,7 +219,7 @@ class YoloModel(
         """执行模型预测（@threaded 后台线程）。
 
         支持 ``interrupt()``：由 ``_cb_predict_batch_start`` 抛出
-        ``InterruptedError`` 跳出预测循环（SAHI 中断暂未单独处理）。
+        ``InterruptedError`` 跳出预测循环。
 
         Args:
             source: 图像路径或路径列表。
@@ -269,8 +239,7 @@ class YoloModel(
             task = get_pt_task(model_path)
             self._predict_task = task or ""
             model = self._load_model_with_callbacks(model_path, task)
-            if is_yoloe and self.params.get("slice", False):
-                LOGGER.warning("YOLOE 预测不使用切片，已忽略 slice")
+            self._apply_slice_configs(configs, model=model)
             if is_yoloe:
                 self._prepare_yoloe_prompts(
                     model,
@@ -295,39 +264,24 @@ class YoloModel(
 
             configs["save_txt"] = False
 
-            if (
-                not is_yoloe
-                and self.params.get("slice", False)
-                and self._hook_supports_sahi()
-            ):
-                slice_w = self.params.get("slice_w", 256)
-                slice_h = self.params.get("slice_h", 256)
-                slice_overlap_w_r = self.params.get("slice_overlap_w_r", 0.25)
-                slice_overlap_h_r = self.params.get("slice_overlap_h_r", 0.25)
-                configs["imgsz"] = max(slice_w, slice_h)
-                self._sahi_predict(
-                    model, src, slice_w, slice_h,
-                    slice_overlap_w_r, slice_overlap_h_r, configs,
+            # 路径列表会被 ultralytics 当成内存图像，整表合成一个 batch，stream 也省不掉这次前向。
+            # 写成清单后走 LoadImagesAndVideos，batch=1 才会逐张读、逐张推理。
+            predict_source, manifest = self._predict_manifest(src)
+            configs["batch"] = 1
+            try:
+                results = model.predict(
+                    source=predict_source,
+                    stream=True,
+                    **configs,
+                    **self._hook_engine_overrides("predict"),
                 )
-            else:
-                # 路径列表会被 ultralytics 当成内存图像，整表合成一个 batch，stream 也省不掉这次前向。
-                # 写成清单后走 LoadImagesAndVideos，batch=1 才会逐张读、逐张推理。
-                predict_source, manifest = self._predict_manifest(src)
-                configs["batch"] = 1
-                try:
-                    results = model.predict(
-                        source=predict_source,
-                        stream=True,
-                        **configs,
-                        **self._hook_engine_overrides("predict"),
-                    )
-                    self._results2labels(results, src)
-                finally:
-                    if manifest is not None:
-                        try:
-                            manifest.unlink(missing_ok=True)
-                        except OSError:
-                            LOGGER.exception(f"删除预测清单失败 path={manifest}")
+                self._results2labels(results, src)
+            finally:
+                if manifest is not None:
+                    try:
+                        manifest.unlink(missing_ok=True)
+                    except OSError:
+                        LOGGER.exception(f"删除预测清单失败 path={manifest}")
 
         except InterruptedError as e:
             msg = str(e) or "预测已被用户中断"
@@ -373,11 +327,7 @@ class YoloModel(
             device = "cpu" if str(configs.get("device", "")).lower() == "cpu" else "cuda"
             configs["device"] = device
 
-            if self.params.get("slice", False):
-                configs["imgsz"] = max(
-                    self.params.get("slice_w", 256),
-                    self.params.get("slice_h", 256),
-                )
+            self._apply_slice_configs(configs, model=model)
 
             if is_yoloe:
                 self._prepare_yoloe_prompts(
@@ -462,16 +412,105 @@ class YoloModel(
             LOGGER.warning(f"预训练参数类型无效，已忽略 value={pretrained!r}")
         return None
 
+    @staticmethod
+    def _parse_meta_bool(value: Any) -> bool:
+        """解析 ONNX / 引擎 metadata 中的布尔字段。"""
+        if isinstance(value, bool):
+            return value
+        if value is None:
+            return False
+        return str(value).strip().lower() in {"1", "true", "yes", "y"}
+
+    def _slice_meta_from_model(self, model: Any) -> dict[str, Any]:
+        """从已加载模型读取导出时写入的切片 metadata。
+
+        Args:
+            model: ultralytics YOLO 包装或底层 backend。
+
+        Returns:
+            含 slice / slice_w 等键的字典；无则空字典。
+        """
+        candidates: list[Any] = [
+            getattr(model, "metadata", None),
+            getattr(getattr(model, "model", None), "metadata", None),
+            getattr(getattr(getattr(model, "model", None), "model", None), "metadata", None),
+        ]
+        for meta in candidates:
+            if isinstance(meta, dict) and ("slice" in meta or "slice_w" in meta):
+                return meta
+        return {}
+
+    def _apply_slice_configs(self, configs: dict[str, Any], model: Any = None) -> None:
+        """在线切片开启时写入 slice 参数并调整 imgsz。
+
+        不改写 ``data`` 路径；切片由自定义 Trainer/Validator/Predictor 在线完成。
+        若 UI 未开 slice 但权重 metadata 标明 ``slice=true``，则自动启用（ONNX 场景）。
+        训练时额外关闭 mosaic/mixup/cutmix，避免残片被拼成假完整目标。
+
+        Args:
+            configs: 即将传给 ultralytics 的参数字典，原地修改。
+            model: 可选，已加载模型（用于读 ONNX metadata）。
+        """
+        do_slice = bool(self.params.get("slice", False)) and self._hook_supports_sahi()
+        meta = self._slice_meta_from_model(model) if model is not None else {}
+        if not do_slice and self._hook_supports_sahi() and self._parse_meta_bool(meta.get("slice")):
+            do_slice = True
+            LOGGER.info("从模型 metadata 自动启用在线切片")
+            for key in (
+                "slice_w", "slice_h", "slice_overlap_w_r", "slice_overlap_h_r",
+                "slice_conf", "slice_match_metric", "slice_match_threshold",
+            ):
+                if key in meta and key not in self.params:
+                    self.params[key] = meta[key]
+
+        configs["slice"] = do_slice
+        if not do_slice:
+            return
+
+        def _overlap(key: str, default: float = 0.25) -> float:
+            val = float(self.params.get(key, meta.get(key, default)) or default)
+            return min(max(val, 0.0), 0.99)
+
+        slice_w = int(self.params.get("slice_w", meta.get("slice_w", 256)) or 256)
+        slice_h = int(self.params.get("slice_h", meta.get("slice_h", 256)) or 256)
+        configs["slice_w"] = slice_w
+        configs["slice_h"] = slice_h
+        configs["slice_overlap_w_r"] = _overlap("slice_overlap_w_r")
+        configs["slice_overlap_h_r"] = _overlap("slice_overlap_h_r")
+        configs["slice_conf"] = float(self.params.get("slice_conf", meta.get("slice_conf", 0.01)) or 0.01)
+        configs["slice_match_metric"] = str(
+            self.params.get("slice_match_metric", meta.get("slice_match_metric", "IOS")) or "IOS"
+        ).upper()
+        configs["slice_match_threshold"] = float(
+            self.params.get("slice_match_threshold", meta.get("slice_match_threshold", 0.5)) or 0.5
+        )
+        if "bg_scale" in self.params:
+            configs["bg_scale"] = float(self.params.get("bg_scale", 0.5))
+        configs["imgsz"] = max(slice_w, slice_h)
+        # 切片训练：残片 + mosaic 会学到截断目标，强制关闭
+        configs["mosaic"] = 0.0
+        configs["mixup"] = 0.0
+        configs["cutmix"] = 0.0
+
     def _drop_unsupported_export_args(self, configs: dict[str, Any]) -> None:
         """去掉当前导出格式不支持的专用参数。
 
         界面会把全部导出项一起下发。``workspace`` 默认是 4，但只属于 TensorRT；
-        传给 ONNX 时 Ultralytics 会断言失败。
+        传给 ONNX 时 Ultralytics 会断言失败。切片参数不进入 Exporter 构造参数，
+        改由 ``_cb_export_start`` 写入 metadata。
 
         Args:
             configs: ``_prepare_configs("export")`` 得到的参数字典，原地修改。
         """
         from openly.modules.training.models.yolo.ultralytics.engine.exporter import export_formats
+
+        # 切片参数只用于 imgsz 与 metadata，不传给 Exporter overrides
+        for key in (
+            "slice", "slice_w", "slice_h",
+            "slice_overlap_w_r", "slice_overlap_h_r", "bg_scale",
+            "slice_conf", "slice_match_metric", "slice_match_threshold",
+        ):
+            configs.pop(key, None)
 
         fmt = str(configs.get("format", "")).lower()
         fmt = {"tensorrt": "engine", "trt": "engine", "tflite": "litert", "tfjs": "litert"}.get(fmt, fmt)

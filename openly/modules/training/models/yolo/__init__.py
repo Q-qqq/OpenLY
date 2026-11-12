@@ -2,7 +2,8 @@
 
 目录：
 - ``model.py`` — ``YoloModel`` 编排入口
-- ``mixins/`` — 钩子 / 回调 / 参数 / 预测 I/O / SAHI
+- ``mixins/`` — 钩子 / 回调 / 参数 / 预测 I/O
+- ``slice_detect.py`` / ``slice_segment.py`` — 在线切片引擎
 - ``taskmodels/`` — detect / classify / segment / pose / obb / semantic
 - ``ultralytics/`` — vendored 训练引擎
 """

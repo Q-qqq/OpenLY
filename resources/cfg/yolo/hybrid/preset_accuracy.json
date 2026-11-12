@@ -1,6 +1,6 @@
 {
   "name": "精度优先",
-  "description": "综合配方·训练目标：长训练 + 余弦退火 + AdamW 低学习率，配合强增强（尺度抖动 / shear / mixup / copy_paste），追求 mAP 上限，显存与时间开销大",
+  "description": "综合配方·训练目标：长训练 + 余弦退火 + MuSGD 低学习率，配合强增强（尺度抖动 / shear / mixup / copy_paste），追求 mAP 上限，显存与时间开销大",
   "category": "hybrid",
   "branch": "train_goal",
   "order": 11,
@@ -8,12 +8,11 @@
   "operations": "train",
   "values": {
     "epochs": 300,
-    "batch": 16,
     "patience": 100,
-    "optimizer": "AdamW",
+    "optimizer": "MuSGD",
     "lr0": 0.001,
     "lrf": 0.01,
-    "momentum": 0.937,
+    "momentum": 0.9,
     "weight_decay": 0.0005,
     "warmup_epochs": 5,
     "cos_lr": true,

@@ -25,8 +25,8 @@ class Ui_Dialog(object):
     def setupUi(self, Dialog):
         if not Dialog.objectName():
             Dialog.setObjectName(u"Dialog")
-        Dialog.resize(900, 760)
-        Dialog.setMinimumSize(QSize(680, 480))
+        Dialog.resize(1080, 800)
+        Dialog.setMinimumSize(QSize(820, 520))
         self.gridLayout = QGridLayout(Dialog)
         self.gridLayout.setObjectName(u"gridLayout")
         self.gridLayout.setContentsMargins(0, 0, 0, 0)
@@ -118,6 +118,13 @@ class Ui_Dialog(object):
 
         self.Toolbar_layout.addItem(self.toolbar_spacer)
 
+        self.Reset_pb = QPushButton(self.widget)
+        self.Reset_pb.setObjectName(u"Reset_pb")
+        self.Reset_pb.setMinimumSize(QSize(72, 26))
+        self.Reset_pb.setMaximumSize(QSize(88, 26))
+
+        self.Toolbar_layout.addWidget(self.Reset_pb)
+
 
         self.gridLayout_2.addLayout(self.Toolbar_layout, 1, 0, 1, 4)
 
@@ -147,14 +154,7 @@ class Ui_Dialog(object):
         self.Status_l.setObjectName(u"Status_l")
         self.Status_l.setMinimumSize(QSize(0, 32))
 
-        self.gridLayout_2.addWidget(self.Status_l, 3, 0, 1, 1)
-
-        self.Reset_pb = QPushButton(self.widget)
-        self.Reset_pb.setObjectName(u"Reset_pb")
-        self.Reset_pb.setMinimumSize(QSize(72, 32))
-        self.Reset_pb.setMaximumSize(QSize(88, 32))
-
-        self.gridLayout_2.addWidget(self.Reset_pb, 3, 1, 1, 1)
+        self.gridLayout_2.addWidget(self.Status_l, 3, 0, 1, 2)
 
         self.Cancel_pb = QPushButton(self.widget)
         self.Cancel_pb.setObjectName(u"Cancel_pb")
@@ -189,7 +189,7 @@ class Ui_Dialog(object):
         self.Close_pb.setText("")
         self.Search_le.setPlaceholderText(QCoreApplication.translate("Dialog", u"\u641c\u7d22\u53c2\u6570\u540d\u79f0\u6216\u952e\u540d\u2026", None))
 #if QT_CONFIG(tooltip)
-        self.PresetMenu_pb.setToolTip(QCoreApplication.translate("Dialog", u"\u6309\u300c\u529f\u80fd\u6027 / \u7efc\u5408\u914d\u65b9 / \u6570\u636e\u589e\u5f3a\u300d\u4e09\u5927\u7c7b\u5957\u7528\u9884\u8bbe\u53c2\u6570", None))
+        self.PresetMenu_pb.setToolTip(QCoreApplication.translate("Dialog", u"\u6309\u300c\u529f\u80fd\u6027 / \u7efc\u5408\u914d\u65b9 / \u6536\u655b\u901f\u5ea6 / \u6570\u636e\u589e\u5f3a\u300d\u5957\u7528\u9884\u8bbe\u53c2\u6570", None))
 #endif // QT_CONFIG(tooltip)
         self.PresetMenu_pb.setText(QCoreApplication.translate("Dialog", u"\u5957\u7528\u9884\u8bbe \u25be", None))
 #if QT_CONFIG(tooltip)
@@ -200,11 +200,11 @@ class Ui_Dialog(object):
         self.Dev_cb.setToolTip(QCoreApplication.translate("Dialog", u"\u663e\u793a\u6bcf\u4e2a\u53c2\u6570\u7684\u7c7b\u578b\u6807\u6ce8\u4e0e\u9ed8\u8ba4\u503c\uff0c\u4fbf\u4e8e\u5bf9\u7167 Ultralytics \u6587\u6863", None))
 #endif // QT_CONFIG(tooltip)
         self.Dev_cb.setText(QCoreApplication.translate("Dialog", u"\u663e\u793a\u7c7b\u578b", None))
-        self.Status_l.setText("")
 #if QT_CONFIG(tooltip)
         self.Reset_pb.setToolTip(QCoreApplication.translate("Dialog", u"\u5c06\u6240\u6709\u53c2\u6570\u6062\u590d\u4e3a\u9ed8\u8ba4\u503c", None))
 #endif // QT_CONFIG(tooltip)
         self.Reset_pb.setText(QCoreApplication.translate("Dialog", u"\u91cd\u7f6e", None))
+        self.Status_l.setText("")
         self.Cancel_pb.setText(QCoreApplication.translate("Dialog", u"\u53d6\u6d88", None))
         self.Ok_pb.setProperty(u"role", QCoreApplication.translate("Dialog", u"primary", None))
         self.Ok_pb.setText(QCoreApplication.translate("Dialog", u"\u786e\u5b9a", None))

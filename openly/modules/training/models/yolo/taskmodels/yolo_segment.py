@@ -53,5 +53,36 @@ class YoloSegment(YoloDetect):
     def _hook_sahi_concat(
         self, slice_results: list[SliceResults], ori_w: int, ori_h: int,
     ) -> SliceResults:
-        """分割任务使用 segment→mask→NMS→merge 策略。"""
+        """分割任务使用 Greedy-NMM + mask 并集（与 detect 同一套合并）。"""
         return SliceResults.concate(slice_results, ori_w, ori_h)
+
+    def _hook_engine_overrides(self, mode: str) -> dict[str, Any]:
+        """``slice=True`` 时注入分割在线切片引擎。
+
+        分割项目可以把训练任务改成 detect（含 RT-DETR 模型）。此时走检测切片引擎，
+        避免 ``SliceSegmentTrainer`` 强制 ``task=segment`` 并用分割损失训检测头。
+
+        Args:
+            mode: ``train`` / ``val`` / ``predict``。
+
+        Returns:
+            传给 ultralytics 的自定义类字典。
+        """
+        task = str(self.params.get("task", "segment") or "segment")
+        if task == "detect":
+            return super()._hook_engine_overrides(mode)
+        if not self.params.get("slice", False) or not self._hook_supports_sahi():
+            return {}
+        from openly.modules.training.models.yolo.slice_segment import (
+            SliceSegmentPredictor,
+            SliceSegmentTrainer,
+            SliceSegmentValidator,
+        )
+
+        if mode == "train":
+            return {"trainer": SliceSegmentTrainer}
+        if mode == "val":
+            return {"validator": SliceSegmentValidator}
+        if mode == "predict":
+            return {"predictor": SliceSegmentPredictor}
+        return {}

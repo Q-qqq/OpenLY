@@ -171,7 +171,7 @@
         </layout>
        </widget>
       </item>
-      <!-- ═══════ Row 1: 工具条（搜索 + 预设菜单 + 视图操作） ═══════ -->
+      <!-- ═══════ Row 1: 工具条（搜索 + 预设菜单 + 视图操作 + 重置） ═══════ -->
       <item row="1" column="0" colspan="4">
        <layout class="QHBoxLayout" name="Toolbar_layout">
         <property name="spacing">
@@ -220,7 +220,7 @@
            </size>
           </property>
           <property name="toolTip">
-           <string>按「功能性 / 综合配方 / 数据增强」三大类套用预设参数</string>
+           <string>按「功能性 / 综合配方 / 收敛速度 / 数据增强」套用预设参数</string>
           </property>
           <property name="text">
            <string>套用预设 ▾</string>
@@ -265,6 +265,28 @@
            </size>
           </property>
          </spacer>
+        </item>
+        <item>
+         <widget class="QPushButton" name="Reset_pb">
+          <property name="minimumSize">
+           <size>
+            <width>72</width>
+            <height>26</height>
+           </size>
+          </property>
+          <property name="maximumSize">
+           <size>
+            <width>88</width>
+            <height>26</height>
+           </size>
+          </property>
+          <property name="toolTip">
+           <string>将所有参数恢复为默认值</string>
+          </property>
+          <property name="text">
+           <string>重置</string>
+          </property>
+         </widget>
         </item>
        </layout>
       </item>
@@ -322,7 +344,7 @@
        </widget>
       </item>
       <!-- ═══════ Row 3: 底部状态 + 按钮栏 ═══════ -->
-      <item row="3" column="0">
+      <item row="3" column="0" colspan="2">
        <widget class="QLabel" name="Status_l">
         <property name="minimumSize">
          <size>
@@ -332,28 +354,6 @@
         </property>
         <property name="text">
          <string/>
-        </property>
-       </widget>
-      </item>
-      <item row="3" column="1">
-       <widget class="QPushButton" name="Reset_pb">
-        <property name="minimumSize">
-         <size>
-          <width>72</width>
-          <height>32</height>
-         </size>
-        </property>
-        <property name="maximumSize">
-         <size>
-          <width>88</width>
-          <height>32</height>
-         </size>
-        </property>
-        <property name="toolTip">
-         <string>将所有参数恢复为默认值</string>
-        </property>
-        <property name="text">
-         <string>重置</string>
         </property>
        </widget>
       </item>

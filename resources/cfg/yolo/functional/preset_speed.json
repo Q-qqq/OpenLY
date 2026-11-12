@@ -11,7 +11,7 @@
     "batch": 8,
     "fraction": 0.3,
     "patience": 10,
-    "optimizer": "auto",
+    "optimizer": "MuSGD",
     "lr0": 0.01,
     "lrf": 0.01,
     "cos_lr": false,

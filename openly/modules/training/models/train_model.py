@@ -121,6 +121,8 @@ class TrainModel(QObject):
         # 内部状态
         self._current_epoch: int = 0
         self._params: ParamSchema | None = None  # 参数 schema 实例（子类初始化）
+        # 项目任务类型；新建实验默认参数的 task 必须与此对齐，不能用 schema 的 detect
+        self._project_task: str = "detect"
 
         # ── 指标管理 ──
         self._metrics_model: MetricsModel = MetricsModel()  # 所有指标数据的存储与持久化
@@ -209,6 +211,9 @@ class TrainModel(QObject):
     def _make_default_params(self) -> dict:
         """首次运行时的默认参数数据，从 ParamSchema 的 ParamDef.default 收集。
 
+        ``task`` 强制使用项目任务（``_project_task``），避免 segment 等项目
+        因 schema 默认 ``detect`` 且仍在可选列表中而不被 ``sync_dynamic_values`` 纠正。
+
         子类可重写以追加动态默认值（如 project / name）。
 
         Returns:
@@ -219,6 +224,8 @@ class TrainModel(QObject):
             for key, param_def in self._params.all_paramDefs().items():
                 if param_def.default is not None:
                     values[key] = param_def.default
+        if self._project_task:
+            values["task"] = self._project_task
         return {"values": values}
 
     def _on_params_loaded(self) -> None:

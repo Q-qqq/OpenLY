@@ -52,7 +52,8 @@ def pt_task_kind(name: str) -> str:
 
     后缀约定与 ``ultralytics cfg/models/`` 的 yaml 命名一致：
     ``-seg`` 分割、``-cls`` 分类、``-pose`` 姿态、``-obb`` 旋转框、
-    ``-sem`` 语义分割、``rtdetr`` RT-DETR，其余为检测。
+    ``-sem`` 语义分割，其余为检测。RT-DETR 归入检测，架构另由
+    ``is_rtdetr_model`` 判断。
 
     Args:
         name: 权重文件名（可带路径）。
@@ -69,8 +70,6 @@ def pt_task_kind(name: str) -> str:
     if "world" in stem:
         # 开放词汇检测权重不在任何项目任务中直接可选
         return ""
-    if "rtdetr" in stem:
-        return "rt-detr"
     if "-cls" in stem:
         return "classify"
     if "-pose" in stem:
@@ -82,6 +81,47 @@ def pt_task_kind(name: str) -> str:
     if "-seg" in stem:
         return "segment"
     return "detect"
+
+
+def is_rtdetr_model(model_path: str) -> bool:
+    """模型是否为 RT-DETR 架构。
+
+    yaml 和预训练权重看文件名是否含 ``rtdetr``。``best.pt`` / ``last.pt``
+    文件名不含架构，再读 checkpoint 的 ``train_args.model`` 或模型类名。
+
+    Args:
+        model_path: 模型 yaml / 权重路径，可以是未解析的文件名。
+
+    Returns:
+        是 RT-DETR 时为 True。
+    """
+    if not model_path:
+        return False
+    if "rtdetr" in Path(model_path).stem.lower():
+        return True
+    if not str(model_path).lower().endswith((".pt", ".pth")):
+        return False
+    resolved = resolve_pt_path(model_path) or model_path
+    if not Path(resolved).is_file():
+        return False
+    ckpt = _load_pt_checkpoint(str(resolved))
+    if not ckpt:
+        return False
+    train_args = ckpt.get("train_args") or {}
+    if isinstance(train_args, dict):
+        origin = str(train_args.get("model", ""))
+        if origin and "rtdetr" in Path(origin).stem.lower():
+            return True
+    model_obj = ckpt.get("ema") or ckpt.get("model")
+    if model_obj is not None and "RTDETR" in type(model_obj).__name__.upper():
+        return True
+    yaml = getattr(model_obj, "yaml", None)
+    if isinstance(yaml, dict):
+        head = yaml.get("head") or []
+        if head and isinstance(head[-1], (list, tuple)) and len(head[-1]) >= 2:
+            if "rtdetr" in str(head[-1][-2]).lower():
+                return True
+    return False
 
 
 def get_builtin_weights_dir() -> Path:

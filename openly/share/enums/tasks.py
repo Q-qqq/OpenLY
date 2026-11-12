@@ -27,8 +27,6 @@ class TaskType(Enum):
 # ``pose`` 保持为 ``pose``，不映射到其它名；旧枚举值 ``keypoints`` → ``pose``。
 TASK_ALIASES: dict[str, str] = {
     "v5detect": "detect",
-    "rt-detr": "detect",
-    "rt_detr": "detect",
     "v5segment": "segment",
     "keypoints": "pose",
     "keypoint": "pose",  # 历史单数写法 → 规范名 pose

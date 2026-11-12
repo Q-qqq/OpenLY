@@ -118,6 +118,7 @@ class YoloParamMixin:
             )
             configs["split"] = effective_split
         self._resolve_model_path(configs)
+        self._resolved_model_path = str(configs.get("model", ""))
         configs["imgsz"] = self._compose_imgsz(configs, param_group)
         configs.pop("imgsz_w", None)
         configs.pop("imgsz_h", None)

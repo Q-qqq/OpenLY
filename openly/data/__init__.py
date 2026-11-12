@@ -4,8 +4,9 @@
 - 图像元数据库（SQLite）
 - 格式转换器（VOC/COCO/PNG → YOLO）
 - 标签文件读写
-- SAHI 图像切片
 - 数据验证工具
+
+切片工具已迁至 ``openly.modules.training.models.slice_utils``。
 """
 
 from openly.data.formats import (
@@ -20,12 +21,6 @@ from openly.data.formats import (
     PNG2YOLO,
 )
 from openly.modules.datasets.models.image_db import ImageDatabase
-from openly.data.slicing import (
-    get_sahi_slices, slice_image, delete_extra_files,
-    predicts2OriPredicts, segments2masks, segmentsNMS,
-    overlapSegments, compare_ori_clip_instances,
-    slice_apply_label, oneImageSlice, ParseToDataset, createSliceDataset,
-)
 from openly.data.validation import (
     get_default_dataset,
     verify_image,
@@ -52,19 +47,6 @@ __all__ = [
     "VOC2YOLO",
     "COCO2YOLO",
     "PNG2YOLO",
-    # 切片
-    "get_sahi_slices",
-    "slice_image",
-    "delete_extra_files",
-    "predicts2OriPredicts",
-    "segments2masks",
-    "segmentsNMS",
-    "overlapSegments",
-    "compare_ori_clip_instances",
-    "slice_apply_label",
-    "oneImageSlice",
-    "ParseToDataset",
-    "createSliceDataset",
     # 验证
     "get_default_dataset",
     "verify_image",

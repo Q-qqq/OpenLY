@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import Any
 
 from PySide6.QtCore import Signal
@@ -39,6 +40,23 @@ _SKIP = object()
 # 预设不允许改写的参数：图像尺寸与模型强耦合（stride、预训练尺寸），
 # 应由用户按当前模型和显存自行设定，预设只负责训练策略
 _PROTECTED_KEYS = frozenset({"imgsz_w", "imgsz_h"})
+
+
+@dataclass(frozen=True)
+class PresetChange:
+    """预设套用时的单条参数变更。
+
+    Attributes:
+        key: 参数键名。
+        name: 中文显示名。
+        old_value: 当前值。
+        new_value: 预设将写入的值。
+    """
+
+    key: str
+    name: str
+    old_value: Any
+    new_value: Any
 
 
 class ParamSchemaViewModel(Observable):
@@ -162,7 +180,7 @@ class ParamSchemaViewModel(Observable):
     def visible_params(self) -> list[ParamDef]:
         """当前等级下可见的参数列表。
 
-        按 category 分组排序，保持原始定义顺序。
+        按 category 分组排序，保持原始定义顺序；同时按 operations / task 过滤。
 
         Returns:
             可见的 ParamDef 列表（已注入 current_value 和动态 items）。
@@ -171,7 +189,11 @@ class ParamSchemaViewModel(Observable):
         params: list[ParamDef] = []
         for key in level_keys:
             param = self._schema.get(key, self._param_group, self._task)
-            if param is not None:
+            if (
+                param is not None
+                and self._param_matches_operation(param)
+                and self._param_matches_task(param)
+            ):
                 params.append(param)
         return params
 
@@ -197,10 +219,27 @@ class ParamSchemaViewModel(Observable):
             return False
         return target_op in [o.strip() for o in ops.split(",")]
 
+    def _param_matches_task(self, param: ParamDef) -> bool:
+        """检查参数是否适用于当前项目任务。
+
+        ``ParamDef.task`` 为 ``"All"`` 或包含当前 ``self._task`` 时可见。
+        用于隐藏分类用不到的检测系增强等参数。
+
+        Args:
+            param: 参数定义。
+
+        Returns:
+            True 表示该参数应在当前任务下显示。
+        """
+        scope = param.task
+        if not scope or scope == "All":
+            return True
+        return self._task in [t.strip() for t in scope.split(",")]
+
     def get_sections(self) -> dict[str, list[ParamDef]]:
         """获取按 section 分组的参数结构。
 
-        仅包含当前等级可见且 operations 匹配当前 param_group 的参数。
+        仅包含当前等级可见、且 operations / task 均匹配的参数。
 
         Returns:
             {section: [ParamDef, ...]} 的字典，按 ``schema.section_order`` 排序。
@@ -208,7 +247,7 @@ class ParamSchemaViewModel(Observable):
         all_sections = self._schema.section_params
         level_keys = set(self._schema.level_params.get(self._level, []))
 
-        # 收集匹配操作的参数，按 section 分组
+        # 收集匹配操作与任务的参数，按 section 分组
         result: dict[str, list[ParamDef]] = {}
         for section, keys in all_sections.items():
             params: list[ParamDef] = []
@@ -216,7 +255,11 @@ class ParamSchemaViewModel(Observable):
                 if key not in level_keys:
                     continue
                 param = self._schema.get(key, self._param_group, self._task)
-                if param is not None and self._param_matches_operation(param):
+                if (
+                    param is not None
+                    and self._param_matches_operation(param)
+                    and self._param_matches_task(param)
+                ):
                     params.append(param)
             if params:
                 # 按 min_level 排序（初学 → 熟练 → 专业）
@@ -285,7 +328,8 @@ class ParamSchemaViewModel(Observable):
             key: 参数键名。
 
         Returns:
-            恢复后的默认值；参数不存在时返回 None。
+            恢复后的默认值（可以为 ``None``，如冻结层数）；
+            参数不存在时也返回 None。
         """
         param = self.get_param(key)
         if param is None:
@@ -401,6 +445,45 @@ class ParamSchemaViewModel(Observable):
         """重新扫描预设目录（用户新增或修改 JSON 后调用）。"""
         self._presets = available_presets(self._task, self._param_group)
 
+    def preview_preset(self, preset: ParamPreset) -> tuple[list[PresetChange], list[str]]:
+        """预览套用预设后的参数变更，不写入任何值。
+
+        跳过规则与 ``apply_preset`` 一致：受保护键、未知参数、类型不匹配、
+        不在下拉选项内。当前值与预设值相等的项不计入变更。
+
+        Args:
+            preset: 待预览的预设。
+
+        Returns:
+            ``(changes, skipped)``：将真正改写的参数列表，以及会被跳过的键。
+        """
+        changes: list[PresetChange] = []
+        skipped: list[str] = []
+        for key, raw in preset.values.items():
+            if key in _PROTECTED_KEYS:
+                skipped.append(key)
+                continue
+            param = self._schema.get(key, self._param_group, self._task)
+            if param is None:
+                skipped.append(key)
+                continue
+            parsed = self._coerce_preset_value(key, raw, param)
+            if parsed is _SKIP:
+                skipped.append(key)
+                continue
+            old = self._schema.get_value_or_default(key)
+            if old == parsed:
+                continue
+            changes.append(
+                PresetChange(
+                    key=key,
+                    name=param.name,
+                    old_value=old,
+                    new_value=parsed,
+                )
+            )
+        return changes, skipped
+
     def apply_preset(self, preset: ParamPreset) -> list[str]:
         """把预设值套用到当前 schema。
 
@@ -426,28 +509,20 @@ class ParamSchemaViewModel(Observable):
         Returns:
             被跳过的参数键列表（空列表表示全部生效）。
         """
-        skipped: list[str] = []
-        for key, raw in preset.values.items():
+        changes, skipped = self.preview_preset(preset)
+        for change in changes:
+            self._schema.set_value(change.key, change.new_value)
+        for key in skipped:
             if key in _PROTECTED_KEYS:
-                skipped.append(key)
-                LOGGER.warning(f"预设试图改写受保护参数，已忽略 key={key} preset={preset.key}")
-                continue
-            param = self._schema.get(key, self._param_group, self._task)
-            if param is None:
-                skipped.append(key)
-                continue
-            parsed = self._coerce_preset_value(key, raw, param)
-            if parsed is _SKIP:
-                skipped.append(key)
-                continue
-            self._schema.set_value(key, parsed)
+                LOGGER.warning(
+                    f"预设试图改写受保护参数，已忽略 key={key} preset={preset.key}"
+                )
 
         self._schema.sync_dynamic_values(self._param_group, self._task)
         if skipped:
             LOGGER.warning(f"预设部分参数未生效 preset={preset.key} skipped={skipped}")
         LOGGER.info(
-            f"套用参数预设完成 preset={preset.key} "
-            f"applied={len(preset.values) - len(skipped)}"
+            f"套用参数预设完成 preset={preset.key} applied={len(changes)}"
         )
         self.params_rebuild.emit()
         if skipped:

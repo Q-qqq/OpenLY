@@ -66,6 +66,50 @@ class SegmentTaskModel(YoloDetectTaskModel):
             im_file=im_file,
         )
 
+    def get_pred_label_from_record(
+        self,
+        img_info: ImageInfo,
+        record: dict,
+    ) -> AnnotationInstances | None:
+        """从实验预测库解析标签。
+
+        分割预测是多边形。同一项目改训检测（含 RT-DETR）时，记录里是
+        ``cls cx cy w h conf``，按框解析。
+        """
+        if str(record.get("task") or "") != "detect":
+            return super().get_pred_label_from_record(img_info, record)
+
+        from openly.modules.datasets.models.task_models.detect_task_model import (
+            DetectTaskModel,
+        )
+
+        yolo_lines = record.get("yolo_lines")
+        if yolo_lines is None:
+            return None
+        im_file = str(self.get_image_full_path(img_info.filename, img_info.train_val))
+        if not yolo_lines:
+            return AnnotationInstances(normalized=True, im_file=im_file)
+
+        import tempfile
+
+        tmp_path: str | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w", suffix=".txt", delete=False, encoding="utf-8",
+            ) as tmp:
+                tmp.write("\n".join(str(line) for line in yolo_lines))
+                tmp.write("\n")
+                tmp_path = tmp.name
+            instances = DetectTaskModel._read_label(self, tmp_path, pred=True)
+            instances.im_file = im_file
+            return instances
+        except Exception:
+            LOGGER.exception(f"从预测库解析检测标签失败 filename={img_info.filename}")
+            return None
+        finally:
+            if tmp_path:
+                Path(tmp_path).unlink(missing_ok=True)
+
     def save_label(
         self,
         img_info: ImageInfo,

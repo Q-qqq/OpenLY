@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QSize
-from PySide6.QtGui import QFont, QPixmap, QTextCursor
+from PySide6.QtGui import QFont, QTextCursor
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from openly.share import ROOT
 from openly.ui.framework.base_dialog import FramelessDialog
 
 
@@ -82,26 +81,26 @@ class LogDetailDialog(FramelessDialog):
         html_parts = [
             '<html><body style="font-size:10pt; line-height:1.4; white-space:pre-wrap;">',
         ]
-        for ts, level, msg in lines:
+        for _ts, level, msg in lines:
             color = self.LEVEL_COLORS.get(level, "#c8ccd4")
             safe_msg = msg.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             html_parts.append(
-                f'<span style="color:{color};white-space:pre-wrap;">{ts}  {safe_msg}</span><br>',
+                f'<span style="color:{color};white-space:pre-wrap;">{safe_msg}</span><br>',
             )
         html_parts.append("</body></html>")
         self.ui.log_text_edit.setHtml("".join(html_parts))
 
-    def _on_log_appended(self, ts: str, level: str, msg: str) -> None:
+    def _on_log_appended(self, _ts: str, level: str, msg: str) -> None:
         """新日志条目 → 实时追加到 QTextEdit 末尾并自动滚动。
 
         Args:
-            ts: 时间戳（HH:MM:SS）。
+            _ts: 时间戳（HH:MM:SS），控件不再显示，保留以匹配信号签名。
             level: 日志级别。
             msg: 消息文本。
         """
         color = self.LEVEL_COLORS.get(level, "#c8ccd4")
         safe_msg = msg.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        html = f'<span style="color:{color};white-space:pre-wrap;">{ts}  {safe_msg}</span><br>'
+        html = f'<span style="color:{color};white-space:pre-wrap;">{safe_msg}</span><br>'
 
         te = self.ui.log_text_edit
         cursor = te.textCursor()
@@ -147,14 +146,6 @@ class _LogDetailUI:
         # Logo（objectName 匹配 theme 中 QLabel[objectName^="Dialog_logo_"]）
         self.Dialog_logo_l = QLabel(self.Dialog_head_f)
         self.Dialog_logo_l.setObjectName("Dialog_logo_l")
-        self.Dialog_logo_l.setMinimumSize(QSize(24, 24))
-        self.Dialog_logo_l.setMaximumSize(QSize(24, 24))
-        logo_path = ROOT / "APP" / "resources" / "images" / "logo.png"
-        logo = QPixmap(str(logo_path))
-        if not logo.isNull():
-            self.Dialog_logo_l.setPixmap(logo.scaled(QSize(24, 24)))
-        self.Dialog_logo_l.setScaledContents(True)
-        self.Dialog_logo_l.setText("")
         header_layout.addWidget(self.Dialog_logo_l)
 
         # 标题文字（objectName 匹配 theme 中 QLabel[objectName^="Dialog_title_"]）

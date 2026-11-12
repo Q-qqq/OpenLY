@@ -31,7 +31,7 @@ class YoloHooksMixin:
 
         Args:
             model_path: 模型权重或配置路径。
-            task: 任务类型（detect / classify / segment / pose / obb / rt_detr）。
+            task: 任务类型（detect / classify / segment / pose / obb）。
 
         Returns:
             YOLO 或 RTDETR 模型实例。

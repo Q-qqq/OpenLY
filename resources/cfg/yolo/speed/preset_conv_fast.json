@@ -1,0 +1,21 @@
+{
+  "name": "快速收敛",
+  "description": "收敛速度·收敛档位：MuSGD lr0=0.01 / lrf=0.1，起步冲得快，过大易震荡",
+  "category": "speed",
+  "branch": "convergence",
+  "order": 10,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "optimizer": "MuSGD",
+    "lr0": 0.01,
+    "lrf": 0.1,
+    "momentum": 0.9,
+    "weight_decay": 0.0005,
+    "warmup_epochs": 1.0,
+    "warmup_momentum": 0.8,
+    "warmup_bias_lr": 0.1,
+    "cos_lr": false,
+    "patience": 30
+  }
+}

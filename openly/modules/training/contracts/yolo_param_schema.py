@@ -50,18 +50,21 @@ from openly.modules.training.contracts.yolo_utils import (
 )
 
 _TASK_ITEMS: dict[str, list[str]] = {
-    "detect": ["detect", "rt-detr"],
-    "segment": ["segment", "detect", "rt-detr"],
+    "detect": ["detect"],
+    "segment": ["segment", "detect"],
     "yoloe": ["yoloe"],
     "semantic": ["semantic"],
     "classify": ["classify"],
-    "obb": ["obb", "detect", "rt-detr"],
-    "pose": ["pose", "detect", "rt-detr"],
+    "obb": ["obb", "detect"],
+    "pose": ["pose", "detect"],
 }
 
+# 检测系任务（不含 classify）：分类训练走 torchvision 增强管线，
+# mosaic / degrees 等检测仿射增强对其无效，应用此范围隐藏。
+_DET_AUG_TASKS = "detect,segment,yoloe,obb,pose,semantic"
 
 # 已知的任务后缀（用于归类 detect 时排除）
-_KNOWN_TASK_SUFFIXES = ("-seg", "-pose", "-cls", "-obb", "-world", "-sem", "-rtdetr")
+_KNOWN_TASK_SUFFIXES = ("-seg", "-pose", "-cls", "-obb", "-world", "-sem")
 
 
 def _collect_train_models() -> dict[str, list[str]]:
@@ -110,11 +113,7 @@ def _collect_train_models() -> dict[str, list[str]]:
     result["classify"] = [f for f in files if "-cls" in Path(f).stem]
     # obb
     result["obb"] = [f for f in files if "-obb" in Path(f).stem]
-    # rt-detr：-rtdetr 后缀文件 + rt-detr/ 目录下的文件
-    result["rt-detr"] = [
-        f for f in files
-        if "-rtdetr" in Path(f).stem or Path(f).stem.startswith("rtdetr")
-    ]
+    # RT-DETR（rtdetr-l.yaml、yolov8-rtdetr.yaml）归入 detect，不单列任务
 
     return result
 
@@ -146,6 +145,25 @@ def _get_model_scales(model_name: str) -> list[str]:
     return []
 
 
+def _unique_extend(*groups: list) -> list:
+    """按顺序合并多组选项，去掉重复项（按 ``str`` 比较）。
+
+    Args:
+        *groups: 各组选项列表，可以混有 ``False`` / ``None`` / 文件名。
+
+    Returns:
+        去重后的合并列表，保留首次出现的顺序。
+    """
+    seen: set[str] = set()
+    result: list = []
+    for group in groups:
+        for item in group:
+            key = str(item)
+            if key in seen:
+                continue
+            seen.add(key)
+            result.append(item)
+    return result
 
 
 # ═══════════════════════════════════════════════════════
@@ -200,50 +218,74 @@ class YOLOParamSchema(ParamSchema):
 
     slice = ParamDef(
         key="slice", name="切分",
-        description="是否对数据集图像进行切片处理，将大图像分割为多个小图像以提高检测小目标的性能",
+        description="是否对大图做在线切片（detect/segment/semantic/yoloe）；export 写入 ONNX metadata",
         widget_type="ToggleSwitch", param_type="bool", default=False,
-        task="detect,segment,yoloe", browsable=False,
-        min_level=Level.BEGINNER, operations="train", section="切分参数",
+        task="detect,segment,semantic,yoloe", browsable=False,
+        min_level=Level.BEGINNER, operations="train,val,predict,export", section="切分参数",
     )
 
     slice_w = ParamDef(
         key="slice_w", name="小图宽度",
         description="切片后每个小图像的宽度（像素）",
         widget_type="QSpinBox", param_type="int", default=256,
-        min=0, max=10000, task="detect,segment,yoloe", browsable=False,
-        min_level=Level.BEGINNER, operations="train", section="切分参数",
+        min=32, max=10000, task="detect,segment,semantic,yoloe", browsable=False,
+        min_level=Level.BEGINNER, operations="train,val,predict,export", section="切分参数",
     )
 
     slice_h = ParamDef(
         key="slice_h", name="小图高度",
         description="切片后每个小图像的高度（像素）",
         widget_type="QSpinBox", param_type="int", default=256,
-        min=0, max=10000, task="detect,segment,yoloe", browsable=False,
-        min_level=Level.BEGINNER, operations="train", section="切分参数",
+        min=32, max=10000, task="detect,segment,semantic,yoloe", browsable=False,
+        min_level=Level.BEGINNER, operations="train,val,predict,export", section="切分参数",
     )
 
     slice_overlap_w_r = ParamDef(
         key="slice_overlap_w_r", name="重叠宽度",
-        description="相邻切片图像在水平方向的重叠比例，范围0~1，有助于减少边界效应",
+        description="相邻切片水平重叠比例，须 < 1（=1 会导致死循环）",
         widget_type="QDoubleSpinBox", param_type="float", default=0.25,
-        min=0.0, max=1.0, decimal=3, step=0.1, task="detect,segment,yoloe", browsable=False,
-        min_level=Level.BEGINNER, operations="train", section="切分参数",
+        min=0.0, max=0.99, decimal=3, step=0.05, task="detect,segment,semantic,yoloe", browsable=False,
+        min_level=Level.BEGINNER, operations="train,val,predict,export", section="切分参数",
     )
 
     slice_overlap_h_r = ParamDef(
         key="slice_overlap_h_r", name="重叠高度",
-        description="相邻切片图像在垂直方向的重叠比例，范围0~1，有助于减少边界效应",
+        description="相邻切片垂直重叠比例，须 < 1（=1 会导致死循环）",
         widget_type="QDoubleSpinBox", param_type="float", default=0.25,
-        min=0.0, max=1.0, decimal=3, step=0.1, task="detect,segment,yoloe", browsable=False,
-        min_level=Level.BEGINNER, operations="train", section="切分参数",
+        min=0.0, max=0.99, decimal=3, step=0.05, task="detect,segment,semantic,yoloe", browsable=False,
+        min_level=Level.BEGINNER, operations="train,val,predict,export", section="切分参数",
     )
 
     bg_scale = ParamDef(
         key="bg_scale", name="背景样本比例",
-        description="切分样本时，切分出来的小样本存在大量的无标签样本，只取指定比例数量的背景样本",
+        description="训练时对无标签空切片按此比例抽样；验证剔除全部空切片，仅保留有标签切片",
         widget_type="QDoubleSpinBox", param_type="float", default=0.5,
-        min=0.0, max=1.0, decimal=3, step=0.1, task="detect,segment,yoloe", browsable=False,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="detect,segment,semantic,yoloe", browsable=False,
         min_level=Level.INTERMEDIATE, operations="train", section="切分参数",
+    )
+
+    slice_conf = ParamDef(
+        key="slice_conf", name="切片置信度",
+        description="检测/实例分割：切片后处理低阈值，合并后再按 conf 过滤。语义分割忽略此参数",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.01,
+        min=0.001, max=0.5, decimal=3, step=0.01, task="detect,segment,yoloe", browsable=False,
+        min_level=Level.INTERMEDIATE, operations="train,val,predict,export", section="切分参数",
+    )
+
+    slice_match_metric = ParamDef(
+        key="slice_match_metric", name="合并度量",
+        description="检测/实例分割 Greedy-NMM 度量（IOS/IOU）。语义分割忽略此参数",
+        widget_type="QComboBox", param_type="string", default="IOS",
+        items=["IOS", "IOU"], task="detect,segment,yoloe", browsable=False,
+        min_level=Level.INTERMEDIATE, operations="train,val,predict,export", section="切分参数",
+    )
+
+    slice_match_threshold = ParamDef(
+        key="slice_match_threshold", name="合并阈值",
+        description="检测/实例分割 Greedy-NMM 匹配阈值。语义分割忽略此参数",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.5,
+        min=0.05, max=0.95, decimal=3, step=0.05, task="detect,segment,yoloe", browsable=False,
+        min_level=Level.INTERMEDIATE, operations="train,val,predict,export", section="切分参数",
     )
 
     # ── 训练基础参数 ────────────────────────────
@@ -373,7 +415,7 @@ class YOLOParamSchema(ParamSchema):
         description="优化器类型选择，不同优化器适用于不同训练场景",
         widget_type="QComboBox", param_type="string", default="auto",
         edit=True, task="All", browsable=False,
-        items=["SGD", "Adam", "Adamax", "AdamW", "NAdam", "RAdam", "RMSProp", "auto"],
+        items=["SGD", "MuSGD", "Adam", "Adamax", "AdamW", "NAdam", "RAdam", "RMSProp", "auto"],
         min_level=Level.INTERMEDIATE, operations="train", section="基础参数",
     )
 
@@ -474,7 +516,7 @@ class YOLOParamSchema(ParamSchema):
         key="multi_scale", name="多尺度缩放",
         description="多尺度缩放范围（图像尺寸的分数），0 表示禁用，如 0.5 表示 [0.5*imgsz, 1.5*imgsz]",
         widget_type="QDoubleSpinBox", param_type="float", default=0.0,
-        min=0.0, max=1.0, decimal=2, step=0.1, task="All", browsable=False,
+        min=0.0, max=1.0, decimal=2, step=0.1, task=_DET_AUG_TASKS, browsable=False,
         min_level=Level.ADVANCED, operations="train", section="基础参数",
     )
 
@@ -553,7 +595,7 @@ class YOLOParamSchema(ParamSchema):
     conf = ParamDef(
         key="conf", name="置信度",
         description="置信度阈值，在YOLOv8以上，也表示分类分数，大于conf的预测正确，小于conf的预测错误，用于验证模式(0.001)和预测模式(0.25)",
-        widget_type="QDoubleSpinBox", param_type="float", default=0.5,
+        widget_type="QDoubleSpinBox", param_type="float", default=0.1,
         min=0.0, max=1.0, decimal=4, step=0.01, task="All", browsable=False,
         min_level=Level.BEGINNER, operations="train,val,predict", section="验证配置",
     )
@@ -980,7 +1022,10 @@ class YOLOParamSchema(ParamSchema):
 
     nbs = ParamDef(
         key="nbs", name="标准批数量",
-        description="决定训练多少Batch后更新优化器的标准batch_size",
+        description="名义批量大小。梯度累积步数 accumulate≈max(round(nbs/batch),1)："
+        "每 accumulate 个 batch 才调用一次优化器更新模型权重；"
+        "例如 batch=8、nbs=16 → accumulate=2，每 2 个 batch 更新一次，有效批量感接近 16；"
+        "weight_decay 也会按 batch×accumulate/nbs 缩放以对齐名义批量",
         widget_type="QSpinBox", param_type="int", default=64,
         min=0, max=10000, task="All", browsable=False,
         min_level=Level.ADVANCED, operations="train", section="超参数",
@@ -990,9 +1035,9 @@ class YOLOParamSchema(ParamSchema):
 
     close_mosaic = ParamDef(
         key="close_mosaic", name="数据增强关闭周期数",
-        description="最后多少轮关闭数据增强",
+        description="最后多少轮关闭 Mosaic 等检测系数据增强",
         widget_type="QSpinBox", param_type="int", default=10,
-        min=0, max=10000, task="All", browsable=False,
+        min=0, max=10000, task=_DET_AUG_TASKS, browsable=False,
         min_level=Level.ADVANCED, operations="train", section="数据增强",
     )
 
@@ -1024,7 +1069,7 @@ class YOLOParamSchema(ParamSchema):
         key="degrees", name="随机旋转角度",
         description="图像随机旋转角度范围，增强模型对旋转的鲁棒性，旋转范围[-180,180]",
         widget_type="SliderInput", param_type="float", default=60.0,
-        min=0.0, max=180.0, decimal=3, step=1.0, task="All", browsable=False,
+        min=0.0, max=180.0, decimal=3, step=1.0, task=_DET_AUG_TASKS, browsable=False,
         min_level=Level.BEGINNER, operations="train", section="数据增强",
     )
 
@@ -1032,13 +1077,14 @@ class YOLOParamSchema(ParamSchema):
         key="translate", name="随机平移比例",
         description="图像随机平移比例，沿水平和垂直方向随机平移图像，平移范围[0.5-t, 0.5+t]",
         widget_type="SliderInput", param_type="float", default=0.2,
-        min=0.0, max=0.5, decimal=3, step=0.1, task="All", browsable=False,
+        min=0.0, max=0.5, decimal=3, step=0.1, task=_DET_AUG_TASKS, browsable=False,
         min_level=Level.BEGINNER, operations="train", section="数据增强",
     )
 
     scale = ParamDef(
         key="scale", name="随机缩放比例",
-        description="图像随机缩放比例，随机缩放图像尺寸，缩放范围[1-s, 1+s]",
+        description="检测系：仿射缩放范围 [1-s, 1+s]；"
+        "分类：RandomResizedCrop 裁剪面积下限为 (1-s)，如 0.5 → 面积范围 [0.5, 1.0]",
         widget_type="SliderInput", param_type="float", default=0.5,
         min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
         min_level=Level.BEGINNER, operations="train", section="数据增强",
@@ -1046,17 +1092,17 @@ class YOLOParamSchema(ParamSchema):
 
     shear = ParamDef(
         key="shear", name="随机斜切角度",
-        description="图像随机斜切角度，对图像进行斜切变换增强，斜切范围[-180. 180]",
+        description="图像随机斜切角度，对图像进行斜切变换增强，斜切范围[-180, 180]",
         widget_type="SliderInput", param_type="float", default=0.1,
-        min=0.0, max=180.0, decimal=3, step=1.0, task="All", browsable=False,
+        min=0.0, max=180.0, decimal=3, step=1.0, task=_DET_AUG_TASKS, browsable=False,
         min_level=Level.BEGINNER, operations="train", section="数据增强",
     )
 
     perspective = ParamDef(
         key="perspective", name="随机透视变换",
-        description="图像随机透视变换强度，增加透视变换数据增强，透射范围[0. 0.001]",
-        widget_type="SliderInput", param_type="float", default=0.1,
-        min=0.0, max=0.001, decimal=5, step=0.0001, task="All", browsable=False,
+        description="图像随机透视变换强度，增加透视变换数据增强，透射范围[0, 0.001]",
+        widget_type="SliderInput", param_type="float", default=0,
+        min=0.0, max=0.001, decimal=5, step=0.0001, task=_DET_AUG_TASKS, browsable=False,
         min_level=Level.BEGINNER, operations="train", section="数据增强",
     )
 
@@ -1080,7 +1126,7 @@ class YOLOParamSchema(ParamSchema):
         key="bgr", name="BGR图像概率",
         description="RGB转BGR概率，随机将RGB图像转换为BGR格式",
         widget_type="SliderInput", param_type="float", default=0.01,
-        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+        min=0.0, max=1.0, decimal=3, step=0.1, task=_DET_AUG_TASKS, browsable=False,
         min_level=Level.ADVANCED, operations="train", section="数据增强",
     )
 
@@ -1088,7 +1134,7 @@ class YOLOParamSchema(ParamSchema):
         key="mosaic", name="图像拼接概率",
         description="马赛克数据增强概率，将四张图像拼接成一张进行训练",
         widget_type="SliderInput", param_type="float", default=0.1,
-        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+        min=0.0, max=1.0, decimal=3, step=0.1, task=_DET_AUG_TASKS, browsable=False,
         min_level=Level.INTERMEDIATE, operations="train", section="数据增强",
     )
 
@@ -1096,7 +1142,7 @@ class YOLOParamSchema(ParamSchema):
         key="mixup", name="图像叠加概率",
         description="MixUp数据增强概率，将两张图像按权重叠加，权重随机",
         widget_type="SliderInput", param_type="float", default=0.01,
-        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+        min=0.0, max=1.0, decimal=3, step=0.1, task=_DET_AUG_TASKS, browsable=False,
         min_level=Level.INTERMEDIATE, operations="train", section="数据增强",
     )
 
@@ -1104,7 +1150,7 @@ class YOLOParamSchema(ParamSchema):
         key="cutmix", name="CutMix 概率",
         description="CutMix 数据增强概率，将两张图像按随机区域裁剪并拼接",
         widget_type="SliderInput", param_type="float", default=0.1,
-        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+        min=0.0, max=1.0, decimal=3, step=0.1, task=_DET_AUG_TASKS, browsable=False,
         min_level=Level.INTERMEDIATE, operations="train", section="数据增强",
     )
 
@@ -1112,7 +1158,7 @@ class YOLOParamSchema(ParamSchema):
         key="copy_paste_mode", name="复制黏贴模式",
         description="默认flip：只复制黏贴一张图的目标，若为mixup，则随机复制黏贴多张图像的目标",
         widget_type="QComboBox", param_type="string", default="flip",
-        edit=True, task="All", browsable=False,
+        edit=True, task="segment,yoloe", browsable=False,
         items=["flip", "mixup"],
         min_level=Level.ADVANCED, operations="train", section="数据增强",
     )
@@ -1127,19 +1173,20 @@ class YOLOParamSchema(ParamSchema):
 
     auto_augment = ParamDef(
         key="auto_augment", name="分类自动增强",
-        description="只适用于分类任务的自动增强策略，自动随机选取多项增强方式对图像进行增强，有randaugment、augmix、autoaugment可选，（选用此项将取消hsv色彩空间增强）",
+        description="只适用于分类任务的自动增强策略，自动随机选取多项增强方式对图像进行增强，"
+        "有 randaugment、augmix、autoaugment 可选；启用时 hsv_h/hsv_s/hsv_v 不生效",
         widget_type="QComboBox", param_type="string", default="randaugment",
         edit=True, task="classify", browsable=False,
         items=["randaugment", "augmix", "autoaugment", "False"],
-        min_level=Level.ADVANCED, operations="train", section="数据增强",
+        min_level=Level.BEGINNER, operations="train", section="数据增强",
     )
 
     erasing = ParamDef(
         key="erasing", name="随机擦除概率",
         description="随机擦除增强概率，随机遮挡图像部分区域（仅分类任务）",
-        widget_type="SliderInput", param_type="float", default=0.1,
+        widget_type="SliderInput", param_type="float", default=0.4,
         min=0.0, max=1.0, decimal=3, step=0.1, task="classify", browsable=False,
-        min_level=Level.ADVANCED, operations="train", section="数据增强",
+        min_level=Level.BEGINNER, operations="train", section="数据增强",
     )
     #endregion
 
@@ -1173,33 +1220,36 @@ class YOLOParamSchema(ParamSchema):
     def _resolve_model_items(self, param_group: str, task: str) -> list[str]:
         """按当前 param_group / task / resume 解析 model 下拉选项。
 
-        ``model`` 是网络的**结构起点**，只列该任务自身的权重与结构 yaml：
+        ``model`` 是网络的**结构起点**：
 
-        - 训练：模型 yaml 结构列表（YOLOE 为内置 YOLOE 权重 + yaml）
+        - 训练：模型 yaml 结构列表 + 当前实验产出的 .pt
+          （YOLOE 额外并入内置开放词汇权重）
         - 恢复训练：当前实验的 checkpoint
         - 验证/预测/导出：当前实验训练产出的权重
 
-        内置 ``weights/`` 里的预训练权重跨类别（COCO 80 类），不能作为结构
+        内置 ``weights/`` 里的跨类别预训练权重（COCO 80 类）不能作为结构
         起点，只能通过 ``pretrained`` 迁移，见 ``_resolve_pretrained_items``。
         """
         model_task = self._values.get("task", task)
+        exp_pts = list_experiment_weights(model_task)
         if param_group == "train":
             if self._values.get("resume"):
                 return list_experiment_checkpoints(model_task)
             yamls = _collect_train_models().get(model_task, [])
             if model_task == "yoloe":
                 # YOLOE 权重不复制进实验，预训练权重即结构起点；其后补 yaml 支持从零构建
-                return list_builtin_weights(model_task) + yamls
-            return yamls
+                return _unique_extend(list_builtin_weights(model_task), yamls, exp_pts)
+            return _unique_extend(yamls, exp_pts)
         # 验证/预测/导出只认实验产出；YOLOE 额外允许内置开放词汇权重直接推理
         return list_weight_names(task)
 
     def _resolve_pretrained_items(self, task: str) -> list:
-        """解析 pretrained 下拉选项：关闭项 + 内置 weights 里该任务的预训练权重。
+        """解析 pretrained 下拉选项：关闭项 + 内置权重 + 当前实验 .pt。
 
-        非 YOLOE 任务的类别头与项目类别数不一致，只能作为预训练权重迁移
-        （``YOLO.load()`` 按形状与类名重映射），故不列入 ``model``。
-        YOLOE 的权重本身即可作结构起点，无需在 pretrained 里重复。
+        非 YOLOE 任务的内置权重类别头与项目类别数不一致，只能作为预训练
+        权重迁移（``YOLO.load()`` 按形状与类名重映射），故不列入 ``model``。
+        YOLOE 的内置权重本身即可作结构起点，无需在 pretrained 里重复；
+        实验产出的 .pt 仍可作为继续微调的预训练来源。
 
         Args:
             task: 当前任务类型。
@@ -1207,16 +1257,17 @@ class YOLOParamSchema(ParamSchema):
         Returns:
             选项列表，首项恒为 ``False``（不使用预训练）。
         """
+        exp_pts = list_experiment_weights(task)
         if task == "yoloe":
-            return [False]
-        return [False, *list_builtin_weights(task)]
+            return [False, *exp_pts]
+        return [False, *_unique_extend(list_builtin_weights(task), exp_pts)]
 
-    def _coerce_combo_value(self, key: str, items: list[str], preferred: str | None = None) -> bool:
+    def _coerce_combo_value(self, key: str, items: list, preferred: Any = None) -> bool:
         """若当前值不在选项中，回退到 preferred 或第一项。
 
         Args:
             key: 参数键。
-            items: 合法选项列表。
+            items: 合法选项列表（可含 ``False`` 等非字符串项）。
             preferred: 优先回退值（须在 items 中）。
 
         Returns:
@@ -1280,6 +1331,21 @@ class YOLOParamSchema(ParamSchema):
 
         scale_items = _get_model_scales(str(self._values.get("model", ""))) or []
         self._coerce_combo_value("model_scale", scale_items)
+
+        # 恢复训练与预训练迁移互斥：resume 开启时强制关闭预训练
+        if self._values.get("resume") and self._values.get("pretrained") is not False:
+            self._values["pretrained"] = False
+
+        pretrained_items = self._resolve_pretrained_items(str(self._values.get("task", task)))
+        current_pretrained = self._values.get("pretrained")
+        keep_custom_pretrained = False
+        if isinstance(current_pretrained, str) and current_pretrained:
+            pretrained_path = Path(current_pretrained)
+            keep_custom_pretrained = (
+                pretrained_path.is_absolute() or len(pretrained_path.parts) > 1
+            )
+        if not keep_custom_pretrained:
+            self._coerce_combo_value("pretrained", pretrained_items, preferred=False)
 
         updates = ParamUpdates()
         self._validate_imgsz_for_model(
@@ -1393,9 +1459,22 @@ class YOLOParamSchema(ParamSchema):
         updates = super().on_value_changed(key, new_value, param_group, task)
         if key == "task":
             updates.refresh_items.add("model")
+            updates.refresh_items.add("pretrained")
         elif key == "resume":
             # resume 切换时刷新 model 选项（只显示 PT / 全部模型）
             updates.refresh_items.add("model")
+            # 恢复训练与预训练迁移互斥：开启时强制关闭预训练并禁用编辑
+            resume_on = bool(new_value)
+            updates.set_editable["pretrained"] = not resume_on
+            if resume_on and self._values.get("pretrained") is not False:
+                self._values["pretrained"] = False
+                updates.set_value["pretrained"] = False
+        elif key == "pretrained":
+            # resume 开启期间不允许改回预训练权重
+            if self._values.get("resume") and new_value is not False:
+                self._values["pretrained"] = False
+                updates.set_value["pretrained"] = False
+                updates.set_editable["pretrained"] = False
         elif key == "model":
             # model 变化时刷新 model_scale，并校验 imgsz_w / imgsz_h 是否兼容新模型 stride
             updates.refresh_items.add("model_scale")
@@ -1570,12 +1649,51 @@ if __name__ == "__main__":
     print(f"nonexistent: {d}")
     assert d is None
 
+    # ── freeze 默认 None，reset 后仍为 None ──
+    s_fz = YOLOParamSchema()
+    assert s_fz._values["freeze"] is None
+    s_fz.set_value("freeze", 10)
+    assert s_fz._values["freeze"] == 10
+    s_fz.reset_values()
+    assert s_fz._values["freeze"] is None
+    print("✓ freeze 重置为 None")
+
+    # ── 实验 .pt 写入 model / pretrained 选项 ──
+    assert _unique_extend(["a.pt", "b.pt"], ["b.pt", "c.pt"]) == ["a.pt", "b.pt", "c.pt"]
+    assert _unique_extend([False], [False, "a.pt"]) == [False, "a.pt"]
+    _orig_exp = list_experiment_weights
+    try:
+        # 本模块全局名在方法体内按名查找，替换后即可注入实验权重
+        globals()["list_experiment_weights"] = lambda task="": ["best.pt", "last.pt"]
+        s_exp = YOLOParamSchema()
+        model_items = s_exp._resolve_model_items("train", "detect")
+        assert "best.pt" in model_items and "last.pt" in model_items
+        pre_items = s_exp._resolve_pretrained_items("detect")
+        assert pre_items[0] is False
+        assert "best.pt" in pre_items and "last.pt" in pre_items
+        yoloe_pre = s_exp._resolve_pretrained_items("yoloe")
+        assert yoloe_pre[0] is False
+        assert "best.pt" in yoloe_pre
+        print("✓ 实验 .pt 已写入 model / pretrained 选项")
+    finally:
+        globals()["list_experiment_weights"] = _orig_exp
+
     # ── on_value_changed ──
     u = s.on_value_changed("task", "segment", "train", "detect")
+    assert "model" in u.refresh_items
+    assert "pretrained" in u.refresh_items
     print(f"task->segment: refresh={u.refresh_items}")
 
+    s.set_value("pretrained", "yolo11n.pt")
     u = s.on_value_changed("resume", True, "train", "detect")
-    print(f"resume->True: editable={u.set_editable}")
+    assert u.set_editable.get("pretrained") is False
+    assert u.set_value.get("pretrained") is False
+    assert s._values["pretrained"] is False
+    print(f"resume->True: editable={u.set_editable} pretrained={s._values['pretrained']}")
+    u = s.on_value_changed("resume", False, "train", "detect")
+    assert u.set_editable.get("pretrained") is True
+    assert "pretrained" not in u.set_value
+    print(f"resume->False: editable={u.set_editable}")
 
     # ── get_values ──
     vals = s.get_values()

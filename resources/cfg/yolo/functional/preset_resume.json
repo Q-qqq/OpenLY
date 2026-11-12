@@ -1,0 +1,15 @@
+{
+  "name": "恢复训练",
+  "description": "功能性·训练范式：从当前实验 last.pt 继续未完成的训练，关闭预训练以免覆盖优化器状态。超参与增强沿用 checkpoint；除 batch / device / close_mosaic 等少数项外，本次改写可能无效。须选用含 epoch 与 optimizer 的节点",
+  "category": "functional",
+  "branch": "train_mode",
+  "order": 20,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "resume": true,
+    "pretrained": false,
+    "model": "last.pt",
+    "freeze": null
+  }
+}

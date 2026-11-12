@@ -10,15 +10,13 @@ import asyncio.tasks as tasks_mod
 from pathlib import Path
 
 from PySide6.QtCore import Property, Qt, QSize
-from PySide6.QtGui import QColor, QPixmap, QMouseEvent
+from PySide6.QtGui import QColor, QMouseEvent
 from PySide6.QtWidgets import QDialog
 
-from openly.share import ROOT
 from openly.ui.framework.cursor import CursorDirection
+from openly.ui.framework.logo import LOGO_PATH, LOGO_SIDE_DIALOG, apply_logo
 from openly.ui.framework.resize_mixin import ResizableWindowMixin
 from openly.ui.framework.window_border import WindowBorder
-
-_DEFAULT_LOGO = ROOT / "APP" / "resources" / "images" / "logo.png"
 
 
 class FramelessDialog(QDialog, ResizableWindowMixin):
@@ -37,7 +35,7 @@ class FramelessDialog(QDialog, ResizableWindowMixin):
         super().__init__(parent)
         self._init_resize_mixin()
         self.ui = None
-        self._logo_path = Path(logo_path) if logo_path else _DEFAULT_LOGO
+        self._logo_path = Path(logo_path) if logo_path else LOGO_PATH
         # 样式表 border 在无边框窗口上不可见，改由叠层绘制
         self._border = WindowBorder(self)
         self._border.set_color(self._frame_color)
@@ -66,14 +64,7 @@ class FramelessDialog(QDialog, ResizableWindowMixin):
     def _init_window(self) -> None:
         if self.ui is None:
             return
-        # Logo
-        self.ui.Dialog_logo_l.setMinimumSize(QSize(24, 24))
-        self.ui.Dialog_logo_l.setMaximumSize(QSize(24, 24))
-        logo = QPixmap(str(self._logo_path))
-        if not logo.isNull():
-            self.ui.Dialog_logo_l.setPixmap(logo.scaled(QSize(24, 24)))
-        self.ui.Dialog_logo_l.setScaledContents(True)
-        self.ui.Dialog_logo_l.setText("")
+        apply_logo(self.ui.Dialog_logo_l, LOGO_SIDE_DIALOG, self._logo_path)
 
         self.ui.Dialog_title_l.setMaximumHeight(32)
         self.ui.Close_pb.setMinimumSize(QSize(32, 32))

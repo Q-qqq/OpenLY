@@ -28,7 +28,13 @@ from PySide6.QtWidgets import (
     QScrollArea, QSizePolicy, QSpinBox, QToolButton, QVBoxLayout, QWidget,
 )
 
-from openly.modules.training.contracts.param_preset import ParamPreset
+from openly.modules.training.contracts.param_preset import (
+    CATEGORY_AUGMENT,
+    CATEGORY_FUNCTIONAL,
+    CATEGORY_HYBRID,
+    CATEGORY_SPEED,
+    ParamPreset,
+)
 from openly.modules.training.contracts.param_schema import ParamDef
 from openly.modules.training.viewmodels.param_schema_vm import ParamSchemaViewModel
 from openly.modules.training.views.ParamSchemaQT_ui import Ui_Dialog
@@ -42,6 +48,14 @@ from openly.ui.widgets.toggle_switch import ToggleSwitch
 # 搜索输入的去抖间隔（毫秒），避免每敲一键就重排 100+ 行
 _SEARCH_DEBOUNCE_MS = 180
 
+# 预设菜单大类：顺序即菜单展示顺序，子菜单内直接列预设、不再分子标题
+_PRESET_MENU_SPECS: tuple[tuple[str, str], ...] = (
+    (CATEGORY_HYBRID, "综合"),
+    (CATEGORY_FUNCTIONAL, "功能"),
+    (CATEGORY_SPEED, "收敛速度"),
+    (CATEGORY_AUGMENT, "数据增强"),
+)
+
 
 class ParamSchemaDialog(FramelessDialog):
     """训练/验证/预测/导出参数配置对话框（View 层，纯 UI 宿主）。
@@ -52,7 +66,7 @@ class ParamSchemaDialog(FramelessDialog):
     - 按经验等级筛选可见参数
     - 按 operations 过滤 + section 分组显示（CollapsibleBox）
     - 关键字搜索（名称 / 键名 / 描述），命中的分组自动展开
-    - 三大类预设菜单（功能性 / 综合配方 / 数据增强）
+    - 预设菜单（功能性 / 综合配方 / 收敛速度 / 数据增强）
     - 控件值变更时通过 ViewModel 触发级联联动
     - 已修改参数的行高亮 + 单行恢复默认
     - 滚轮防护、等级切换保留已改参数与折叠状态、文件浏览类型过滤
@@ -84,7 +98,7 @@ class ParamSchemaDialog(FramelessDialog):
         self._section_params: dict[str, list[ParamDef]] = {}
         self._search_text: str = ""
         self._preset_actions: list[QAction] = []
-        self._branch_menus: dict[str, QMenu] = {}
+        self._category_menus: dict[str, QMenu] = {}
 
         # ═══════════════════════════════════════════
         # UI 加载
@@ -240,54 +254,86 @@ class ParamSchemaDialog(FramelessDialog):
     # ═══════════════════════════════════════════════════════
 
     def _setup_presets(self) -> None:
-        """把三大类预设构建成「套用预设 ▾」按钮下的二级菜单。
+        """把预设构建成「套用预设 ▾」下的三个子菜单。
 
-        一级为大类标题（功能性 / 综合配方 / 数据增强），二级为分支分组，
-        分支内每项为一份预设。没有可用预设时按钮禁用并给出提示。
+        子菜单固定为「综合 / 功能 / 数据增强」，各自直接列出该类预设，
+        不再按 branch 分子标题。空类仍保留子菜单，便于用户感知分类结构。
         """
         btn = self.ui.PresetMenu_pb
         menu = QMenu(btn)
         self._preset_actions.clear()
-        self._branch_menus.clear()
+        self._category_menus.clear()
 
-        last_category = ""
+        by_category: dict[str, list[ParamPreset]] = {
+            category: [] for category, _ in _PRESET_MENU_SPECS
+        }
         for preset in self._vm.presets:
-            if preset.category != last_category:
-                last_category = preset.category
-                header = menu.addAction(preset.category_label)
-                header.setEnabled(False)
-            _append_preset_actions(
-                menu, preset, self._preset_actions, self._branch_menus,
-                self._on_preset_triggered,
-            )
+            by_category.setdefault(preset.category, []).append(preset)
+
+        for category, title in _PRESET_MENU_SPECS:
+            sub = QMenu(title, menu)
+            menu.addMenu(sub)
+            self._category_menus[category] = sub
+            for preset in by_category.get(category, []):
+                action = sub.addAction(preset.name)
+                if preset.description:
+                    action.setToolTip(preset.description)
+                    action.setStatusTip(preset.description)
+                action.triggered.connect(
+                    lambda checked=False, p=preset: self._on_preset_triggered(p),
+                )
+                self._preset_actions.append(action)
+            if not by_category.get(category):
+                empty = sub.addAction("（暂无预设）")
+                empty.setEnabled(False)
 
         btn.setMenu(menu)
         has_presets = bool(self._vm.presets)
         btn.setEnabled(has_presets)
         if not has_presets:
-            btn.setToolTip("未找到预设：resources/cfg/yolo/{functional,hybrid,augment}/")
+            btn.setToolTip(
+                "未找到预设：resources/cfg/yolo/{functional,hybrid,speed,augment}/"
+            )
 
     def _on_preset_triggered(self, preset: ParamPreset) -> None:
-        """预设菜单项被点击 → 确认后套用。
+        """预设菜单项被点击 → 预览变更 → 确认后套用。
 
-        仅在用户已手工修改过参数时才弹确认，避免每次套用都打断操作。
+        确认框列出将被改写的参数（中文名 + 当前值 → 新值）。
+        若当前值已与预设一致，提示后直接返回，不重复套用。
         """
-        if self._vm.modified_keys():
-            message = (
-                f"[{preset.group_label}]\n"
-                f"套用预设「{preset.name}」将覆盖其写入的参数值，是否继续？"
+        changes, _skipped = self._vm.preview_preset(preset)
+        if not changes:
+            MessageDialog.information(
+                self, "套用预设",
+                f"当前参数已与预设「{preset.name}」一致，无需套用。",
             )
-            if preset.description:
-                message = f"{preset.description}\n\n{message}"
-            choice = MessageDialog.question(
-                self, "套用预设", message,
-                buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
-            )
-            if choice != QDialogButtonBox.StandardButton.Yes:
-                return
+            return
+
+        lines = [
+            f"套用预设「{preset.name}」将修改以下 {len(changes)} 项参数：",
+            "",
+        ]
+        for change in changes:
+            old_s = _format_preset_value(change.old_value)
+            new_s = _format_preset_value(change.new_value)
+            lines.append(f"· {change.name}（{change.key}）：{old_s} → {new_s}")
+        lines.append("")
+        lines.append("是否继续？")
+        if preset.description:
+            lines.insert(0, preset.description)
+            lines.insert(1, "")
+
+        choice = MessageDialog.question(
+            self, "套用预设", "\n".join(lines),
+            buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
+        )
+        if choice != QDialogButtonBox.StandardButton.Yes:
+            return
 
         self._vm.apply_preset(preset)
-        self.ui.Status_l.setText(f"已套用预设「{preset.name}」，可点「重置」撤销")
+        self.ui.Status_l.setText(
+            f"已套用预设「{preset.name}」（改 {len(changes)} 项），可点「重置」撤销"
+        )
 
     # ═══════════════════════════════════════════════════════
     # 分组 / 参数行
@@ -593,8 +639,10 @@ class ParamSchemaDialog(FramelessDialog):
         current = widget.currentText()
         widget.clear()
         options = param_def.items or []
-        widget.addItems([str(o) for o in options])
-        if current in options:
+        # 选项可能含 False / None，须与 currentText 一样转成 str 再比较
+        str_options = [str(o) for o in options]
+        widget.addItems(str_options)
+        if current in str_options:
             widget.setCurrentText(current)
             widget.blockSignals(False)
         else:
@@ -662,7 +710,8 @@ class ParamSchemaDialog(FramelessDialog):
         elif wt in ("SliderInput", "QDoubleSpinBox"):
             return float(raw) if raw is not None else 0.0
         elif wt == "QComboBox":
-            return str(raw) if raw is not None else ""
+            # None / False 与 addItems([str(o) ...]) 对齐，quantize 默认项为 "None"
+            return str(raw)
         else:  # QLineEdit / FileBrowser
             if raw is None:
                 return ""
@@ -779,12 +828,15 @@ class ParamSchemaDialog(FramelessDialog):
     def _on_reset_param(self, key: str) -> None:
         """行内「恢复默认」按钮：只重置单个参数。
 
+        默认值可以为 ``None``（如冻结层数为空），仍须把控件清空，
+        不能把 ``None`` 当成重置失败。
+
         Args:
             key: 参数键名。
         """
-        default = self._vm.reset_param(key)
-        if default is None:
+        if self._vm.get_param(key) is None:
             return
+        default = self._vm.reset_param(key)
         self._on_set_value(key, default)
         self._refresh_row_state(key)
         self._refresh_status()
@@ -907,52 +959,25 @@ class ParamSchemaDialog(FramelessDialog):
 # 模块级辅助函数
 # ═══════════════════════════════════════════════════════
 
-def _append_preset_actions(
-    parent_menu: QMenu,
-    preset: ParamPreset,
-    store: list[QAction],
-    branch_store: dict[str, QMenu],
-    on_triggered,
-) -> None:
-    """把一份预设挂到菜单上，按 ``branch`` 归入二级子菜单。
+def _format_preset_value(value: Any) -> str:
+    """把预设变更里的参数值格式化为确认框可读文本。
 
     Args:
-        parent_menu: 一级菜单（大类）。
-        preset: 待挂载的预设。
-        store: 已创建 Action 的收集列表（防止被垃圾回收）。
-        branch_store: 二级子菜单缓存（``QMenu.addMenu(str)`` 的返回值
-            在 Python 侧无强引用时会被回收，必须显式持有）。
-        on_triggered: 触发回调，签名 ``(preset) -> None``。
-    """
-    branch_menu = _find_or_add_branch_menu(parent_menu, preset.branch_label, branch_store)
-    action = branch_menu.addAction(preset.name)
-    if preset.description:
-        action.setToolTip(preset.description)
-        action.setStatusTip(preset.description)
-    action.triggered.connect(lambda checked=False, p=preset: on_triggered(p))
-    store.append(action)
-
-
-def _find_or_add_branch_menu(
-    menu: QMenu, branch_label: str, branch_store: dict[str, QMenu],
-) -> QMenu:
-    """在一级菜单中查找同名二级子菜单，不存在则创建。
-
-    Args:
-        menu: 一级菜单。
-        branch_label: 分支中文名。
-        branch_store: 二级子菜单缓存。
+        value: 原始参数值。
 
     Returns:
-        找到或新建的二级子菜单。
+        简短字符串；``None`` 显示为「空」，布尔用 True/False，列表用逗号拼接。
     """
-    if branch_label in branch_store:
-        return branch_store[branch_label]
-
-    branch_menu = QMenu(branch_label, menu)
-    menu.addMenu(branch_menu)
-    branch_store[branch_label] = branch_menu
-    return branch_menu
+    if value is None:
+        return "空"
+    if isinstance(value, bool):
+        return "True" if value else "False"
+    if isinstance(value, list):
+        return ",".join(str(x) for x in value) if value else "[]"
+    text = str(value)
+    if len(text) > 40:
+        return text[:37] + "..."
+    return text
 
 
 def _repolish(widget: QWidget) -> None:

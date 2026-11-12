@@ -1,0 +1,15 @@
+{
+  "name": "继承训练",
+  "description": "功能性·训练范式：用当前实验 best.pt 作为起点开新训练（不恢复优化器），并冻结前 10 层主干。超参与增强保持当前值不变；与「恢复训练」互斥，适合在已有最佳权重上继续拟合",
+  "category": "functional",
+  "branch": "train_mode",
+  "order": 21,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "resume": false,
+    "pretrained": false,
+    "model": "best.pt",
+    "freeze": 10
+  }
+}

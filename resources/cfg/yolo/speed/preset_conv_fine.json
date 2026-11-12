@@ -1,0 +1,21 @@
+{
+  "name": "精细收敛",
+  "description": "收敛速度·收敛档位：很低 lr0=0.0005 / lrf=0.88，适合接近收敛后的细调",
+  "category": "speed",
+  "branch": "convergence",
+  "order": 40,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "optimizer": "MuSGD",
+    "lr0": 0.0005,
+    "lrf": 0.88,
+    "momentum": 0.9,
+    "weight_decay": 0.0005,
+    "warmup_epochs": 3.0,
+    "warmup_momentum": 0.8,
+    "warmup_bias_lr": 0.1,
+    "cos_lr": false,
+    "patience": 80
+  }
+}

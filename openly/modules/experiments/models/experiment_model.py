@@ -190,6 +190,10 @@ class ExperimentModel:
     def add_experiment(self, name: str = "") -> str:
         """创建新实验。名称为空则自动生成。
 
+        只落盘新实验目录与 SETTINGS，**不**把当前实验切过去。
+        若此处提前改写 ``_exp_settings.name``，上层 ``switch_experiment``
+        会因同名 early-return，导致 ``PATHES`` 仍指向旧实验。
+
         Returns:
             新实验名称，失败返回空字符串。
         """
@@ -207,9 +211,23 @@ class ExperimentModel:
             LOGGER.exception(f"创建实验目录失败 name={name} path={exp_path}")
             return ""
 
-        self._exp_settings.name = name
-        self._exp_settings.description = "新建实验"
-        self.save_settings()
+        # 继承当前实验的等级等字段，但独立写入，不改写当前实验身份
+        from dataclasses import asdict
+
+        new_settings = ExperimentSettings(
+            name=name,
+            description="新建实验",
+            level=self._exp_settings.level,
+            version=self._exp_settings.version,
+        )
+        new_settings.save_time = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
+        file_path = PATHES.get_experiment_settings_path(name)
+        data = {k: v for k, v in asdict(new_settings).items() if not k.startswith("_")}
+        try:
+            write_yaml(str(file_path), data)
+        except Exception:
+            LOGGER.exception(f"创建实验设置失败 name={name} path={file_path}")
+            return ""
 
         self._experiment_names.append(name)
         self._save_order()

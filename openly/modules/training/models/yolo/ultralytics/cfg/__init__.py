@@ -671,7 +671,20 @@ def check_dict_alignment(
     base_keys, custom_keys = (frozenset(x.keys()) for x in (base, custom))
     # Allow 'augmentations' as a valid custom parameter for custom Albumentations transforms
     if allowed_custom_keys is None:
-        allowed_custom_keys = {"augmentations", "save_dir"}
+        # OpenLY 在线切片参数经 train/val/predict 传入 Trainer.args
+        allowed_custom_keys = {
+            "augmentations",
+            "save_dir",
+            "slice",
+            "slice_w",
+            "slice_h",
+            "slice_overlap_w_r",
+            "slice_overlap_h_r",
+            "bg_scale",
+            "slice_conf",
+            "slice_match_metric",
+            "slice_match_threshold",
+        }
     if mismatched := [k for k in custom_keys if k not in base_keys and k not in allowed_custom_keys]:
         from difflib import get_close_matches
 

@@ -121,7 +121,11 @@ class YoloCallbackMixin:
         # 首个 epoch 结束后补齐 loss 分量名（on_train_start 时尚不可用）
         if not self._train_loss_names and trainer.loss_names:
             self._train_loss_names = tuple(trainer.loss_names)
-        loss_dict = trainer.label_loss_items(trainer.loss_items)
+        # 必须用 tloss（整 epoch 滑动均值），不能用 loss_items（最后一个 batch）。
+        # 末 batch 无前景时 box/seg/dfl(l1) 会为 0，曲线就会掉到 0，
+        # 而 ultralytics results.csv 写的是 tloss。
+        tloss = trainer.tloss if trainer.tloss is not None else trainer.loss_items
+        loss_dict = trainer.label_loss_items(tloss) if tloss is not None else None
         if loss_dict and isinstance(loss_dict, dict):
             self._metrics_model.update_loss(trainer.epoch, loss_dict)
             self.training_loss_updated.emit({"epoch": trainer.epoch, "loss": loss_dict})
@@ -455,7 +459,7 @@ class YoloCallbackMixin:
         """预测 batch 开始 → 检查中断请求。
 
         与独立验证相同：抛出 ``InterruptedError`` 跳出 ultralytics
-        ``stream_inference`` 循环（不改 vendor；SAHI 路径暂不依赖此回调）。
+        ``stream_inference`` 循环（不改 vendor）。
         """
         if self._stop_requested:
             raise InterruptedError("预测已被用户中断")
@@ -465,7 +469,39 @@ class YoloCallbackMixin:
         LOGGER.info("ultralytics 预测引擎结束")
 
     def _cb_export_start(self, exporter: Exporter) -> None:
+        """导出开始：发射信号，并把切片参数写入产物 metadata（ONNX metadata_props）。
+
+        切片参数**不**传给 ``Exporter`` 构造（会被 ``_drop_unsupported_export_args`` 剔除），
+        只通过本回调写入 ``exporter.metadata``，最终进 ONNX ``metadata_props``。
+        值来自 ``self.params``（export 分组 UI / 参数文件），与 train 共用同一套 slice* 键。
+        """
         self.export_started.emit()
+        if not self._hook_supports_sahi():
+            return
+        do_slice = bool(self.params.get("slice", False))
+        exporter.metadata["slice"] = do_slice
+        if do_slice:
+            exporter.metadata["slice_w"] = int(self.params.get("slice_w", 256))
+            exporter.metadata["slice_h"] = int(self.params.get("slice_h", 256))
+            exporter.metadata["slice_overlap_w_r"] = float(
+                min(max(float(self.params.get("slice_overlap_w_r", 0.25) or 0.25), 0.0), 0.99)
+            )
+            exporter.metadata["slice_overlap_h_r"] = float(
+                min(max(float(self.params.get("slice_overlap_h_r", 0.25) or 0.25), 0.0), 0.99)
+            )
+            exporter.metadata["slice_conf"] = float(self.params.get("slice_conf", 0.01) or 0.01)
+            exporter.metadata["slice_match_metric"] = str(
+                self.params.get("slice_match_metric", "IOS") or "IOS"
+            ).upper()
+            exporter.metadata["slice_match_threshold"] = float(
+                self.params.get("slice_match_threshold", 0.5) or 0.5
+            )
+            LOGGER.info(
+                f"导出写入切片 metadata slice_w={exporter.metadata['slice_w']} "
+                f"slice_h={exporter.metadata['slice_h']} "
+                f"overlap=({exporter.metadata['slice_overlap_w_r']},"
+                f"{exporter.metadata['slice_overlap_h_r']})"
+            )
 
     def _cb_export_end(self, exporter: Exporter) -> None:
         """导出引擎结束 → 记录日志。

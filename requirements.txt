@@ -10,6 +10,7 @@ onnxslim==0.1.48
 onnxruntime-gpu==1.18.0
 gradio==5.20.0
 opencv-python==4.11.0.86
+shapely>=2.0.0
 psutil==7.0.0
 py-cpuinfo==9.0.0
 huggingface-hub==0.29.1

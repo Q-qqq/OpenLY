@@ -25,6 +25,7 @@ from openly.modules.training.models.yolo.taskmodels import (
     YoloYoloe,
 )
 from openly.modules.training.models.slice_results import SliceResults
+from openly.modules.training.models.slice_utils import get_sahi_slices
 
 # 规范任务名 → 训练器类（别名由 canonical_task 收口）
 YOLO_TRAINER_MAP: dict[str, type[YoloModel]] = {
@@ -47,8 +48,12 @@ def create_yolo_trainer(task: str = "detect") -> YoloModel:
     Returns:
         对应任务的 YoloModel 子类实例。
     """
-    trainer_cls = YOLO_TRAINER_MAP.get(canonical_task(task), YoloDetect)
-    return trainer_cls()
+    resolved = canonical_task(task)
+    trainer_cls = YOLO_TRAINER_MAP.get(resolved, YoloDetect)
+    trainer = trainer_cls()
+    # 供新建实验默认参数对齐项目任务（见 TrainModel._make_default_params）
+    trainer._project_task = resolved
+    return trainer
 
 
 __all__ = [
@@ -63,6 +68,7 @@ __all__ = [
     "YoloKeypoints",
     "YoloOBB",
     "SliceResults",
+    "get_sahi_slices",
     "YOLO_TRAINER_MAP",
     "create_yolo_trainer",
 ]

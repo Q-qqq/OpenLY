@@ -138,14 +138,20 @@ class ExperimentViewModel(Observable):
     # ═══════════════════════════════════════════════════════
 
     def add_experiment(self, name: str = "") -> str:
+        """创建实验并强制切换过去，确保 PATHES 与训练模块对齐新实验。"""
         if not self._ensure_ops_unlocked("添加实验"):
             return ""
         result = self._model.add_experiment(name)
-        if result:
-            self.experiment_added.emit(result)
-        else:
+        if not result:
             LOGGER.warning(f"添加实验失败 name={name}")
-            MessageDialog.warning(self.parent(), "添加实验失败", f"无法创建实验 {name}，可能已存在同名实验")
+            MessageDialog.warning(
+                self.parent(), "添加实验失败",
+                f"无法创建实验 {name}，可能已存在同名实验",
+            )
+            return ""
+        # 必须 force：先更新 PATHES / 发射 experiment_selected，再刷新列表选中
+        self.switch_experiment(result, force=True)
+        self.experiment_added.emit(result)
         return result
 
     def remove_experiment(self, name: str) -> bool:

@@ -1,10 +1,11 @@
 """参数预设（preset）加载与筛选。
 
-预设是"不同倾向的初始化参数模板"，按三大类分目录存放::
+预设是"不同倾向的初始化参数模板"，按大类分目录存放::
 
     resources/cfg/yolo/
     ├── functional/   # 功能性
     ├── hybrid/       # 综合配方
+    ├── speed/        # 收敛速度
     └── augment/      # 数据增强
 
 用户可在 ``ParamSchemaDialog`` 顶部的「套用预设…」下拉框里一键套用。
@@ -23,15 +24,17 @@
       "values": {"epochs": 300, "lr0": 0.001, "cos_lr": true}
     }
 
-三大类（``category``，与子目录名一致）：
+大类（``category``，与子目录名一致）：
 
 - ``functional``（功能性）：训练目标、任务专用、运行环境、推理评估等。
   只写训练超参 / 损失权重 / 运行时开关等，不写几何与色彩增强。
 - ``hybrid``（综合配方）：同时覆盖训练超参与数据增强的场景一键配方。
+- ``speed``（收敛速度）：用优化器 / 学习率 / 预热等超参控制模型拟合快慢，
+  不涉及 batch、缓存、AMP 等训练吞吐设置，也不改数据增强。
 - ``augment``（数据增强）：增强强度、场景光照等纯增强覆盖。
 
 分支（``branch``）决定下拉框内的二级分组标题。可叠加套用：
-先选功能性训练目标，再选纯增强；或直接选一份综合配方。
+先选功能性训练目标，再选收敛速度与纯增强；或直接选一份综合配方。
 
 字段说明：
 
@@ -40,6 +43,7 @@
 - ``order``：同分支内排序（小的在前），缺省 999。
 - ``tasks``：适用任务，``"All"`` / ``"detect,segment"`` / 列表形式均可；
   缺省或 ``All`` 表示所有任务。不匹配的预设不会出现在下拉框。
+  ``branch`` 为 ``task`` 的任务专用预设例外：始终全部列出，不按当前任务过滤。
 - ``operations``：适用参数分组（train/val/predict/export），规则同 ``tasks``。
 - ``values``：只写需要覆盖的参数，未出现的参数保持当前值。
 
@@ -75,11 +79,13 @@ _PRIMARY_PATTERN = "preset_*.json"
 
 CATEGORY_FUNCTIONAL = "functional"
 CATEGORY_HYBRID = "hybrid"
+CATEGORY_SPEED = "speed"
 CATEGORY_AUGMENT = "augment"
 
 CATEGORY_LABELS: dict[str, str] = {
     CATEGORY_FUNCTIONAL: "功能性",
     CATEGORY_HYBRID: "综合配方",
+    CATEGORY_SPEED: "收敛速度",
     CATEGORY_AUGMENT: "数据增强",
 }
 """大类英文键 → 中文显示名。"""
@@ -87,6 +93,7 @@ CATEGORY_LABELS: dict[str, str] = {
 _CATEGORY_SUBDIRS: tuple[str, ...] = (
     CATEGORY_FUNCTIONAL,
     CATEGORY_HYBRID,
+    CATEGORY_SPEED,
     CATEGORY_AUGMENT,
 )
 """``yolo/`` 下按大类划分的子目录名。"""
@@ -94,7 +101,8 @@ _CATEGORY_SUBDIRS: tuple[str, ...] = (
 _CATEGORY_ORDER: dict[str, int] = {
     CATEGORY_FUNCTIONAL: 0,
     CATEGORY_HYBRID: 1,
-    CATEGORY_AUGMENT: 2,
+    CATEGORY_SPEED: 2,
+    CATEGORY_AUGMENT: 3,
 }
 
 BRANCH_LABELS: dict[str, str] = {
@@ -107,6 +115,8 @@ BRANCH_LABELS: dict[str, str] = {
     # 综合配方其它分支（train_goal / train_mode 也可用于综合配方）
     "distribution": "样本分布",
     "small_object": "小目标场景",
+    # 收敛速度
+    "convergence": "收敛档位",
     # 数据增强
     "intensity": "增强强度",
     "geometry": "几何变换",
@@ -130,6 +140,8 @@ _BRANCH_ORDER: dict[str, int] = {
     # 综合配方其它分支
     "distribution": 60,
     "small_object": 70,
+    # 收敛速度
+    "convergence": 80,
     # 数据增强
     "intensity": 100,
     "geometry": 110,
@@ -154,7 +166,7 @@ class ParamPreset:
         key: 唯一标识（文件名 stem），供下拉框 ``itemData`` 使用。
         name: 显示名。
         description: 悬浮提示 / 套用确认文案。
-        category: 大类键（``functional`` / ``hybrid`` / ``augment``）。
+        category: 大类键（``functional`` / ``hybrid`` / ``speed`` / ``augment``）。
         branch: 分支键（如 ``train_goal`` / ``distribution`` / ``intensity``）。
         order: 同分支内排序权重，小的在前。
         tasks: 适用任务集合；None 表示所有任务。
@@ -208,8 +220,13 @@ class ParamPreset:
 
         Returns:
             True 表示该预设应出现在当前对话框的下拉框中。
+
+        任务专用预设（``branch == "task"``）不按当前任务过滤，菜单里全部列出；
+        仍按 ``operations`` 过滤（例如只在训练参数里出现）。
         """
-        if self.tasks is not None and task not in self.tasks:
+        # 任务专用预设始终展示，方便在同一项目里对照各任务配方
+        skip_task = self.branch == "task"
+        if not skip_task and self.tasks is not None and task not in self.tasks:
             return False
         if self.operations is not None and param_group not in self.operations:
             return False
@@ -297,7 +314,7 @@ def _load_one(path: Path) -> ParamPreset | None:
         LOGGER.warning(f"参数预设缺少 values 字段 path={path}")
         return None
 
-    # JSON 未写 category 时，用所在子目录名推断（functional/hybrid/augment）
+    # JSON 未写 category 时，用所在子目录名推断（functional/hybrid/speed/augment）
     category_raw = data.get("category")
     if category_raw is None and path.parent.name in CATEGORY_LABELS:
         category_raw = path.parent.name
@@ -319,7 +336,7 @@ def _load_one(path: Path) -> ParamPreset | None:
 def _iter_preset_files(directory: Path | None = None) -> list[Path]:
     """列出所有待读取的预设文件。
 
-    扫描 ``resources/cfg/yolo/{functional,hybrid,augment}/preset_*.json``。
+    扫描 ``resources/cfg/yolo/{functional,hybrid,speed,augment}/preset_*.json``。
     若传入的 ``directory`` 直接含有 ``preset_*.json``（测试用扁平目录），
     也一并收录。
 
@@ -376,6 +393,9 @@ def load_presets(directory: Path | None = None) -> list[ParamPreset]:
 def available_presets(task: str, param_group: str) -> list[ParamPreset]:
     """按当前任务与参数分组筛选可用预设。
 
+    ``branch == "task"`` 的任务专用预设不受任务过滤，全部返回；
+    其余预设仍要求 ``tasks`` 包含当前任务。两组都按 ``operations`` 过滤。
+
     Args:
         task: 当前项目任务。
         param_group: 当前参数分组。
@@ -405,15 +425,29 @@ if __name__ == "__main__":
             f" keys={len(p.values)}"
         )
 
-    print(f"\ntrain/detect 可用: {[p.name for p in available_presets('detect', 'train')]}")
+    detect_train = available_presets("detect", "train")
+    print(f"\ntrain/detect 可用: {[p.name for p in detect_train]}")
+    detect_names = {p.name for p in detect_train}
+    # 任务专用预设不按当前任务过滤
+    for task_name in ("目标检测", "分类任务", "实例分割", "姿态估计", "YOLOE 开放词汇"):
+        assert task_name in detect_names, task_name
+    # 非任务专用预设仍按 tasks 过滤：分类项目看不到仅检测/分割的增强
+    classify_names = {p.name for p in available_presets("classify", "train")}
+    assert "实例粘贴" not in classify_names
+    assert "分类任务" in classify_names
+    # 验证对话框不出现仅 train 的任务预设
+    detect_val = {p.name for p in available_presets("detect", "val")}
+    assert "目标检测" not in detect_val
     assert _parse_scope("All") is None
     assert _parse_scope("") is None
     assert _parse_scope("train,val") == frozenset({"train", "val"})
     assert _parse_scope(["All"]) is None
     assert _parse_category("augment") == CATEGORY_AUGMENT
     assert _parse_category("hybrid") == CATEGORY_HYBRID
+    assert _parse_category("speed") == CATEGORY_SPEED
     assert _parse_category("nope") == CATEGORY_FUNCTIONAL
     assert any(p.category == CATEGORY_FUNCTIONAL for p in all_presets)
     assert any(p.category == CATEGORY_HYBRID for p in all_presets)
+    assert any(p.category == CATEGORY_SPEED for p in all_presets)
     assert any(p.category == CATEGORY_AUGMENT for p in all_presets)
     print("✓ param_preset 自检通过")

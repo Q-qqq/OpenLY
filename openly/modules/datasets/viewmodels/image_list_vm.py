@@ -153,15 +153,16 @@ class ImageListModel(QAbstractListModel):
     def set_total_count(self, count: int) -> None:
         """外部查询完成后设置总记录数。
 
-        设置总数后若 > 0 自动触发首次数据块请求，
-        确保首屏不为空。
+        仅在列表为空时拉首块：``refresh_data`` 的 ``endResetModel``
+        会让 Qt 按旧 ``total_count`` 再 ``fetchMore``，若这里无条件
+        ``_fetch_block(0)``，同一批图会被追加两次。
 
         Args:
             count: 当前筛选条件下的总记录数。
         """
         self.total_count = count
         self.Update_Totalcount_Signal.emit(count)
-        if count > 0:
+        if count > 0 and not self.images and not self._fetching:
             self._fetch_block(0)
 
     def append_data(self, items: list[ImageInfo]) -> None:
@@ -195,9 +196,14 @@ class ImageListModel(QAbstractListModel):
         清空已有数据，发射 CountRequested 信号请求外部重新查询总数。
         外部查询完成后调用 set_total_count() → 自动触发 DataBlockRequested。
         首块 ``append_data`` 到位后再选中第 0 行。
+
+        ``total_count`` 必须在 ``endResetModel`` 前清零，否则 Qt 会按
+        旧总数立刻 ``fetchMore``，再叠加 ``set_total_count`` 的首块请求，
+        列表出现重复缩略图。
         """
         self.beginResetModel()
         self.images = []
+        self.total_count = 0
         self._fetching = False
         self.endResetModel()
         self.CountRequested.emit(self.filter_conditions)

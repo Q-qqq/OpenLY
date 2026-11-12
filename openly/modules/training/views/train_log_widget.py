@@ -6,11 +6,11 @@
 视觉效果::
 
     ┌─ 训练日志 ──────────────────────────────▾─┐
-    │ 16:23:45 [INFO]  训练开始 task=detect     │ ← #00f3e6 青
-    │ 16:23:46 [INFO]  Epoch 1/100 开始        │
-    │ 16:24:12 [WARN]  验证集未找到，跳过验证    │ ← #ffa500 橙
-    │ 16:24:30 [ERROR] 模型保存失败 disk full   │ ← #ff355e 红
-    │ 16:25:00 [METRIC] loss=0.0234 mAP=0.623  │ ← #00ff9d 绿
+    │ 训练开始 task=detect                      │ ← #00f3e6 青
+    │ Epoch 1/100 开始                         │
+    │ 验证集未找到，跳过验证                     │ ← #ffa500 橙
+    │ 模型保存失败 disk full                    │ ← #ff355e 红
+    │ loss=0.0234 mAP=0.623                    │ ← #00ff9d 绿
     │ ...                                       │
     │ > _                                       │ ← 闪烁光标
     └───────────────────────────────────────────┘
@@ -285,18 +285,18 @@ class TrainLogWidget(QWidget):
         metrics = painter.fontMetrics()
 
         # ── 布局常量 ──
-        msg_x = 68        # 消息起始 x（紧跟时间戳后）
+        msg_x = 8         # 消息起始 x（不显示时间戳，从左侧直接排）
         msg_w = max(60, w - msg_x - 8)  # 消息可用宽度
         cont_indent = 16  # 续行缩进
 
         # ── 从下往上收集可见的物理行，跳过 _scroll_offset 行 ──
-        visible: list[tuple[int, str, str, str, bool]] = []
+        visible: list[tuple[int, str, str, bool]] = []
         entry_rects: list[tuple[int, int, str]] = []
         y = body_bottom - self.LINE_HEIGHT
         skip = self._scroll_offset
         total_lines = 0  # 用于 clamp _scroll_offset
 
-        for ts, level, msg in reversed(self._lines):
+        for _ts, level, msg in reversed(self._lines):
             wrapped = self._wrap_text(metrics, msg, msg_w)
             wlen = len(wrapped)
             total_lines += wlen
@@ -318,7 +318,6 @@ class TrainLogWidget(QWidget):
                     break
                 visible.append((
                     y,
-                    ts if wi == 0 else "",
                     level,
                     wrapped[wi],
                     wi > 0,  # is_cont
@@ -345,16 +344,11 @@ class TrainLogWidget(QWidget):
         self._entry_rects = list(reversed(entry_rects))
 
         # ── 从上往下绘制 ──
-        for y, ts, level, text, is_cont in reversed(visible):
+        for y, level, text, is_cont in reversed(visible):
             color = self._level_colors.get(
                 level,
                 self._level_colors.get("INFO", QColor(0, 243, 230)),
             )
-
-            if not is_cont:
-                # 时间戳
-                painter.setPen(QColor(100, 100, 100))
-                painter.drawText(6, y, ts)
 
             # 消息内容（仅用颜色区分级别，续行缩进）
             painter.setPen(color)
