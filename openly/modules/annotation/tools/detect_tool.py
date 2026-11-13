@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, QPoint
+from PySide6.QtCore import QObject, Qt, QPoint, QPointF
 from PySide6.QtGui import QPainter, QColor, QKeyEvent, QMouseEvent, QAction
 from PySide6.QtWidgets import QMenu
 
@@ -24,7 +24,7 @@ from openly.modules.annotation.tools.plugins.fast_select_plugin import FastSelec
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 from openly.modules.annotation.contracts.draw_utils import (
     box_corners, box_center, two_points_to_box,
-    draw_box, draw_corner_points, draw_class_label,
+    draw_box, draw_corner_points, draw_class_label, draw_pred_label,
 )
 
 # ═══════════════════════════════════════════════════════
@@ -133,16 +133,12 @@ class DetectTool(AnnotationTool):
             pen_color = red if pred else color
             draw_box(painter, box, pen_color)
             draw_corner_points(painter, box, green if not pred else red)
+            name = instances.class_name(box.cls)
             if not pred:
-                draw_class_label(
-                    painter, box, instances.class_name(box.cls), color=color,
-                )
-            elif box.conf > 0:
-                draw_class_label(
-                    painter, box,
-                    f"{instances.class_name(box.cls)} {box.conf:3.2f}",
-                    color=red,
-                )
+                draw_class_label(painter, box, name, color=color)
+            else:
+                label = f"{name} {box.conf:3.2f}" if box.conf > 0 else name
+                draw_pred_label(painter, QPointF(box.x2, box.y2), label)
     # ═══════════════════════════════════════════════════════
     # 命中检测
     # ═══════════════════════════════════════════════════════

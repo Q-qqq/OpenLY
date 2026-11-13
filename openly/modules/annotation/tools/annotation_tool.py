@@ -34,6 +34,7 @@ from openly.ui.widgets.canvas.tool_base import BaseTool
 from openly.modules.annotation.contracts.draw_utils import (
     draw_box, draw_corner_points, draw_class_label,
     draw_convert_button_rect, draw_delete_button,
+    draw_pred_label,
 )
 from openly.modules.annotation.contracts.enums import AnnotationMode
 from openly.modules.annotation.models.annotation_history import AnnotationHistory
@@ -630,6 +631,41 @@ class AnnotationTool(BaseTool, QObject):
             or (inst.obbs and len(inst.obbs) > 0)
         )
 
+    def _has_task_labels(self, inst: AnnotationInstances) -> bool:
+        """当前任务对应的主标注是否存在。
+
+        检测看矩形框，分割 / 语义 / YOLOE 看多边形，姿态看关键点，
+        旋转框看定向框。
+
+        Args:
+            inst: 标注实例。
+
+        Returns:
+            True 表示该任务的主标注非空。
+        """
+        if self.task in ("segment", "semantic", "yoloe"):
+            return bool(inst.segments and len(inst.segments) > 0)
+        if self.task == "obb":
+            return bool(inst.obbs and len(inst.obbs) > 0)
+        if self.task == "pose":
+            return bool(inst.keypoints and len(inst.keypoints) > 0)
+        return bool(inst.bboxes and len(inst.bboxes) > 0)
+
+    def _pred_boxes_need_class(self, inst: AnnotationInstances) -> bool:
+        """分割、姿态、旋转框仅有矩形框预测时，种类应画在框上。
+
+        Args:
+            inst: 预测实例。
+
+        Returns:
+            True 表示任务专属预测缺失，且矩形框预测存在。
+        """
+        if self.task in ("detect", "classify"):
+            return False
+        if not inst.bboxes or len(inst.bboxes) == 0:
+            return False
+        return not self._has_task_labels(inst)
+
     @staticmethod
     def prepare_for_display(
         inst: AnnotationInstances, pix_w: int, pix_h: int,
@@ -961,9 +997,14 @@ class AnnotationTool(BaseTool, QObject):
             else:
                 inst = transform.instance_pix2screen(src)
             self._draw_task(painter, inst, transform, self._colors, is_pred)
-            if bounding_rect:
-                inst.getBoundingRect()
-                self._draw_bboxes(painter, inst, show_cls, is_pred)
+            # 任务专属预测缺失时，矩形框本身就是预测标签，种类画在框上
+            fallback_cls = is_pred and self._pred_boxes_need_class(inst)
+            if bounding_rect or fallback_cls:
+                if bounding_rect and not fallback_cls:
+                    inst.getBoundingRect()
+                self._draw_bboxes(
+                    painter, inst, show_cls, is_pred, force_cls=fallback_cls,
+                )
             # 仅在编辑模式下绘制按钮（非编辑模式无意义）
             if self.mode == AnnotationMode.EDIT:
                 if not is_pred:
@@ -1018,17 +1059,21 @@ class AnnotationTool(BaseTool, QObject):
         inst: AnnotationInstances,
         show_cls: bool = True,
         pred: bool = False,
+        force_cls: bool = False,
     ) -> None:
         """绘制包围盒矩形框叠加层。
 
         在实例上额外绘制 bboxes 矩形框和类别标签，
         用于在分割等任务中预览边界框。
+        ``force_cls`` 为 True 时，非检测任务也把种类画在矩形框上
+        （任务专属预测缺失、仅剩矩形框预测的回退）。
 
         Args:
             painter: Qt 绘制器。
             inst: 标注实例（已转换到屏幕坐标）。
             show_cls: 是否显示类别标签。
             pred: True 表示预测模式（红色）。
+            force_cls: True 时即使不是检测任务也绘制种类。
         """
         if not inst.bboxes:
             return
@@ -1044,14 +1089,13 @@ class AnnotationTool(BaseTool, QObject):
                 color = QColor(0, 255, 0)
             draw_box(painter, box, color if not pred else red)
             draw_corner_points(painter, box, green if not pred else red)
-            if show_cls and self.task == "detect":
-                label = (
-                    inst.class_name(box.cls) if not pred
-                    else f"{inst.class_name(box.cls)} {box.conf:3.2f}"
-                )
+            if show_cls and pred and (self.task == "detect" or force_cls):
+                name = inst.class_name(box.cls)
+                label = f"{name} {box.conf:3.2f}" if box.conf > 0 else name
+                draw_pred_label(painter, QPointF(box.x2, box.y2), label)
+            elif show_cls and self.task == "detect":
                 draw_class_label(
-                    painter, box, label,
-                    color=color if not pred else red,
+                    painter, box, inst.class_name(box.cls), color=color,
                 )
 
     # ═══════════════════════════════════════════════════════

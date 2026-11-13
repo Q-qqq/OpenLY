@@ -169,8 +169,8 @@ class ParamPreset:
         category: 大类键（``functional`` / ``hybrid`` / ``speed`` / ``augment``）。
         branch: 分支键（如 ``train_goal`` / ``distribution`` / ``intensity``）。
         order: 同分支内排序权重，小的在前。
-        tasks: 适用任务集合；None 表示所有任务。
-        operations: 适用参数分组集合；None 表示所有分组。
+        tasks: 适用任务（保持声明顺序，首项为主任务）；None 表示所有任务。
+        operations: 适用参数分组；None 表示所有分组。
         values: 参数键 → 覆盖值。
         path: 预设文件路径。
     """
@@ -181,8 +181,8 @@ class ParamPreset:
     category: str = CATEGORY_FUNCTIONAL
     branch: str = "other"
     order: int = 999
-    tasks: frozenset[str] | None = None
-    operations: frozenset[str] | None = None
+    tasks: tuple[str, ...] | None = None
+    operations: tuple[str, ...] | None = None
     values: dict[str, Any] = field(default_factory=dict)
     path: Path | None = None
 
@@ -237,31 +237,37 @@ class ParamPreset:
 # 加载
 # ═══════════════════════════════════════════════════════
 
-def _parse_scope(raw: Any) -> frozenset[str] | None:
-    """解析 ``tasks`` / ``operations`` 字段为集合。
+def _parse_scope(raw: Any) -> tuple[str, ...] | None:
+    """解析 ``tasks`` / ``operations`` 字段，保留声明顺序。
 
     支持 ``"All"``（大小写不敏感）、逗号分隔字符串、列表；
     空值或 ``All`` 返回 None，语义为"全部适用"。
+    ``tasks`` 的第一项视为主任务，供新建实验选择默认预设。
 
     Args:
         raw: 原始字段值。
 
     Returns:
-        适用项集合；None 表示不限制。
+        去重后的适用项；None 表示不限制。
     """
     if raw is None:
         return None
     if isinstance(raw, str):
         parts = [x.strip() for x in raw.split(",")]
-    elif isinstance(raw, (list, tuple, set, frozenset)):
+    elif isinstance(raw, (list, tuple)):
+        parts = [str(x).strip() for x in raw]
+    elif isinstance(raw, (set, frozenset)):
         parts = [str(x).strip() for x in raw]
     else:
         return None
 
-    items = {p for p in parts if p}
-    if not items or any(p.lower() == "all" for p in items):
+    ordered: list[str] = []
+    for part in parts:
+        if part and part not in ordered:
+            ordered.append(part)
+    if not ordered or any(part.lower() == "all" for part in ordered):
         return None
-    return frozenset(items)
+    return tuple(ordered)
 
 
 def _parse_order(raw: Any) -> int:
@@ -390,6 +396,41 @@ def load_presets(directory: Path | None = None) -> list[ParamPreset]:
     return presets
 
 
+def task_default_preset(task: str) -> ParamPreset | None:
+    """选取新建实验应套用的任务专用预设。
+
+    只看 ``branch == "task"`` 且适用于训练的预设。优先主任务（``tasks`` 首项）
+    与项目任务一致的预设，同主任务时取 ``order`` 最小的一份，因此 segment
+    用「实例分割」而不是「分割高精度」，yoloe 用「YOLOE 开放词汇」而不是
+    同时声明了 yoloe 的分割预设。
+
+    Args:
+        task: 项目任务或历史别名。
+
+    Returns:
+        匹配的预设；没有任务专用预设时返回 None。
+    """
+    from openly.share.enums.tasks import canonical_task
+
+    name = canonical_task(task) if task else ""
+    if not name:
+        return None
+    candidates = [
+        preset for preset in load_presets()
+        if preset.branch == "task"
+        and preset.tasks
+        and name in preset.tasks
+        and (preset.operations is None or "train" in preset.operations)
+    ]
+    if not candidates:
+        LOGGER.warning(f"未找到任务默认预设 task={name}")
+        return None
+    primary = [preset for preset in candidates if preset.tasks[0] == name]
+    pool = primary or candidates
+    pool.sort(key=lambda preset: (preset.order, preset.key))
+    return pool[0]
+
+
 def available_presets(task: str, param_group: str) -> list[ParamPreset]:
     """按当前任务与参数分组筛选可用预设。
 
@@ -440,8 +481,12 @@ if __name__ == "__main__":
     assert "目标检测" not in detect_val
     assert _parse_scope("All") is None
     assert _parse_scope("") is None
-    assert _parse_scope("train,val") == frozenset({"train", "val"})
+    assert _parse_scope("train,val") == ("train", "val")
     assert _parse_scope(["All"]) is None
+    assert task_default_preset("detect").key == "preset_detect"
+    assert task_default_preset("segment").key == "preset_segment"
+    assert task_default_preset("yoloe").key == "preset_yoloe"
+    assert task_default_preset("keypoints").key == "preset_pose"
     assert _parse_category("augment") == CATEGORY_AUGMENT
     assert _parse_category("hybrid") == CATEGORY_HYBRID
     assert _parse_category("speed") == CATEGORY_SPEED

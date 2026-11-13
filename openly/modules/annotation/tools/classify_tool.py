@@ -7,6 +7,7 @@ from PySide6.QtGui import QPainter, QColor, QPen, QFont
 
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.modules.annotation.contracts.enums import AnnotationMode
+from openly.modules.annotation.contracts.draw_utils import draw_pred_label
 from openly.modules.annotation.tools.annotation_tool import AnnotationTool
 from openly.ui.widgets.canvas.transform import CoordinateTransform
 
@@ -39,18 +40,21 @@ class ClassifyTool(AnnotationTool):
         if cls_val < 0:
             return
         name = instances.class_name(cls_val)
-        pen_color = QColor(Qt.GlobalColor.green if not pred else Qt.GlobalColor.red)
-        painter.setPen(QPen(pen_color, 5, Qt.PenStyle.SolidLine))
-        fs = max(8, min(transform.viewport.width(), transform.viewport.height()) // 20)
-        painter.setFont(QFont("宋体", fs))
-        ty = transform.viewport.y() + fs
-        # 预测标签下移一行，避免与真实标签重叠
-        if pred:
-            ty += painter.fontMetrics().lineSpacing()
         text = f"{cls_val}:{name}"
-        if pred and instances.classify.conf > 0:
-            text += f"  {instances.classify.conf:3.2f}"
-        painter.drawText(QPointF(transform.viewport.x(), ty), text)
+        fs = max(8, min(transform.viewport.width(), transform.viewport.height()) // 20)
+        if pred:
+            if instances.classify.conf > 0:
+                text += f" {instances.classify.conf:3.2f}"
+            # 预测徽章放在真实标签行下方
+            draw_pred_label(
+                painter,
+                QPointF(transform.viewport.x(), transform.viewport.y() + fs + 6),
+                text,
+            )
+            return
+        painter.setPen(QPen(QColor(Qt.GlobalColor.green), 5, Qt.PenStyle.SolidLine))
+        painter.setFont(QFont("宋体", fs))
+        painter.drawText(QPointF(transform.viewport.x(), transform.viewport.y() + fs), text)
 
     def hit_test(self, instance, pos, transform):
         return -1, -1, Qt.CursorShape.CrossCursor

@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import dataclasses
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QPoint, Qt, QTimer
@@ -757,7 +758,9 @@ class ParamSchemaDialog(FramelessDialog):
 
         - error：展开并定位到出错的参数，弹窗提示后停留在参数对话框
         - warning：询问是否继续，仅选择「是」才提交
+        - 导出：实验 weights 里已有同名产物时，询问是否覆盖
         """
+        self._commit_line_edits()
         result = self._vm.validate()
         if result.errors:
             self._focus_error_params(result.error_params)
@@ -772,8 +775,46 @@ class ParamSchemaDialog(FramelessDialog):
             )
             if choice != QDialogButtonBox.StandardButton.Yes:
                 return
+        if not self._confirm_export_overwrite():
+            return
         self.accept()
         self.done(1)
+
+    def _commit_line_edits(self) -> None:
+        """把还没失焦的输入框写回 ViewModel。
+
+        文件名一类的输入框只在 ``editingFinished`` 时通知 ViewModel。
+        用户改完直接点确定时，焦点还在输入框上，后台值仍是旧的。
+        """
+        for key, widget in self._param_widgets.items():
+            if not isinstance(widget, QLineEdit):
+                continue
+            param = self._vm.get_param(key)
+            if param is None:
+                continue
+            text = widget.text()
+            current = self._vm.get_value(key)
+            current_text = "" if current is None else str(current)
+            if text != current_text:
+                self._on_widget_value_changed(key, text, param.param_type)
+
+    def _confirm_export_overwrite(self) -> bool:
+        """导出时若实验里已有同名产物，询问是否覆盖。
+
+        Returns:
+            True 表示可以继续。非导出、没有同名文件、或用户选择覆盖时为 True。
+        """
+        paths = self._vm.existing_export_paths()
+        if not paths:
+            return True
+        shown = "\n".join(Path(path).name for path in paths)
+        choice = MessageDialog.question(
+            self,
+            "覆盖已有模型",
+            f"当前实验的 weights 目录里已有同名导出模型：\n{shown}\n\n是否覆盖？",
+            buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
+        )
+        return choice == QDialogButtonBox.StandardButton.Yes
 
     def _focus_error_params(self, error_params: dict[str, str]) -> None:
         """展开出错参数所在分组并滚动、聚焦到该控件。

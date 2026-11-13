@@ -49,9 +49,10 @@ class PgPlotWidget(pg.PlotWidget):
         self.y_data: dict = {}
         self._base_title: str = ""  # 基准标题（不含均值后缀）
 
-        pg.setConfigOption("leftButtonPan", False)
         pg.setConfigOption("antialias", False)
-        self.setMouseEnabled(x=False, y=True)
+        # 左键拖拽平移画面，右键拖拽缩放
+        self.getViewBox().setMouseMode(pg.ViewBox.PanMode)
+        self.setMouseEnabled(x=True, y=True)
         self.showGrid(x=True, y=True)
         self.addLegend(offset=(0, 0))
 

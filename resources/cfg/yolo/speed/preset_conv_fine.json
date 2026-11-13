@@ -8,8 +8,9 @@
   "operations": "train",
   "values": {
     "optimizer": "MuSGD",
-    "lr0": 0.0005,
-    "lrf": 0.88,
+    "lr0": 0.005,
+    "lrf": 0.01,
+    "nbs": 16,
     "momentum": 0.9,
     "weight_decay": 0.0005,
     "warmup_epochs": 3.0,

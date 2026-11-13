@@ -1303,6 +1303,36 @@ class YOLOParamSchema(ParamSchema):
             return True
         return current_task == "yoloe" and model_name in list_builtin_weights(current_task)
 
+    @classmethod
+    def default_values_for_task(cls, task: str) -> dict[str, Any]:
+        """生成新建实验的训练参数：schema 默认值叠加上该任务的预设。
+
+        预设未写的键保持 schema 默认值。``imgsz_w`` / ``imgsz_h`` 不接受预设改写。
+        最后强制 ``task`` 为项目任务，并按依赖链校正 model / pretrained 等动态项。
+
+        Args:
+            task: 项目任务或历史别名。
+
+        Returns:
+            可直接写入 ``params_train.json`` 的 ``values`` 字典。
+        """
+        from openly.share.enums.tasks import canonical_task
+        from openly.modules.training.contracts.param_preset import task_default_preset
+
+        name = canonical_task(task) if task else "detect"
+        schema = cls()
+        preset = task_default_preset(name)
+        if preset is not None:
+            for key, raw in preset.values.items():
+                if key in ("imgsz_w", "imgsz_h"):
+                    continue
+                if schema.has_param(key):
+                    schema.set_value(key, raw)
+            LOGGER.info(f"新建实验默认参数套用任务预设 preset={preset.key} task={name}")
+        schema.set_value("task", name)
+        schema.sync_dynamic_values("train", name)
+        return schema.get_values()
+
     def sync_dynamic_values(
         self, param_group: str = "train", task: str = "detect",
     ) -> ParamUpdates:

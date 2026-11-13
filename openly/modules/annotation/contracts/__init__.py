@@ -11,6 +11,7 @@ from openly.modules.annotation.contracts.draw_utils import (
     draw_convert_button_rect,
     draw_corner_points,
     draw_delete_button,
+    draw_pred_label,
     draw_text_with_background,
     two_points_to_box,
 )
@@ -30,6 +31,7 @@ __all__ = [
     "draw_convert_button_rect",
     "draw_corner_points",
     "draw_delete_button",
+    "draw_pred_label",
     "draw_text_with_background",
     "two_points_to_box",
 ]

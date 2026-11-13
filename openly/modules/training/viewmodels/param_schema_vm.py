@@ -33,6 +33,7 @@ from openly.modules.training.contracts.param_schema import (
     ParamUpdates,
     ParamValidationResult,
 )
+from openly.modules.training.contracts.yolo_utils import existing_export_artifacts
 
 # 预设值不合法（不属于下拉选项 / 无法解析）时的哨兵
 _SKIP = object()
@@ -414,6 +415,30 @@ class ParamSchemaViewModel(Observable):
             校验结果；``ok`` 为 False 时应阻止提交。
         """
         return self._schema.validate(self._param_group, self._task)
+
+    def existing_export_paths(self) -> list[str]:
+        """导出确定前，当前实验里会被本次设置覆盖的已有产物。
+
+        只在 ``export`` 分组下检查。命名与真正导出一致：用「导出文件名」，
+        留空时沿用所选权重的文件名，再按导出格式补后缀。
+
+        Returns:
+            已存在的产物绝对路径。没有冲突、或当前不是导出时为空列表。
+        """
+        if self._param_group != "export":
+            return []
+        found = existing_export_artifacts(
+            str(self.get_value("export_name") or ""),
+            str(self.get_value("model") or ""),
+            str(self.get_value("format") or ""),
+            self.get_value("quantize"),
+        )
+        if found:
+            LOGGER.warning(
+                f"导出将覆盖已有模型 count={len(found)} "
+                f"paths={[path.name for path in found]}"
+            )
+        return [str(path) for path in found]
 
     def _emit_updates(self, updates: ParamUpdates) -> None:
         """将 ParamUpdates 转换为 Qt 信号发射。"""

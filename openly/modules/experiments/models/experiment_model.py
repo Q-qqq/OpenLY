@@ -39,6 +39,8 @@ class ExperimentModel:
         """初始化实验模型（不绑定任何项目）。"""
         self._exp_settings: ExperimentSettings = ExperimentSettings()
         self._experiment_names: list[str] = []
+        # 当前项目任务；新建实验的默认训练参数按此选择任务预设
+        self._task: str = "detect"
 
     # ═══════════════════════════════════════════════════════
     # 项目绑定
@@ -49,8 +51,12 @@ class ExperimentModel:
 
         Args:
             project_path: 项目根目录路径。
-            task: 项目任务类型（detect / segment / classify 等），仅用于日志。
+            task: 项目任务类型（detect / segment / classify 等）。
+                  写入 ``_task``，供新建实验套用对应任务预设。
         """
+        from openly.share.enums.tasks import canonical_task
+
+        self._task = canonical_task(task) if task else "detect"
         try:
             self._scan()
         except Exception:
@@ -183,6 +189,30 @@ class ExperimentModel:
         except Exception:
             LOGGER.exception(f"保存实验设置失败 name={self._exp_settings.name} path={file_path}")
 
+    def _write_default_params(self, exp_path: Path) -> None:
+        """把当前项目任务的预设写成新实验的训练参数。
+
+        写入失败不回滚实验目录：实验本身已创建成功，训练模块在参数文件
+        缺失时会再用同一套默认值生成。
+
+        Args:
+            exp_path: 新实验目录（此时 ``PATHES.experiment_dir`` 仍可能指向旧实验）。
+        """
+        params_path = exp_path / "cfgs" / "params_train.json"
+        try:
+            from openly.modules.training.contracts.yolo_param_schema import YOLOParamSchema
+
+            values = YOLOParamSchema.default_values_for_task(self._task)
+            params_path.parent.mkdir(parents=True, exist_ok=True)
+            write_json(params_path, {"values": values})
+            LOGGER.info(
+                f"写入实验默认参数 task={self._task} path={params_path}"
+            )
+        except Exception:
+            LOGGER.exception(
+                f"写入实验默认参数失败 task={self._task} path={params_path}"
+            )
+
     # ═══════════════════════════════════════════════════════
     # CRUD
     # ═══════════════════════════════════════════════════════
@@ -190,7 +220,8 @@ class ExperimentModel:
     def add_experiment(self, name: str = "") -> str:
         """创建新实验。名称为空则自动生成。
 
-        只落盘新实验目录与 SETTINGS，**不**把当前实验切过去。
+        只落盘新实验目录、SETTINGS 和按项目任务生成的 ``params_train.json``，
+        **不**把当前实验切过去。
         若此处提前改写 ``_exp_settings.name``，上层 ``switch_experiment``
         会因同名 early-return，导致 ``PATHES`` 仍指向旧实验。
 
@@ -229,6 +260,7 @@ class ExperimentModel:
             LOGGER.exception(f"创建实验设置失败 name={name} path={file_path}")
             return ""
 
+        self._write_default_params(exp_path)
         self._experiment_names.append(name)
         self._save_order()
         LOGGER.info(f"创建实验成功 name={name}")
@@ -259,7 +291,14 @@ class ExperimentModel:
         return True
 
     def rename_experiment(self, old_name: str, new_name: str) -> bool:
-        """重命名实验目录。"""
+        """重命名实验目录并同步 SETTINGS 中的 name。
+
+        只搬磁盘目录、改 SETTINGS / 名称缓存，**不**改写 ``PATHES``。
+        若重命名的是当前实验，调用方必须随后
+        ``switch_experiment(new_name, force=True)``：此处已把
+        ``_exp_settings.name`` 写成新名，不 force 会 early-return，
+        训练仍按旧 ``PATHES.experiment_dir`` 写结果。
+        """
         if not new_name or new_name == old_name:
             LOGGER.warning(f"重命名实验失败，名称为空或未变更 old={old_name} new={new_name!r}")
             return False
@@ -278,8 +317,13 @@ class ExperimentModel:
                 LOGGER.exception(f"重命名实验目录失败 old={old_name} new={new_name}")
                 return False
 
-        if self._exp_settings.name == old_name:
+        is_current = self._exp_settings.name == old_name
+        if is_current:
             self._exp_settings.name = new_name
+            # 目录已搬走，按新名落盘，避免 SETTINGS 仍写着旧实验名
+            self.save_settings()
+        else:
+            self._sync_settings_name(new_name)
 
         if old_name in self._experiment_names:
             idx = self._experiment_names.index(old_name)
@@ -287,6 +331,22 @@ class ExperimentModel:
             self._save_order()
         LOGGER.info(f"重命名实验成功 old={old_name} new={new_name}")
         return True
+
+    def _sync_settings_name(self, name: str) -> None:
+        """把 SETTINGS.json 里的 name 改成与目录名一致。
+
+        用于非当前实验的重命名：不能走 ``save_settings()``，那会把当前
+        实验的整份设置写进被改名实验的文件。
+        """
+        settings_path = PATHES.get_experiment_settings_path(name)
+        if not settings_path.exists():
+            return
+        try:
+            data = read_yaml(str(settings_path))
+            data["name"] = name
+            write_yaml(str(settings_path), data)
+        except Exception:
+            LOGGER.exception(f"更新重命名实验设置失败 name={name} path={settings_path}")
 
     def reorder_experiments(self, names: list[str]) -> bool:
         """按给定顺序重排实验列表并持久化。

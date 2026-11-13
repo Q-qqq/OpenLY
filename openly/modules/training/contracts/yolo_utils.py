@@ -169,6 +169,96 @@ def sanitize_export_name(name: str) -> str:
     return cleaned
 
 
+# 界面「导出格式」与 ultralytics format 参数 → 产物后缀（扩展名或目录名后缀）
+_EXPORT_FORMAT_SUFFIX: dict[str, str] = {
+    "pytorch": ".pt",
+    "pt": ".pt",
+    "torchscript": ".torchscript",
+    "onnx": ".onnx",
+    "openvino": "_openvino_model",
+    "tensorrt": ".engine",
+    "trt": ".engine",
+    "engine": ".engine",
+    "coreml": ".mlpackage",
+    "tensorflow savemodel": "_saved_model",
+    "tensorflow savedmodel": "_saved_model",
+    "saved_model": "_saved_model",
+    "tensorflow graphdef": ".pb",
+    "pb": ".pb",
+    "tensorflow lite": ".tflite",
+    "tflite": ".tflite",
+    "litert": ".tflite",
+    "tensorflow edge tpu": "_edgetpu.tflite",
+    "edgetpu": "_edgetpu.tflite",
+    "tensorflow.js": ".tflite",
+    "tfjs": ".tflite",
+    "paddlepaddle": "_paddle_model",
+    "paddle": "_paddle_model",
+}
+
+
+def export_format_suffix(fmt: str) -> str:
+    """把导出格式显示名解析成产物后缀。
+
+    Args:
+        fmt: 界面下拉项（如 ``ONNX``）或 ultralytics 的 format 参数。
+
+    Returns:
+        如 ``.onnx``、``.engine``、``_openvino_model``。无法识别时返回空字符串。
+    """
+    key = " ".join(str(fmt or "").strip().lower().split())
+    return _EXPORT_FORMAT_SUFFIX.get(key, "")
+
+
+def _quantize_is_int8(value: object) -> bool:
+    """量化精度是否会让 ONNX 另存为 ``*_int8``。"""
+    return str(value if value is not None else "").strip().lower() in {"8", "int8"}
+
+
+def existing_export_artifacts(
+    export_name: str,
+    model_name: str,
+    fmt: str,
+    quantize: object = None,
+) -> list[Path]:
+    """当前实验 weights 下，本次导出会覆盖的已有产物。
+
+    文件名与真正导出时一致：优先用「导出文件名」，留空则沿用所选权重的主干。
+    只检查当前格式会写出的文件或目录；同名的其它格式（例如已有 ``.onnx``
+    再导出 ``.engine``）不会被这次导出替换，因此不算冲突。
+    ONNX 的 int8 会先写 ``.onnx`` 再另存 ``_int8.onnx`` 并删掉中间文件，
+    两个路径只要已存在都算会被覆盖。
+
+    Args:
+        export_name: 界面「导出文件名」，可为空。
+        model_name: 所选权重文件名或路径。
+        fmt: 导出格式。
+        quantize: 量化精度。
+
+    Returns:
+        已存在的文件或目录。未绑定实验、名称为空或没有同名产物时为空列表。
+    """
+    weights_dir = get_experiment_weights_dir()
+    if weights_dir is None or not weights_dir.is_dir():
+        return []
+    stem = sanitize_export_name(export_name) or Path(str(model_name or "")).stem
+    if not stem:
+        return []
+    suffix = export_format_suffix(fmt)
+    if not suffix:
+        LOGGER.warning(f"无法识别导出格式，跳过同名检查 format={fmt!r}")
+        return []
+    names = [f"{stem}{suffix}"]
+    if suffix == ".onnx" and _quantize_is_int8(quantize):
+        names.insert(0, f"{stem}_int8.onnx")
+    found: list[Path] = []
+    for name in names:
+        path = weights_dir / name
+        if path.exists():
+            found.append(path)
+    return found
+
+
 def _list_pt_names(directory: Path | None) -> list[str]:
     """列出目录下的 .pt 文件名。
 

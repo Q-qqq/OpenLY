@@ -26,7 +26,9 @@ from openly.ui.widgets.geometry import (
 from openly.modules.annotation.contracts.enums import AnnotationMode
 from openly.modules.annotation.tools.annotation_tool import AnnotationTool
 from openly.ui.widgets.canvas.transform import CoordinateTransform
-from openly.modules.annotation.contracts.draw_utils import draw_text_with_background
+from openly.modules.annotation.contracts.draw_utils import (
+    draw_pred_label, draw_text_with_background,
+)
 from openly.modules.annotation.tools.plugins.levels_plugin import LevelsPlugin
 from openly.modules.annotation.tools.plugins.fast_select_plugin import FastSelectPlugin
 from openly.modules.annotation.tools.plugins.pencil_plugin import PencilPlugin
@@ -230,14 +232,15 @@ class SegmentTool(AnnotationTool):
                 cls_text = f"{instances.class_name(seg.cls)}  " if self.show_cls else ""
                 area_text = f"{areas[i]:3.2f}px" if self.show_area else ""
                 mes = cls_text + area_text
-                pt = QPointF(rd[0], rd[1]) if pred else QPointF(lu[0], lu[1])
                 if pred and seg.conf > 0:
                     mes += f" {seg.conf:3.2f}"
-                draw_text_with_background(
-                    painter, pt, mes, 12,
-                    Qt.GlobalColor.white if pred else Qt.GlobalColor.green,
-                    anchor="top_left" if pred else "bottom_left",
-                )
+                if pred:
+                    draw_pred_label(painter, QPointF(rd[0], rd[1]), mes)
+                else:
+                    draw_text_with_background(
+                        painter, QPointF(lu[0], lu[1]), mes, 12,
+                        Qt.GlobalColor.green, anchor="bottom_left",
+                    )
 
     # ═══════════════════════════════════════════════════════
     # 命中检测

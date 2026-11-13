@@ -138,7 +138,11 @@ class ExperimentViewModel(Observable):
     # ═══════════════════════════════════════════════════════
 
     def add_experiment(self, name: str = "") -> str:
-        """创建实验并强制切换过去，确保 PATHES 与训练模块对齐新实验。"""
+        """创建实验并强制切换过去，确保 PATHES 与训练模块对齐新实验。
+
+        新实验的训练参数由 Model 按当前项目任务写入对应任务预设，
+        不复制上一个实验的参数。
+        """
         if not self._ensure_ops_unlocked("添加实验"):
             return ""
         result = self._model.add_experiment(name)
@@ -189,10 +193,21 @@ class ExperimentViewModel(Observable):
         return result
 
     def rename_experiment(self, old_name: str, new_name: str) -> bool:
+        """重命名实验。若改的是当前实验，强制切换以更新 ``PATHES``。
+
+        Model 在改名成功后已把 ``current_experiment`` 写成新名，
+        必须 ``force=True``，否则 ``switch_experiment`` 会因同名直接返回，
+        ``PATHES.experiment_dir`` 仍指向已不存在的旧目录，训练会写错路径。
+        """
         if not self._ensure_ops_unlocked("重命名实验"):
             return False
+        is_current = old_name == self._model.current_experiment
         result = self._model.rename_experiment(old_name, new_name)
         if result:
+            if is_current:
+                # 先切 PATHES / 重挂预测库，再通知列表刷新（与 add_experiment 同序）
+                if not self.switch_experiment(new_name, force=True):
+                    PATHES.set_experiment_dir(new_name)
             self.experiment_renamed.emit(old_name, new_name)
         else:
             LOGGER.warning(f"重命名实验失败 old={old_name} new={new_name}")
@@ -210,7 +225,7 @@ class ExperimentViewModel(Observable):
 
         Args:
             name: 目标实验名称。
-            force: True 时即使同名也重新加载（用于切换项目）。
+            force: True 时即使同名也重新加载（切换项目、重命名当前实验）。
 
         Returns:
             切换成功或已在目标实验上返回 True。

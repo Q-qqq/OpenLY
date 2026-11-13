@@ -203,6 +203,8 @@ class TrainModel(QObject):
             if not data:
                 data = self._make_default_params()
 
+        # 先回到 schema 默认值，再套文件，避免上一个实验改过的参数残留到新实验
+        self._params.reset_values()
         for k, v in data.get("values", {}).items():
             if self._params.has_param(k):
                 self._params.set_value(k, v)
@@ -211,21 +213,29 @@ class TrainModel(QObject):
     def _make_default_params(self) -> dict:
         """首次运行时的默认参数数据，从 ParamSchema 的 ParamDef.default 收集。
 
-        ``task`` 强制使用项目任务（``_project_task``），避免 segment 等项目
-        因 schema 默认 ``detect`` 且仍在可选列表中而不被 ``sync_dynamic_values`` 纠正。
+        ``task`` 使用项目任务，并叠加上该任务的专用预设（如检测用「目标检测」、
+        分割用「实例分割」）。没有对应预设时退回 schema 默认值。
 
-        子类可重写以追加动态默认值（如 project / name）。
+        子类可重写以追加动态默认值（如 project / name）。若 schema 提供
+        ``default_values_for_task``，优先使用它，保证与新建实验落盘的参数一致。
 
         Returns:
             {"values": {key: default, ...}} 格式的字典。
         """
+        task = self._project_task or "detect"
+        builder = (
+            getattr(type(self._params), "default_values_for_task", None)
+            if self._params is not None else None
+        )
+        if callable(builder):
+            return {"values": builder(task)}
+
         values: dict[str, Any] = {}
         if self._params is not None:
             for key, param_def in self._params.all_paramDefs().items():
                 if param_def.default is not None:
                     values[key] = param_def.default
-        if self._project_task:
-            values["task"] = self._project_task
+        values["task"] = task
         return {"values": values}
 
     def _on_params_loaded(self) -> None:

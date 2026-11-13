@@ -320,6 +320,31 @@ def draw_text_with_background(
     )
 
 
+def draw_pred_label(
+    painter: QPainter,
+    point: QPointF | QPoint,
+    text: str,
+    font_size: int = 12,
+) -> None:
+    """绘制预测种类徽章。
+
+    灰底白字胶囊。徽章左上角贴在锚点；锚点放在图形右下角时，
+    徽章落在右下角外侧。
+
+    Args:
+        painter: Qt 绘制器。
+        point: 图形右下角（像素坐标）。
+        text: 种类文案，可含置信度。
+        font_size: 字号。
+    """
+    # 无色相走灰底，与分割预测标签一致
+    draw_text_with_background(
+        painter, point, text, font_size,
+        QColor(Qt.GlobalColor.white),
+        anchor="top_left",
+    )
+
+
 # ═══════════════════════════════════════════════════════
 # 独立标注绘制函数（提取自各 AnnotationTool._draw_task）
 # ═══════════════════════════════════════════════════════
@@ -367,16 +392,15 @@ def draw_bboxes(
                 size=corner_size,
             )
         if show_labels:
+            name = instances.class_name(box.cls)
             if not pred:
                 draw_class_label(
-                    painter, box, instances.class_name(box.cls),
-                    color=color, font_size=font_size,
+                    painter, box, name, color=color, font_size=font_size,
                 )
-            elif box.conf > 0:
-                draw_class_label(
-                    painter, box,
-                    f"{instances.class_name(box.cls)} {box.conf:3.2f}",
-                    color=red, font_size=font_size,
+            else:
+                label = f"{name} {box.conf:3.2f}" if box.conf > 0 else name
+                draw_pred_label(
+                    painter, QPointF(box.x2, box.y2), label, font_size,
                 )
 
 
@@ -434,14 +458,15 @@ def draw_segments(
             from openly.ui.widgets.geometry import get_segment_diagnol_point
             lu, rd = get_segment_diagnol_point(pts)
             mes = instances.class_name(seg.cls)
-            pt = QPointF(rd[0], rd[1]) if pred else QPointF(lu[0], lu[1])
             if pred and seg.conf > 0:
                 mes += f" {seg.conf:3.2f}"
-            draw_text_with_background(
-                painter, pt, mes, font_size,
-                red if pred else color,
-                anchor="top_left" if pred else "bottom_left",
-            )
+            if pred:
+                draw_pred_label(painter, QPointF(rd[0], rd[1]), mes, font_size)
+            else:
+                draw_text_with_background(
+                    painter, QPointF(lu[0], lu[1]), mes, font_size,
+                    color, anchor="bottom_left",
+                )
 
 
 def draw_keypoints(
@@ -582,7 +607,7 @@ def draw_classify(
     Args:
         painter: Qt 绘制器。
         instances: 标注实例（坐标任意，分类不依赖坐标）。
-        pred: True 表示预测模式（红色文字，绘制在下一行）。
+        pred: True 表示预测模式（灰底种类徽章，绘制在下一行）。
         x: 文本绘制 x 坐标。
         y: 真实标签的文本基线 y；预测模式会再下移一行。
         font_size: 字体大小（缩略图建议 8）。
@@ -591,13 +616,15 @@ def draw_classify(
     if cls_val < 0:
         return
     name = instances.class_name(cls_val)
-    color = QColor(Qt.GlobalColor.red if pred else Qt.GlobalColor.green)
-    painter.setPen(QPen(color, 2, Qt.PenStyle.SolidLine))
-    painter.setFont(QFont("宋体", font_size))
     text = f"{cls_val}:{name}"
     if pred and instances.classify.conf > 0:
         text += f" {instances.classify.conf:3.2f}"
-    # 预测标签下移一行，避免与真实标签重叠
+    # 预测徽章放在真实标签下一行，样式与检测/分割预测一致
     if pred:
-        y += painter.fontMetrics().lineSpacing()
+        draw_pred_label(
+            painter, QPointF(x, y + font_size + 4), text, font_size,
+        )
+        return
+    painter.setPen(QPen(QColor(Qt.GlobalColor.green), 2, Qt.PenStyle.SolidLine))
+    painter.setFont(QFont("宋体", font_size))
     painter.drawText(QPointF(x, y), text)

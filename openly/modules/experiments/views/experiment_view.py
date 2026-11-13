@@ -8,7 +8,7 @@ MVVM 原则：View 拥有自己的控件树，不接收外部传入的裸控件�
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QItemSelectionModel, Signal, Qt, QTimer, QUrl
+from PySide6.QtCore import QEvent, QObject, QItemSelectionModel, Signal, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QAbstractItemView, QDialogButtonBox, QWidget, QMenu, QTextEdit
 
@@ -61,6 +61,8 @@ class ExperimentView(QObject):
         # ── 描述编辑状态 ──
         self._desc_editing = False
         self._current_selected_name: str | None = None
+        # 程序撤回选中时忽略 currentChanged，避免再次进入切换
+        self._suppress_selection = False
 
         self._connect()
 
@@ -91,6 +93,8 @@ class ExperimentView(QObject):
         self.ui.add_pb.clicked.connect(lambda: self.vm.add_experiment())
         self.ui.desc_l.mouseDoubleClickEvent = self._on_desc_double_click
         self.ui.experiments_lv.customContextMenuRequested.connect(self._on_context_menu)
+        # 右键落在 viewport 上；吞掉按键，避免 QListView 把右键当成选中并切换实验
+        self.ui.experiments_lv.viewport().installEventFilter(self)
         self._list_model.rename_requested.connect(self._on_rename_requested)
         self._list_model.reorder_requested.connect(self._on_reorder_requested)
 
@@ -124,8 +128,11 @@ class ExperimentView(QObject):
     def _on_selection(self, current, previous) -> None:
         """列表项选择变化 → 更新描述 + 切换实验。
 
-        描述编辑中禁止切换；训练相关操作占用中切换失败时回滚高亮。
+        描述编辑中禁止切换。列表在本槽运行前已经改了选中；不允许切换时
+        必须等本次鼠标/键盘事件结束后再撤回，否则 Qt 会在槽返回后把选中写回刚点的项。
         """
+        if self._suppress_selection:
+            return
         if not current.isValid() or self._desc_editing:
             return
 
@@ -135,11 +142,10 @@ class ExperimentView(QObject):
             self.ui.desc_l.setText(self.vm.exp_settings.description)
             return
 
-        # 忙碌锁定：先预约回滚选中，再弹窗（exec 进事件循环时 timer 会先生效）
+        # 忙碌锁定：事件结束后先撤回高亮，再弹窗
         if self.vm.ops_locked:
             current_name = self.vm.current_experiment
-            QTimer.singleShot(0, lambda n=current_name: self._highlight_name(n))
-            self.vm.warn_ops_locked("切换实验")
+            QTimer.singleShot(0, lambda n=current_name: self._revert_locked_selection(n))
             return
 
         if not self.vm.switch_experiment(name):
@@ -163,11 +169,27 @@ class ExperimentView(QObject):
         if not self.vm.reorder_experiments(names):
             self._sync_list_model()
 
+    def _revert_locked_selection(self, name: str) -> None:
+        """不允许切换时撤回列表选中，再弹出占用提示。
+
+        必须在触发选中的鼠标/键盘事件结束之后调用。弹窗放在撤回之后，
+        避免模态事件循环里提前改选中、槽返回后被 Qt 覆盖。
+
+        Args:
+            name: 应保持选中的当前实验名称。
+        """
+        self._highlight_name(name)
+        if name and not self._desc_editing:
+            self.ui.desc_l.setText(self.vm.exp_settings.description)
+        self.vm.warn_ops_locked("切换实验")
+
     def _highlight_name(self, name: str) -> None:
         """按名称恢复列表高亮，不触发实验切换。
 
         列表刷新和 ``experiment_selected`` 都会走到这里。当前行已经是目标时
         不再改选中，避免把同一次选中再发回去。
+        不能 ``blockSignals``：视图靠 selection 信号刷新高亮，挡住信号后
+        选中模型虽已改回，界面仍停在用户刚点的项上。
         """
         if not name or name not in self.vm.experiment_names:
             return
@@ -181,16 +203,20 @@ class ExperimentView(QObject):
             view.currentIndex().row() == row
             and selection.isSelected(index)
         ):
+            view.viewport().update()
             return
 
         # ClearAndSelect：同时纠正 current 与 selected，避免只改 current 仍高亮其它项
-        selection.blockSignals(True)
-        selection.setCurrentIndex(
-            index,
-            QItemSelectionModel.SelectionFlag.ClearAndSelect
-            | QItemSelectionModel.SelectionFlag.Current,
-        )
-        selection.blockSignals(False)
+        self._suppress_selection = True
+        try:
+            selection.setCurrentIndex(
+                index,
+                QItemSelectionModel.SelectionFlag.ClearAndSelect
+                | QItemSelectionModel.SelectionFlag.Current,
+            )
+        finally:
+            self._suppress_selection = False
+        view.viewport().update()
 
     def _on_vm_experiment_selected(self, settings: ExperimentSettings) -> None:
         """实验切换成功 → 列表高亮与描述常驻在当前实验上。"""
@@ -313,8 +339,25 @@ class ExperimentView(QObject):
     # 右键上下文菜单
     # ═══════════════════════════════════════════════════════
 
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        """右键只弹菜单，不改变当前实验。
+
+        QListView 在右键按下时就会改选中，从而触发实验切换。吞掉这次按下后，
+        松开仍由 ``customContextMenuRequested`` 弹出菜单。
+        """
+        if (
+            watched is self.ui.experiments_lv.viewport()
+            and event.type() in (
+                QEvent.Type.MouseButtonPress,
+                QEvent.Type.MouseButtonDblClick,
+            )
+            and event.button() == Qt.MouseButton.RightButton
+        ):
+            return True
+        return super().eventFilter(watched, event)
+
     def _on_context_menu(self, pos) -> None:
-        """列表项右键菜单 —— 直连 VM 方法。
+        """列表项右键菜单 —— 按点击位置操作，不切换当前实验。
 
         提供：复制、删除、在文件资源管理器中显示。
         """
