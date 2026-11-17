@@ -422,7 +422,9 @@ class ParamSchemaDialog(FramelessDialog):
             browse_btn.setSizePolicy(
                 QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed,
             )
-            browse_btn.setToolTip("浏览本地文件")
+            browse_btn.setToolTip(
+                "选择目录" if param_def.browse_directory else "浏览本地文件"
+            )
             browse_btn.clicked.connect(
                 lambda checked=None, k=key, w=widget: self._on_browse(k, w)
             )
@@ -725,17 +727,19 @@ class ParamSchemaDialog(FramelessDialog):
     # ═══════════════════════════════════════════════════════
 
     def _on_browse(self, param_key: str, widget: QWidget) -> None:
-        """浏览文件按钮回调 —— 弹出文件选择对话框。
+        """浏览按钮回调 —— 弹出文件或目录选择对话框。
 
-        文件过滤器从 ``ParamDef.file_filter`` 读取，不再使用硬编码映射。
+        目录型参数使用目录选择框。文件型参数的过滤器从 ``ParamDef.file_filter`` 读取。
         """
         param_def = self._vm.get_param(param_key)
-        file_filter = param_def.file_filter if param_def else ""
-        if not file_filter:
-            file_filter = "所有文件 (*)"
         title = f"选择 {param_def.name}" if param_def else "选择文件"
-
-        file_path, _ = QFileDialog.getOpenFileName(self, title, "", file_filter)
+        if param_def and param_def.browse_directory:
+            file_path = QFileDialog.getExistingDirectory(self, title, "")
+        else:
+            file_filter = param_def.file_filter if param_def else ""
+            if not file_filter:
+                file_filter = "所有文件 (*)"
+            file_path, _ = QFileDialog.getOpenFileName(self, title, "", file_filter)
         if not file_path:
             return
 

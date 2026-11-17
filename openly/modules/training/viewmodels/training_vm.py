@@ -716,9 +716,21 @@ class TrainingViewModel(Observable):
         if pred_labels:
             self.predicted_images_updated.emit(pred_labels)
 
-    def _on_export_finished(self, path: str) -> None:
-        """导出完成 → 解锁按钮并提示成功。"""
+    def _on_export_finished(self, payload: dict) -> None:
+        """导出完成 → 解锁按钮并提示成功。
+
+        Args:
+            payload: {"path": 导出文件路径, "copy_path": 副本路径}。
+                ``copy_path`` 为空表示未复制副本。
+        """
+        path = str((payload or {}).get("path", "") or "")
+        copy_path = str((payload or {}).get("copy_path", "") or "")
         self.busy_changed.emit(False)
-        LOGGER.info(f"导出完成 task={self._run.task} path={path}")
+        if copy_path:
+            LOGGER.info(f"导出完成 task={self._run.task} path={path} copy_path={copy_path}")
+        else:
+            LOGGER.info(f"导出完成 task={self._run.task} path={path}")
         detail = f"模型已导出到：\n{path}" if path else "模型已导出。"
+        if copy_path:
+            detail += f"\n\n已替换模型：\n{copy_path}"
         MessageDialog.information(self.parent(), "导出完成", detail)

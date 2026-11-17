@@ -94,6 +94,7 @@ class YoloSemantic(YoloSegment):
         相对路径修正并写回；基于修正后的数据构造掩膜与语义 yaml。
         训练期验证集对齐由 ``_cb_pretrain_routine_start`` 按 ``args.split`` 处理。
         ignore 恒在 names 最后，去掉它不影响普通类索引 → 训练索引 = 项目索引。
+        background 始终保留为类别 0。
 
         Args:
             data_yaml: 项目 dataset.yaml 路径（或切片 yaml 路径）。
@@ -111,7 +112,7 @@ class YoloSemantic(YoloSegment):
             return data_yaml
 
         ignore_idx = len(names) - 1
-        train_names = names[:-1]  # 去掉 ignore（恒在最后，不影响前面索引）
+        train_names = names[:-1]  # 去掉 ignore，保留 background
 
         # ── 扫描 train/val 图像 ──
         base = Path(data_yaml).parent
@@ -143,7 +144,10 @@ class YoloSemantic(YoloSegment):
         except Exception:
             LOGGER.exception(f"写入语义训练 yaml 失败 path={sem_yaml}")
 
-        LOGGER.info(f"语义分割自动生成掩膜完成 count={count} data={sem_yaml}")
+        LOGGER.info(
+            f"语义分割自动生成掩膜完成 count={count} nc={len(train_names)} "
+            f"names={train_names} data={sem_yaml}"
+        )
         return str(sem_yaml)
 
     def _hook_extract_prediction(self, result) -> AnnotationInstances:

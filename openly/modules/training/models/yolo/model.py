@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import locale
+import shutil
 import tempfile
 import threading
 from pathlib import Path
@@ -312,12 +313,18 @@ class YoloModel(
         导出产物统一放在当前实验的 ``weights/`` 目录：ultralytics 以模型的
         ``pt_path`` 为基准拼接产物路径，因此导出前把基准路径改写为
         ``weights/<导出文件名>.pt``，使选中的权重来自内置 weights 或其它
-        目录时，产物仍然落在当前实验下。
+        目录时，产物仍然落在当前实验下。若填写了「模型副本导出路径」，
+        导出完成后再用产物直接替换该模型文件；文件不存在则中止。
         """
         try:
             configs = self._prepare_configs("export")
             configs.pop("yoloe_prompt", None)
             export_name = str(configs.pop("export_name", "") or "")
+            copy_path = str(configs.pop("export_copy_path", "") or "").strip()
+            if copy_path and not Path(copy_path).is_file():
+                LOGGER.warning(f"要替换的模型不存在 path={copy_path}")
+                self.export_interrupted.emit(f"找不到要替换的模型文件：{copy_path}")
+                return
             model_path = configs.pop("model")
             is_yoloe = "yoloe" in Path(model_path).stem.lower()
             task = get_pt_task(model_path)
@@ -340,7 +347,21 @@ class YoloModel(
             # YOLOE 的示例向量在导出过程中由 Exporter 融合进分类头（head.fuse(pe)），
             # 已固化在产物里，无需再额外写 .npz 旁文件
             exported = model.export(**configs)
-            self.export_finished.emit(str(exported))
+            try:
+                copied = self._copy_exported_model(exported, copy_path)
+            except FileNotFoundError:
+                LOGGER.exception(f"要替换的模型不存在 path={copy_path}")
+                self.export_interrupted.emit(f"找不到要替换的模型文件：{copy_path}")
+                return
+            except ValueError:
+                LOGGER.exception(f"导出产物无法替换模型文件 src={exported} dst={copy_path}")
+                self.export_interrupted.emit("导出产物不是单个文件，无法替换该模型")
+                return
+            except Exception:
+                LOGGER.exception(f"替换模型失败 src={exported} dst={copy_path}")
+                self.export_interrupted.emit(f"模型已导出到 {exported}，替换模型失败")
+                return
+            self.export_finished.emit({"path": str(exported), "copy_path": copied})
 
         except (ValueError, AssertionError) as e:
             msg = str(e) or "YOLOE 示例失败，数据集类别名称为空"
@@ -382,6 +403,67 @@ class YoloModel(
             return
         network.pt_path = str(weights_dir / f"{name}.pt")
         LOGGER.info(f"导出产物目录已固定 dir={weights_dir} name={name} src={model_path}")
+
+    def _copy_exported_model(self, exported: str | Path, copy_path: str) -> str:
+        """用导出产物直接替换指定的模型文件。
+
+        目标必须是已经存在的文件。先写入同目录临时文件，再替换，
+        复制未完成时不改动原模型。
+
+        Args:
+            exported: ultralytics 返回的导出产物路径。
+            copy_path: 要替换的模型文件路径。空字符串表示不替换。
+
+        Returns:
+            被替换的模型路径。未替换时返回空字符串。
+
+        Raises:
+            FileNotFoundError: 目标模型不存在，或不是文件。
+            ValueError: 导出产物不是单个文件，无法替换目标模型。
+            OSError: 替换失败。
+        """
+        text = str(copy_path or "").strip()
+        if not text:
+            return ""
+        dest = Path(text)
+        if not dest.is_file():
+            raise FileNotFoundError(f"要替换的模型不存在 path={dest}")
+        src = Path(exported)
+        if not src.is_file():
+            raise ValueError(f"导出产物不是文件，无法替换模型 src={src} dst={dest}")
+
+        src_resolved = src.resolve()
+        dest_resolved = dest.resolve()
+        if dest_resolved == src_resolved:
+            LOGGER.info(f"替换目标与导出产物相同，跳过 path={src_resolved}")
+            return ""
+
+        self._replace_with_copy(src, dest)
+        LOGGER.info(f"已用导出模型替换目标 src={src_resolved} dst={dest_resolved}")
+        return str(dest_resolved)
+
+    def _replace_with_copy(self, src: Path, dest: Path) -> None:
+        """用 ``src`` 覆盖已经存在的 ``dest`` 文件。
+
+        Args:
+            src: 已存在的导出文件。
+            dest: 要替换的模型文件。
+        """
+        staging = dest.with_name(f".{dest.name}.openly-copy")
+        if staging.exists():
+            staging.unlink()
+        done = False
+        try:
+            shutil.copy2(src, staging)
+            dest.unlink()
+            staging.rename(dest)
+            done = True
+        finally:
+            if not done and staging.exists():
+                try:
+                    staging.unlink()
+                except OSError:
+                    LOGGER.exception(f"清理临时副本失败 path={staging}")
 
     def _resolve_pretrained_path(self, pretrained: Any) -> str | None:
         """解析「预训练」参数为权重文件路径。

@@ -178,7 +178,15 @@ class ParamDef:
     file_filter: str = ""
     """文件选择对话框的过滤器字符串，如 ``"模型文件 (*.pt *.pth)"``。
 
-    仅在 ``browsable=True`` 时生效。为空时使用默认值 ``"所有文件 (*)"``。
+    仅在 ``browsable=True`` 且 ``browse_directory=False`` 时生效。
+    为空时使用默认值 ``"所有文件 (*)"``。
+    """
+
+    browse_directory: bool = False
+    """浏览按钮是否选择目录。
+
+    仅在 ``browsable=True`` 时生效。为 True 时弹出目录选择框，
+    为 False 时按 ``file_filter`` 选择文件。
     """
 
     items: list | None = None

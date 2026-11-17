@@ -253,7 +253,11 @@ class SliceSemanticDataset(SemanticDataset):
         label["semantic_mask"] = mask_crop
         label["ori_shape"] = (crop.shape[0], crop.shape[1])
         label["resized_shape"] = label["ori_shape"]
-        label["ratio_pad"] = (1.0, 1.0), (0.0, 0.0)
+        # LetterBox 入口只要 (gain_h, gain_w)；padding 由 apply_instances 再补成嵌套格式
+        label["ratio_pad"] = (
+            label["resized_shape"][0] / label["ori_shape"][0],
+            label["resized_shape"][1] / label["ori_shape"][1],
+        )
         if getattr(self, "rect", False):
             label["rect_shape"] = self.batch_shapes[self.batch[index]]
         return self.update_labels_info(label)

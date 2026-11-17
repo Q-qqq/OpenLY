@@ -104,8 +104,11 @@ class TrainModel(QObject):
     export_started = Signal()
     """导出开始。"""
 
-    export_finished = Signal(str)
-    """导出完成。参数: 导出文件路径。"""
+    export_finished = Signal(dict)
+    """导出完成。参数: {"path": 导出文件路径, "copy_path": 副本路径}。
+
+    ``copy_path`` 为空字符串表示未复制副本。
+    """
 
     export_interrupted = Signal(str)
     """导出异常中断。参数: 错误信息。"""

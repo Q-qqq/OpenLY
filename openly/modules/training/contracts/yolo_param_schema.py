@@ -470,8 +470,8 @@ class YOLOParamSchema(ParamSchema):
     resume = ParamDef(
         key="resume", name="恢复训练",
         description=(
-            "从所选 .pt 训练节点恢复（须含 epoch 与 optimizer 状态，"
-            "通常为 last.pt）。将沿用上次训练参数；除 imgsz_w/imgsz_h、"
+            "从所选 .pt 训练节点恢复（须含 epoch 与 optimizer 状态）。"
+            "开启后默认选用 last.pt。将沿用上次训练参数；除 imgsz_w/imgsz_h、"
             "batch、device、close_mosaic 外，本次修改的其它参数可能无效。"
             "不满足条件时仅提醒用户；建议选用含完整训练状态的 last.pt。"
         ),
@@ -808,6 +808,16 @@ class YOLOParamSchema(ParamSchema):
                     "导出产物统一保存到当前实验的 weights 目录，与所选权重所在的目录无关",
         widget_type="QLineEdit", param_type="string", default="",
         edit=False, task="All", browsable=False,
+        min_level=Level.BEGINNER, operations="export", section="导出配置",
+    )
+
+    export_copy_path = ParamDef(
+        key="export_copy_path", name="模型副本导出路径",
+        description="导出完成后，用导出模型直接替换此模型文件。必须选择一个已经存在的模型；"
+                    "文件不存在时会报错并停止导出。留空则不替换",
+        widget_type="QLineEdit", param_type="string", default="",
+        edit=False, task="All", browsable=True,
+        file_filter="模型文件 (*.onnx *.engine *.pt *.pth *.torchscript *.tflite *.pb);;所有文件 (*)",
         min_level=Level.BEGINNER, operations="export", section="导出配置",
     )
 
@@ -1234,7 +1244,11 @@ class YOLOParamSchema(ParamSchema):
         exp_pts = list_experiment_weights(model_task)
         if param_group == "train":
             if self._values.get("resume"):
-                return list_experiment_checkpoints(model_task)
+                # last.pt 放首位：开启恢复训练时下拉回退与默认选中都落在它上面
+                items = list_experiment_checkpoints(model_task)
+                if "last.pt" in items:
+                    items = ["last.pt", *[name for name in items if name != "last.pt"]]
+                return items
             yamls = _collect_train_models().get(model_task, [])
             if model_task == "yoloe":
                 # YOLOE 权重不复制进实验，预训练权重即结构起点；其后补 yaml 支持从零构建
@@ -1357,7 +1371,13 @@ class YOLOParamSchema(ParamSchema):
         model_items = self._resolve_model_items(param_group, task)
         current_model = str(self._values.get("model", ""))
         if not self._is_custom_model_path(current_model):
-            self._coerce_combo_value("model", model_items)
+            # 已保存的 resume 若仍指向 yaml，回退时优先 last.pt
+            preferred_model = (
+                "last.pt"
+                if param_group == "train" and self._values.get("resume")
+                else None
+            )
+            self._coerce_combo_value("model", model_items, preferred=preferred_model)
 
         scale_items = _get_model_scales(str(self._values.get("model", ""))) or []
         self._coerce_combo_value("model_scale", scale_items)
@@ -1400,7 +1420,30 @@ class YOLOParamSchema(ParamSchema):
         result = super().validate(param_group, task)
         self._check_imgsz_mismatch(result)
         self._check_resume(result, param_group)
+        self._check_export_copy_path(result, param_group)
         return result
+
+    def _check_export_copy_path(
+        self, result: ParamValidationResult, param_group: str,
+    ) -> None:
+        """导出副本路径必须指向已经存在的模型文件。
+
+        留空表示不替换。填了路径但文件不存在时，阻止导出并让对话框报错。
+
+        Args:
+            result: 校验结果，错误写入其中。
+            param_group: 当前参数分组。
+        """
+        if param_group != "export":
+            return
+        text = str(self._values.get("export_copy_path", "") or "").strip()
+        if not text:
+            return
+        if not Path(text).is_file():
+            result.add_error(
+                f"要替换的模型不存在：{text}",
+                param_key="export_copy_path",
+            )
 
     def _check_resume(
         self, result: ParamValidationResult, param_group: str,
@@ -1441,8 +1484,23 @@ class YOLOParamSchema(ParamSchema):
         for msg in warnings:
             result.add_warning(msg)
 
+    def _uses_slice_size(self) -> bool:
+        """切片开启时，模型实际输入是切片尺寸。
+
+        仅 detect / segment / semantic / yoloe 会把切片送进网络；
+        此时尺寸校验应比对切片宽高，而不是整图 imgsz。
+        """
+        if not self._values.get("slice"):
+            return False
+        task = str(self._values.get("task", ""))
+        return task in {"detect", "segment", "semantic", "yoloe"}
+
     def _check_imgsz_mismatch(self, result: ParamValidationResult) -> None:
-        """检查 imgsz 与 .pt 模型训练尺寸是否一致，不一致则写入 warning。"""
+        """检查输入尺寸与 .pt 模型训练尺寸是否一致，不一致则写入 warning。
+
+        未切分时比对 ``imgsz_w`` / ``imgsz_h``。切分训练、验证、预测、导出时
+        网络吃的是切片，改为比对 ``slice_w`` / ``slice_h``。
+        """
         model_name = str(self._values.get("model", ""))
         pt_path = resolve_pt_path(model_name)
         if pt_path is None:
@@ -1453,7 +1511,11 @@ class YOLOParamSchema(ParamSchema):
         train_imgsz = info["imgsz"]
         # 分类无 stride 约束，直接与训练尺寸比较；检测等仍先按 stride 取整再比
         task = str(self._values.get("task", ""))
-        for key, label in (("imgsz_w", "宽度"), ("imgsz_h", "高度")):
+        if self._uses_slice_size():
+            pairs = (("slice_w", "切片宽度"), ("slice_h", "切片高度"))
+        else:
+            pairs = (("imgsz_w", "图像宽度"), ("imgsz_h", "图像高度"))
+        for key, label in pairs:
             current = self._values.get(key)
             if current is None:
                 continue
@@ -1463,11 +1525,18 @@ class YOLOParamSchema(ParamSchema):
                 else round_to_stride(current_i, info["stride"])
             )
             if compare != train_imgsz:
-                result.add_warning(
-                    f"当前图像{label} ({compare}) 与模型训练时的 "
-                    f"图像尺寸 ({train_imgsz}) 不一致，建议使用训练时的 "
-                    f"图像尺寸以获得最佳推理效果。"
-                )
+                if self._uses_slice_size():
+                    result.add_warning(
+                        f"当前{label} ({compare}) 与模型训练尺寸 ({train_imgsz}) "
+                        f"不一致。切片训练、验证、预测、导出时应以切片尺寸对齐模型尺寸，"
+                        f"建议将切片宽高调整为 {train_imgsz}。"
+                    )
+                else:
+                    result.add_warning(
+                        f"当前{label} ({compare}) 与模型训练时的 "
+                        f"图像尺寸 ({train_imgsz}) 不一致，建议使用训练时的 "
+                        f"图像尺寸以获得最佳推理效果。"
+                    )
                 return
 
     # ── 参数变化事件处理 ──────────────────────────
@@ -1491,7 +1560,7 @@ class YOLOParamSchema(ParamSchema):
             updates.refresh_items.add("model")
             updates.refresh_items.add("pretrained")
         elif key == "resume":
-            # resume 切换时刷新 model 选项（只显示 PT / 全部模型）
+            # resume 切换时刷新 model 选项（只显示 checkpoint / 全部模型）
             updates.refresh_items.add("model")
             # 恢复训练与预训练迁移互斥：开启时强制关闭预训练并禁用编辑
             resume_on = bool(new_value)
@@ -1499,6 +1568,8 @@ class YOLOParamSchema(ParamSchema):
             if resume_on and self._values.get("pretrained") is not False:
                 self._values["pretrained"] = False
                 updates.set_value["pretrained"] = False
+            if resume_on and param_group == "train":
+                self._apply_resume_default_model(updates, task)
         elif key == "pretrained":
             # resume 开启期间不允许改回预训练权重
             if self._values.get("resume") and new_value is not False:
@@ -1513,6 +1584,28 @@ class YOLOParamSchema(ParamSchema):
             # imgsz_w / imgsz_h 变化时校验是否能被当前模型 stride 整除
             self._validate_imgsz(key, new_value, updates, param_group, task)
         return updates
+
+    def _apply_resume_default_model(self, updates: ParamUpdates, task: str) -> None:
+        """恢复训练开启时把模型默认设为 last.pt。
+
+        当前实验权重里没有 last.pt 时保持原模型，由提交校验提示。
+
+        Args:
+            updates: 累积更新对象，写入 model / model_scale / imgsz。
+            task: 当前任务类型。
+        """
+        items = self._resolve_model_items("train", task)
+        if "last.pt" not in items:
+            LOGGER.warning(
+                f"恢复训练未找到 last.pt task={self._values.get('task', task)}，保持当前模型"
+            )
+            return
+        if self._values.get("model") == "last.pt":
+            return
+        self._values["model"] = "last.pt"
+        updates.set_value["model"] = "last.pt"
+        updates.refresh_items.add("model_scale")
+        self._validate_imgsz_for_model("last.pt", updates, task=task)
 
     def _validate_imgsz_for_model(
         self, model_name: str, updates: ParamUpdates, *, task: str = "",
@@ -1720,6 +1813,50 @@ if __name__ == "__main__":
     assert u.set_value.get("pretrained") is False
     assert s._values["pretrained"] is False
     print(f"resume->True: editable={u.set_editable} pretrained={s._values['pretrained']}")
+
+    _orig_ckpt = list_experiment_checkpoints
+    try:
+        globals()["list_experiment_checkpoints"] = lambda task="": ["best.pt", "last.pt"]
+        s_resume = YOLOParamSchema()
+        s_resume.set_value("model", "yolo26.yaml")
+        u = s_resume.on_value_changed("resume", True, "train", "detect")
+        assert s_resume._resolve_model_items("train", "detect")[0] == "last.pt"
+        assert s_resume._values["model"] == "last.pt"
+        assert u.set_value.get("model") == "last.pt"
+        print("✓ 恢复训练默认模型为 last.pt")
+    finally:
+        globals()["list_experiment_checkpoints"] = _orig_ckpt
+
+    _orig_resolve = resolve_pt_path
+    _orig_info = get_pt_model_info
+    try:
+        globals()["resolve_pt_path"] = (
+            lambda name: "fake.pt" if str(name).endswith(".pt") else None
+        )
+        globals()["get_pt_model_info"] = lambda path: {"imgsz": 256, "stride": 32}
+        s_slice = YOLOParamSchema()
+        s_slice.set_value("model", "best.pt")
+        s_slice.set_value("task", "detect")
+        s_slice.set_value("slice", True)
+        s_slice.set_value("slice_w", 256)
+        s_slice.set_value("slice_h", 256)
+        s_slice.set_value("imgsz_w", 640)
+        s_slice.set_value("imgsz_h", 640)
+        for group in ("train", "val", "predict", "export"):
+            matched = s_slice.validate(group, "detect")
+            assert not matched.warnings, f"{group} 切片尺寸已对齐却出现警告: {matched.warnings}"
+        s_slice.set_value("slice_w", 512)
+        mismatched = s_slice.validate("val", "detect")
+        assert mismatched.warnings and "切片宽度" in mismatched.warnings[0]
+        s_slice.set_value("slice", False)
+        s_slice.set_value("imgsz_w", 640)
+        s_slice.set_value("imgsz_h", 640)
+        plain = s_slice.validate("predict", "detect")
+        assert plain.warnings and "图像宽度" in plain.warnings[0]
+        print("✓ 切片开启时按切片尺寸与模型尺寸比对")
+    finally:
+        globals()["resolve_pt_path"] = _orig_resolve
+        globals()["get_pt_model_info"] = _orig_info
     u = s.on_value_changed("resume", False, "train", "detect")
     assert u.set_editable.get("pretrained") is True
     assert "pretrained" not in u.set_value
