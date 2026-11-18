@@ -10,6 +10,7 @@ import locale
 import shutil
 import tempfile
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,14 @@ from openly.modules.training.models.yolo.mixins import (
     YoloHooksMixin,
     YoloParamMixin,
     YoloPredictIoMixin,
+)
+from openly.modules.training.models.yolo.slice_detect import slice_args_scope
+
+# ultralytics get_cfg 不接受这些键；切片尺寸仍用来改 imgsz，取值交给切片数据集
+_NON_YOLO_ARG_KEYS = (
+    "slice", "slice_w", "slice_h",
+    "slice_overlap_w_r", "slice_overlap_h_r", "bg_scale",
+    "slice_conf", "slice_match_metric", "slice_match_threshold",
 )
 
 
@@ -137,7 +146,9 @@ class YoloModel(
 
             model.overrides["data"] = configs["data"]
             enable_tqdm_capture()
-            model.train(**configs, **self._hook_engine_overrides("train"))
+            slice_args = self._take_non_yolo_args(configs)
+            with slice_args_scope(slice_args):
+                model.train(**configs, **self._hook_engine_overrides("train"))
 
         except ProcessLookupError:
             LOGGER.exception("训练进程查找失败，可能已被外部终止")
@@ -193,7 +204,9 @@ class YoloModel(
             if task == "semantic":
                 configs["data"] = self._hook_ensure_semantic_masks(configs["data"])
 
-            model.val(**configs, **self._hook_engine_overrides("val"))
+            slice_args = self._take_non_yolo_args(configs)
+            with slice_args_scope(slice_args):
+                model.val(**configs, **self._hook_engine_overrides("val"))
 
         except InterruptedError as e:
             msg = str(e) or "验证已被用户中断"
@@ -269,14 +282,18 @@ class YoloModel(
             # 写成清单后走 LoadImagesAndVideos，batch=1 才会逐张读、逐张推理。
             predict_source, manifest = self._predict_manifest(src)
             configs["batch"] = 1
+            slice_args = self._take_non_yolo_args(configs)
+            engine_overrides = self._hook_engine_overrides("predict")
+            predict = self._bind_predict(model, engine_overrides, configs)
             try:
-                results = model.predict(
-                    source=predict_source,
-                    stream=True,
-                    **configs,
-                    **self._hook_engine_overrides("predict"),
-                )
-                self._results2labels(results, src)
+                with slice_args_scope(slice_args):
+                    results = predict(
+                        source=predict_source,
+                        stream=True,
+                        **configs,
+                        **engine_overrides,
+                    )
+                    self._results2labels(results, src)
             finally:
                 if manifest is not None:
                     try:
@@ -574,6 +591,53 @@ class YoloModel(
         configs["mixup"] = 0.0
         configs["cutmix"] = 0.0
 
+    @staticmethod
+    def _bind_predict(
+        model: Any, engine_overrides: dict[str, Any], configs: dict[str, Any],
+    ) -> Callable[..., Any]:
+        """选出真正会用到自定义预测器的 predict。
+
+        ``YOLOE.predict`` 把 ``predictor`` 收进自己的形参，调用父类时丢掉了。
+        切片预测器因此到不了，整图会按长边 letterbox。这里改走 ``Model.predict``，
+        并保留 YOLOE 默认的类别无关 NMS。
+
+        Args:
+            model: 已加载的 ultralytics 模型。
+            engine_overrides: 钩子返回的预测器等覆盖项。
+            configs: 即将传入预测的参数，可能补上 ``agnostic_nms``。
+
+        Returns:
+            绑定在该模型上的 predict 方法。
+        """
+        predict = model.predict
+        predictor = engine_overrides.get("predictor")
+        if predictor is None:
+            return predict
+        names = predict.__code__.co_varnames
+        if "predictor" in names and "visual_prompts" in names:
+            configs.setdefault("agnostic_nms", True)
+            LOGGER.info(f"YOLOE 预测走在线切片 predictor={predictor.__name__}")
+            return super(type(model), model).predict
+        return predict
+
+    @staticmethod
+    def _take_non_yolo_args(configs: dict[str, Any]) -> dict[str, Any]:
+        """从即将交给 ultralytics 的参数里取出它不认识的键。
+
+        切片宽高、重叠和背景比例只服务于在线切片，不能进 ``get_cfg``。
+        取出的字典由 ``slice_args_scope`` 在同一次训练、验证或预测里交回切片逻辑。
+
+        Args:
+            configs: 即将传给 ultralytics 的参数字典，原地修改。
+
+        Returns:
+            被取出的键值。没有这些键时返回空字典。
+        """
+        taken = {key: configs.pop(key) for key in _NON_YOLO_ARG_KEYS if key in configs}
+        if taken:
+            LOGGER.debug(f"已取出 ultralytics 不接受的参数 keys={list(taken)}")
+        return taken
+
     def _drop_unsupported_export_args(self, configs: dict[str, Any]) -> None:
         """去掉当前导出格式不支持的专用参数。
 
@@ -587,11 +651,7 @@ class YoloModel(
         from openly.modules.training.models.yolo.ultralytics.engine.exporter import export_formats
 
         # 切片参数只用于 imgsz 与 metadata，不传给 Exporter overrides
-        for key in (
-            "slice", "slice_w", "slice_h",
-            "slice_overlap_w_r", "slice_overlap_h_r", "bg_scale",
-            "slice_conf", "slice_match_metric", "slice_match_threshold",
-        ):
+        for key in _NON_YOLO_ARG_KEYS:
             configs.pop(key, None)
 
         fmt = str(configs.get("format", "")).lower()

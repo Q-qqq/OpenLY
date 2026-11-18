@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import random
 from collections import OrderedDict
+from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import copy, deepcopy
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import cv2
 import numpy as np
@@ -33,8 +35,64 @@ def _clamp_overlap(r: float) -> float:
     return min(max(float(r), 0.0), 0.99)
 
 
+# ultralytics 不接受这些键；调用前从参数字典取出，切片逻辑从这里读回
+_SLICE_ARGS: ContextVar[dict[str, Any] | None] = ContextVar("openly_slice_args", default=None)
+
+
+@contextmanager
+def slice_args_scope(values: dict[str, Any] | None) -> Iterator[None]:
+    """在当前线程临时提供已从 ultralytics 参数中取出的切片配置。
+
+    Args:
+        values: ``slice`` / ``slice_w`` 等键。空字典表示本次没有切片配置。
+    """
+    token = _SLICE_ARGS.set(values or None)
+    try:
+        yield
+    finally:
+        _SLICE_ARGS.reset(token)
+
+
+def _slice_get(args: Any, key: str, default: Any) -> Any:
+    """优先读本次取出的切片配置，否则回退到 ultralytics args。"""
+    extra = _SLICE_ARGS.get()
+    if extra is not None and key in extra:
+        return extra[key]
+    return getattr(args, key, default)
+
+
+def _slice_enabled(args: Any) -> bool:
+    """切片是否开启。
+
+    ``slice`` 不能进 ultralytics 的 ``get_cfg``，预测器要读取出后的配置。
+    """
+    return bool(_slice_get(args, "slice", False))
+
+
+def _apply_predict_cfg(predictor: Any, cfg: Any) -> None:
+    """把本次预测配置写到预测器上。
+
+    与 ``BasePredictor.stream_inference`` 相同。``cfg`` 只更新 ``args``，
+    不能再传给模型 ``forward``。
+
+    Args:
+        predictor: 切片预测器。
+        cfg: 本次调用的配置。为空则不改。
+    """
+    if cfg is None:
+        return
+    from ultralytics.cfg import get_save_dir
+
+    keys = ("project", "name", "save_dir", "exist_ok")
+    if any(getattr(cfg, k, None) != getattr(predictor.args, k, None) for k in keys):
+        predictor.save_dir = get_save_dir(cfg)
+    predictor.args = cfg
+    if getattr(predictor.args, "iou", None) is None and hasattr(predictor, "default_iou"):
+        predictor.args.iou = predictor.default_iou
+
+
 def _slice_args(args: Any) -> tuple[int, int, float, float, float]:
-    """从 ultralytics args 读取切片参数。
+    """从切片配置或 ultralytics args 读取切片参数。
 
     Args:
         args: 训练/验证/预测配置命名空间。
@@ -45,11 +103,11 @@ def _slice_args(args: Any) -> tuple[int, int, float, float, float]:
     imgsz = int(getattr(args, "imgsz", 640) or 640)
     if isinstance(getattr(args, "imgsz", 640), (list, tuple)):
         imgsz = max(int(v) for v in args.imgsz)
-    slice_w = int(getattr(args, "slice_w", None) or max(256, imgsz))
-    slice_h = int(getattr(args, "slice_h", None) or max(256, imgsz))
-    overlap_w_r = _clamp_overlap(getattr(args, "slice_overlap_w_r", 0.25) or 0.25)
-    overlap_h_r = _clamp_overlap(getattr(args, "slice_overlap_h_r", 0.25) or 0.25)
-    bg_scale = float(getattr(args, "bg_scale", 0.5) or 0.0)
+    slice_w = int(_slice_get(args, "slice_w", None) or max(256, imgsz))
+    slice_h = int(_slice_get(args, "slice_h", None) or max(256, imgsz))
+    overlap_w_r = _clamp_overlap(_slice_get(args, "slice_overlap_w_r", 0.25) or 0.25)
+    overlap_h_r = _clamp_overlap(_slice_get(args, "slice_overlap_h_r", 0.25) or 0.25)
+    bg_scale = float(_slice_get(args, "bg_scale", 0.5) or 0.0)
     return slice_w, slice_h, overlap_w_r, overlap_h_r, bg_scale
 
 
@@ -62,16 +120,16 @@ def _nmm_args(args: Any) -> tuple[str, float]:
     Returns:
         ``(match_metric, match_threshold)``。
     """
-    metric = str(getattr(args, "slice_match_metric", "IOS") or "IOS").upper()
+    metric = str(_slice_get(args, "slice_match_metric", "IOS") or "IOS").upper()
     if metric not in {"IOS", "IOU"}:
         metric = "IOS"
-    thr = float(getattr(args, "slice_match_threshold", 0.5) or 0.5)
+    thr = float(_slice_get(args, "slice_match_threshold", 0.5) or 0.5)
     return metric, thr
 
 
 def _slice_conf(args: Any) -> float:
     """切片阶段低 conf（合并前），避免跨界半框被提前滤掉。"""
-    return float(getattr(args, "slice_conf", 0.01) or 0.01)
+    return float(_slice_get(args, "slice_conf", 0.01) or 0.01)
 
 
 def sort_pred_by_conf(
@@ -857,27 +915,29 @@ def _infer_slices_batched(
 class SliceDetectPredictor(DetectionPredictor):
     """检测预测器：对每张原图在线切片、推理并合并回原图。"""
 
-    def stream_inference(self, source=None, model=None, *args, **kwargs):
+    def stream_inference(self, source=None, model=None, *args, cfg=None, **kwargs):
         """流式推理；开启 slice 时对每张原图切片合并。
 
         切片阶段使用 ``slice_conf``，合并（Greedy-NMM）后再按 ``conf`` 过滤；
-        切片按 ``batch`` 组 batch 推理。
+        切片按 ``batch`` 组 batch 推理。``cfg`` 只更新本次参数，不进入模型。
 
         Args:
             source: 输入源。
             model: 模型。
             *args: 附加位置参数。
+            cfg: 本次预测配置。
             **kwargs: 附加关键字参数。
 
         Yields:
             合并到原图坐标的 ``Results``。
         """
-        if not bool(getattr(self.args, "slice", False)):
-            yield from super().stream_inference(source, model, *args, **kwargs)
+        if not _slice_enabled(self.args):
+            yield from super().stream_inference(source, model, *args, cfg=cfg, **kwargs)
             return
 
         from ultralytics.utils import colorstr
 
+        _apply_predict_cfg(self, cfg)
         slice_w, slice_h, overlap_w_r, overlap_h_r, _ = _slice_args(self.args)
         match_metric, match_threshold = _nmm_args(self.args)
         final_conf = float(getattr(self.args, "conf", 0.25) or 0.25)

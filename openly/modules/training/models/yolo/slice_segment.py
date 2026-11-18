@@ -14,7 +14,7 @@ from ultralytics.data.utils import polygons2masks
 from ultralytics.engine.results import Results
 from ultralytics.models.yolo.detect import DetectionValidator
 from ultralytics.models.yolo.segment import SegmentationPredictor, SegmentationTrainer
-from ultralytics.models.yolo.yoloe import YOLOESegTrainer
+from ultralytics.models.yolo.yoloe import YOLOEPESegTrainer, YOLOESegTrainer
 from ultralytics.utils import LOGGER, RANK, colorstr, ops
 from ultralytics.utils.checks import check_requirements
 from ultralytics.utils.metrics import SegmentMetrics, mask_iou
@@ -30,8 +30,10 @@ from openly.modules.training.models.yolo.slice_detect import (
     SliceDetectValidator,
     _infer_slices_batched,
     _nmm_args,
+    _apply_predict_cfg,
     _slice_args,
     _slice_conf,
+    _slice_enabled,
     build_slice_dataset,
     sort_pred_by_conf,
 )
@@ -474,12 +476,13 @@ class SliceSegmentTrainer(SegmentationTrainer):
 class SliceSegmentPredictor(SegmentationPredictor):
     """分割预测器：切片组 batch 推理后 Greedy-NMM + 多边形并集合并。"""
 
-    def stream_inference(self, source=None, model=None, *args, **kwargs):
-        """流式切片分割推理。"""
-        if not bool(getattr(self.args, "slice", False)):
-            yield from super().stream_inference(source, model, *args, **kwargs)
+    def stream_inference(self, source=None, model=None, *args, cfg=None, **kwargs):
+        """流式切片分割推理。``cfg`` 只更新本次参数，不进入模型。"""
+        if not _slice_enabled(self.args):
+            yield from super().stream_inference(source, model, *args, cfg=cfg, **kwargs)
             return
 
+        _apply_predict_cfg(self, cfg)
         slice_w, slice_h, overlap_w_r, overlap_h_r, _ = _slice_args(self.args)
         match_metric, match_threshold = _nmm_args(self.args)
         final_conf = float(getattr(self.args, "conf", 0.25) or 0.25)
@@ -632,6 +635,31 @@ class SliceYOLOESegTrainer(YOLOESegTrainer):
             rect=False,
             stride=gs,
             multi_modal=mode == "train",
+        )
+
+    def get_validator(self) -> SliceSegmentValidator:
+        """返回分割切片验证器。"""
+        return SliceSegmentValidator(
+            self.test_loader, save_dir=self.save_dir, args=copy(self.args), _callbacks=self.callbacks,
+        )
+
+
+class SliceYOLOEPESegTrainer(YOLOEPESegTrainer):
+    """YOLOE 微调训练器：类名已融入分类头，数据集改为在线切片。"""
+
+    def build_dataset(self, img_path: str, mode: str = "train", batch: int | None = None):
+        """构建不带文本提示的 YOLOE 在线切片数据集。"""
+        gs = max(int(unwrap_model(self.model).stride.max() if self.model else 0), 32)
+        # 类名已在 get_model 里融入分类卷积，切片样本不再附带文本
+        return build_slice_dataset(
+            self.args,
+            img_path,
+            batch,
+            self.data,
+            mode=mode,
+            rect=False,
+            stride=gs,
+            multi_modal=False,
         )
 
     def get_validator(self) -> SliceSegmentValidator:

@@ -28,7 +28,12 @@ from ultralytics.utils.patches import imread
 from ultralytics.utils.torch_utils import unwrap_model
 
 from openly.modules.training.models.slice_utils import get_sahi_slices
-from openly.modules.training.models.yolo.slice_detect import _clamp_overlap, _slice_args
+from openly.modules.training.models.yolo.slice_detect import (
+    _apply_predict_cfg,
+    _clamp_overlap,
+    _slice_args,
+    _slice_enabled,
+)
 
 
 def merge_semantic_class_maps(
@@ -471,12 +476,13 @@ class SliceSemanticValidator(SemanticSegmentationValidator):
 class SliceSemanticPredictor(SemanticSegmentationPredictor):
     """语义预测器：切片推理后拼回原图 class map。"""
 
-    def stream_inference(self, source=None, model=None, *args, **kwargs):
-        """流式切片语义推理。"""
-        if not bool(getattr(self.args, "slice", False)):
-            yield from super().stream_inference(source, model, *args, **kwargs)
+    def stream_inference(self, source=None, model=None, *args, cfg=None, **kwargs):
+        """流式切片语义推理。``cfg`` 只更新本次参数，不进入模型。"""
+        if not _slice_enabled(self.args):
+            yield from super().stream_inference(source, model, *args, cfg=cfg, **kwargs)
             return
 
+        _apply_predict_cfg(self, cfg)
         slice_w, slice_h, overlap_w_r, overlap_h_r, _ = _slice_args(self.args)
         overlap_w_r = _clamp_overlap(overlap_w_r)
         overlap_h_r = _clamp_overlap(overlap_h_r)

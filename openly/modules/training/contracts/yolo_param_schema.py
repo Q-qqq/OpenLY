@@ -227,7 +227,7 @@ class YOLOParamSchema(ParamSchema):
     slice_w = ParamDef(
         key="slice_w", name="小图宽度",
         description="切片后每个小图像的宽度（像素）",
-        widget_type="QSpinBox", param_type="int", default=256,
+        widget_type="QSpinBox", param_type="int", default=512,
         min=32, max=10000, task="detect,segment,semantic,yoloe", browsable=False,
         min_level=Level.BEGINNER, operations="train,val,predict,export", section="切分参数",
     )
@@ -235,7 +235,7 @@ class YOLOParamSchema(ParamSchema):
     slice_h = ParamDef(
         key="slice_h", name="小图高度",
         description="切片后每个小图像的高度（像素）",
-        widget_type="QSpinBox", param_type="int", default=256,
+        widget_type="QSpinBox", param_type="int", default=512,
         min=32, max=10000, task="detect,segment,semantic,yoloe", browsable=False,
         min_level=Level.BEGINNER, operations="train,val,predict,export", section="切分参数",
     )
@@ -259,7 +259,7 @@ class YOLOParamSchema(ParamSchema):
     bg_scale = ParamDef(
         key="bg_scale", name="背景样本比例",
         description="训练时对无标签空切片按此比例抽样；验证剔除全部空切片，仅保留有标签切片",
-        widget_type="QDoubleSpinBox", param_type="float", default=0.5,
+        widget_type="QDoubleSpinBox", param_type="float", default=0.4,
         min=0.0, max=1.0, decimal=3, step=0.1, task="detect,segment,semantic,yoloe", browsable=False,
         min_level=Level.INTERMEDIATE, operations="train", section="切分参数",
     )
@@ -641,11 +641,16 @@ class YOLOParamSchema(ParamSchema):
         min_level=Level.INTERMEDIATE, operations="train,val", section="验证配置",
     )
 
-    end2end = ParamDef(
-        key="end2end", name="端到端检测头",
-        description="YOLO26/YOLOv10 端到端检测头开关，预测/验证/导出时可启用端到端 NMS-free 推理",
-        widget_type="ToggleSwitch", param_type="bool", default=False,
-        task="All", browsable=False,
+    nms = ParamDef(
+        key="nms", name="NMS模式",
+        description=(
+            "None：推理后做外部 NMS（默认）。"
+            "False：模型支持时使用端到端 NMS-free 检测头。"
+            "True：导出时把 NMS 写入模型"
+        ),
+        widget_type="QComboBox", param_type="bool | optional", default=None,
+        edit=False, task="All", browsable=False,
+        items=[None, False, True],
         min_level=Level.ADVANCED, operations="All", section="验证配置",
     )
 
@@ -878,14 +883,6 @@ class YOLOParamSchema(ParamSchema):
         description="TensorRT工作空间大小（GB），影响模型优化程度",
         widget_type="QSpinBox", param_type="int", default=4,
         min=0, max=10000, task="All", browsable=False,
-        min_level=Level.ADVANCED, operations="export", section="导出配置",
-    )
-
-    nms = ParamDef(
-        key="nms", name="nms",
-        description="NMS添加开关，为CoreML模型添加非极大值抑制层",
-        widget_type="ToggleSwitch", param_type="bool", default=False,
-        task="All", browsable=False,
         min_level=Level.ADVANCED, operations="export", section="导出配置",
     )
 

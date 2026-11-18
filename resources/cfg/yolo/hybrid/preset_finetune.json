@@ -33,7 +33,7 @@
     "scale": 0.3,
     "shear": 0.0,
     "perspective": 0.0,
-    "flipud": 0.0,
+    "flipud": 0.5,
     "fliplr": 0.5,
     "mosaic": 0.3,
     "mixup": 0.0,

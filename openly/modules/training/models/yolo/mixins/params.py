@@ -23,12 +23,16 @@ class YoloParamMixin:
     """参数加载、迁移与 train/val/predict/export 共用的配置组装。"""
 
     def load_params(self, param_group: str = "train") -> None:
-        """加载参数，并将旧版单参数 imgsz 迁移到 imgsz_w / imgsz_h（重写 TrainModel）。"""
+        """加载参数，并迁移旧版 imgsz、end2end（重写 TrainModel）。"""
         super().load_params(param_group)
         try:
             self._migrate_legacy_imgsz(param_group)
         except Exception:
             LOGGER.exception(f"imgsz 参数迁移失败 group={param_group}")
+        try:
+            self._migrate_legacy_end2end(param_group)
+        except Exception:
+            LOGGER.exception(f"end2end 参数迁移失败 group={param_group}")
 
     def _migrate_legacy_imgsz(self, param_group: str) -> None:
         """旧版 imgsz 单参数 → imgsz_w / imgsz_h。
@@ -54,6 +58,38 @@ class YoloParamMixin:
         self._params.set_value("imgsz_w", imgsz_w)
         self._params.set_value("imgsz_h", imgsz_h)
         LOGGER.info(f"旧版 imgsz 参数已迁移 group={param_group} w={imgsz_w} h={imgsz_h}")
+
+    def _migrate_legacy_end2end(self, param_group: str) -> None:
+        """旧版 ``end2end`` 布尔开关迁移为三态 ``nms``。
+
+        与 ultralytics ``_handle_deprecation`` 一致：``end2end=True`` → ``nms=False``
+        （端到端 NMS-free 检测头）；``end2end=False`` 且原来的 ``nms`` 不是 True
+        → ``nms=None``（外部 NMS）。文件里仍保留旧键，直到用户再次保存参数。
+
+        Args:
+            param_group: 操作分组（train/val/predict/export）。
+        """
+        params_path = PATHES.get_params_path(param_group)
+        data = read_json(params_path)
+        values = data.get("values", {}) if data else {}
+        if "end2end" not in values:
+            return
+        end2end = values["end2end"]
+        if not isinstance(end2end, bool):
+            LOGGER.warning(
+                f"旧版 end2end 不是布尔值，已忽略 group={param_group} value={end2end!r}"
+            )
+            return
+        if end2end:
+            nms = False
+        elif values.get("nms") is True:
+            nms = True
+        else:
+            nms = None
+        self._params.set_value("nms", nms)
+        LOGGER.info(
+            f"旧版 end2end 已迁移为 nms group={param_group} end2end={end2end} nms={nms}"
+        )
 
     def update_params(self, **kwargs) -> None:
         """更新训练参数（重写 TrainModel）。

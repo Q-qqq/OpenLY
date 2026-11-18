@@ -19,6 +19,7 @@ from ultralytics.utils.torch_utils import unwrap_model
 from openly.modules.training.models.yolo.slice_detect import (
     SliceDetectPredictor,
     SliceDetectValidator,
+    _slice_enabled,
     build_slice_dataset,
 )
 
@@ -90,7 +91,7 @@ class SliceRTDETRPredictor(SliceDetectPredictor):
 
     def stream_inference(self, source=None, model=None, *args: Any, **kwargs: Any):
         """未开切片时走 RT-DETR 预测器，避免落到 YOLO NMS。"""
-        if not bool(getattr(self.args, "slice", False)):
+        if not _slice_enabled(self.args):
             yield from RTDETRPredictor.stream_inference(self, source, model, *args, **kwargs)
             return
         yield from SliceDetectPredictor.stream_inference(self, source, model, *args, **kwargs)
