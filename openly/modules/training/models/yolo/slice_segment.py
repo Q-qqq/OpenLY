@@ -31,6 +31,7 @@ from openly.modules.training.models.yolo.slice_detect import (
     _infer_slices_batched,
     _nmm_args,
     _apply_predict_cfg,
+    _reject_native_tile,
     _slice_args,
     _slice_conf,
     _slice_enabled,
@@ -483,6 +484,7 @@ class SliceSegmentPredictor(SegmentationPredictor):
             return
 
         _apply_predict_cfg(self, cfg)
+        _reject_native_tile(self.args)
         slice_w, slice_h, overlap_w_r, overlap_h_r, _ = _slice_args(self.args)
         match_metric, match_threshold = _nmm_args(self.args)
         final_conf = float(getattr(self.args, "conf", 0.25) or 0.25)

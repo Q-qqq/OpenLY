@@ -16,15 +16,21 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Signal
 
 from openly.core.observable import Observable
 from openly.share import LOGGER
+from openly.share.enums.tasks import canonical_task
+from openly.ui.framework.dialogs import MessageDialog
 from openly.modules.training.contracts.param_preset import (
     ParamPreset,
+    PresetSpec,
     available_presets,
+    validate_preset_spec,
+    write_preset,
 )
 from openly.modules.training.contracts.param_schema import (
     Level,
@@ -33,7 +39,21 @@ from openly.modules.training.contracts.param_schema import (
     ParamUpdates,
     ParamValidationResult,
 )
-from openly.modules.training.contracts.yolo_utils import existing_export_artifacts
+from openly.modules.training.contracts.yolo_utils import (
+    existing_export_artifacts,
+    infer_weight_task,
+    is_aux_weight,
+)
+
+_TASK_LABELS: dict[str, str] = {
+    "detect": "目标检测",
+    "segment": "实例分割",
+    "yoloe": "YOLOE",
+    "semantic": "语义分割",
+    "classify": "图像分类",
+    "obb": "旋转框",
+    "pose": "姿态估计",
+}
 
 # 预设值不合法（不属于下拉选项 / 无法解析）时的哨兵
 _SKIP = object()
@@ -408,6 +428,39 @@ class ParamSchemaViewModel(Observable):
         if not updates.is_empty() or updates.warning:
             self._emit_updates(updates)
 
+    def model_browse_task_message(self, file_path: str) -> str:
+        """浏览 model 时检查 .pt 任务是否与当前所选任务一致。
+
+        yaml 不检查。任务不一致、是辅助权重、或无法识别任务时返回提示文案，
+        调用方应放弃这次选择。匹配时返回空字符串。
+
+        Args:
+            file_path: 用户浏览到的文件路径。
+
+        Returns:
+            需要提示用户的文案；可以接受该文件时为空字符串。
+        """
+        path = Path(file_path)
+        if path.suffix.lower() not in {".pt", ".pth"}:
+            return ""
+        current = canonical_task(str(self.get_value("task") or self._task))
+        current_label = _TASK_LABELS.get(current, current)
+        if is_aux_weight(path.name):
+            LOGGER.warning(f"浏览的模型是辅助权重 path={path.name} task={current}")
+            return f"所选文件是辅助权重，不能作为{current_label}的模型。"
+        weight_task = infer_weight_task(str(path))
+        if not weight_task:
+            LOGGER.warning(f"无法识别浏览模型的任务 path={path.name} task={current}")
+            return "无法识别该权重的任务，请选择与当前任务一致的模型。"
+        if canonical_task(weight_task) == current:
+            return ""
+        weight_label = _TASK_LABELS.get(weight_task, weight_task)
+        LOGGER.warning(
+            f"浏览模型任务不匹配 path={path.name} "
+            f"weight_task={weight_task} task={current}"
+        )
+        return f"所选模型是{weight_label}权重，当前任务是{current_label}。"
+
     def validate(self) -> ParamValidationResult:
         """提交前校验当前参数（warning / error）。
 
@@ -469,6 +522,77 @@ class ParamSchemaViewModel(Observable):
     def reload_presets(self) -> None:
         """重新扫描预设目录（用户新增或修改 JSON 后调用）。"""
         self._presets = available_presets(self._task, self._param_group)
+
+    def collect_preset_values(self) -> dict[str, Any]:
+        """收集可写入预设的当前参数。
+
+        只收录相对 schema 默认值有改动、且属于当前任务和参数分组的键。
+        图像宽高（``imgsz_w`` / ``imgsz_h``）与模型强相关，不写入预设。
+
+        Returns:
+            参数键 → 当前值。没有改动时返回空字典。
+        """
+        values: dict[str, Any] = {}
+        for key, param in self._schema.all_paramDefs().items():
+            if key in _PROTECTED_KEYS:
+                continue
+            if not self._param_matches_operation(param):
+                continue
+            if not self._param_matches_task(param):
+                continue
+            current = self._schema.get_value_or_default(key)
+            if current == param.default:
+                continue
+            values[key] = current
+        return values
+
+    def save_user_preset(
+        self, spec: PresetSpec, values: dict[str, Any],
+    ) -> Path | None:
+        """把当前参数改动保存为预设文件，并刷新预设列表。
+
+        Args:
+            spec: 用户填写的预设属性。
+            values: ``collect_preset_values`` 的结果。
+
+        Returns:
+            写入路径；校验失败或写盘失败时返回 None（已弹窗）。
+        """
+        if not values:
+            LOGGER.warning("保存参数预设失败，当前参数均为默认值")
+            MessageDialog.warning(
+                self.parent(), "无法添加预设",
+                "当前参数均为默认值，没有可写入预设的改动。\n"
+                "图像宽高不会写入预设。",
+            )
+            return None
+        error = validate_preset_spec(spec)
+        if error:
+            LOGGER.warning(f"保存参数预设校验失败 name={spec.name} reason={error}")
+            MessageDialog.warning(self.parent(), "无法添加预设", error)
+            return None
+        try:
+            path = write_preset(spec, values)
+        except Exception:
+            LOGGER.exception(f"保存参数预设失败 name={spec.name} key={spec.key}")
+            MessageDialog.critical(
+                self.parent(), "保存预设失败",
+                f"无法写入预设「{spec.name.strip() or spec.key}」",
+            )
+            return None
+
+        self.reload_presets()
+        saved_path = path.resolve()
+        visible = any(
+            preset.path is not None and preset.path.resolve() == saved_path
+            for preset in self._presets
+        )
+        if not visible:
+            self.warning_requested.emit(
+                f"预设「{spec.name.strip()}」已保存到\n{path}\n\n"
+                "按当前任务或操作筛选后，它不会出现在本对话框的预设菜单中。"
+            )
+        return path
 
     def preview_preset(self, preset: ParamPreset) -> tuple[list[PresetChange], list[str]]:
         """预览套用预设后的参数变更，不写入任何值。

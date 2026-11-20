@@ -103,6 +103,12 @@ class Ui_Dialog(object):
 
         self.Toolbar_layout.addWidget(self.PresetMenu_pb)
 
+        self.AddPreset_pb = QPushButton(self.widget)
+        self.AddPreset_pb.setObjectName(u"AddPreset_pb")
+        self.AddPreset_pb.setMinimumSize(QSize(110, 26))
+
+        self.Toolbar_layout.addWidget(self.AddPreset_pb)
+
         self.ToggleAll_pb = QPushButton(self.widget)
         self.ToggleAll_pb.setObjectName(u"ToggleAll_pb")
         self.ToggleAll_pb.setMinimumSize(QSize(84, 26))
@@ -189,9 +195,13 @@ class Ui_Dialog(object):
         self.Close_pb.setText("")
         self.Search_le.setPlaceholderText(QCoreApplication.translate("Dialog", u"\u641c\u7d22\u53c2\u6570\u540d\u79f0\u6216\u952e\u540d\u2026", None))
 #if QT_CONFIG(tooltip)
-        self.PresetMenu_pb.setToolTip(QCoreApplication.translate("Dialog", u"\u6309\u300c\u529f\u80fd\u6027 / \u7efc\u5408\u914d\u65b9 / \u6536\u655b\u901f\u5ea6 / \u6570\u636e\u589e\u5f3a\u300d\u5957\u7528\u9884\u8bbe\u53c2\u6570", None))
+        self.PresetMenu_pb.setToolTip(QCoreApplication.translate("Dialog", u"\u6309\u300c\u7efc\u5408 / \u529f\u80fd / \u6536\u655b\u901f\u5ea6 / \u6570\u636e\u589e\u5f3a / \u81ea\u5b9a\u4e49\u300d\u5957\u7528\u9884\u8bbe\u53c2\u6570", None))
 #endif // QT_CONFIG(tooltip)
         self.PresetMenu_pb.setText(QCoreApplication.translate("Dialog", u"\u5957\u7528\u9884\u8bbe \u25be", None))
+#if QT_CONFIG(tooltip)
+        self.AddPreset_pb.setToolTip(QCoreApplication.translate("Dialog", u"\u628a\u5f53\u524d\u76f8\u5bf9\u9ed8\u8ba4\u503c\u6709\u6539\u52a8\u7684\u53c2\u6570\u4fdd\u5b58\u5230\u300c\u81ea\u5b9a\u4e49\u300d\uff0c\u53ea\u9700\u586b\u5199\u540d\u79f0", None))
+#endif // QT_CONFIG(tooltip)
+        self.AddPreset_pb.setText(QCoreApplication.translate("Dialog", u"\u6dfb\u52a0\u5230\u9884\u8bbe", None))
 #if QT_CONFIG(tooltip)
         self.ToggleAll_pb.setToolTip(QCoreApplication.translate("Dialog", u"\u4e00\u6b21\u6027\u6298\u53e0\u6216\u5c55\u5f00\u5168\u90e8\u53c2\u6570\u5206\u7ec4", None))
 #endif // QT_CONFIG(tooltip)

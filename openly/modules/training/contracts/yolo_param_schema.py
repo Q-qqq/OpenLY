@@ -119,28 +119,48 @@ def _collect_train_models() -> dict[str, list[str]]:
 
 
 def _get_model_scales(model_name: str) -> list[str]:
-    """从指定模型 YAML 文件中读取可用的 scales（n/s/m/l/x 等）。
+    """从指定模型 YAML 中读取可用的 scales（n/s/m/l/x 等）。
+
+    权重文件（``.pt`` / ``.pth``）结构已固定，没有可选尺寸。
+    已存在的 yaml 直接读取；纯文件名则在 ultralytics 模型目录中按文件名查找。
+    ``Path.rglob`` 不接受带盘符的绝对路径，浏览得到的路径不能原样传入。
 
     Args:
-        model_name: 模型文件名（如 ``yolo12.yaml``）。
+        model_name: 模型文件名或路径（如 ``yolo12.yaml``、浏览得到的 .pt 路径）。
 
     Returns:
-        模型支持的 scale 列表；解析失败时返回空列表。
+        模型支持的 scale 列表；非 yaml 或解析失败时返回空列表。
     """
-    if not model_name or not _ULTRA_MODELS_DIR.exists():
+    if not model_name:
         return []
 
-    matches = list(_ULTRA_MODELS_DIR.rglob(model_name))
-    if not matches:
+    path = Path(model_name)
+    suffix = path.suffix.lower()
+    # 权重已含完整结构，model_scale 只对 yaml 结构定义有意义
+    if suffix in {".pt", ".pth"}:
+        return []
+
+    yaml_path: Path | None = None
+    if suffix in {".yaml", ".yml", ".yam"} and path.is_file():
+        yaml_path = path
+    elif _ULTRA_MODELS_DIR.exists():
+        # 只用文件名：绝对路径交给 rglob 会抛 Non-relative patterns
+        name = path.name
+        if name and not Path(name).is_absolute():
+            matches = list(_ULTRA_MODELS_DIR.rglob(name))
+            if matches:
+                yaml_path = matches[0]
+
+    if yaml_path is None:
         return []
 
     try:
-        data = read_yaml(matches[0])
+        data = read_yaml(yaml_path)
         scales = data.get("scales", {})
         if isinstance(scales, dict):
             return list(scales.keys())
     except Exception:
-        pass
+        LOGGER.exception(f"读取模型尺寸失败 path={yaml_path}", show_popups=False)
 
     return []
 
@@ -482,16 +502,23 @@ class YOLOParamSchema(ParamSchema):
 
     amp = ParamDef(
         key="amp", name="自动混合精度",
-        description="自动混合精度训练开关，可加速训练并减少显存占用（需硬件支持）",
-        widget_type="ToggleSwitch", param_type="bool", default=True,
-        task="All", browsable=False,
+        description=(
+            "训练精度：True/'fp16' 启用 AMP（默认半精度）；"
+            "'bf16' 使用 bfloat16；False/'fp32' 关闭。验证在 AMP 开启时仍用 FP16"
+        ),
+        widget_type="QComboBox", param_type="bool | string", default=True,
+        edit=True, task="All", browsable=False,
+        items=[True, False, "fp16", "bf16", "fp32"],
         min_level=Level.INTERMEDIATE, operations="train", section="基础参数",
     )
 
     fraction = ParamDef(
         key="fraction", name="数据集使用比例",
-        description="训练数据集使用比例，可用于快速验证训练流程",
-        widget_type="QDoubleSpinBox", param_type="float", default=1,
+        description=(
+            "数据集使用比例或数量：1=全部；0~1 为比例；大于 1 的整数为样本数；"
+            "也可传列表分别控制各 split（test 为 0 表示不用）"
+        ),
+        widget_type="QDoubleSpinBox", param_type="float | int | list", default=1.0,
         min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
         min_level=Level.ADVANCED, operations="train", section="基础参数",
     )
@@ -522,11 +549,26 @@ class YOLOParamSchema(ParamSchema):
 
     compile = ParamDef(
         key="compile", name="模型编译",
-        description="启用 torch.compile() 加速训练，可选 backend：default、reduce-overhead、max-autotune-no-cudagraphs",
+        description=(
+            "启用 torch.compile()（backend='inductor'）："
+            "True 等同 default；False 关闭；或指定 default / reduce-overhead / max-autotune-no-cudagraphs"
+        ),
         widget_type="QComboBox", param_type="bool | string", default=False,
         edit=True, task="All", browsable=False,
         items=[False, True, "default", "reduce-overhead", "max-autotune-no-cudagraphs"],
         min_level=Level.ADVANCED, operations="train", section="基础参数",
+    )
+
+    channels_last = ParamDef(
+        key="channels_last", name="channels_last",
+        description=(
+            "可选 channels_last 内存格式。留空则在非 Windows 的 NVIDIA CUDA（PyTorch 1.11+）"
+            "训练及支持的 x86 CPU 推理上自动启用"
+        ),
+        widget_type="QComboBox", param_type="bool | optional", default=None,
+        edit=False, task="All", browsable=False,
+        items=[None, True, False],
+        min_level=Level.ADVANCED, operations="train,predict", section="基础参数",
     )
 
     # ── 分割参数 ────────────────────────────────
@@ -577,16 +619,19 @@ class YOLOParamSchema(ParamSchema):
 
     split = ParamDef(
         key="split", name="验证集名称",
-        description="从val、train中选择要验证的数据集，要确保数据集存在",
+        description="要评估的数据集划分：val / test / train，须在数据配置中存在",
         widget_type="QComboBox", param_type="string", default="val",
         edit=True, task="All", browsable=False,
-        items=["val", "train"],
+        items=["val", "test", "train"],
         min_level=Level.BEGINNER, operations="train,val", section="验证配置",
     )
 
     save_json = ParamDef(
         key="save_json", name="保存为JSON文件",
-        description="是否将验证结果保存为COCO格式的JSON文件",
+        description=(
+            "保存 COCO JSON（detect/segment/pose）、计算检测尺度指标，"
+            "或语义分割时保存 PNG 掩膜"
+        ),
         widget_type="ToggleSwitch", param_type="bool", default=False,
         task="All", browsable=False,
         min_level=Level.INTERMEDIATE, operations="val", section="验证配置",
@@ -594,7 +639,10 @@ class YOLOParamSchema(ParamSchema):
 
     conf = ParamDef(
         key="conf", name="置信度",
-        description="置信度阈值，在YOLOv8以上，也表示分类分数，大于conf的预测正确，小于conf的预测错误，用于验证模式(0.001)和预测模式(0.25)",
+        description=(
+            "置信度阈值；留空时验证默认 0.001（obb 为 0.01），预测默认 0.25。"
+            "YOLOv8 以上也表示分类分数"
+        ),
         widget_type="QDoubleSpinBox", param_type="float", default=0.1,
         min=0.0, max=1.0, decimal=4, step=0.01, task="All", browsable=False,
         min_level=Level.BEGINNER, operations="train,val,predict", section="验证配置",
@@ -602,8 +650,10 @@ class YOLOParamSchema(ParamSchema):
 
     iou = ParamDef(
         key="iou", name="Iou",
-        description="IOU阈值，用于非极大值抑制(NMS)算法过滤重叠预测框",
-        widget_type="QDoubleSpinBox", param_type="float", default=0.7,
+        description=(
+            "NMS 的 IoU 阈值；留空时验证默认 0.7，预测/导出默认 0.5"
+        ),
+        widget_type="QDoubleSpinBox", param_type="float | optional", default=0.7,
         min=0.0, max=1.0, decimal=4, step=0.1, task="All", browsable=False,
         min_level=Level.BEGINNER, operations="train,val,predict", section="验证配置",
     )
@@ -618,11 +668,16 @@ class YOLOParamSchema(ParamSchema):
 
     quantize = ParamDef(
         key="quantize", name="量化精度",
-        description="推理量化精度：fp16/16 为半精度，fp32/32/None 为全精度；导出还支持 int8/8、w8a8、w16a16 等",
+        description=(
+            "精度设置（替代已弃用的 half/int8）："
+            "predict/val 的 16/fp16 或 32/fp32/None 控制 pt/torchscript 计算（CPU 上为 FP32）；"
+            "导出另支持 8/int8 与 w8a8|w16a16|w8a16|w8a32；"
+            "训练时 8/int8 用于量化感知训练（QAT）"
+        ),
         widget_type="QComboBox", param_type="int | string | optional", default=None,
         edit=True, task="All", browsable=False,
-        items=[None, 16, 32, "fp16", "fp32", 8, "int8"],
-        min_level=Level.ADVANCED, operations="val,predict,export", section="验证配置",
+        items=[None, 16, 32, "fp16", "fp32", 8, "int8", "w8a8", "w16a16", "w8a16", "w8a32"],
+        min_level=Level.ADVANCED, operations="train,val,predict,export", section="验证配置",
     )
 
     dnn = ParamDef(
@@ -654,6 +709,19 @@ class YOLOParamSchema(ParamSchema):
         min_level=Level.ADVANCED, operations="All", section="验证配置",
     )
 
+    tile = ParamDef(
+        key="tile", name="原生切窗",
+        description=(
+            "ultralytics 原生大图切窗：False 关闭；True 以 imgsz 为窗口边长；"
+            "正整数为源图像素窗口边长（固定约 20% 重叠）。"
+            "与自定义「切分」互斥，开启切分时会忽略本参数"
+        ),
+        widget_type="QComboBox", param_type="bool | int", default=False,
+        edit=True, task="All", browsable=False,
+        items=[False, True, 640, 1024, 1280],
+        min_level=Level.INTERMEDIATE, operations="train,val,predict", section="验证配置",
+    )
+
     # ── 预测参数 ────────────────────────────────
 
     source = ParamDef(
@@ -683,10 +751,10 @@ class YOLOParamSchema(ParamSchema):
 
     visualize = ParamDef(
         key="visualize", name="可视化",
-        description="特征图可视化开关，保存模型各层输出的特征图",
+        description="预测时保存类别激活热图；验证时可视化 TP/FP/FN 混淆情况",
         widget_type="ToggleSwitch", param_type="bool", default=False,
         task="All", browsable=False,
-        min_level=Level.ADVANCED, operations="predict", section="预测配置",
+        min_level=Level.ADVANCED, operations="val,predict", section="预测配置",
     )
 
     augment = ParamDef(
@@ -789,19 +857,20 @@ class YOLOParamSchema(ParamSchema):
 
     line_width = ParamDef(
         key="line_width", name="线宽",
-        description="检测框线宽设置，为0时自动调整线宽",
-        widget_type="QSpinBox", param_type="int", default=1,
-        min=0, max=100, task="All", browsable=False,
+        description="检测框线宽；None 表示随图像尺寸自动缩放",
+        widget_type="QComboBox", param_type="int | optional", default=None,
+        edit=True, task="All", browsable=False,
+        items=[None, 1, 2, 3, 4, 5, 8, 10],
         min_level=Level.ADVANCED, operations="predict", section="可视化",
     )
 
     tracker = ParamDef(
         key="tracker", name="追踪器配置",
-        description="目标追踪器配置文件，可选 botsort.yaml、bytetrack.yaml、ocsort.yaml 等",
-        widget_type="QComboBox", param_type="string", default="botsort.yaml",
+        description="目标追踪器配置：botsort / bytetrack / ocsort / deepocsort / fasttrack / tracktrack",
+        widget_type="QComboBox", param_type="string", default="tracktrack.yaml",
         edit=True, task="All", browsable=True,
         file_filter="YAML 文件 (*.yaml *.yml)",
-        items=["botsort.yaml", "bytetrack.yaml", "ocsort.yaml", "deepocsort.yaml", "fasttrack.yaml", "tracktrack.yaml"],
+        items=["tracktrack.yaml", "botsort.yaml", "bytetrack.yaml", "ocsort.yaml", "deepocsort.yaml", "fasttrack.yaml"],
         min_level=Level.ADVANCED, operations="predict", section="可视化",
     )
 
@@ -828,27 +897,26 @@ class YOLOParamSchema(ParamSchema):
 
     format = ParamDef(
         key="format", name="导出格式",
-        description="模型导出格式，支持多种推理框架",
+        description=(
+            "导出目标格式，如 torchscript / onnx / openvino / engine / coreml / "
+            "coreai / saved_model / pb / edgetpu / litert / paddle / mnn / ncnn / "
+            "imx / rknn / executorch / axelera / deepx / qnn / hailo / ascend / xilinx / stedgeai"
+        ),
         widget_type="QComboBox", param_type="string", default="ONNX",
         edit=True, task="All", browsable=False,
         items=[
             "Pytorch", "TorchScript", "ONNX", "OpenVINO", "TensorRT",
-            "CoreML", "TensorFlow SaveModel", "TensorFlow GraphDef",
-            "TensorFlow Lite", "TensorFlow Edge TPU", "TensorFlow.js", "PaddlePaddle",
+            "CoreML", "CoreAI", "TensorFlow SaveModel", "TensorFlow GraphDef",
+            "TensorFlow Lite", "LiteRT", "TensorFlow Edge TPU", "TensorFlow.js",
+            "PaddlePaddle", "MNN", "NCNN", "IMX", "RKNN", "ExecuTorch",
+            "Axelera", "DeepX", "QNN", "Hailo", "Ascend", "Xilinx", "STEdgeAI",
         ],
         min_level=Level.BEGINNER, operations="export", section="导出配置",
     )
 
-    keras = ParamDef(
-        key="keras", name="keras",
-        widget_type="QComboBox", param_type="bool", default=False,
-        edit=True, task="All", browsable=False,
-        min_level=Level.ADVANCED, operations="export", section="导出配置",
-    )
-
     optimize = ParamDef(
         key="optimize", name="optimize",
-        description="移动端优化开关，优化模型以适应移动设备部署",
+        description="仅 DeepX：提高编译器优化等级（编译更慢，推理更快）",
         widget_type="ToggleSwitch", param_type="bool", default=False,
         task="All", browsable=False,
         min_level=Level.ADVANCED, operations="export", section="导出配置",
@@ -856,7 +924,7 @@ class YOLOParamSchema(ParamSchema):
 
     dynamic = ParamDef(
         key="dynamic", name="dynamic",
-        description="动态轴开关，支持动态输入尺寸（ONNX/TensorFlow/TensorRT）",
+        description="动态形状：torchscript / onnx / openvino / engine / coreml / mnn，支持可变输入尺寸",
         widget_type="ToggleSwitch", param_type="bool", default=False,
         task="All", browsable=False,
         min_level=Level.ADVANCED, operations="export", section="导出配置",
@@ -864,25 +932,27 @@ class YOLOParamSchema(ParamSchema):
 
     simplify = ParamDef(
         key="simplify", name="simplify",
-        description="模型简化开关，移除无用节点以减小ONNX模型大小",
-        widget_type="ToggleSwitch", param_type="bool", default=False,
+        description="对支持的 ONNX 系导出简化中间 ONNX 图",
+        widget_type="ToggleSwitch", param_type="bool", default=True,
         task="All", browsable=False,
         min_level=Level.ADVANCED, operations="export", section="导出配置",
     )
 
     opset = ParamDef(
         key="opset", name="opset",
-        description="ONNX操作集版本，影响模型兼容性",
-        widget_type="QSpinBox", param_type="int", default=15,
-        min=1, max=20, task="All", browsable=False,
+        description="支持的 ONNX 系导出：中间 ONNX opset 版本；None 使用 ultralytics 默认",
+        widget_type="QComboBox", param_type="int | optional", default=None,
+        edit=True, task="All", browsable=False,
+        items=[None, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
         min_level=Level.ADVANCED, operations="export", section="导出配置",
     )
 
     workspace = ParamDef(
         key="workspace", name="workspace",
-        description="TensorRT工作空间大小（GB），影响模型优化程度",
-        widget_type="QSpinBox", param_type="int", default=4,
-        min=0, max=10000, task="All", browsable=False,
+        description="仅 TensorRT engine：工作空间大小（GiB）；None 使用默认",
+        widget_type="QComboBox", param_type="float | optional", default=None,
+        edit=True, task="All", browsable=False,
+        items=[None, 1.0, 2.0, 4.0, 8.0, 16.0],
         min_level=Level.ADVANCED, operations="export", section="导出配置",
     )
 
@@ -981,7 +1051,10 @@ class YOLOParamSchema(ParamSchema):
 
     dfl = ParamDef(
         key="dfl", name="预测框dfl损失增益",
-        description="分布焦点损失增益系数，控制分布焦点损失在总损失中的权重;通过计算检测头预选点到目标框4条边的距离的损失为dfl损失",
+        description=(
+            "框距离损失增益：reg_max>1 时为 DFL；"
+            "无 DFL 的 YOLO26 上为 L1"
+        ),
         widget_type="QDoubleSpinBox", param_type="float", default=1.5,
         min=0.0, max=1000.0, decimal=3, step=0.1, task="All", browsable=False,
         min_level=Level.INTERMEDIATE, operations="train", section="超参数",
@@ -1019,22 +1092,50 @@ class YOLOParamSchema(ParamSchema):
         min_level=Level.ADVANCED, operations="train", section="超参数",
     )
 
+    dlog = ParamDef(
+        key="dlog", name="深度 SILog 损失(depth)",
+        description="深度估计 SILog（对数）损失增益",
+        widget_type="QDoubleSpinBox", param_type="float", default=1.0,
+        min=0.0, max=1000.0, decimal=3, step=0.1, task="depth", browsable=False,
+        min_level=Level.ADVANCED, operations="train", section="超参数",
+    )
+
+    dgrad = ParamDef(
+        key="dgrad", name="深度梯度损失(depth)",
+        description="深度估计梯度损失增益",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.5,
+        min=0.0, max=1000.0, decimal=3, step=0.1, task="depth", browsable=False,
+        min_level=Level.ADVANCED, operations="train", section="超参数",
+    )
+
+    dlam = ParamDef(
+        key="dlam", name="深度 SILog 方差焦点(depth)",
+        description="深度 SILog 方差焦点：1.0=尺度不变，0.0=log-RMSE",
+        widget_type="QDoubleSpinBox", param_type="float", default=1.0,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="depth", browsable=False,
+        min_level=Level.ADVANCED, operations="train", section="超参数",
+    )
+
     cls_pw = ParamDef(
-        key="cls_pw", name="种类正例权值",
-        description="分类正样本权重，调整分类损失中正样本的权重",
+        key="cls_pw", name="类别权重幂次",
+        description=(
+            "类别不平衡时的类别权重幂次：0.0=关闭，1.0=完整逆频率加权"
+            "标准逆频率，权重与样本数成反比"
+            "0 < cls_pw < 1  ：平方根级别的温和加权，通常比 1.0 更稳，不容易因极稀有类产生爆炸性梯度"
+        ),
         widget_type="QDoubleSpinBox", param_type="float", default=0.0,
-        min=0.0, max=1000.0, decimal=3, step=0.1, task="All", browsable=False,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
         min_level=Level.ADVANCED, operations="train", section="超参数",
     )
 
     nbs = ParamDef(
         key="nbs", name="标准批数量",
-        description="名义批量大小。梯度累积步数 accumulate≈max(round(nbs/batch),1)："
-        "每 accumulate 个 batch 才调用一次优化器更新模型权重；"
-        "例如 batch=8、nbs=16 → accumulate=2，每 2 个 batch 更新一次，有效批量感接近 16；"
-        "weight_decay 也会按 batch×accumulate/nbs 缩放以对齐名义批量",
+        description=(
+            "名义批量大小；优化器每 round(nbs/batch) 个 batch 更新一次 "
+            "（梯度累积）。例如 batch=8、nbs=16 → 每 2 个 batch 更新一次"
+        ),
         widget_type="QSpinBox", param_type="int", default=64,
-        min=0, max=10000, task="All", browsable=False,
+        min=1, max=10000, task="All", browsable=False,
         min_level=Level.ADVANCED, operations="train", section="超参数",
     )
 
@@ -1088,12 +1189,25 @@ class YOLOParamSchema(ParamSchema):
         min_level=Level.BEGINNER, operations="train", section="数据增强",
     )
 
-    scale = ParamDef(
-        key="scale", name="随机缩放比例",
-        description="检测系：仿射缩放范围 [1-s, 1+s]；"
-        "分类：RandomResizedCrop 裁剪面积下限为 (1-s)，如 0.5 → 面积范围 [0.5, 1.0]",
+    scale_min = ParamDef(
+        key="scale_min", name="缩放下限",
+        description=(
+            "随机缩放下限。检测等任务为仿射绝对倍率（与上限组成 (min, max)）；"
+            "分类任务表示 RandomResizedCrop 裁剪面积下限"
+        ),
         widget_type="SliderInput", param_type="float", default=0.5,
-        min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,
+        min=0.0, max=2.0, decimal=3, step=0.1, task="All", browsable=False,
+        min_level=Level.BEGINNER, operations="train", section="数据增强",
+    )
+
+    scale_max = ParamDef(
+        key="scale_max", name="缩放上限",
+        description=(
+            "随机缩放上限。检测等任务为仿射绝对倍率；"
+            "须 ≥ 缩放下限。分类几何若已换 letterbox 则主要影响兼容路径"
+        ),
+        widget_type="SliderInput", param_type="float", default=1.5,
+        min=0.0, max=2.0, decimal=3, step=0.1, task="All", browsable=False,
         min_level=Level.BEGINNER, operations="train", section="数据增强",
     )
 
@@ -1163,18 +1277,21 @@ class YOLOParamSchema(ParamSchema):
 
     copy_paste_mode = ParamDef(
         key="copy_paste_mode", name="复制黏贴模式",
-        description="默认flip：只复制黏贴一张图的目标，若为mixup，则随机复制黏贴多张图像的目标",
+        description="segment / semantic / obb 的 copy-paste 策略：flip 或 mixup",
         widget_type="QComboBox", param_type="string", default="flip",
-        edit=True, task="segment,yoloe", browsable=False,
+        edit=True, task="segment,semantic,yoloe,obb", browsable=False,
         items=["flip", "mixup"],
         min_level=Level.ADVANCED, operations="train", section="数据增强",
     )
 
     copy_paste = ParamDef(
         key="copy_paste", name="复制黏贴概率",
-        description="随机获取k个不对称的标签，左右翻转后将标签范围的分割掩膜复制至另一边（左边复制至右边，右边复制至左边），只适用于分割任务",
+        description=(
+            "segment / semantic / obb：按比例对可复制目标做 copy-paste；"
+            "flip 模式下左右翻转后粘贴到对侧"
+        ),
         widget_type="SliderInput", param_type="float", default=0.1,
-        min=0.0, max=1.0, decimal=3, step=0.1, task="segment,yoloe", browsable=False,
+        min=0.0, max=1.0, decimal=3, step=0.1, task="segment,semantic,yoloe,obb", browsable=False,
         min_level=Level.ADVANCED, operations="train", section="数据增强",
     )
 
@@ -1227,15 +1344,13 @@ class YOLOParamSchema(ParamSchema):
     def _resolve_model_items(self, param_group: str, task: str) -> list[str]:
         """按当前 param_group / task / resume 解析 model 下拉选项。
 
-        ``model`` 是网络的**结构起点**：
+        ``model`` 是网络的结构起点，也可直接选用程序根 ``weights/`` 里
+        与当前任务匹配的 .pt：
 
-        - 训练：模型 yaml 结构列表 + 当前实验产出的 .pt
-          （YOLOE 额外并入内置开放词汇权重）
-        - 恢复训练：当前实验的 checkpoint
-        - 验证/预测/导出：当前实验训练产出的权重
-
-        内置 ``weights/`` 里的跨类别预训练权重（COCO 80 类）不能作为结构
-        起点，只能通过 ``pretrained`` 迁移，见 ``_resolve_pretrained_items``。
+        - 训练：模型 yaml + 内置 weights 中该任务的 .pt + 当前实验产出的 .pt
+          （YOLOE 内置权重放在 yaml 之前，因其本身即可作为结构起点）
+        - 恢复训练：当前实验的 checkpoint（内置预训练权重不含优化器状态）
+        - 验证/预测/导出：当前实验训练产出 + 内置 weights 中该任务的 .pt
         """
         model_task = self._values.get("task", task)
         exp_pts = list_experiment_weights(model_task)
@@ -1247,18 +1362,19 @@ class YOLOParamSchema(ParamSchema):
                     items = ["last.pt", *[name for name in items if name != "last.pt"]]
                 return items
             yamls = _collect_train_models().get(model_task, [])
+            builtin = list_builtin_weights(model_task)
             if model_task == "yoloe":
                 # YOLOE 权重不复制进实验，预训练权重即结构起点；其后补 yaml 支持从零构建
-                return _unique_extend(list_builtin_weights(model_task), yamls, exp_pts)
-            return _unique_extend(yamls, exp_pts)
-        # 验证/预测/导出只认实验产出；YOLOE 额外允许内置开放词汇权重直接推理
-        return list_weight_names(task)
+                return _unique_extend(builtin, yamls, exp_pts)
+            return _unique_extend(yamls, builtin, exp_pts)
+        # 验证/预测/导出：实验产出在前，同任务的内置权重附在后面
+        return _unique_extend(list_weight_names(task), list_builtin_weights(task))
 
     def _resolve_pretrained_items(self, task: str) -> list:
         """解析 pretrained 下拉选项：关闭项 + 内置权重 + 当前实验 .pt。
 
-        非 YOLOE 任务的内置权重类别头与项目类别数不一致，只能作为预训练
-        权重迁移（``YOLO.load()`` 按形状与类名重映射），故不列入 ``model``。
+        内置权重同时出现在 ``model`` 中，可直接作为结构起点；这里仍保留，
+        供从 yaml 构建时做预训练迁移（``YOLO.load()`` 按形状与类名重映射）。
         YOLOE 的内置权重本身即可作结构起点，无需在 pretrained 里重复；
         实验产出的 .pt 仍可作为继续微调的预训练来源。
 
@@ -1301,7 +1417,7 @@ class YOLOParamSchema(ParamSchema):
         """判断 model 是否为用户自定义路径，应保留而不回退。
 
         带目录的路径一律视为用户指定。裸文件名只在该文件属于「模型可选来源」时
-        保留：实验 weights 下的 checkpoint，或（仅 YOLOE）内置 weights 的权重。
+        保留：实验 weights 下的 checkpoint，或内置 weights 中属于当前任务的权重。
         其余裸文件名（如库存 yaml 被切到别的任务后残留）回退到当前任务首项。
         """
         if not model_name:
@@ -1312,13 +1428,14 @@ class YOLOParamSchema(ParamSchema):
         current_task = str(self._values.get("task", ""))
         if model_name in list_experiment_weights(current_task):
             return True
-        return current_task == "yoloe" and model_name in list_builtin_weights(current_task)
+        return model_name in list_builtin_weights(current_task)
 
     @classmethod
     def default_values_for_task(cls, task: str) -> dict[str, Any]:
         """生成新建实验的训练参数：schema 默认值叠加上该任务的预设。
 
         预设未写的键保持 schema 默认值。``imgsz_w`` / ``imgsz_h`` 不接受预设改写。
+        旧预设里的浮点 ``scale`` 会展开为 ``scale_min`` / ``scale_max``。
         最后强制 ``task`` 为项目任务，并按依赖链校正 model / pretrained 等动态项。
 
         Args:
@@ -1337,12 +1454,44 @@ class YOLOParamSchema(ParamSchema):
             for key, raw in preset.values.items():
                 if key in ("imgsz_w", "imgsz_h"):
                     continue
+                if key == "scale":
+                    lo, hi = cls._legacy_scale_to_range(raw)
+                    if lo is not None and hi is not None:
+                        schema.set_value("scale_min", lo)
+                        schema.set_value("scale_max", hi)
+                    continue
                 if schema.has_param(key):
                     schema.set_value(key, raw)
             LOGGER.info(f"新建实验默认参数套用任务预设 preset={preset.key} task={name}")
         schema.set_value("task", name)
         schema.sync_dynamic_values("train", name)
         return schema.get_values()
+
+    @staticmethod
+    def _legacy_scale_to_range(raw: Any) -> tuple[float | None, float | None]:
+        """旧版浮点增益 ``scale`` 或 ``(min, max)`` 转为上下限。
+
+        浮点 ``s`` 对应仿射区间 ``[1-s, 1+s]``。
+
+        Args:
+            raw: 旧值。
+
+        Returns:
+            ``(scale_min, scale_max)``；无法解析时为 ``(None, None)``。
+        """
+        if isinstance(raw, (list, tuple)) and len(raw) >= 2:
+            try:
+                lo, hi = float(raw[0]), float(raw[1])
+            except (TypeError, ValueError):
+                return None, None
+            return (lo, hi) if lo <= hi else (hi, lo)
+        try:
+            gain = float(raw)
+        except (TypeError, ValueError):
+            return None, None
+        lo = max(0.0, 1.0 - gain)
+        hi = 1.0 + gain
+        return lo, hi
 
     def sync_dynamic_values(
         self, param_group: str = "train", task: str = "detect",
@@ -1580,7 +1729,39 @@ class YOLOParamSchema(ParamSchema):
         elif key in ("imgsz_w", "imgsz_h"):
             # imgsz_w / imgsz_h 变化时校验是否能被当前模型 stride 整除
             self._validate_imgsz(key, new_value, updates, param_group, task)
+        elif key in ("scale_min", "scale_max"):
+            self._normalize_scale_range(key, new_value, updates)
         return updates
+
+    def _normalize_scale_range(
+        self, key: str, new_value: Any, updates: ParamUpdates,
+    ) -> None:
+        """保证 ``scale_min`` ≤ ``scale_max``，越界时交换并写回。
+
+        Args:
+            key: 刚变化的键（``scale_min`` / ``scale_max``）。
+            new_value: 新值。
+            updates: 累积 UI 更新。
+        """
+        try:
+            lo = float(self._values.get("scale_min", 0.5))
+            hi = float(self._values.get("scale_max", 1.5))
+        except (TypeError, ValueError):
+            LOGGER.warning(f"缩放范围无效 key={key} value={new_value!r}，已忽略")
+            return
+        if key == "scale_min":
+            lo = float(new_value)
+        else:
+            hi = float(new_value)
+        if lo <= hi:
+            return
+        self._values["scale_min"] = hi
+        self._values["scale_max"] = lo
+        updates.set_value["scale_min"] = hi
+        updates.set_value["scale_max"] = lo
+        LOGGER.warning(
+            f"缩放上下限已交换 scale_min={hi} scale_max={lo}"
+        )
 
     def _apply_resume_default_model(self, updates: ParamUpdates, task: str) -> None:
         """恢复训练开启时把模型默认设为 last.pt。

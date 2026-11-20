@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import shutil
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from openly.share import LOGGER
+from openly.share.file_io import read_yaml, write_yaml
 
 if TYPE_CHECKING:
     from openly.modules.training.models.yolo.ultralytics import YOLO, RTDETR
@@ -16,6 +19,9 @@ if TYPE_CHECKING:
 
 class YoloCallbackMixin:
     """将 ultralytics 引擎阶段性事件转发为 ``TrainModel`` 信号。"""
+
+    # 按过杀率 + 漏检率另存的权重，与 mAP 最优的 best.pt 并列
+    _RATE_CHECKPOINT_NAME = "best_rate.pt"
 
     @staticmethod
     def _metrics_obj_to_dict(metrics_obj: Any) -> dict[str, Any]:
@@ -108,6 +114,7 @@ class YoloCallbackMixin:
         # loss_names 在首个 batch 才由 criterion 填充，此处可能仍为空
         self._train_loss_names = tuple(trainer.loss_names)
         self._metrics_model.clear()
+        self._reset_rate_checkpoint(trainer)
         self.training_started.emit(trainer.epochs)
 
     def _cb_train_epoch_start(self, trainer: BaseTrainer) -> None:
@@ -141,6 +148,7 @@ class YoloCallbackMixin:
         self.training_batch_finished.emit(trainer.epoch, self._batch_idx, losses)
 
     def _cb_train_end(self, trainer: BaseTrainer) -> None:
+        self._strip_rate_checkpoint(trainer)
         self._trainer = None
         if self._stop_requested:
             return
@@ -180,6 +188,9 @@ class YoloCallbackMixin:
 
         self._metrics_model.update_metrics(metrics_dict, overkill_rate, miss_rate)
         self._metrics_model.save_val_metrics(trainer.epoch, data)
+        self._save_rate_checkpoint(
+            trainer, overkill_rate, miss_rate, merged_metrics is not None,
+        )
 
         if merged_metrics:
             self.image_metrics_updated.emit(merged_metrics)
@@ -450,6 +461,135 @@ class YoloCallbackMixin:
         overkill_rate = fp_count / total if total > 0 else 0.0
         miss_rate = fn_count / total if total > 0 else 0.0
         return overkill_rate, miss_rate, merged
+
+    def _reset_rate_checkpoint(self, trainer: BaseTrainer) -> None:
+        """新训练清空过杀漏检最优分；续训则读回已保存的分数。
+
+        Args:
+            trainer: ultralytics BaseTrainer 实例。
+        """
+        self._best_rate_score = None
+        if not getattr(trainer.args, "resume", False):
+            return
+        meta_path = self._rate_checkpoint_paths(trainer)[1]
+        if not meta_path.is_file():
+            return
+        try:
+            meta = read_yaml(meta_path)
+        except Exception:
+            LOGGER.exception(f"读取过杀漏检最优记录失败 path={meta_path}")
+            return
+        score = meta.get("score")
+        if isinstance(score, (int, float)):
+            self._best_rate_score = float(score)
+            LOGGER.info(
+                f"续训沿用过杀漏检最优分 score={self._best_rate_score:.4f} "
+                f"epoch={meta.get('epoch')}"
+            )
+
+    def _rate_checkpoint_paths(self, trainer: BaseTrainer) -> tuple[Path, Path]:
+        """返回过杀漏检权重及其分数记录的路径。
+
+        Args:
+            trainer: ultralytics BaseTrainer 实例。
+
+        Returns:
+            (best_rate.pt, best_rate.yaml)。
+        """
+        wdir = Path(trainer.wdir)
+        pt_path = wdir / self._RATE_CHECKPOINT_NAME
+        return pt_path, pt_path.with_suffix(".yaml")
+
+    def _save_rate_checkpoint(
+        self,
+        trainer: BaseTrainer,
+        overkill_rate: float,
+        miss_rate: float,
+        has_image_metrics: bool,
+    ) -> None:
+        """过杀率 + 漏检率创新低时，把本轮 ``last.pt`` 复制为 ``best_rate.pt``。
+
+        ``on_fit_epoch_end`` 发生在 ``save_model()`` 之后，``last.pt`` 就是本轮
+        EMA 权重。``best.pt`` 仍只由 mAP fitness 决定，两者互不覆盖。
+
+        检测类任务没有逐图 TP/FP/FN 时不算有效验证，避免把 0 当成满分写盘。
+        分类 / 语义分割没有逐图指标，以混淆矩阵算出的比率为准。
+
+        Args:
+            trainer: ultralytics BaseTrainer 实例。
+            overkill_rate: 本轮过杀率，0~1。
+            miss_rate: 本轮漏检率，0~1。
+            has_image_metrics: 是否拿到逐图 TP/FP/FN。
+        """
+        from openly.modules.training.models.yolo.ultralytics.utils import RANK
+
+        if RANK not in {-1, 0}:
+            return
+        if not has_image_metrics:
+            validator = getattr(trainer, "validator", None)
+            task_name = getattr(getattr(validator, "args", None), "task", "detect")
+            # 检测类没有逐图统计就不是有效验证；分类/语义则必须有混淆矩阵
+            if self._get_task_metric_attrs(task_name):
+                return
+            if getattr(validator, "confusion_matrix", None) is None:
+                return
+
+        score = self._hook_rate_checkpoint_score(overkill_rate, miss_rate)
+        best = getattr(self, "_best_rate_score", None)
+        if best is not None and score >= best:
+            return
+
+        last = Path(getattr(trainer, "last", ""))
+        if not last.is_file():
+            LOGGER.warning(
+                f"过杀漏检最优权重未保存，last.pt 不存在 epoch={trainer.epoch}"
+            )
+            return
+
+        pt_path, meta_path = self._rate_checkpoint_paths(trainer)
+        # 日志用 1-based，与进度条 ``63/100`` 对齐
+        epoch = int(trainer.epoch) + 1
+        try:
+            pt_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(last, pt_path)
+            write_yaml(meta_path, {
+                "epoch": epoch,
+                "overkill_rate": overkill_rate,
+                "miss_rate": miss_rate,
+                "score": score,
+            })
+        except Exception:
+            LOGGER.exception(
+                f"保存过杀漏检最优权重失败 path={pt_path} epoch={epoch}"
+            )
+            return
+
+        self._best_rate_score = score
+        LOGGER.info(
+            f"保存过杀漏检最优权重 path={pt_path.name} epoch={epoch} "
+            f"overkill={overkill_rate:.4f} miss={miss_rate:.4f} score={score:.4f}"
+        )
+
+    def _strip_rate_checkpoint(self, trainer: BaseTrainer) -> None:
+        """训练结束时去掉 ``best_rate.pt`` 的优化器，与 ``best.pt`` 对齐。
+
+        Args:
+            trainer: ultralytics BaseTrainer 实例。
+        """
+        from openly.modules.training.models.yolo.ultralytics.utils import RANK
+        from openly.modules.training.models.yolo.ultralytics.utils.torch_utils import (
+            strip_optimizer,
+        )
+
+        if RANK not in {-1, 0}:
+            return
+        pt_path = self._rate_checkpoint_paths(trainer)[0]
+        if not pt_path.is_file():
+            return
+        try:
+            strip_optimizer(pt_path)
+        except Exception:
+            LOGGER.exception(f"去除过杀漏检权重优化器失败 path={pt_path}")
 
     def _cb_predict_start(self, predictor: BasePredictor) -> None:
         """预测引擎启动 → 记录日志。"""

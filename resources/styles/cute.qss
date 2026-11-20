@@ -1082,6 +1082,13 @@ QLabel {
     border-radius: 6px;
 }
 
+/* 实验描述跟上方列表左对齐，避免居中后左侧空出一块 */
+QLabel#desc_l {
+    padding-left: 0px;
+    padding-right: 0px;
+    qproperty-alignment: AlignLeft | AlignVCenter;
+}
+
 /* ======== 标题标签 ======== */
 QLabel[title="true"] {
     font-size: 14pt;

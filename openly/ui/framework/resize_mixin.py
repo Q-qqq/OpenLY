@@ -1,15 +1,49 @@
 """可调整大小窗口混入模块。
 
 从 ``MainWindow`` 和 ``FramelessDialog`` 中提取共享的边缘调整大小逻辑（约70行重复代码）。
+边缘拖拉光标用应用级临时覆盖，不修改窗口自己的默认光标。
 """
 
 from __future__ import annotations
 
+import sys
+
 from PySide6.QtCore import Qt, QEvent, QObject, QRect, QPoint
 from PySide6.QtGui import QCursor, QMouseEvent
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 
 from openly.ui.framework.cursor import CursorDirection
+
+# 边缘命中宽度，与原先鼠标检测一致
+_EDGE_PADDING = 3
+# Windows 上每次移动都会先发 WM_NCHITTEST，用来在子控件上同步光标
+_USE_NATIVE_EDGE = sys.platform == "win32"
+_WM_NCHITTEST = 0x0084
+_native_edge_logged = False
+# 当前盖上临时光标的窗口。覆盖光标是应用级的，同一时刻只能有一个
+_edge_override_owner: ResizableWindowMixin | None = None
+
+# 非 Windows 与 Windows 共用：临时覆盖光标，离开边缘后 restore，不改窗口默认形状
+_QT_CURSOR = {
+    CursorDirection.LeftTop: Qt.CursorShape.SizeFDiagCursor,
+    CursorDirection.RightBottom: Qt.CursorShape.SizeFDiagCursor,
+    CursorDirection.LeftBottom: Qt.CursorShape.SizeBDiagCursor,
+    CursorDirection.RightTop: Qt.CursorShape.SizeBDiagCursor,
+    CursorDirection.Left: Qt.CursorShape.SizeHorCursor,
+    CursorDirection.Right: Qt.CursorShape.SizeHorCursor,
+    CursorDirection.Up: Qt.CursorShape.SizeVerCursor,
+    CursorDirection.Down: Qt.CursorShape.SizeVerCursor,
+}
+
+
+def _is_windows_msg(eventType: object) -> bool:
+    """判断原生事件是不是 Windows 窗口消息。"""
+    if eventType == b"windows_generic_MSG" or eventType == "windows_generic_MSG":
+        return True
+    try:
+        return bytes(eventType) == b"windows_generic_MSG"  # type: ignore[arg-type]
+    except TypeError:
+        return False
 
 
 class ResizableWindowMixin:
@@ -36,19 +70,18 @@ class ResizableWindowMixin:
         self.cursor_direction = CursorDirection.Default
         self.left_btn_pressed = False
         self.drag_point = QPoint(0, 0)
-        # 安装事件过滤器，监控子控件添加和鼠标进入事件
-        # 解决鼠标从窗口边缘移入子控件时光标无法恢复为 ArrowCursor 的问题
+        # 子控件 Enter / 窗口 Leave 时同步临时光标，快速划出边缘也能卸掉
         self_widget: QWidget = self  # type: ignore[assignment]
         self_widget.installEventFilter(self)
+        self_widget.destroyed.connect(self._clear_edge_override)
 
     # ── 事件过滤器（光标恢复） ──
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        """事件过滤器：监控子控件添加和鼠标进入，确保边缘光标正确恢复。
+        """事件过滤器：离开边缘时卸掉临时拖拉光标。
 
-        当鼠标从窗口边缘（parent 区域）移入子控件时，父窗口的
-        ``mouseMoveEvent`` 不再触发，导致 ``get_cursor_direction()``
-        无法被调用以恢复默认光标。通过监听子控件的 ``Enter`` 事件来补偿。
+        临时光标走 ``QApplication.setOverrideCursor()``，不修改窗口自己的 cursor。
+        鼠标从边缘进入子控件时，父窗口不再收到 ``mouseMoveEvent``，靠 ``Enter`` 按实时坐标再判断一次。
 
         Args:
             watched: 被监控的 QObject。
@@ -59,32 +92,33 @@ class ResizableWindowMixin:
         """
         if watched is self:
             # 子控件添加时，递归安装事件过滤器
-            if event.type() == QEvent.ChildAdded:
+            if event.type() == QEvent.Type.ChildAdded:
                 child = event.child()
                 if isinstance(child, QWidget):
                     child.installEventFilter(self)
+            elif event.type() == QEvent.Type.Leave and not self.left_btn_pressed:
+                # 快速划出窗口时不会再有内侧的 mouseMove，在 Leave 上卸掉临时光标
+                self.cursor_direction = CursorDirection.Default
+                self._clear_edge_override()
             return False
 
-        # 子控件鼠标进入 → 恢复默认光标
-        # self.setCursor() 只影响父窗口，不会覆盖子控件自己的 cursor；
-        # 只有没设置自己 cursor 的子控件会继承父窗口的 resize 光标，需要在此恢复。
-        if event.type() == QEvent.Enter and not self.left_btn_pressed:
-            if self.cursor_direction != CursorDirection.Default:
-                self.cursor_direction = CursorDirection.Default
-                self.setCursor(QCursor(Qt.ArrowCursor))  # type: ignore[attr-defined]
+        # 进入子控件后父窗口不再收到 mouseMove，按实时坐标决定是否还停在边缘上
+        if event.type() == QEvent.Type.Enter and not self.left_btn_pressed:
+            self.get_cursor_direction(QCursor.pos())
         return False
 
     # ── 光标方向检测 ──
 
-    def get_cursor_direction(self, global_point: QPoint) -> None:
-        """根据全局鼠标位置确定光标方向和形状。
-
-        检测鼠标是否在窗口边缘（3px 内），并设置相应的调整大小光标。
+    def _hit_test(self, global_point: QPoint) -> CursorDirection:
+        """判断全局坐标落在窗口哪一条边上。
 
         Args:
             global_point: 鼠标的全局坐标。
+
+        Returns:
+            边缘方向；不在边缘上时为 ``Default``。
         """
-        padding = 3
+        padding = _EDGE_PADDING
 
         rect: QRect = self.rect()  # type: ignore[attr-defined]
         top_left = self.mapToGlobal(rect.topLeft())  # type: ignore[attr-defined]
@@ -94,32 +128,105 @@ class ResizableWindowMixin:
         y = global_point.y()
 
         if top_left.x() + padding >= x >= top_left.x() and top_left.y() + padding >= y >= top_left.y():
-            self.cursor_direction = CursorDirection.LeftTop
-            self.setCursor(QCursor(Qt.SizeFDiagCursor))  # type: ignore[attr-defined]
-        elif bottom_right.x() - padding <= x <= bottom_right.x() and bottom_right.y() - padding <= y <= bottom_right.y():
-            self.cursor_direction = CursorDirection.RightBottom
-            self.setCursor(QCursor(Qt.SizeFDiagCursor))  # type: ignore[attr-defined]
-        elif top_left.x() + padding >= x >= top_left.x() and bottom_right.y() - padding <= y <= bottom_right.y():
-            self.cursor_direction = CursorDirection.LeftBottom
-            self.setCursor(QCursor(Qt.SizeBDiagCursor))  # type: ignore[attr-defined]
-        elif bottom_right.x() >= x >= bottom_right.x() - padding and top_left.y() <= y <= top_left.y() + padding:
-            self.cursor_direction = CursorDirection.RightTop
-            self.setCursor(QCursor(Qt.SizeBDiagCursor))  # type: ignore[attr-defined]
-        elif top_left.x() + padding >= x >= top_left.x():
-            self.cursor_direction = CursorDirection.Left
-            self.setCursor(QCursor(Qt.SizeHorCursor))  # type: ignore[attr-defined]
-        elif bottom_right.x() >= x >= bottom_right.x() - padding:
-            self.cursor_direction = CursorDirection.Right
-            self.setCursor(QCursor(Qt.SizeHorCursor))  # type: ignore[attr-defined]
-        elif top_left.y() <= y <= top_left.y() + padding:
-            self.cursor_direction = CursorDirection.Up
-            self.setCursor(QCursor(Qt.SizeVerCursor))  # type: ignore[attr-defined]
-        elif bottom_right.y() >= y >= bottom_right.y() - padding:
-            self.cursor_direction = CursorDirection.Down
-            self.setCursor(QCursor(Qt.SizeVerCursor))  # type: ignore[attr-defined]
-        else:
-            self.cursor_direction = CursorDirection.Default
-            self.setCursor(QCursor(Qt.ArrowCursor))  # type: ignore[attr-defined]
+            return CursorDirection.LeftTop
+        if bottom_right.x() - padding <= x <= bottom_right.x() and bottom_right.y() - padding <= y <= bottom_right.y():
+            return CursorDirection.RightBottom
+        if top_left.x() + padding >= x >= top_left.x() and bottom_right.y() - padding <= y <= bottom_right.y():
+            return CursorDirection.LeftBottom
+        if bottom_right.x() >= x >= bottom_right.x() - padding and top_left.y() <= y <= top_left.y() + padding:
+            return CursorDirection.RightTop
+        if top_left.x() + padding >= x >= top_left.x():
+            return CursorDirection.Left
+        if bottom_right.x() >= x >= bottom_right.x() - padding:
+            return CursorDirection.Right
+        if top_left.y() <= y <= top_left.y() + padding:
+            return CursorDirection.Up
+        if bottom_right.y() >= y >= bottom_right.y() - padding:
+            return CursorDirection.Down
+        return CursorDirection.Default
+
+    def _show_edge_override(self, direction: CursorDirection) -> None:
+        """盖上临时拖拉光标，不修改窗口自己的 cursor。"""
+        global _edge_override_owner
+        shape = _QT_CURSOR[direction]
+        cursor = QCursor(shape)
+        if _edge_override_owner is self:
+            current = QApplication.overrideCursor()
+            if current is None:
+                QApplication.setOverrideCursor(cursor)
+                return
+            if current.shape() == shape:
+                return
+            QApplication.changeOverrideCursor(cursor)
+            return
+        if _edge_override_owner is not None:
+            QApplication.restoreOverrideCursor()
+            _edge_override_owner = None
+        QApplication.setOverrideCursor(cursor)
+        _edge_override_owner = self
+
+    def _clear_edge_override(self, *_args: object) -> None:
+        """卸掉本窗口盖上的临时光标，回到控件原来的形状。"""
+        global _edge_override_owner
+        if _edge_override_owner is not self:
+            return
+        QApplication.restoreOverrideCursor()
+        _edge_override_owner = None
+
+    def _apply_edge_cursor(self, direction: CursorDirection) -> None:
+        """按方向显示或卸掉临时拖拉光标。"""
+        if direction == CursorDirection.Default:
+            self._clear_edge_override()
+            return
+        self._show_edge_override(direction)
+
+    def _native_resize_event(self, eventType: object, message: int) -> tuple[bool, int] | None:
+        """Windows：在 ``WM_NCHITTEST`` 里按实时坐标同步临时光标。
+
+        不返回命中码。返回 ``HTLEFT`` 等会把边缘变成非客户区，Qt 随后仍用窗口
+        自己的箭头光标盖回去，边缘上看不到拖拉形状。这里只更新覆盖光标，
+        客户区保持不变，缩放仍走原来的鼠标事件。
+
+        Args:
+            eventType: 原生事件类型。
+            message: ``MSG`` 指针。
+
+        Returns:
+            始终为 ``None``，不拦截命中测试。
+        """
+        if not _USE_NATIVE_EDGE or not _is_windows_msg(eventType):
+            return None
+        try:
+            from ctypes import wintypes
+
+            msg = wintypes.MSG.from_address(int(message))
+            if msg.message != _WM_NCHITTEST:
+                return None
+            # 正在拖边缘时鼠标会离开那几像素，保持按下时的拖拉形状
+            if self.left_btn_pressed and self.cursor_direction != CursorDirection.Default:
+                self._show_edge_override(self.cursor_direction)
+                return None
+            direction = self._hit_test(QCursor.pos())
+            self.cursor_direction = direction
+            self._apply_edge_cursor(direction)
+            return None
+        except Exception:
+            global _native_edge_logged
+            if not _native_edge_logged:
+                _native_edge_logged = True
+                from openly.share import LOGGER
+
+                LOGGER.exception("处理窗口边缘命中测试失败")
+            return None
+
+    def get_cursor_direction(self, global_point: QPoint) -> None:
+        """根据全局鼠标位置确定光标方向，并在非 Windows 上盖上临时拖拉光标。
+
+        Args:
+            global_point: 鼠标的全局坐标。
+        """
+        self.cursor_direction = self._hit_test(global_point)
+        self._apply_edge_cursor(self.cursor_direction)
 
     # ── 调整大小几何计算 ──
 
@@ -211,7 +318,8 @@ class ResizableWindowMixin:
         bottom_right = self.mapToGlobal(rect.bottomRight())  # type: ignore[attr-defined]
 
         if not self.left_btn_pressed:
-            self.get_cursor_direction(global_point)
+            # 用实时坐标，避免队列里过期的边缘坐标把拖拉光标又写回去
+            self.get_cursor_direction(QCursor.pos())
         else:
             if self.cursor_direction != CursorDirection.Default:
                 self._apply_resize_geometry(global_point, top_left, bottom_right)
@@ -229,7 +337,9 @@ class ResizableWindowMixin:
             event: 鼠标事件。
         """
         if event.button() == Qt.LeftButton:
+            resizing = self.cursor_direction != CursorDirection.Default
             self.left_btn_pressed = False
-            if self.cursor_direction != CursorDirection.Default:
+            if resizing:
                 self.releaseMouse()  # type: ignore[attr-defined]
-                self.setCursor(QCursor(Qt.ArrowCursor))  # type: ignore[attr-defined]
+            # 仍停在边缘上就继续显示拖拉光标，否则卸掉临时光标
+            self.get_cursor_direction(QCursor.pos())

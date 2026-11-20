@@ -266,7 +266,7 @@ class ExperimentViewModel(Observable):
         if not self._ensure_ops_unlocked("复制实验"):
             return ""
         base = PATHES.get_experiments_root() / f"copy_{source_name}"
-        new_name = increment_path(base, sep="___").name
+        new_name = increment_path(base, sep="_").name
 
         if self._model.copy_experiment(source_name, new_name):
             self.experiment_copied.emit(new_name)

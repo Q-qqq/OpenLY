@@ -31,17 +31,20 @@ from PySide6.QtWidgets import (
 
 from openly.modules.training.contracts.param_preset import (
     CATEGORY_AUGMENT,
+    CATEGORY_CUSTOM,
     CATEGORY_FUNCTIONAL,
     CATEGORY_HYBRID,
     CATEGORY_SPEED,
     ParamPreset,
+    make_custom_preset_spec,
+    preset_output_path,
 )
 from openly.modules.training.contracts.param_schema import ParamDef
 from openly.modules.training.viewmodels.param_schema_vm import ParamSchemaViewModel
 from openly.modules.training.views.ParamSchemaQT_ui import Ui_Dialog
 from openly.modules.training.views.param_widget_factory import ParamWidgetFactory
 from openly.ui.framework.base_dialog import FramelessDialog
-from openly.ui.framework.dialogs import MessageDialog
+from openly.ui.framework.dialogs import InputDialog, MessageDialog
 from openly.ui.widgets.collapsible_box import CollapsibleBox, WheelEventFilter
 from openly.ui.widgets.slider_input import SliderInput
 from openly.ui.widgets.toggle_switch import ToggleSwitch
@@ -55,6 +58,7 @@ _PRESET_MENU_SPECS: tuple[tuple[str, str], ...] = (
     (CATEGORY_FUNCTIONAL, "功能"),
     (CATEGORY_SPEED, "收敛速度"),
     (CATEGORY_AUGMENT, "数据增强"),
+    (CATEGORY_CUSTOM, "自定义"),
 )
 
 
@@ -68,6 +72,7 @@ class ParamSchemaDialog(FramelessDialog):
     - 按 operations 过滤 + section 分组显示（CollapsibleBox）
     - 关键字搜索（名称 / 键名 / 描述），命中的分组自动展开
     - 预设菜单（功能性 / 综合配方 / 收敛速度 / 数据增强）
+    - 把当前改动保存到「自定义」预设（只需命名）
     - 控件值变更时通过 ViewModel 触发级联联动
     - 已修改参数的行高亮 + 单行恢复默认
     - 滚轮防护、等级切换保留已改参数与折叠状态、文件浏览类型过滤
@@ -114,6 +119,7 @@ class ParamSchemaDialog(FramelessDialog):
         self.ui.Reset_pb.setAutoDefault(False)
         self.ui.Cancel_pb.setAutoDefault(False)
         self.ui.PresetMenu_pb.setAutoDefault(False)
+        self.ui.AddPreset_pb.setAutoDefault(False)
         self.ui.ToggleAll_pb.setAutoDefault(False)
 
         # ── 初始化等级下拉框 ──
@@ -255,12 +261,14 @@ class ParamSchemaDialog(FramelessDialog):
     # ═══════════════════════════════════════════════════════
 
     def _setup_presets(self) -> None:
-        """把预设构建成「套用预设 ▾」下的三个子菜单。
+        """把预设构建成「套用预设 ▾」下的子菜单。
 
-        子菜单固定为「综合 / 功能 / 数据增强」，各自直接列出该类预设，
-        不再按 branch 分子标题。空类仍保留子菜单，便于用户感知分类结构。
+        子菜单为「综合 / 功能 / 收敛速度 / 数据增强 / 自定义」，
+        各自直接列出该类预设，不再按 branch 分子标题。
+        空类仍保留子菜单，便于用户感知分类结构。
         """
         btn = self.ui.PresetMenu_pb
+        old_menu = btn.menu()
         menu = QMenu(btn)
         self._preset_actions.clear()
         self._category_menus.clear()
@@ -289,6 +297,8 @@ class ParamSchemaDialog(FramelessDialog):
                 empty.setEnabled(False)
 
         btn.setMenu(menu)
+        if old_menu is not None:
+            old_menu.deleteLater()
         has_presets = bool(self._vm.presets)
         btn.setEnabled(has_presets)
         if not has_presets:
@@ -334,6 +344,50 @@ class ParamSchemaDialog(FramelessDialog):
         self._vm.apply_preset(preset)
         self.ui.Status_l.setText(
             f"已套用预设「{preset.name}」（改 {len(changes)} 项），可点「重置」撤销"
+        )
+
+    def _on_add_preset(self) -> None:
+        """把当前相对默认值的改动保存到「自定义」预设。
+
+        只询问名称。大类、文件标识和排序由程序生成。
+        同名文件已存在时询问是否覆盖。保存成功后刷新预设菜单。
+        """
+        values = self._vm.collect_preset_values()
+        if not values:
+            MessageDialog.warning(
+                self, "无法添加预设",
+                "当前参数均为默认值，没有可写入预设的改动。\n"
+                "图像宽高不会写入预设。",
+            )
+            return
+
+        name, accepted = InputDialog.get_text(
+            self, "添加到预设",
+            f"将把 {len(values)} 项改动保存到「自定义」。请输入预设名称：",
+        )
+        if not accepted:
+            return
+        if not name.strip():
+            MessageDialog.warning(self, "无法添加预设", "请填写预设名称。")
+            return
+
+        spec = make_custom_preset_spec(name, self._vm.task, self._vm.param_group)
+        path = Path(preset_output_path(spec.category, spec.key))
+        if path.exists():
+            choice = MessageDialog.question(
+                self, "覆盖预设",
+                f"自定义预设「{spec.name}」已存在。\n覆盖后原内容会被替换。是否继续？",
+                buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
+            )
+            if choice != QDialogButtonBox.StandardButton.Yes:
+                return
+
+        saved = self._vm.save_user_preset(spec, values)
+        if saved is None:
+            return
+        self._setup_presets()
+        self.ui.Status_l.setText(
+            f"已添加预设「{spec.name}」（{len(values)} 项参数）"
         )
 
     # ═══════════════════════════════════════════════════════
@@ -529,6 +583,7 @@ class ParamSchemaDialog(FramelessDialog):
         self.ui.Ok_pb.clicked.connect(self._on_ok)
         self.ui.Cancel_pb.clicked.connect(self._on_cancel)
         self.ui.Reset_pb.clicked.connect(self._on_reset)
+        self.ui.AddPreset_pb.clicked.connect(self._on_add_preset)
         self.ui.Level_cbb.currentTextChanged.connect(self._on_level_changed)
         self.ui.ToggleAll_pb.clicked.connect(self._on_toggle_all)
         self.ui.Dev_cb.toggled.connect(self._apply_dev_visibility)
@@ -742,6 +797,13 @@ class ParamSchemaDialog(FramelessDialog):
             file_path, _ = QFileDialog.getOpenFileName(self, title, "", file_filter)
         if not file_path:
             return
+
+        # 浏览到的 .pt 必须与当前所选任务一致，不一致则不写入
+        if param_key == "model":
+            message = self._vm.model_browse_task_message(file_path)
+            if message:
+                MessageDialog.warning(self, "模型任务不匹配", message)
+                return
 
         # 更新控件文本
         if isinstance(widget, QLineEdit):

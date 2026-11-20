@@ -138,6 +138,13 @@ class FramelessDialog(QDialog, ResizableWindowMixin):
 
     # ── 鼠标事件（委托给混入） ──
 
+    def nativeEvent(self, eventType: object, message: int) -> object:
+        """边缘位置同步临时拖拉光标，不改窗口默认光标。"""
+        handled = self._native_resize_event(eventType, message)
+        if handled is not None:
+            return handled
+        return super().nativeEvent(eventType, message)
+
     def mousePressEvent(self, event: QMouseEvent) -> None:
         self._handle_mouse_press(event, "Dialog_head_f")
 

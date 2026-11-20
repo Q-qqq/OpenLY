@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import locale
 import shutil
 import tempfile
 import threading
@@ -65,6 +64,8 @@ class YoloModel(
         self._train_lock = threading.Lock()
         # _prepare_configs 解析后的模型绝对路径，供 RT-DETR 架构判断
         self._resolved_model_path: str = ""
+        # 已加载权重的任务，供切片预测器选择；预测参数里的 task 不可靠
+        self._weight_task: str = ""
         self._train_loss_names: tuple[str, ...] | None = None
         # 本次预测/导出的 YOLOE 示例设置，不写入训练参数文件
         self.yoloe_prompt_mode: str = "text"
@@ -198,6 +199,7 @@ class YoloModel(
             model_path = configs.pop("model")
             task = get_pt_task(model_path)
             model = self._load_model_with_callbacks(model_path, task)
+            self._weight_task = str(getattr(model, "task", "") or task)
 
             self._apply_slice_configs(configs, model=model)
 
@@ -253,6 +255,7 @@ class YoloModel(
             task = get_pt_task(model_path)
             self._predict_task = task or ""
             model = self._load_model_with_callbacks(model_path, task)
+            self._weight_task = str(getattr(model, "task", "") or task)
             self._apply_slice_configs(configs, model=model)
             if is_yoloe:
                 self._prepare_yoloe_prompts(
@@ -641,7 +644,7 @@ class YoloModel(
     def _drop_unsupported_export_args(self, configs: dict[str, Any]) -> None:
         """去掉当前导出格式不支持的专用参数。
 
-        界面会把全部导出项一起下发。``workspace`` 默认是 4，但只属于 TensorRT；
+        界面会把全部导出项一起下发。``workspace`` 只属于 TensorRT；
         传给 ONNX 时 Ultralytics 会断言失败。切片参数不进入 Exporter 构造参数，
         改由 ``_cb_export_start`` 写入 metadata。
 
@@ -684,8 +687,8 @@ class YoloModel(
         manifest = Path(name)
         written = False
         try:
-            # LoadImagesAndVideos 用 Path.read_text()，编码是系统默认（中文 Windows 为 GBK）
-            with open(fd, "w", encoding=locale.getencoding()) as handle:
+            # LoadImagesAndVideos 按 UTF-8 读清单；中文 Windows 默认 GBK 会在中文路径处解码失败
+            with open(fd, "w", encoding="utf-8") as handle:
                 handle.write("\n".join(str(path) for path in source))
             written = True
         finally:

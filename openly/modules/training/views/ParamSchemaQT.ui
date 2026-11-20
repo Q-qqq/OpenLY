@@ -220,10 +220,26 @@
            </size>
           </property>
           <property name="toolTip">
-           <string>按「功能性 / 综合配方 / 收敛速度 / 数据增强」套用预设参数</string>
+           <string>按「综合 / 功能 / 收敛速度 / 数据增强 / 自定义」套用预设参数</string>
           </property>
           <property name="text">
            <string>套用预设 ▾</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="AddPreset_pb">
+          <property name="minimumSize">
+           <size>
+            <width>110</width>
+            <height>26</height>
+           </size>
+          </property>
+          <property name="toolTip">
+           <string>把当前相对默认值有改动的参数保存到「自定义」，只需填写名称</string>
+          </property>
+          <property name="text">
+           <string>添加到预设</string>
           </property>
          </widget>
         </item>

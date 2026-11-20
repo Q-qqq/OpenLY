@@ -8,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from openly.share import LOGGER, ROOT
+from openly.share.enums.tasks import canonical_task
 from openly.share.Pathes import PATHES
 from openly.share.file_io import read_yaml
 
@@ -180,6 +181,7 @@ _EXPORT_FORMAT_SUFFIX: dict[str, str] = {
     "trt": ".engine",
     "engine": ".engine",
     "coreml": ".mlpackage",
+    "coreai": ".mlpackage",
     "tensorflow savemodel": "_saved_model",
     "tensorflow savedmodel": "_saved_model",
     "saved_model": "_saved_model",
@@ -194,6 +196,18 @@ _EXPORT_FORMAT_SUFFIX: dict[str, str] = {
     "tfjs": ".tflite",
     "paddlepaddle": "_paddle_model",
     "paddle": "_paddle_model",
+    "mnn": ".mnn",
+    "ncnn": "_ncnn_model",
+    "imx": "_imx_model",
+    "rknn": "_rknn_model",
+    "executorch": ".pte",
+    "axelera": "_axelera_model",
+    "deepx": "_deepx_model",
+    "qnn": "_qnn_model",
+    "hailo": "_hailo_model",
+    "ascend": "_ascend_model",
+    "xilinx": "_xilinx_model",
+    "stedgeai": "_stedgeai_model",
 }
 
 
@@ -455,6 +469,48 @@ def get_pt_task(model_path: str) -> str:
         return "detect"
 
     return ckpt.get("train_args", {}).get("task", "detect")
+
+
+def infer_weight_task(model_path: str) -> str:
+    """用 Ultralytics 自己的任务判断读取 .pt 所属任务。
+
+    ``load_checkpoint`` 会把 ``model.task`` 设为权重里已有的任务，
+    没有该属性时调用 ``guess_model_task``，按检测头类型区分
+    detect / segment / semantic / classify / pose / obb。
+    Ultralytics 没有 ``yoloe`` 这个任务名，``YOLOEModel`` 在这里映射为 ``yoloe``。
+    直接把路径交给 ``guess_model_task`` 只会看文件名，认不出 ``best.pt``。
+
+    Args:
+        model_path: 权重路径或文件名。
+
+    Returns:
+        规范任务名；非权重或加载失败时为空字符串。
+    """
+    path = Path(model_path)
+    if path.suffix.lower() not in {".pt", ".pth"}:
+        return ""
+    if not path.is_file():
+        resolved = resolve_pt_path(path.name)
+        if resolved is None:
+            return ""
+        path = Path(resolved)
+    try:
+        from openly.modules.training.models.yolo.ultralytics.nn.tasks import (
+            guess_model_task,
+            load_checkpoint,
+        )
+        model, _ = load_checkpoint(str(path))
+        # guess_model_task 把 YOLOE 分割头判成 segment。权重反序列化的类
+        # 来自 ultralytics.nn.tasks，与本文件导入的类不是同一对象，不能 isinstance。
+        if any("YOLOE" in cls.__name__ for cls in type(model).__mro__):
+            return "yoloe"
+        task = str(getattr(model, "task", "") or "").strip().lower()
+        if not task:
+            task = str(guess_model_task(model) or "").strip().lower()
+    except Exception:
+        LOGGER.exception(f"读取权重任务失败 path={path}", show_popups=False)
+        return ""
+    return canonical_task(task) if task else ""
 
 
 def resolve_pt_path(model_name: str) -> str | None:

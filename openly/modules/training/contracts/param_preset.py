@@ -6,7 +6,8 @@
     ├── functional/   # 功能性
     ├── hybrid/       # 综合配方
     ├── speed/        # 收敛速度
-    └── augment/      # 数据增强
+    ├── augment/      # 数据增强
+    └── custom/       # 自定义（用户只命名即可保存）
 
 用户可在 ``ParamSchemaDialog`` 顶部的「套用预设…」下拉框里一键套用。
 
@@ -32,6 +33,8 @@
 - ``speed``（收敛速度）：用优化器 / 学习率 / 预热等超参控制模型拟合快慢，
   不涉及 batch、缓存、AMP 等训练吞吐设置，也不改数据增强。
 - ``augment``（数据增强）：增强强度、场景光照等纯增强覆盖。
+- ``custom``（自定义）：用户从参数对话框保存的预设。只要求填写名称，
+  文件标识、分支和排序由程序生成，并写入当前任务与当前参数分组。
 
 分支（``branch``）决定下拉框内的二级分组标题。可叠加套用：
 先选功能性训练目标，再选收敛速度与纯增强；或直接选一份综合配方。
@@ -55,17 +58,20 @@
 当前值。倾向性很明确的预设（如强几何、低照度）只写决定性参数即可；
 需要整档切换强度时（如默认 / 强 / 弱增强、关闭增强）再把该维度相关键写全。
 
-预设只在打开对话框时读取，修改 JSON 后重新打开对话框即可生效。
+预设在打开对话框时读取。对话框里「添加到预设」会把当前改动写成
+新的 ``preset_*.json``，并立即刷新菜单；手工改 JSON 后重新打开对话框也会生效。
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
 from openly.share import LOGGER, ROOT
-from openly.share.file_io import read_json
+from openly.share.file_io import read_json, write_json
 
 PRESETS_DIR: Path = ROOT / "resources" / "cfg" / "yolo"
 """YOLO 预设根目录：``ROOT/resources/cfg/yolo/``。"""
@@ -81,12 +87,14 @@ CATEGORY_FUNCTIONAL = "functional"
 CATEGORY_HYBRID = "hybrid"
 CATEGORY_SPEED = "speed"
 CATEGORY_AUGMENT = "augment"
+CATEGORY_CUSTOM = "custom"
 
 CATEGORY_LABELS: dict[str, str] = {
     CATEGORY_FUNCTIONAL: "功能性",
     CATEGORY_HYBRID: "综合配方",
     CATEGORY_SPEED: "收敛速度",
     CATEGORY_AUGMENT: "数据增强",
+    CATEGORY_CUSTOM: "自定义",
 }
 """大类英文键 → 中文显示名。"""
 
@@ -95,6 +103,7 @@ _CATEGORY_SUBDIRS: tuple[str, ...] = (
     CATEGORY_HYBRID,
     CATEGORY_SPEED,
     CATEGORY_AUGMENT,
+    CATEGORY_CUSTOM,
 )
 """``yolo/`` 下按大类划分的子目录名。"""
 
@@ -103,6 +112,7 @@ _CATEGORY_ORDER: dict[str, int] = {
     CATEGORY_HYBRID: 1,
     CATEGORY_SPEED: 2,
     CATEGORY_AUGMENT: 3,
+    CATEGORY_CUSTOM: 4,
 }
 
 BRANCH_LABELS: dict[str, str] = {
@@ -127,8 +137,28 @@ BRANCH_LABELS: dict[str, str] = {
     "lighting": "场景光照",
     # 兜底
     "other": "其它",
+    "custom": "自定义",
 }
 """分支英文键 → 中文显示名。"""
+
+BRANCHES_BY_CATEGORY: dict[str, tuple[str, ...]] = {
+    CATEGORY_FUNCTIONAL: (
+        "train_goal", "train_mode", "task", "runtime", "eval", "other",
+    ),
+    CATEGORY_HYBRID: (
+        "train_goal", "train_mode", "distribution", "small_object", "other",
+    ),
+    CATEGORY_SPEED: ("convergence", "other"),
+    CATEGORY_AUGMENT: (
+        "intensity", "geometry", "color", "composition",
+        "occlusion", "scale", "lighting", "other",
+    ),
+    CATEGORY_CUSTOM: ("custom",),
+}
+"""各大类可选的分支键。自定义预设固定使用 ``custom``。"""
+
+_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+"""文件标识：小写字母开头，仅字母、数字、下划线。"""
 
 _BRANCH_ORDER: dict[str, int] = {
     # 功能性 / 综合配方共用分支键（按 category 先分组）
@@ -151,6 +181,7 @@ _BRANCH_ORDER: dict[str, int] = {
     "scale": 150,
     "lighting": 160,
     "other": 999,
+    "custom": 1000,
 }
 
 
@@ -448,6 +479,222 @@ def available_presets(task: str, param_group: str) -> list[ParamPreset]:
 
 
 # ═══════════════════════════════════════════════════════
+# 保存（用户从参数对话框「添加到预设」）
+# ═══════════════════════════════════════════════════════
+
+@dataclass(frozen=True)
+class PresetSpec:
+    """用户填写的预设元数据，不含参数值。
+
+    Attributes:
+        key: 文件标识（不含 ``preset_`` 前缀），如 ``my_recipe``。
+        name: 菜单显示名。
+        description: 悬浮提示 / 套用确认文案。
+        category: 大类键，决定写入哪个子目录。
+        branch: 分支键。
+        order: 同分支内排序，小的在前。
+        tasks: 适用任务原文，``All`` 或 ``detect,segment``。
+        operations: 适用参数分组原文，``All`` 或 ``train,val``。
+    """
+
+    key: str
+    name: str
+    description: str = ""
+    category: str = CATEGORY_HYBRID
+    branch: str = "other"
+    order: int = 100
+    tasks: str = "All"
+    operations: str = "train"
+
+
+def normalize_preset_key(raw: str) -> str:
+    """把用户输入规范成文件标识。
+
+    去掉首尾空白和可选的 ``preset_`` 前缀，并转为小写。
+    非法字符不在这里剔除，交给 ``validate_preset_spec`` 拒绝。
+
+    Args:
+        raw: 用户在「文件标识」框里输入的文本。
+
+    Returns:
+        规范化后的标识；空输入返回空串。
+    """
+    text = raw.strip().lower()
+    if text.startswith("preset_"):
+        text = text[len("preset_"):]
+    return text.strip("_")
+
+
+def validate_preset_spec(spec: PresetSpec) -> str:
+    """检查预设元数据是否可以落盘。
+
+    Args:
+        spec: 用户填写的元数据。
+
+    Returns:
+        空串表示通过；否则返回可直接展示给用户的原因。
+    """
+    if not spec.name.strip():
+        return "请填写预设名称。"
+    key = normalize_preset_key(spec.key)
+    if not key or not _KEY_RE.match(key):
+        return "文件标识需以字母开头，只能包含小写字母、数字和下划线。"
+    if spec.category not in CATEGORY_LABELS:
+        return "请选择预设大类。"
+    branch = spec.branch.strip().lower()
+    if not branch or not re.fullmatch(r"[a-z][a-z0-9_]{0,63}", branch):
+        return "分支需以字母开头，只能包含小写字母、数字和下划线。"
+    if spec.order < 0:
+        return "排序不能为负数。"
+    return ""
+
+
+def preset_output_path(
+    category: str,
+    key: str,
+    directory: Path | None = None,
+) -> Path:
+    """预设 JSON 的目标路径。
+
+    Args:
+        category: 大类子目录名。
+        key: 文件标识（可带 ``preset_`` 前缀）。
+        directory: 自定义根目录，默认 ``PRESETS_DIR``。测试时传入临时目录。
+
+    Returns:
+        ``<directory>/<category>/preset_<key>.json``。
+    """
+    base = Path(directory) if directory is not None else PRESETS_DIR
+    slug = normalize_preset_key(key)
+    return base / category / f"preset_{slug}.json"
+
+
+_CUSTOM_INDEX_RE = re.compile(r"custom_(\d+)")
+
+
+def make_custom_preset_spec(
+    name: str,
+    task: str,
+    param_group: str,
+    directory: Path | None = None,
+) -> PresetSpec:
+    """按用户输入的名称生成「自定义」预设元数据。
+
+    大类固定为 ``custom``，分支为 ``custom``。文件标识按目录内已有
+    ``custom_001`` 序号递增。同名预设复用原文件，便于覆盖更新。
+    适用任务和适用操作取当前对话框，使新预设立刻出现在当前菜单中。
+
+    Args:
+        name: 用户填写的显示名。
+        task: 当前项目任务。
+        param_group: 当前参数分组。
+        directory: 自定义根目录，默认 ``PRESETS_DIR``。
+
+    Returns:
+        可直接交给 ``write_preset`` 的元数据。
+    """
+    title = name.strip()
+    base = Path(directory) if directory is not None else PRESETS_DIR
+    cat_dir = base / CATEGORY_CUSTOM
+    reused: ParamPreset | None = None
+    max_index = 0
+    if cat_dir.is_dir():
+        for path in sorted(cat_dir.glob(_PRIMARY_PATTERN)):
+            preset = _load_one(path)
+            if preset is None:
+                continue
+            if preset.name == title and reused is None:
+                reused = preset
+            matched = _CUSTOM_INDEX_RE.fullmatch(normalize_preset_key(preset.key))
+            if matched:
+                max_index = max(max_index, int(matched.group(1)))
+
+    if reused is not None:
+        key = normalize_preset_key(reused.key)
+        order = reused.order
+    else:
+        key = f"custom_{max_index + 1:03d}"
+        order = max_index + 1
+
+    return PresetSpec(
+        key=key,
+        name=title,
+        category=CATEGORY_CUSTOM,
+        branch="custom",
+        order=order,
+        tasks=(task or "").strip() or "All",
+        operations=(param_group or "").strip() or "train",
+    )
+
+
+def _json_ready(value: Any) -> Any:
+    """把参数值收成 ``write_json`` 能写的结构。"""
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, tuple):
+        return [_json_ready(item) for item in value]
+    if isinstance(value, list):
+        return [_json_ready(item) for item in value]
+    if isinstance(value, dict):
+        return {str(k): _json_ready(item) for k, item in value.items()}
+    return value
+
+
+def _scope_text(raw: str) -> str:
+    """空白的 tasks / operations 写成 ``All``。"""
+    text = raw.strip()
+    return text or "All"
+
+
+def write_preset(
+    spec: PresetSpec,
+    values: dict[str, Any],
+    directory: Path | None = None,
+) -> Path:
+    """把一份预设写入 JSON。
+
+    已存在的同名文件会被覆盖，调用方应先向用户确认。
+    ``values`` 只应包含需要覆盖的键。
+
+    Args:
+        spec: 预设元数据。
+        values: 参数键 → 覆盖值。
+        directory: 自定义根目录，默认 ``PRESETS_DIR``。
+
+    Returns:
+        写入的文件路径。
+
+    Raises:
+        ValueError: 元数据不合法，或 ``values`` 为空。
+    """
+    error = validate_preset_spec(spec)
+    if error:
+        raise ValueError(error)
+    if not values:
+        raise ValueError("没有可写入预设的参数。")
+
+    path = preset_output_path(spec.category, spec.key, directory)
+    payload = {
+        "name": spec.name.strip(),
+        "description": spec.description.strip(),
+        "category": spec.category,
+        "branch": spec.branch.strip().lower(),
+        "order": int(spec.order),
+        "tasks": _scope_text(spec.tasks),
+        "operations": _scope_text(spec.operations),
+        "values": _json_ready(values),
+    }
+    write_json(path, payload)
+    LOGGER.info(
+        f"保存参数预设成功 name={spec.name.strip()} path={path} keys={len(values)}",
+        show_popups=True,
+    )
+    return path
+
+
+# ═══════════════════════════════════════════════════════
 # 自检
 # ═══════════════════════════════════════════════════════
 
@@ -495,4 +742,41 @@ if __name__ == "__main__":
     assert any(p.category == CATEGORY_HYBRID for p in all_presets)
     assert any(p.category == CATEGORY_SPEED for p in all_presets)
     assert any(p.category == CATEGORY_AUGMENT for p in all_presets)
+
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        spec = PresetSpec(
+            key="Preset_My_Recipe",
+            name="我的配方",
+            description="自检",
+            category=CATEGORY_HYBRID,
+            branch="other",
+            order=50,
+            tasks="detect",
+            operations="train",
+        )
+        assert validate_preset_spec(spec) == ""
+        assert validate_preset_spec(PresetSpec(key="1bad", name="x")) != ""
+        saved = write_preset(
+            spec, {"epochs": 10, "cos_lr": True}, directory=Path(tmp),
+        )
+        loaded = load_presets(Path(tmp))
+        assert saved.name == "preset_my_recipe.json"
+        assert len(loaded) == 1
+        assert loaded[0].key == "preset_my_recipe"
+        assert loaded[0].name == "我的配方"
+        assert loaded[0].values["epochs"] == 10
+        assert loaded[0].values["cos_lr"] is True
+        assert loaded[0].tasks == ("detect",)
+        assert loaded[0].order == 50
+        first = make_custom_preset_spec("夜间", "detect", "train", Path(tmp))
+        assert first.category == CATEGORY_CUSTOM
+        assert first.key == "custom_001"
+        write_preset(first, {"epochs": 3}, directory=Path(tmp))
+        again = make_custom_preset_spec("夜间", "detect", "train", Path(tmp))
+        assert again.key == "custom_001"
+        second = make_custom_preset_spec("白天", "segment", "val", Path(tmp))
+        assert second.key == "custom_002"
+        assert second.tasks == "segment"
+        assert second.operations == "val"
     print("✓ param_preset 自检通过")

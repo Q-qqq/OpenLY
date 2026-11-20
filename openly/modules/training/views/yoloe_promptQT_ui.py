@@ -182,20 +182,28 @@ class Ui_YoloePrompt(object):
         self.content_layout.addLayout(self.body_row)
 
         self.button_row = QHBoxLayout()
+        self.button_row.setSpacing(12)
         self.button_row.setObjectName(u"button_row")
+        self.button_row.setContentsMargins(-1, 4, -1, -1)
         self.button_spacer = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
         self.button_row.addItem(self.button_spacer)
 
-        self.Ok_pb = QPushButton(self.content_w)
-        self.Ok_pb.setObjectName(u"Ok_pb")
-
-        self.button_row.addWidget(self.Ok_pb)
-
         self.Cancel_pb = QPushButton(self.content_w)
         self.Cancel_pb.setObjectName(u"Cancel_pb")
+        self.Cancel_pb.setMinimumSize(QSize(72, 32))
+        self.Cancel_pb.setMaximumSize(QSize(88, 32))
+        self.Cancel_pb.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
 
         self.button_row.addWidget(self.Cancel_pb)
+
+        self.Ok_pb = QPushButton(self.content_w)
+        self.Ok_pb.setObjectName(u"Ok_pb")
+        self.Ok_pb.setMinimumSize(QSize(88, 32))
+        self.Ok_pb.setMaximumSize(QSize(104, 32))
+        self.Ok_pb.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+
+        self.button_row.addWidget(self.Ok_pb)
 
 
         self.content_layout.addLayout(self.button_row)
@@ -225,7 +233,8 @@ class Ui_YoloePrompt(object):
         self.Select_all_pb.setText(QCoreApplication.translate("YoloePrompt", u"\u5168\u9009", None))
         self.New_prompt_pb.setText(QCoreApplication.translate("YoloePrompt", u"\u65b0\u5efa", None))
         self.Delete_prompt_pb.setText(QCoreApplication.translate("YoloePrompt", u"\u5220\u9664", None))
-        self.Ok_pb.setText(QCoreApplication.translate("YoloePrompt", u"\u786e\u5b9a", None))
         self.Cancel_pb.setText(QCoreApplication.translate("YoloePrompt", u"\u53d6\u6d88", None))
+        self.Ok_pb.setProperty(u"role", QCoreApplication.translate("YoloePrompt", u"primary", None))
+        self.Ok_pb.setText(QCoreApplication.translate("YoloePrompt", u"\u786e\u5b9a", None))
     # retranslateUi
 

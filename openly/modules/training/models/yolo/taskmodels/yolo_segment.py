@@ -62,13 +62,18 @@ class YoloSegment(YoloDetect):
         分割项目可以把训练任务改成 detect（含 RT-DETR 模型）。此时走检测切片引擎，
         避免 ``SliceSegmentTrainer`` 强制 ``task=segment`` 并用分割损失训检测头。
 
+        预测和验证不能看 schema 里的 ``task``：该字段只属于训练参数，加载
+        预测配置时会先被重置成默认 ``detect``，而预测 JSON 又不保存它。
+        分割权重的输出是 ``((boxes, proto), raw)``，交给检测预测器后 NMS
+        只会拆开一层，剩下的元组没有 ``shape``。这里改按权重自身的任务选择。
+
         Args:
             mode: ``train`` / ``val`` / ``predict``。
 
         Returns:
             传给 ultralytics 的自定义类字典。
         """
-        task = str(self.params.get("task", "segment") or "segment")
+        task = self._slice_engine_task(mode)
         if task == "detect":
             return super()._hook_engine_overrides(mode)
         if not self.params.get("slice", False) or not self._hook_supports_sahi():
@@ -86,3 +91,24 @@ class YoloSegment(YoloDetect):
         if mode == "predict":
             return {"predictor": SliceSegmentPredictor}
         return {}
+
+    def _slice_engine_task(self, mode: str) -> str:
+        """决定这次切片该用检测引擎还是分割引擎。
+
+        训练看参数里的任务：分割项目允许改成检测再训练。
+        预测和验证看已加载模型的 ``task``，读不到时回退项目任务。
+        预测参数会把 schema 里的任务重置成 ``detect``，不能用它选后处理。
+
+        Args:
+            mode: ``train`` / ``val`` / ``predict``。
+
+        Returns:
+            ``detect`` 或权重/项目上的任务名。
+        """
+        if mode == "train":
+            return str(self.params.get("task", "segment") or "segment")
+        # 已加载模型的 task 与输出格式一致；预测参数里的 task 常被重置成 detect
+        loaded = str(getattr(self, "_weight_task", "") or "").strip()
+        if loaded:
+            return loaded
+        return str(getattr(self, "_project_task", "") or "segment")

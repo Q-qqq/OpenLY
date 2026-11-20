@@ -69,6 +69,29 @@ def _slice_enabled(args: Any) -> bool:
     return bool(_slice_get(args, "slice", False))
 
 
+def _reject_native_tile(args: Any) -> None:
+    """在线切片与 ultralytics 原生 ``tile`` 互斥。
+
+    原生切窗会让验证器走 ``merge_tiles``，并要求 batch 里有 ``tile`` /
+    ``source_index``；自定义切片使用 ``slice_box``，两套同时开会二次裁切。
+
+    Args:
+        args: 配置命名空间，或传给数据集 ``__init__`` 的 ``kwargs`` 字典。
+    """
+    if isinstance(args, dict):
+        tile = args.get("tile", False)
+        if not tile:
+            return
+        LOGGER.warning(f"在线切片已启用，忽略 ultralytics 原生 tile={tile}")
+        args["tile"] = False
+        return
+    tile = getattr(args, "tile", False)
+    if not tile:
+        return
+    LOGGER.warning(f"在线切片已启用，忽略 ultralytics 原生 tile={tile}")
+    args.tile = False
+
+
 def _apply_predict_cfg(predictor: Any, cfg: Any) -> None:
     """把本次预测配置写到预测器上。
 
@@ -387,19 +410,34 @@ class SliceDatasetMixin:
             self._ori_im_cache.popitem(last=False)
         return im
 
-    def get_image_and_label(self, index: int) -> dict[str, Any]:
-        """读取原图、裁切窗口，再交给任务 update_labels_info。
+    def get_image_and_label(self, index: int, full: bool = False) -> dict[str, Any]:
+        """读取原图并裁切窗口，或在 ``full`` 时返回未裁切原图。
+
+        签名与 ``BaseDataset.get_image_and_label`` 对齐，避免父类传入 ``full`` 时 TypeError。
 
         Args:
             index: 切片样本索引。
+            full: 为 True 时返回原图整图标签，不按 ``slice_box`` 裁切。
 
         Returns:
-            含裁切图像与切片元数据的标签字典。
+            含图像与切片元数据的标签字典。
         """
         label = deepcopy(self.labels[index])  # type: ignore[attr-defined]
+        im_file = label["im_file"]
+        im = self._load_ori_image(im_file)
+        if full:
+            ori = deepcopy(self.ori_labels_by_file.get(im_file, label))
+            ori.pop("shape", None)
+            if im.ndim == 2:
+                im = im[..., None]
+            ori["img"] = im
+            ori["ori_shape"] = im.shape[:2]
+            ori["resized_shape"] = ori["ori_shape"]
+            ori["ratio_pad"] = ((1.0, 1.0), (0.0, 0.0))
+            return self.update_labels_info(ori)  # type: ignore[misc]
+
         slc = label["slice_box"]
         label.pop("shape", None)
-        im = self._load_ori_image(label["im_file"])
         crop = im[slc[1]:slc[3], slc[0]:slc[2]].copy()
         if crop.ndim == 2:
             crop = crop[..., None]
@@ -431,6 +469,9 @@ class SliceYOLODataset(SliceDatasetMixin, YOLODataset):
         self._init_slice_params(hyp)
         # 展开后索引与原图一对多，禁用按索引缓存整图
         kwargs["cache"] = False
+        # 切窗在 get_labels 里完成；原生 tile 会按切片 shape 再切一次
+        _reject_native_tile(kwargs)
+        kwargs["tile"] = False
         super().__init__(*args, data=data, task=task, **kwargs)
 
     def build_transforms(self, hyp):
@@ -457,6 +498,8 @@ class SliceYOLOMultiModalDataset(SliceDatasetMixin, YOLOMultiModalDataset):
         hyp = kwargs.get("hyp", DEFAULT_CFG)
         self._init_slice_params(hyp)
         kwargs["cache"] = False
+        _reject_native_tile(kwargs)
+        kwargs["tile"] = False
         super().__init__(*args, data=data, task=task, **kwargs)
 
     def build_transforms(self, hyp):
@@ -515,6 +558,7 @@ def build_slice_dataset(
         classes=args.classes,
         data=data,
         fraction=fraction,
+        tile=False,
     )
 
 
@@ -563,6 +607,7 @@ class SliceDetectValidator(DetectionValidator):
             _callbacks: 回调。
         """
         super().__init__(dataloader, save_dir, args, _callbacks)
+        _reject_native_tile(self.args)
         self._ori_buffers: dict[str, dict[str, Any]] = {}
         # 训练内验证 conf 常为 0.001（算完整 PR）；切片 NMS 用 slice_conf，合并后再按 _merge_conf 过滤
         self._merge_conf = float(getattr(self.args, "conf", 0.001) or 0.001)
@@ -938,6 +983,7 @@ class SliceDetectPredictor(DetectionPredictor):
         from ultralytics.utils import colorstr
 
         _apply_predict_cfg(self, cfg)
+        _reject_native_tile(self.args)
         slice_w, slice_h, overlap_w_r, overlap_h_r, _ = _slice_args(self.args)
         match_metric, match_threshold = _nmm_args(self.args)
         final_conf = float(getattr(self.args, "conf", 0.25) or 0.25)

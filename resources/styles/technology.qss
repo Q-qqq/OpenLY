@@ -228,6 +228,11 @@ QLabel[objectName^="desc_"]{
     color: gray;
     padding-left: 30px;
 }
+
+/* 实验面板描述与参数行 desc_* 同名前缀，但不需要那一列左缩进 */
+QLabel#desc_l {
+    padding-left: 0px;
+}
  
 QLabel[objectName^="status_"] {         /* 时空状态指示 */
     background: #0a0e1755;

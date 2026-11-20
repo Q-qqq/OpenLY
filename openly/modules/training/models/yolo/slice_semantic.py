@@ -31,6 +31,7 @@ from openly.modules.training.models.slice_utils import get_sahi_slices
 from openly.modules.training.models.yolo.slice_detect import (
     _apply_predict_cfg,
     _clamp_overlap,
+    _reject_native_tile,
     _slice_args,
     _slice_enabled,
 )
@@ -100,6 +101,9 @@ class SliceSemanticDataset(SemanticDataset):
         self._ori_mask_cache: OrderedDict[str, np.ndarray] = OrderedDict()
         self._ori_cache_max = 2
         kwargs["cache"] = False
+        # 切窗在 get_labels 里完成；原生 tile 会按切片 shape 再切一次
+        _reject_native_tile(kwargs)
+        kwargs["tile"] = False
         super().__init__(*args, data=data, **kwargs)
 
     def build_transforms(self, hyp):
@@ -219,8 +223,8 @@ class SliceSemanticDataset(SemanticDataset):
         if cached is not None:
             self._ori_mask_cache.move_to_end(im_file)
             return cached
-        # load_mask 用 labels[index]；同图各切片 mask_file 相同
-        mask = self.load_mask(index, image_shape=shape)
+        # _read_mask 读整张掩膜。load_mask 在原生 tile 下会再按窗口裁切。
+        mask = self._read_mask(index, image_shape=shape)
         ori_h, ori_w = shape
         if mask.shape[:2] != (ori_h, ori_w):
             mask = cv2.resize(mask, (ori_w, ori_h), interpolation=cv2.INTER_NEAREST)
@@ -232,11 +236,14 @@ class SliceSemanticDataset(SemanticDataset):
             self._ori_mask_cache.popitem(last=False)
         return mask
 
-    def get_image_and_label(self, index: int) -> dict[str, Any]:
-        """裁切原图与语义掩膜到切片窗口。
+    def get_image_and_label(self, index: int, full: bool = False) -> dict[str, Any]:
+        """裁切原图与语义掩膜，或在 ``full`` 时返回未裁切的原图。
+
+        签名与 ``SemanticDataset.get_image_and_label`` 对齐。
 
         Args:
             index: 切片样本索引。
+            full: 为 True 时返回原图和整张掩膜。
 
         Returns:
             含 ``img`` / ``semantic_mask`` / 切片元数据的字典。
@@ -247,11 +254,20 @@ class SliceSemanticDataset(SemanticDataset):
         label.pop("shape", None)
 
         im = self._load_ori_image(label["im_file"])
+        mask = self._load_ori_mask(index, label["im_file"], (ori_h, ori_w))
+        if full:
+            if im.ndim == 2:
+                im = im[..., None]
+            label["img"] = im
+            label["semantic_mask"] = mask
+            label["ori_shape"] = im.shape[:2]
+            label["resized_shape"] = label["ori_shape"]
+            label["ratio_pad"] = ((1.0, 1.0), (0.0, 0.0))
+            return self.update_labels_info(label)
+
         crop = im[slc[1]:slc[3], slc[0]:slc[2]].copy()
         if crop.ndim == 2:
             crop = crop[..., None]
-
-        mask = self._load_ori_mask(index, label["im_file"], (ori_h, ori_w))
         mask_crop = mask[slc[1]:slc[3], slc[0]:slc[2]].copy()
 
         label["img"] = crop
@@ -311,6 +327,7 @@ def build_slice_semantic_dataset(
         classes=args.classes,
         data=data,
         fraction=fraction,
+        tile=False,
     )
 
 
@@ -337,6 +354,7 @@ class SliceSemanticValidator(SemanticSegmentationValidator):
     def __init__(self, dataloader=None, save_dir=None, args=None, _callbacks=None) -> None:
         """初始化原图缓冲。"""
         super().__init__(dataloader, save_dir, args, _callbacks)
+        _reject_native_tile(self.args)
         self._ori_buffers: dict[str, dict[str, Any]] = {}
 
     def build_dataset(self, img_path: str, mode: str = "val", batch: int | None = None):
@@ -483,6 +501,7 @@ class SliceSemanticPredictor(SemanticSegmentationPredictor):
             return
 
         _apply_predict_cfg(self, cfg)
+        _reject_native_tile(self.args)
         slice_w, slice_h, overlap_w_r, overlap_h_r, _ = _slice_args(self.args)
         overlap_w_r = _clamp_overlap(overlap_w_r)
         overlap_h_r = _clamp_overlap(overlap_h_r)

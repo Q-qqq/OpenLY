@@ -8,6 +8,7 @@
   "operations": "train",
   "values": {
     "model": "yoloe-26n-seg.pt",
+    "pretrained": false,
     "epochs": 50,
     "batch": 8,
     "nbs": 16,
@@ -37,7 +38,6 @@
     "bgr": 0.0,
     "degrees": 30.0,
     "translate": 0.3,
-    "scale": 0.5,
     "shear": 0.0,
     "perspective": 0.0,
     "flipud": 0.5,
@@ -46,6 +46,8 @@
     "mixup": 0.0,
     "cutmix": 0.0,
     "copy_paste": 0.1,
-    "erasing": 0.4
+    "erasing": 0.4,
+    "scale_min": 0.5,
+    "scale_max": 1.5
   }
 }

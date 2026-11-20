@@ -23,7 +23,7 @@ class YoloParamMixin:
     """参数加载、迁移与 train/val/predict/export 共用的配置组装。"""
 
     def load_params(self, param_group: str = "train") -> None:
-        """加载参数，并迁移旧版 imgsz、end2end（重写 TrainModel）。"""
+        """加载参数，并迁移旧版 imgsz、end2end、scale（重写 TrainModel）。"""
         super().load_params(param_group)
         try:
             self._migrate_legacy_imgsz(param_group)
@@ -33,6 +33,10 @@ class YoloParamMixin:
             self._migrate_legacy_end2end(param_group)
         except Exception:
             LOGGER.exception(f"end2end 参数迁移失败 group={param_group}")
+        try:
+            self._migrate_legacy_scale(param_group)
+        except Exception:
+            LOGGER.exception(f"scale 参数迁移失败 group={param_group}")
 
     def _migrate_legacy_imgsz(self, param_group: str) -> None:
         """旧版 imgsz 单参数 → imgsz_w / imgsz_h。
@@ -89,6 +93,37 @@ class YoloParamMixin:
         self._params.set_value("nms", nms)
         LOGGER.info(
             f"旧版 end2end 已迁移为 nms group={param_group} end2end={end2end} nms={nms}"
+        )
+
+    def _migrate_legacy_scale(self, param_group: str) -> None:
+        """旧版单参数 ``scale`` → ``scale_min`` / ``scale_max``。
+
+        浮点增益 ``s`` 展开为仿射区间 ``[1-s, 1+s]``；已是二元组则直接写入。
+        仅当文件中仍有旧键且新键尚未写入时执行。
+
+        Args:
+            param_group: 操作分组（train/val/predict/export）。
+        """
+        from openly.modules.training.contracts.yolo_param_schema import YOLOParamSchema
+
+        params_path = PATHES.get_params_path(param_group)
+        data = read_json(params_path)
+        values = data.get("values", {}) if data else {}
+        if "scale" not in values:
+            return
+        if "scale_min" in values or "scale_max" in values:
+            return
+        lo, hi = YOLOParamSchema._legacy_scale_to_range(values["scale"])
+        if lo is None or hi is None:
+            LOGGER.warning(
+                f"旧版 scale 无法解析 group={param_group} value={values['scale']!r}"
+            )
+            return
+        self._params.set_value("scale_min", lo)
+        self._params.set_value("scale_max", hi)
+        LOGGER.info(
+            f"旧版 scale 已迁移 group={param_group} "
+            f"scale={values['scale']!r} → scale_min={lo} scale_max={hi}"
         )
 
     def update_params(self, **kwargs) -> None:
@@ -159,10 +194,44 @@ class YoloParamMixin:
         configs.pop("imgsz_w", None)
         configs.pop("imgsz_h", None)
         configs.pop("model_scale", None)
+        self._compose_scale(configs)
         # ultralytics 不认识项目任务 yoloe，分割版权重的真实任务是 segment
         if configs.get("task") == "yoloe":
             configs["task"] = "segment"
         return configs
+
+    def _compose_scale(self, configs: dict[str, Any]) -> None:
+        """将 ``scale_min`` / ``scale_max`` 合成 ultralytics 的 ``scale``。
+
+        检测等任务传 ``(min, max)`` 绝对倍率；分类传浮点增益
+        ``1 - scale_min``（``ClassificationDataset`` 再转成面积 ``[1-s, 1]``）。
+
+        Args:
+            configs: 参数字典，原地写入 ``scale`` 并移除上下限键。
+        """
+        if "scale_min" not in configs and "scale_max" not in configs:
+            return
+        try:
+            lo = float(configs.pop("scale_min", 0.5))
+            hi = float(configs.pop("scale_max", 1.5))
+        except (TypeError, ValueError):
+            configs.pop("scale_min", None)
+            configs.pop("scale_max", None)
+            LOGGER.warning("缩放范围无效，已跳过合成 scale")
+            return
+        if lo > hi:
+            lo, hi = hi, lo
+        task = str(
+            configs.get("task")
+            or (self._params._values.get("task") if self._params is not None else "")
+            or ""
+        )
+        if task == "classify":
+            # 面积下限 ≈ scale_min（钳制到 [0, 1]）→ 增益 s = 1 - 下限
+            area_lo = max(0.0, min(1.0, lo))
+            configs["scale"] = float(max(0.0, min(1.0, 1.0 - area_lo)))
+        else:
+            configs["scale"] = (lo, hi)
 
     def _compose_imgsz(self, configs: dict[str, Any], param_group: str) -> int | list[int]:
         """将 imgsz_w / imgsz_h 组合为 ultralytics 的 imgsz 参数。

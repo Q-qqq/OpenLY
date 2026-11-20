@@ -277,6 +277,23 @@ class YoloHooksMixin:
         """
         return None
 
+    def _hook_rate_checkpoint_score(
+        self, overkill_rate: float, miss_rate: float,
+    ) -> float:
+        """过杀率与漏检率的综合分，越小越好。
+
+        训练在 mAP 最优的 ``best.pt`` 之外，按此分数另存 ``best_rate.pt``。
+        默认过杀、漏检等权相加。任务子类可覆盖以加大漏检或过杀的权重。
+
+        Args:
+            overkill_rate: 过杀率，0~1。
+            miss_rate: 漏检率，0~1。
+
+        Returns:
+            用于比较的分数。越小表示越好。
+        """
+        return float(overkill_rate) + float(miss_rate)
+
     def _hook_engine_overrides(self, mode: str) -> dict[str, Any]:  # noqa: ARG002
         """返回传给 ultralytics train / val / predict 的自定义类。
 

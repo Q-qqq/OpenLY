@@ -34,7 +34,6 @@
     "bgr": 0.0,
     "degrees": 30.0,
     "translate": 0.15,
-    "scale": 0.2,
     "shear": 0.0,
     "perspective": 0.0,
     "flipud": 0.5,
@@ -44,6 +43,8 @@
     "cutmix": 0.0,
     "copy_paste": 0.3,
     "erasing": 0.4,
-    "cls_pw": 0.5
+    "cls_pw": 0.5,
+    "scale_min": 0.8,
+    "scale_max": 1.2
   }
 }

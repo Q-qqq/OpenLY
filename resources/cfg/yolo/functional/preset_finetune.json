@@ -1,0 +1,26 @@
+{
+  "name": "微调模型",
+  "description": "功能性·训练范式：冻结主干 + 低学习率 + 短周期。不改数据增强。必须先选好「预训练」权重；类别数不同时按名称重映射分类头",
+  "category": "functional",
+  "branch": "train_mode",
+  "order": 22,
+  "tasks": "All",
+  "operations": "train",
+  "values": {
+    "epochs": 30,
+    "batch": 8,
+    "nbs": 16,
+    "patience": 10,
+    "close_mosaic": 5,
+    "freeze": 10,
+    "optimizer": "MuSGD",
+    "lr0": 0.001,
+    "lrf": 0.1,
+    "momentum": 0.9,
+    "weight_decay": 0.001,
+    "warmup_epochs": 2,
+    "cos_lr": true,
+    "cls_remap": true,
+    "slice": false
+  }
+}
