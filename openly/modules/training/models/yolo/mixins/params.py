@@ -30,6 +30,10 @@ class YoloParamMixin:
         except Exception:
             LOGGER.exception(f"imgsz 参数迁移失败 group={param_group}")
         try:
+            self._migrate_legacy_tile(param_group)
+        except Exception:
+            LOGGER.exception(f"tile 参数迁移失败 group={param_group}")
+        try:
             self._migrate_legacy_end2end(param_group)
         except Exception:
             LOGGER.exception(f"end2end 参数迁移失败 group={param_group}")
@@ -62,6 +66,47 @@ class YoloParamMixin:
         self._params.set_value("imgsz_w", imgsz_w)
         self._params.set_value("imgsz_h", imgsz_h)
         LOGGER.info(f"旧版 imgsz 参数已迁移 group={param_group} w={imgsz_w} h={imgsz_h}")
+
+    def _migrate_legacy_tile(self, param_group: str) -> None:
+        """旧版单参数 ``tile`` → ``tile`` + ``tile_w`` / ``tile_h``。
+
+        旧版 ``tile`` 允许 bool / int / ``[h, w]``（含可编辑下拉框里手写的
+        ``"[h, w]"`` 字符串）：int 或数组表示窗口尺寸，``True`` 表示跟随
+        imgsz。新 schema 把开关与尺寸拆开，这里把旧值展开到 ``tile_w`` /
+        ``tile_h``，保证升级后切窗尺寸不丢失。仅当新键尚未写入时执行。
+
+        Args:
+            param_group: 操作分组（train/val/predict/export）。
+        """
+        params_path = PATHES.get_params_path(param_group)
+        data = read_json(params_path)
+        values = data.get("values", {}) if data else {}
+        if "tile" not in values or "tile_w" in values or "tile_h" in values:
+            return
+        legacy = values["tile"]
+        parsed = self._parse_tile_value(legacy)
+        if parsed is None:
+            LOGGER.warning(
+                f"旧版 tile 无法解析，已跳过 group={param_group} value={legacy!r}"
+            )
+            return
+        if parsed is False:
+            # 归一化旧值（如字符串 "false" / 数字 0），保持内存中的布尔形态
+            self._params.set_value("tile", False)
+            return
+        if parsed is True:
+            # True 表示跟随 imgsz，迁移后固化为当时的图像尺寸
+            tile_w = int(self._params.get_value_or_default("imgsz_w") or 640)
+            tile_h = int(self._params.get_value_or_default("imgsz_h") or 640)
+        else:
+            tile_h, tile_w = parsed
+        self._params.set_value("tile", True)
+        self._params.set_value("tile_w", tile_w)
+        self._params.set_value("tile_h", tile_h)
+        LOGGER.info(
+            f"旧版 tile 参数已迁移 group={param_group} "
+            f"tile={legacy!r} → tile_w={tile_w} tile_h={tile_h}"
+        )
 
     def _migrate_legacy_end2end(self, param_group: str) -> None:
         """旧版 ``end2end`` 布尔开关迁移为三态 ``nms``。
@@ -194,11 +239,133 @@ class YoloParamMixin:
         configs.pop("imgsz_w", None)
         configs.pop("imgsz_h", None)
         configs.pop("model_scale", None)
+        self._compose_tile(configs)
         self._compose_scale(configs)
         # ultralytics 不认识项目任务 yoloe，分割版权重的真实任务是 segment
         if configs.get("task") == "yoloe":
             configs["task"] = "segment"
         return configs
+
+    def _compose_tile(self, configs: dict[str, Any]) -> None:
+        """将 ``tile`` / ``tile_w`` / ``tile_h`` 组合为 ultralytics 的 ``tile`` 参数。
+
+        ``tile`` 兼容三种写法：bool、正整数、``[h, w]`` 数组。数组按原值
+        直接下发（旧版参数文件、预设或外部脚本可能这样写），整数展开为
+        方形窗口；bool 开启时用 ``tile_w`` / ``tile_h``，尺寸缺失或非法时
+        回退到当前 imgsz，避免把 0 / None 写进切窗逻辑。``tile_overlap``
+        钳制到 ``[0, 0.99]``，防止 1.0 导致 1 像素步长。
+
+        Args:
+            configs: 参数字典，原地写入 ``tile`` / ``tile_overlap`` 并移除尺寸键。
+        """
+        if "tile" not in configs:  # export 等分组不启用原生切窗，保持原样
+            return
+        raw_tile = configs.pop("tile", False)
+        imgsz = configs.get("imgsz")
+        if isinstance(imgsz, (list, tuple)) and len(imgsz) >= 2:
+            default_h, default_w = int(imgsz[0]), int(imgsz[1])
+        else:
+            default_h = default_w = int(imgsz or 640)
+
+        def _size(key: str, fallback: int) -> int:
+            try:
+                value = int(configs.pop(key, 0) or 0)
+            except (TypeError, ValueError):
+                value = 0
+            return value if value > 0 else fallback
+
+        tile_w = _size("tile_w", default_w)
+        tile_h = _size("tile_h", default_h)
+        try:
+            overlap = float(configs.get("tile_overlap", 0.2))
+        except (TypeError, ValueError):
+            overlap = 0.2
+        configs["tile"] = self._normalize_tile(raw_tile, tile_h, tile_w)
+        clamped = min(max(overlap, 0.0), 0.99)
+        if clamped != overlap:
+            LOGGER.warning(f"tile_overlap 超出范围，已钳制 value={overlap} → {clamped}")
+        configs["tile_overlap"] = clamped
+
+    @classmethod
+    def _normalize_tile(cls, raw: Any, tile_h: int, tile_w: int) -> bool | list[int]:
+        """把 ``tile`` 归一化为 ultralytics 接受的 bool 或 ``[h, w]`` 数组。
+
+        数组与整数是 ultralytics 原生支持的写法，旧参数文件也可能保留。
+        数组顺序为 ``[高, 宽]``；非正数或无法解析时回退到 ``tile_w`` /
+        ``tile_h``，保证传给切窗逻辑的尺寸始终为正整数。
+
+        Args:
+            raw: 原始 ``tile`` 值（bool / int / [h, w] / 数组字符串）。
+            tile_h: bool 开启时使用的窗口高度。
+            tile_w: bool 开启时使用的窗口宽度。
+
+        Returns:
+            关闭时返回 ``False``，开启时返回 ``[高, 宽]``。
+        """
+        parsed = cls._parse_tile_value(raw)
+        if parsed is None:
+            LOGGER.warning(f"tile 值无法解析，已回退到 tile_w/tile_h value={raw!r}")
+            return [tile_h, tile_w]
+        if parsed is True:
+            return [tile_h, tile_w]
+        if parsed is False:
+            return False
+        return parsed
+
+    @staticmethod
+    def _parse_tile_value(raw: Any) -> bool | list[int] | None:
+        """解析 ``tile`` 的 bool / int / ``[h, w]`` / 数组字符串写法。
+
+        旧版界面允许在可编辑下拉框里手写 ``"[1024, 1024]"``，
+        保存后是字符串，这里一并兼容。数组按 ultralytics 约定为
+        ``[高, 宽]``。
+
+        Args:
+            raw: 原始值。
+
+        Returns:
+            ``True`` 表示开启并跟随 imgsz；``False`` 表示关闭；
+            列表为 ``[高, 宽]``；无法解析时返回 ``None``。
+        """
+        if isinstance(raw, bool):
+            return raw
+        if raw is None:
+            return False
+        if isinstance(raw, (list, tuple)):
+            if len(raw) >= 2:
+                try:
+                    height, width = int(float(raw[0])), int(float(raw[1]))
+                except (TypeError, ValueError):
+                    return None
+                return [height, width] if height > 0 and width > 0 else None
+            return None
+        if isinstance(raw, str):
+            text = raw.strip()
+            if not text:
+                return False
+            lowered = text.lower()
+            if lowered in ("true", "yes", "1"):
+                return True
+            if lowered in ("false", "no", "0", "none", "null"):
+                return False
+            # 兼容 "[1024, 1024]" / "1024, 1024" / "1024"
+            if text.startswith("[") and text.endswith("]"):
+                text = text[1:-1]
+            parts = [p.strip() for p in text.split(",") if p.strip()]
+            try:
+                sizes = [int(float(p)) for p in parts]
+            except (TypeError, ValueError):
+                return None
+            if len(sizes) == 1:
+                return [sizes[0], sizes[0]] if sizes[0] > 0 else None
+            if len(sizes) >= 2:
+                height, width = sizes[0], sizes[1]
+                return [height, width] if height > 0 and width > 0 else None
+            return None
+        if isinstance(raw, (int, float)):
+            size = int(raw)
+            return [size, size] if size > 0 else False
+        return None
 
     def _compose_scale(self, configs: dict[str, Any]) -> None:
         """将 ``scale_min`` / ``scale_max`` 合成 ultralytics 的 ``scale``。

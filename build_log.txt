@@ -1,0 +1,51 @@
+1453 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.9
+1454 INFO: Python: 3.12.10
+1517 INFO: Platform: Windows-11-10.0.22631-SP0
+1517 INFO: Python environment: E:\pyfile\OpenLY-pro1\.venv
+142425 INFO: Module search paths (PYTHONPATH):
+['E:\\pyfile\\OpenLY-pro1\\openly\\modules\\training\\models\\yolo',
+ 'E:\\pyfile\\OpenLY-pro1',
+ 'D:\\Doubao\\app\\task-mode-resource\\python-packages',
+ 'D:\\python312\\python312.zip',
+ 'D:\\python312\\DLLs',
+ 'D:\\python312\\Lib',
+ 'D:\\python312',
+ 'E:\\pyfile\\OpenLY-pro1\\.venv',
+ 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages',
+ 'E:\\pyfile\\OpenLY-pro1',
+ 'E:\\pyfile\\OpenLY-pro1\\openly\\modules\\training\\models\\yolo']
+146331 INFO: Appending 'datas' from .spec
+151734 INFO: checking Analysis
+151917 INFO: Building because hiddenimports changed
+151917 INFO: Looking for Python shared library...
+151917 INFO: Using Python shared library: D:\python312\python312.dll
+151917 INFO: Running Analysis Analysis-00.toc
+151917 INFO: Target bytecode optimization level: 0
+151917 INFO: Initializing module dependency graph...
+151980 INFO: Initializing module graph hook caches...
+152163 INFO: Analyzing modules for base_library.zip ...
+156108 INFO: Processing standard module hook 'hook-encodings.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+158067 INFO: Processing standard module hook 'hook-math.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+159837 INFO: Processing standard module hook 'hook-pickle.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+161091 INFO: Processing standard module hook 'hook-heapq.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+162540 INFO: Caching module dependency graph...
+162747 INFO: Analyzing E:\pyfile\OpenLY-pro1\OpenLY.py
+163076 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+163403 INFO: Processing standard module hook 'hook-xml.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+163959 INFO: Processing standard module hook 'hook-_ctypes.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+164767 INFO: Processing standard module hook 'hook-PySide6.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+166085 INFO: Processing standard module hook 'hook-shiboken6.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+166379 INFO: Processing standard module hook 'hook-PySide6.QtNetwork.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+178652 INFO: Processing standard module hook 'hook-PySide6.QtCore.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+191210 INFO: Processing standard module hook 'hook-ultralytics.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+196673 INFO: Processing standard module hook 'hook-platform.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+196768 INFO: Processing standard module hook 'hook-cv2.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+199027 INFO: Processing standard module hook 'hook-numpy.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+200327 INFO: Processing standard module hook 'hook-difflib.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+200894 INFO: Processing standard module hook 'hook-sysconfig.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+202320 INFO: Processing standard module hook 'hook-webbrowser.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+202442 INFO: Processing standard module hook 'hook-psutil.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+204009 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+204119 INFO: SetuptoolsInfo: initializing cached setuptools info...
+211750 INFO: Processing standard module hook 'hook-charset_normalizer.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+212417 INFO: Processing standard module hook 'hook-torch.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'

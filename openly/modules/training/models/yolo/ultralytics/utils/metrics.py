@@ -1111,6 +1111,7 @@ class DetMetrics(SimpleClass, DataExportMixin):
             target classes, and target images.
         nt_per_class (np.ndarray): Number of targets per class.
         nt_per_image (np.ndarray): Number of images containing each class.
+        area_ap (dict[str, float]): Small, medium and large object mAP from faster-coco-eval when `save_json=True`.
 
     Methods:
         update_stats: Update statistics by appending new values to existing stat collections.
@@ -1140,6 +1141,7 @@ class DetMetrics(SimpleClass, DataExportMixin):
         self.stats = {"tp": [], "conf": [], "pred_cls": [], "target_cls": [], "target_img": []}
         self.nt_per_class = None
         self.nt_per_image = None
+        self.area_ap = {}
 
     def update_stats(self, stat: dict[str, Any]) -> None:
         """Update statistics by appending new values to existing stat collections.
@@ -1225,7 +1227,7 @@ class DetMetrics(SimpleClass, DataExportMixin):
         """Return dictionary of computed performance metrics and statistics."""
         keys = [*self.keys, "fitness"]
         values = ((float(x) if hasattr(x, "item") else x) for x in ([*self.mean_results(), self.fitness]))
-        return dict(zip(keys, values))
+        return dict(zip(keys, values), **self.area_ap)
 
     @property
     def curves(self) -> list[str]:
@@ -1266,12 +1268,12 @@ class DetMetrics(SimpleClass, DataExportMixin):
         return [
             {
                 "Class": self.names[self.ap_class_index[i]],
-                "Images": self.nt_per_image[self.ap_class_index[i]],
-                "Instances": self.nt_per_class[self.ap_class_index[i]],
-                **{k: round(v[i], decimals) for k, v in per_class.items()},
-                "mAP50": round(self.class_result(i)[2], decimals),
-                "mAP75": round(self.box.all_ap[i, 5], decimals),
-                "mAP50-95": round(self.class_result(i)[3], decimals),
+                "Images": int(self.nt_per_image[self.ap_class_index[i]]),
+                "Instances": int(self.nt_per_class[self.ap_class_index[i]]),
+                **{k: float(round(v[i], decimals)) for k, v in per_class.items()},
+                "mAP50": float(round(self.class_result(i)[2], decimals)),
+                "mAP75": float(round(self.box.all_ap[i, 5], decimals)),
+                "mAP50-95": float(round(self.class_result(i)[3], decimals)),
             }
             for i in range(len(per_class["Box-P"]))
         ]
@@ -1293,7 +1295,7 @@ class DetMetrics(SimpleClass, DataExportMixin):
         for i, s in enumerate(summary):
             ap = metric.all_ap[i]
             values = (metric.p[i], metric.r[i], metric.f1[i], ap[0], ap[5], ap.mean())
-            s.update({f"{prefix}-{k}": round(v, decimals) for k, v in zip(keys, values)})
+            s.update({f"{prefix}-{k}": float(round(v, decimals)) for k, v in zip(keys, values)})
         return summary
 
 

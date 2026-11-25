@@ -712,13 +712,35 @@ class YOLOParamSchema(ParamSchema):
     tile = ParamDef(
         key="tile", name="原生切窗",
         description=(
-            "ultralytics 原生大图切窗：False 关闭；True 以 imgsz 为窗口边长；"
-            "正整数为源图像素窗口边长（固定约 20% 重叠）。"
-            "与自定义「切分」互斥，开启切分时会忽略本参数"
+            "ultralytics 原生大图切窗：开启后按「切窗宽度 / 高度」把原图分成重叠窗口，"
+            "逐窗推理或训练后再合并。与自定义「切分」互斥，开启切分时会忽略本参数"
         ),
-        widget_type="QComboBox", param_type="bool | int", default=False,
-        edit=True, task="All", browsable=False,
-        items=[False, True, 640, 1024, 1280],
+        widget_type="ToggleSwitch", param_type="bool", default=False,
+        edit=False, task="All", browsable=False,
+        min_level=Level.INTERMEDIATE, operations="train,val,predict", section="验证配置",
+    )
+
+    tile_w = ParamDef(
+        key="tile_w", name="切窗宽度",
+        description="原生切窗的窗口宽度（源图像素）；仅「原生切窗」开启时生效",
+        widget_type="QSpinBox", param_type="int", default=640,
+        min=32, max=10000, task="All", browsable=False,
+        min_level=Level.INTERMEDIATE, operations="train,val,predict", section="验证配置",
+    )
+
+    tile_h = ParamDef(
+        key="tile_h", name="切窗高度",
+        description="原生切窗的窗口高度（源图像素）；仅「原生切窗」开启时生效",
+        widget_type="QSpinBox", param_type="int", default=640,
+        min=32, max=10000, task="All", browsable=False,
+        min_level=Level.INTERMEDIATE, operations="train,val,predict", section="验证配置",
+    )
+
+    tile_overlap = ParamDef(
+        key="tile_overlap", name="切窗重叠",
+        description="相邻切窗共享的比例：0 表示不重叠，越接近 1 重叠越多（须 < 1）",
+        widget_type="QDoubleSpinBox", param_type="float", default=0.2,
+        min=0.0, max=0.99, decimal=3, step=0.05, task="All", browsable=False,
         min_level=Level.INTERMEDIATE, operations="train,val,predict", section="验证配置",
     )
 
@@ -925,7 +947,7 @@ class YOLOParamSchema(ParamSchema):
     dynamic = ParamDef(
         key="dynamic", name="dynamic",
         description="动态形状：torchscript / onnx / openvino / engine / coreml / mnn，支持可变输入尺寸",
-        widget_type="ToggleSwitch", param_type="bool", default=False,
+        widget_type="ToggleSwitch", param_type="bool", default=True,
         task="All", browsable=False,
         min_level=Level.ADVANCED, operations="export", section="导出配置",
     )
@@ -1565,9 +1587,23 @@ class YOLOParamSchema(ParamSchema):
         """
         result = super().validate(param_group, task)
         self._check_imgsz_mismatch(result)
+        self._check_tile(result)
         self._check_resume(result, param_group)
         self._check_export_copy_path(result, param_group)
         return result
+
+    def _check_tile(self, result: ParamValidationResult) -> None:
+        """原生切窗与自定义切分互斥，同时开启时给出提示。
+
+        Args:
+            result: 校验结果，警告写入其中。
+        """
+        if not self._values.get("tile"):
+            return
+        if self._values.get("slice"):
+            result.add_warning(
+                "「原生切窗」与自定义「切分」互斥，开启切分时会忽略原生切窗。"
+            )
 
     def _check_export_copy_path(
         self, result: ParamValidationResult, param_group: str,
