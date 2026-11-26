@@ -40,6 +40,10 @@ venv.bak/
 # ═══ Runtime Outputs ═══
 logs/
 
+# ═══ Build Outputs ═══
+installer/output*/
+installer/version_info.txt
+
 # ═══ Local Settings ═══
 SETTINGS.json
 SETTINGS.yaml

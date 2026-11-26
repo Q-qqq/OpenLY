@@ -10,12 +10,14 @@ import glob
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QDialogButtonBox, QFileDialog, QListWidgetItem, QMenu, QWidget
 
+from openly.share.enums.tasks import task_display_name
 from openly.shell.contracts.project_settings import ProjectSettings
 from openly.shell.views import startQT_ui
+from openly.shell.views.project_delegate import TASK_TEXT_ROLE, ProjectDelegate
 from openly.ui.framework.base_dialog import FramelessDialog
 from openly.ui.framework.dialogs import MessageDialog, InputDialog
 
@@ -48,6 +50,9 @@ class StartDialog(FramelessDialog):
         # 启用 hover 支持（QSS :hover 伪状态需要）
         self.ui.Projs_lw.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         self.ui.Projs_lw.setMouseTracking(True)
+
+        # 自绘路径 + 右下角任务类型徽章；背景/选中仍由主题 QSS 控制
+        self.ui.Projs_lw.setItemDelegate(ProjectDelegate(self.ui.Projs_lw))
 
         self._populate_projects()
         self._connect()
@@ -109,22 +114,31 @@ class StartDialog(FramelessDialog):
         磁盘上已失效的项目路径同样会列出（避免用户丢失记录），
         但对应项被禁用，不可选中/双击打开，仅可通过右键菜单移除。
         应用运行根目录不是项目，一律不展示。
+
+        任务类型由 ViewModel 从各项目自己的 ``SETTINGS.json`` 只读获取，
+        delegate 负责把「任务类型徽章」画在列表项右下角。
         """
         self.ui.Projs_lw.clear()
-        for p in self._vm.all_project_paths:
+        for entry in self._vm.project_entries:
             # 历史版本可能把运行目录误注册为项目，这里直接过滤掉
-            if self._vm.is_app_root(p):
+            if self._vm.is_app_root(entry.path):
                 continue
-            exists = Path(p).exists()
-            item = QListWidgetItem(p if exists else f"{p}（路径不存在）")
+
+            # 展示文本只放路径；delegate 在禁用项后追加「（路径不存在）」
+            item = QListWidgetItem(entry.path)
             # 路径单独存放在 UserRole，避免展示文本参与业务逻辑
-            item.setData(Qt.ItemDataRole.UserRole, p)
-            if not exists:
+            item.setData(Qt.ItemDataRole.UserRole, entry.path)
+
+            if entry.exists:
+                task_text = task_display_name(entry.task) if entry.task else "任务未知"
+                item.setData(TASK_TEXT_ROLE, task_text)
+                raw = f" ({entry.task})" if entry.task else ""
+                item.setToolTip(f"{entry.path}\n任务类型：{task_text}{raw}")
+            else:
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
                 item.setForeground(QColor("#7d8590"))  # 失效项置灰，与可用项视觉区分
-                item.setToolTip(f"项目路径不存在：{p}\n可在右键菜单中移除该记录")
-            # 原 QSS height:30px + padding:15px*2 + margin:8px → 总高约 68px
-            item.setSizeHint(QSize(0, 68))
+                item.setToolTip(f"项目路径不存在：{entry.path}\n可在右键菜单中移除该记录")
+
             self.ui.Projs_lw.addItem(item)
 
     def _connect(self) -> None:
@@ -174,7 +188,9 @@ class StartDialog(FramelessDialog):
         item = self.ui.Projs_lw.item(index.row())
         if item is None:
             return
-        proj = item.data(Qt.ItemDataRole.UserRole) or item.text()
+        proj = item.data(Qt.ItemDataRole.UserRole)
+        if not proj:
+            return
 
         # 失效项已被禁用，正常不会走到这里；兜底再拦一次
         if not Path(proj).exists():
@@ -210,14 +226,19 @@ class StartDialog(FramelessDialog):
             MessageDialog.warning(self, "警告", f"{project} 不是完整的项目")
             return
 
+        # 打开成功后直接以「选中项目」退出，与双击行为一致
         if self._open_project(project):
-            self._populate_projects()
+            self.done(1)
+            return
+        MessageDialog.warning(self, "打开失败", f"无法打开项目：\n{project}")
 
     def _on_context_menu(self, pos) -> None:
         item = self.ui.Projs_lw.itemAt(pos)
         if item is None:
             return
-        proj = item.data(Qt.ItemDataRole.UserRole) or item.text()
+        proj = item.data(Qt.ItemDataRole.UserRole)
+        if not proj:
+            return
         exists = Path(proj).exists()
 
         menu = QMenu(self)

@@ -45,6 +45,33 @@ def canonical_task(task: str) -> str:
     return TASK_ALIASES.get(task, task)
 
 
+# 任务规范名 → 界面显示名
+TASK_DISPLAY_NAMES: dict[str, str] = {
+    "detect": "目标检测",
+    "segment": "实例分割",
+    "yoloe": "YOLOE 开放词汇分割",
+    "semantic": "语义分割",
+    "obb": "旋转框检测",
+    "pose": "关键点检测",
+    "classify": "图像分类",
+}
+
+
+def task_display_name(task: str) -> str:
+    """任务标识 → 界面显示名。
+
+    Args:
+        task: 任务类型字符串（支持历史别名）。
+
+    Returns:
+        中文显示名；未知任务原样返回。
+    """
+    if not task:
+        return "未知任务"
+    name = canonical_task(task)
+    return TASK_DISPLAY_NAMES.get(name, task)
+
+
 def parse_task_type(task: str) -> TaskType:
     """将任务字符串规范为 ``TaskType``。
 

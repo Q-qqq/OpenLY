@@ -1,11 +1,10 @@
-1453 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.9
-1454 INFO: Python: 3.12.10
-1517 INFO: Platform: Windows-11-10.0.22631-SP0
-1517 INFO: Python environment: E:\pyfile\OpenLY-pro1\.venv
-142425 INFO: Module search paths (PYTHONPATH):
+2053 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.9
+2055 INFO: Python: 3.12.10
+2456 INFO: Platform: Windows-11-10.0.22631-SP0
+2457 INFO: Python environment: E:\pyfile\OpenLY-pro1\.venv
+40488 INFO: Module search paths (PYTHONPATH):
 ['E:\\pyfile\\OpenLY-pro1\\openly\\modules\\training\\models\\yolo',
- 'E:\\pyfile\\OpenLY-pro1',
- 'D:\\Doubao\\app\\task-mode-resource\\python-packages',
+ 'e:\\pyfile\\OpenLY-pro1',
  'D:\\python312\\python312.zip',
  'D:\\python312\\DLLs',
  'D:\\python312\\Lib',
@@ -14,38 +13,217 @@
  'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages',
  'E:\\pyfile\\OpenLY-pro1',
  'E:\\pyfile\\OpenLY-pro1\\openly\\modules\\training\\models\\yolo']
-146331 INFO: Appending 'datas' from .spec
-151734 INFO: checking Analysis
-151917 INFO: Building because hiddenimports changed
-151917 INFO: Looking for Python shared library...
-151917 INFO: Using Python shared library: D:\python312\python312.dll
-151917 INFO: Running Analysis Analysis-00.toc
-151917 INFO: Target bytecode optimization level: 0
-151917 INFO: Initializing module dependency graph...
-151980 INFO: Initializing module graph hook caches...
-152163 INFO: Analyzing modules for base_library.zip ...
-156108 INFO: Processing standard module hook 'hook-encodings.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
-158067 INFO: Processing standard module hook 'hook-math.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
-159837 INFO: Processing standard module hook 'hook-pickle.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
-161091 INFO: Processing standard module hook 'hook-heapq.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
-162540 INFO: Caching module dependency graph...
-162747 INFO: Analyzing E:\pyfile\OpenLY-pro1\OpenLY.py
-163076 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
-163403 INFO: Processing standard module hook 'hook-xml.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
-163959 INFO: Processing standard module hook 'hook-_ctypes.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
-164767 INFO: Processing standard module hook 'hook-PySide6.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
-166085 INFO: Processing standard module hook 'hook-shiboken6.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
-166379 INFO: Processing standard module hook 'hook-PySide6.QtNetwork.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
-178652 INFO: Processing standard module hook 'hook-PySide6.QtCore.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
-191210 INFO: Processing standard module hook 'hook-ultralytics.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
-196673 INFO: Processing standard module hook 'hook-platform.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
-196768 INFO: Processing standard module hook 'hook-cv2.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
-199027 INFO: Processing standard module hook 'hook-numpy.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
-200327 INFO: Processing standard module hook 'hook-difflib.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
-200894 INFO: Processing standard module hook 'hook-sysconfig.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
-202320 INFO: Processing standard module hook 'hook-webbrowser.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
-202442 INFO: Processing standard module hook 'hook-psutil.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
-204009 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
-204119 INFO: SetuptoolsInfo: initializing cached setuptools info...
-211750 INFO: Processing standard module hook 'hook-charset_normalizer.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
-212417 INFO: Processing standard module hook 'hook-torch.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+42878 INFO: Appending 'datas' from .spec
+43347 INFO: checking Analysis
+43348 INFO: Building Analysis because Analysis-00.toc is non existent
+43348 INFO: Looking for Python shared library...
+43348 INFO: Using Python shared library: D:\python312\python312.dll
+43348 INFO: Running Analysis Analysis-00.toc
+43348 INFO: Target bytecode optimization level: 0
+43349 INFO: Initializing module dependency graph...
+43355 INFO: Initializing module graph hook caches...
+43432 INFO: Analyzing modules for base_library.zip ...
+49283 INFO: Processing standard module hook 'hook-encodings.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+51574 INFO: Processing standard module hook 'hook-math.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+54529 INFO: Processing standard module hook 'hook-pickle.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+56498 INFO: Processing standard module hook 'hook-heapq.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+58156 INFO: Caching module dependency graph...
+58242 INFO: Analyzing E:\pyfile\OpenLY-pro1\OpenLY.py
+58521 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+58780 INFO: Processing standard module hook 'hook-xml.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+59351 INFO: Processing standard module hook 'hook-_ctypes.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+60274 INFO: Processing standard module hook 'hook-PySide6.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+61226 INFO: Processing standard module hook 'hook-shiboken6.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+61511 INFO: Processing standard module hook 'hook-PySide6.QtNetwork.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+70134 INFO: Processing standard module hook 'hook-PySide6.QtCore.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+77412 INFO: Processing standard module hook 'hook-ultralytics.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+78894 INFO: Processing standard module hook 'hook-platform.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+78922 INFO: Processing standard module hook 'hook-cv2.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+80989 INFO: Processing standard module hook 'hook-numpy.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+82306 INFO: Processing standard module hook 'hook-difflib.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+83276 INFO: Processing standard module hook 'hook-sysconfig.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+85082 INFO: Processing standard module hook 'hook-webbrowser.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+85178 INFO: Processing standard module hook 'hook-psutil.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+87453 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+87463 INFO: SetuptoolsInfo: initializing cached setuptools info...
+91060 INFO: Processing standard module hook 'hook-charset_normalizer.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+91752 INFO: Processing standard module hook 'hook-torch.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+7540 WARNING: Failed to collect submodules for 'torch.utils.tensorboard' because importing 'torch.utils.tensorboard' raised: ModuleNotFoundError: No module named 'tensorboard'
+W1126 09:54:23.643000 11080 .venv\Lib\site-packages\torch\distributed\elastic\multiprocessing\redirects.py:29] NOTE: Redirects are currently not supported in Windows or MacOs.
+E:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\PyInstaller\utils\hooks\__init__.py:665: DeprecationWarning: `torch.distributed._sharding_spec` will be deprecated, use `torch.distributed._shard.sharding_spec` instead
+  __import__(name)
+E:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\PyInstaller\utils\hooks\__init__.py:665: DeprecationWarning: `torch.distributed._sharded_tensor` will be deprecated, use `torch.distributed._shard.sharded_tensor` instead
+  __import__(name)
+E:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\PyInstaller\utils\hooks\__init__.py:665: DeprecationWarning: `torch.distributed._shard.checkpoint` will be deprecated, use `torch.distributed.checkpoint` instead
+  __import__(name)
+146764 INFO: hook-torch: this torch build does not depend on MKL...
+150597 INFO: Processing standard module hook 'hook-matplotlib.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+152392 INFO: Processing pre-safe-import-module hook 'hook-packaging.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+152605 INFO: Processing pre-safe-import-module hook 'hook-gi.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+152991 INFO: Processing standard module hook 'hook-matplotlib.backend_bases.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+153260 INFO: Processing standard module hook 'hook-PIL.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+153427 INFO: Processing standard module hook 'hook-PIL.Image.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+154530 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+154599 INFO: Processing standard module hook 'hook-PIL.ImageFilter.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+156104 INFO: Processing standard module hook 'hook-jinja2.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+157134 INFO: Processing standard module hook 'hook-matplotlib.backends.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+157286 INFO: Processing standard module hook 'hook-matplotlib.pyplot.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+158545 INFO: Processing standard module hook 'hook-matplotlib.figure.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+159012 INFO: Processing standard module hook 'hook-dateutil.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+159196 INFO: Processing pre-safe-import-module hook 'hook-six.moves.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+161856 INFO: Processing standard module hook 'hook-certifi.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+174866 INFO: Processing standard module hook 'hook-scipy.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+176986 INFO: Processing standard module hook 'hook-scipy.linalg.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+178019 INFO: Processing standard module hook 'hook-scipy.special._ufuncs.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+178371 INFO: Processing standard module hook 'hook-scipy.special._ellip_harm_2.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+183238 INFO: Processing standard module hook 'hook-scipy.spatial._ckdtree.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+183974 INFO: Processing standard module hook 'hook-scipy.spatial.transform.rotation.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+185430 INFO: Processing standard module hook 'hook-scipy.stats._stats.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+186449 INFO: Processing standard module hook 'hook-scipy.sparse.csgraph.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+193585 INFO: Processing standard module hook 'hook-xml.dom.domreg.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+203122 INFO: Processing standard module hook 'hook-torchvision.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+203364 INFO: Processing standard module hook 'hook-pandas.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+208156 INFO: Processing standard module hook 'hook-pytz.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+213234 INFO: Processing standard module hook 'hook-pandas.io.formats.style.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+217727 INFO: Processing standard module hook 'hook-pandas.plotting.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+219604 INFO: Processing standard module hook 'hook-sqlite3.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+220679 INFO: Processing standard module hook 'hook-pandas.io.clipboard.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+220701 INFO: Processing standard module hook 'hook-qtpy.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+220706 INFO: hook-qtpy: selected 'PySide6' as Qt bindings because hook for 'PySide6' has been run before.
+221248 INFO: Processing standard module hook 'hook-PySide6.QtDataVisualization.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+232954 INFO: Processing standard module hook 'hook-PySide6.QtGui.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+363838 INFO: Processing standard module hook 'hook-PySide6.QtOpenGL.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+381141 INFO: Processing standard module hook 'hook-PySide6.QtWidgets.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+400122 INFO: Processing standard module hook 'hook-PySide6.QtOpenGLWidgets.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+410171 INFO: Processing standard module hook 'hook-fsspec.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+413166 INFO: Processing pre-safe-import-module hook 'hook-importlib_resources.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+429066 INFO: Processing standard module hook 'hook-setuptools.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+429093 INFO: Processing pre-safe-import-module hook 'hook-distutils.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+429736 INFO: Processing pre-safe-import-module hook 'hook-importlib_metadata.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+431666 INFO: Processing standard module hook 'hook-pkg_resources.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+435551 INFO: Processing pre-safe-import-module hook 'hook-win32com.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\pre_safe_import_module'
+441137 INFO: Processing standard module hook 'hook-onnxruntime.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+441415 INFO: Processing pre-safe-import-module hook 'hook-tensorflow.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\pre_safe_import_module'
+451682 INFO: Processing standard module hook 'hook-torchvision.io.image.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+454032 INFO: Processing standard module hook 'hook-torchaudio.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+472932 INFO: Processing standard module hook 'hook-scipy.io.matlab.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+480732 INFO: Processing standard module hook 'hook-urllib3.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+483383 INFO: Processing standard module hook 'hook-anyio.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+488090 INFO: Processing standard module hook 'hook-pygments.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+494447 INFO: Processing standard module hook 'hook-rich.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+498749 INFO: Processing standard module hook 'hook-zoneinfo.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+498973 INFO: Processing standard module hook 'hook-pydantic.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+E:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\pydantic\experimental\__init__.py:7: PydanticExperimentalWarning: This module is experimental, its contents are subject to change and deprecation.
+  warnings.warn(
+516859 INFO: Processing standard module hook 'hook-orjson.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+517487 INFO: Processing standard module hook 'hook-websockets.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+E:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\pydub\utils.py:300: SyntaxWarning: invalid escape sequence '\('
+  m = re.match('([su]([0-9]{1,2})p?) \(([0-9]{1,2}) bit\)$', token)
+E:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\pydub\utils.py:301: SyntaxWarning: invalid escape sequence '\('
+  m2 = re.match('([su]([0-9]{1,2})p?)( \(default\))?$', token)
+E:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\pydub\utils.py:310: SyntaxWarning: invalid escape sequence '\('
+  elif re.match('(flt)p?( \(default\))?$', token):
+E:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\pydub\utils.py:314: SyntaxWarning: invalid escape sequence '\('
+  elif re.match('(dbl)p?( \(default\))?$', token):
+523776 INFO: Processing standard module hook 'hook-uvicorn.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+529780 INFO: Processing standard module hook 'hook-shapely.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+535500 INFO: Processing standard module hook 'hook-wcwidth.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+543283 INFO: Processing standard module hook 'hook-regex.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+545360 INFO: Processing standard module hook 'hook-timm.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+555466 INFO: Processing pre-find-module-path hook 'hook-tkinter.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_find_module_path'
+555487 INFO: TclTkInfo: initializing cached Tcl/Tk info...
+561825 INFO: Processing standard module hook 'hook-_tkinter.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+564554 INFO: Processing standard module hook 'hook-qtawesome.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+575595 INFO: Processing standard module hook 'hook-pyqtgraph.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+10015 WARNING: Failed to collect submodules for 'pyqtgraph.opengl' because importing 'pyqtgraph.opengl' raised: ModuleNotFoundError: No module named 'OpenGL'
+593186 INFO: hook-pyqtgraph: selected 'PySide6' as Qt bindings because hook for 'PySide6' has been run before.
+593775 INFO: Processing standard module hook 'hook-PySide6.QtSvg.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+603238 INFO: Processing standard module hook 'hook-PySide6.QtTest.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+612047 INFO: Processing standard module hook 'hook-matplotlib.backends.backend_qtagg.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+612066 INFO: Processing standard module hook 'hook-matplotlib.backends.qt_compat.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+612070 INFO: hook-matplotlib.backends.qt_compat: selected 'PySide6' as Qt bindings because hook for 'PySide6' has been run before.
+617012 INFO: Analyzing hidden import 'ultralytics.data.annotator'
+617021 INFO: Analyzing hidden import 'ultralytics.data.split_dota'
+617055 INFO: Analyzing hidden import 'ultralytics.nn.modules.activation'
+617059 INFO: Analyzing hidden import 'ultralytics.utils.callbacks.clearml'
+617073 INFO: Analyzing hidden import 'ultralytics.utils.callbacks.comet'
+617104 INFO: Analyzing hidden import 'ultralytics.utils.callbacks.dvc'
+617119 INFO: Analyzing hidden import 'ultralytics.utils.callbacks.mlflow'
+617131 INFO: Analyzing hidden import 'ultralytics.utils.callbacks.raytune'
+617135 INFO: Analyzing hidden import 'ultralytics.utils.callbacks.tensorboard'
+617144 INFO: Analyzing hidden import 'ultralytics.utils.callbacks.wb'
+617156 INFO: Processing module hooks (post-graph stage)...
+619225 INFO: Processing pre-safe-import-module hook 'hook-tomli.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+649332 INFO: Processing standard module hook 'hook-matplotlib.backends.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+649337 INFO: Matplotlib backend selection method: automatic discovery of used backends
+649386 INFO: Discovered Matplotlib backend(s) via `matplotlib.use()` call in module 'sympy.testing.runtests': ['Agg', 'Agg']
+649411 INFO: Discovered Matplotlib backend(s) via `matplotlib.use()` call in module 'gradio.utils': ['agg']
+649436 INFO: The following Matplotlib backends were discovered by scanning for `matplotlib.use()` calls: ['Agg', 'agg']. If your backend of choice is not in this list, either add a `matplotlib.use()` call to your code, or configure the backend collection via hook options (see: https://pyinstaller.org/en/stable/hooks-config.html#matplotlib-hooks).
+651028 INFO: Selected matplotlib backends: ['Agg', 'agg']
+651028 INFO: Extra dists for selected matplotlib backends: []
+652121 INFO: Processing standard module hook 'hook-PIL.SpiderImagePlugin.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+652822 INFO: Processing pre-safe-import-module hook 'hook-platformdirs.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+657528 WARNING: Hidden import "scipy.special._cdflib" not found!
+657700 INFO: Processing standard module hook 'hook-setuptools._vendor.importlib_metadata.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+658000 INFO: Processing standard module hook 'hook-setuptools._vendor.jaraco.text.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+658681 INFO: Processing standard module hook 'hook-_tkinter.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+658685 INFO: Processing standard module hook 'hook-tzdata.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+662263 INFO: Performing binary vs. data reclassification (3452 entries)
+671684 INFO: Looking for ctypes DLLs
+672048 WARNING: Ignoring /usr/lib64/libgomp.so.1 imported from E:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\torch\_inductor\codecache.py - only basenames are supported with ctypes imports!
+672497 INFO: Analyzing run-time hooks ...
+672559 INFO: Including run-time hook 'pyi_rth_inspect.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+672572 INFO: Including run-time hook 'pyi_rth_pyside6.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+672582 INFO: Processing pre-find-module-path hook 'hook-_pyi_rth_utils.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_find_module_path'
+672598 INFO: Processing standard module hook 'hook-_pyi_rth_utils.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+672618 INFO: Including run-time hook 'pyi_rth_pkgutil.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+672634 INFO: Including run-time hook 'pyi_rth_multiprocessing.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+672646 INFO: Including run-time hook 'pyi_rth_mplconfig.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+672694 INFO: Including run-time hook 'pyi_rth_pkgres.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+672711 INFO: Including run-time hook 'pyi_rth_setuptools.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+672723 INFO: Including run-time hook 'pyi_rth_pyqtgraph_multiprocess.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\rthooks'
+672737 INFO: Including run-time hook 'pyi_rth__tkinter.py' from 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+673298 INFO: Creating base_library.zip...
+673700 INFO: Looking for dynamic libraries
+E:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\pydantic\experimental\__init__.py:7: PydanticExperimentalWarning: This module is experimental, its contents are subject to change and deprecation.
+  warnings.warn(
+W1126 10:05:08.103000 3948 .venv\Lib\site-packages\torch\distributed\elastic\multiprocessing\redirects.py:29] NOTE: Redirects are currently not supported in Windows or MacOs.
+E:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\PyInstaller\building\build_main.py:227: DeprecationWarning: `torch.distributed._sharding_spec` will be deprecated, use `torch.distributed._shard.sharding_spec` instead
+  __import__(package)
+E:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\PyInstaller\building\build_main.py:227: DeprecationWarning: `torch.distributed._sharded_tensor` will be deprecated, use `torch.distributed._shard.sharded_tensor` instead
+  __import__(package)
+E:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\PyInstaller\building\build_main.py:227: DeprecationWarning: `torch.distributed._shard.checkpoint` will be deprecated, use `torch.distributed.checkpoint` instead
+  __import__(package)
+gc:0: ResourceWarning: gc: 18 uncollectable objects at shutdown; use gc.set_debug(gc.DEBUG_UNCOLLECTABLE) to list them
+792448 INFO: Extra DLL search directories (AddDllDirectory): ['E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\shiboken6', 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\numpy.libs', 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\cv2\\../../x64/vc14/bin', 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\torch\\lib', 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\pandas.libs', 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\scipy.libs', 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\torchvision', 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\torchvision', 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\torchvision', 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\torchvision', 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\shapely.libs']
+792448 INFO: Extra DLL search directories (PATH): ['E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\PySide6']
+817565 WARNING: Library not found: could not resolve 'nvonnxparser_10.dll', dependency of 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\onnxruntime\\capi\\onnxruntime_providers_tensorrt.dll'.
+817566 WARNING: Library not found: could not resolve 'nvinfer_plugin_10.dll', dependency of 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\onnxruntime\\capi\\onnxruntime_providers_tensorrt.dll'.
+817567 WARNING: Library not found: could not resolve 'nvinfer_10.dll', dependency of 'E:\\pyfile\\OpenLY-pro1\\.venv\\Lib\\site-packages\\onnxruntime\\capi\\onnxruntime_providers_tensorrt.dll'.
+818488 INFO: Warnings written to e:\pyfile\OpenLY-pro1\build\OpenLY\warn-OpenLY.txt
+819398 INFO: Graph cross-reference written to e:\pyfile\OpenLY-pro1\build\OpenLY\xref-OpenLY.html
+820220 INFO: checking PYZ
+820220 INFO: Building PYZ because PYZ-00.toc is non existent
+820221 INFO: Building PYZ (ZlibArchive) e:\pyfile\OpenLY-pro1\build\OpenLY\PYZ-00.pyz
+832173 INFO: Building PYZ (ZlibArchive) e:\pyfile\OpenLY-pro1\build\OpenLY\PYZ-00.pyz completed successfully.
+832374 INFO: checking PKG
+832374 INFO: Building PKG because PKG-00.toc is non existent
+832374 INFO: Building PKG (CArchive) OpenLY.pkg
+832505 INFO: Building PKG (CArchive) OpenLY.pkg completed successfully.
+832510 INFO: Bootloader E:\pyfile\OpenLY-pro1\.venv\Lib\site-packages\PyInstaller\bootloader\Windows-64bit-intel\run.exe
+832510 INFO: checking EXE
+832511 INFO: Building EXE because EXE-00.toc is non existent
+832511 INFO: Building EXE from EXE-00.toc
+832511 INFO: Copying bootloader EXE to e:\pyfile\OpenLY-pro1\build\OpenLY\OpenLY.exe
+832615 INFO: Copying icon to EXE
+832667 INFO: Copying 0 resources to EXE
+832668 INFO: Embedding manifest in EXE
+832716 INFO: Appending PKG archive to EXE
+832767 INFO: Fixing EXE headers
+833105 INFO: Building EXE from EXE-00.toc completed successfully.
+833173 INFO: checking COLLECT
+833173 INFO: Building COLLECT because COLLECT-00.toc is non existent
+833174 INFO: Removing dir e:\pyfile\OpenLY-pro1\dist\OpenLY
+838631 INFO: Building COLLECT COLLECT-00.toc
+976591 INFO: Building COLLECT COLLECT-00.toc completed successfully.
+976890 INFO: Build complete! The results are available in: e:\pyfile\OpenLY-pro1\dist

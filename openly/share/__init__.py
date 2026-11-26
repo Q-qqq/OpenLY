@@ -15,7 +15,9 @@ from pathlib import Path
 
 # 项目根目录（share/__init__.py → share/ → openly/ → OpenLY-pro/）
 ROOT = Path(__file__).resolve().parents[2]
-__version__ = "洛业LY"
+
+# ── 版本号（唯一手改点：openly/share/version.py）────────
+from openly.share.version import __version__ as __version__  # noqa: E402
 
 # ── 支持的图像格式 ──────────────────────────────────────
 IMG_FORMATS = frozenset({

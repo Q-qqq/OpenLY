@@ -8,13 +8,19 @@
 ;    1) 双击本文件 → Inno Setup Compiler 打开 → 按 F9（或用菜单 Build > Compile）
 ;    2) 命令行：& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "E:\pyfile\OpenLY-pro1\installer\OpenLY.iss"
 ;
-;  产物：E:\pyfile\OpenLY-pro1\installer\output\OpenLY-Setup-洛业LY.exe （约 2.6~3.2 GB）
+;  产物：E:\pyfile\OpenLY-pro1\installer\output\OpenLY-Setup-<version>.exe （约 2.3~3.2 GB）
 ; ============================================================================
 
 #define MyAppName        "OpenLY"
-#define MyAppVersion     "洛业LY"
 #define MyAppExeName     "OpenLY.exe"
 #define MySourceDir      "E:\pyfile\OpenLY-pro1\dist\OpenLY"
+
+; 版本号不在此手写：OpenLY.exe 的版本资源由 PyInstaller 从
+; openly/share/version.py 生成，这里直接读取，保证 exe / 安装包一致。
+; 注意：必须先完成 PyInstaller 打包，再编译本脚本。
+#define MyAppVersion     GetStringFileInfo(AddBackslash(MySourceDir) + MyAppExeName, "ProductVersion")
+#define MyAppVersionInfo GetVersionNumbersString(AddBackslash(MySourceDir) + MyAppExeName)
+
 #define MyIcoFile        "E:\pyfile\OpenLY-pro1\installer\OpenLY.ico"
 #define MyOutputDir      "E:\pyfile\OpenLY-pro1\installer\output"
 
@@ -24,7 +30,7 @@ AppId={{2C0E9A41-7B36-4C8D-9F51-3A6D2B7E8C15}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion={#MyAppVersionInfo}
 VersionInfoCompany=OpenLY
 VersionInfoDescription=OpenLY 安装程序
 

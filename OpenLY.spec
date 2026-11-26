@@ -19,6 +19,15 @@ from PyInstaller.utils.hooks import collect_all
 ROOT = Path(SPECPATH).resolve()
 VENDORED_YOLO = ROOT / "openly" / "modules" / "training" / "models" / "yolo"
 
+# ── Windows 版本资源（版本号唯一来源：openly/share/version.py）──
+# 生成 installer/version_info.txt，安装包再从 exe 读取版本。
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.gen_version_info import write_version_info  # noqa: E402
+
+VERSION_FILE = write_version_info(ROOT / "installer" / "version_info.txt")
+
 if not (VENDORED_YOLO / "ultralytics").is_dir():
     raise SystemExit(f"找不到内置 ultralytics: {VENDORED_YOLO / 'ultralytics'}")
 
@@ -39,6 +48,13 @@ datas = [(str(ROOT / "resources"), "resources")]
 weights_dir = ROOT / "weights"
 if weights_dir.is_dir():
     datas.append((str(weights_dir), "weights"))
+
+# 程序图标：resources/images/logo.png。
+# Windows 上 exe 图标必须是 .ico，但 PyInstaller 在安装了 Pillow 时会
+# 自动把 PNG 转成多尺寸 ICO（16/24/32/48/64/128/256）再嵌入 exe。
+ICON = ROOT / "resources" / "images" / "logo.png"
+if not ICON.is_file():
+    raise SystemExit(f"找不到程序图标: {ICON}")
 
 ultra_datas, binaries, hiddenimports = collect_all("ultralytics")
 datas += [
@@ -92,6 +108,8 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name="OpenLY",
+    icon=str(ICON),
+    version=str(VERSION_FILE),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

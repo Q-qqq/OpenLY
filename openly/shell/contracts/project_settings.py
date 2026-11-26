@@ -1,7 +1,8 @@
-"""项目设置数据实体 —— ProjectSettings。
+"""项目数据合约 —— ProjectSettings 与 ProjectEntry。
 
-定义单个项目的持久化配置字段。从 ``openly.core.settings`` 迁移至
-项目管理模块 Contracts 层。
+``ProjectSettings`` 定义单个项目的持久化配置字段；``ProjectEntry``
+是项目列表的展示条目（路径 + 存在性 + 任务类型）。从
+``openly.core.settings`` 迁移至项目管理模块 Contracts 层。
 
 纯数据合约，无外部依赖注入。
 """
@@ -108,3 +109,18 @@ class ProjectSettings:
                 setattr(settings, k, v)
         settings.name = str(project_path)
         return settings
+
+
+@dataclass(frozen=True)
+class ProjectEntry:
+    """项目列表展示条目。
+
+    Attributes:
+        path: 项目根目录路径。
+        exists: 路径在磁盘上是否存在。
+        task: ``SETTINGS.json`` 中的规范任务名；路径失效或无法读取时为 None。
+    """
+
+    path: str
+    exists: bool
+    task: str | None = None

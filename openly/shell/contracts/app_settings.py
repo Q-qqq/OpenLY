@@ -59,8 +59,21 @@ class AppSettings:
     # ── 项目列表管理 ──
 
     def add_project(self, project: str | Path) -> None:
+        """注册项目，并把它排到列表首位。
+
+        新建项目和打开项目都经过这里：最近使用的项目始终在最前，
+        下次打开项目管理对话框时可直接双击首项。已有记录必须先剔除
+        再插入首位 —— 若只追加，``dedupe_projects`` 会保留旧位置，
+        顺序不会变化。
+
+        Args:
+            project: 项目根目录路径。
+        """
         project = str(Path(project))
-        self.projects.append(project)
+        self.projects = [
+            p for p in self.projects if str(p).strip() and str(Path(p)) != project
+        ]
+        self.projects.insert(0, project)
         self.current_project = project
         self.dedupe_projects()
 

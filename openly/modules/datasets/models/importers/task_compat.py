@@ -8,18 +8,13 @@
 from __future__ import annotations
 
 from openly.modules.datasets.models.importers.types import ParsedDataset
-from openly.share.enums.tasks import canonical_task
-
-# 任务 → 界面显示名
-TASK_DISPLAY_NAMES: dict[str, str] = {
-    "detect": "目标检测",
-    "segment": "实例分割",
-    "yoloe": "YOLOE 开放词汇分割",
-    "semantic": "语义分割",
-    "obb": "旋转框检测",
-    "pose": "关键点检测",
-    "classify": "图像分类",
-}
+# task_display_name / TASK_DISPLAY_NAMES 从 share 层统一提供；
+# 本模块继续 re-export，保持既有的 `from ...task_compat import task_display_name` 兼容
+from openly.share.enums.tasks import (
+    TASK_DISPLAY_NAMES,
+    canonical_task,
+    task_display_name,
+)
 
 # 单行标注去掉类别索引后的坐标个数 → 可对应的任务
 # detect: cx cy w h → 4
@@ -61,21 +56,6 @@ class DatasetTaskMismatchError(ValueError):
     继承 ``ValueError`` 以兼容既有 ``except ValueError`` 调用方，
     同时让上层能把「业务校验失败」与「解析异常」区分开来处理。
     """
-
-
-def task_display_name(task: str) -> str:
-    """任务标识 → 界面显示名。
-
-    Args:
-        task: 任务类型字符串（支持历史别名）。
-
-    Returns:
-        中文显示名；未知任务原样返回。
-    """
-    if not task:
-        return "未知任务"
-    name = canonical_task(task)
-    return TASK_DISPLAY_NAMES.get(name, task)
 
 
 def is_classify_task(task: str) -> bool:

@@ -10,6 +10,7 @@ from pathlib import Path
 
 
 import qasync
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 # 将项目根目录加入 Python 路径，支持直接运行此文件
@@ -102,11 +103,27 @@ class OpenLYApplication:
         self._main_window.show_start_dialog()
 
     # ═══════════════════════════════════════════════════════
+    # 窗口图标
+    # ═══════════════════════════════════════════════════════
+
+    @staticmethod
+    def _apply_window_icon(app: QApplication) -> None:
+        """设置窗口/任务栏图标，与 exe 图标同用 ``resources/images/logo.png``。
+
+        打包后 ``ROOT`` 指向 ``_internal``，spec 已把 ``resources`` 放进去；
+        源码运行时 ``ROOT`` 即项目根目录，两种场景都能找到同一份文件。
+        """
+        icon_path = ROOT / "resources" / "images" / "logo.png"
+        if icon_path.is_file():
+            app.setWindowIcon(QIcon(str(icon_path)))
+        else:
+            LOGGER.warning(f"程序图标不存在 path={icon_path}，使用默认图标")
 
     @staticmethod
     def run() -> int:
         """标准入口点（供 ``python -m openly`` 调用）。"""
         app = QApplication(sys.argv)
+        OpenLYApplication._apply_window_icon(app)
         loop = qasync.QEventLoop(app)
         asyncio.set_event_loop(loop)
 

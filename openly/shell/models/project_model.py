@@ -12,8 +12,9 @@ import time
 from pathlib import Path
 
 from openly.share import LOGGER
+from openly.share.enums.tasks import canonical_task
 from openly.shell.contracts.app_settings import AppSettings
-from openly.shell.contracts.project_settings import ProjectSettings
+from openly.shell.contracts.project_settings import ProjectEntry, ProjectSettings
 
 
 class SettingsModel:
@@ -58,6 +59,48 @@ class SettingsModel:
     def valid_project_paths(self) -> list[str]:
         """所有有效项目的路径列表（去重且存在）。"""
         return self.app_settings.valid_projects
+
+    def list_project_entries(self) -> list[ProjectEntry]:
+        """获取项目列表展示条目（路径、存在性、任务类型）。
+
+        路径存在时只读 ``SETTINGS.json`` 的 ``task`` 字段，不创建或修改
+        任何文件 —— ``ProjectSettings.load`` 在文件缺失时会写入默认设置，
+        不能用于列表展示。
+
+        Returns:
+            按 ``all_projects`` 顺序排列的条目列表（含磁盘上已失效的路径）。
+        """
+        entries: list[ProjectEntry] = []
+        for project_path in self.all_project_paths:
+            exists = Path(project_path).exists()
+            task = self._read_project_task(project_path) if exists else None
+            entries.append(ProjectEntry(path=project_path, exists=exists, task=task))
+        return entries
+
+    @staticmethod
+    def _read_project_task(project_path: str | Path) -> str | None:
+        """读取项目任务类型（只读，不产生副作用）。
+
+        Args:
+            project_path: 项目根目录路径。
+
+        Returns:
+            规范任务名；文件缺失、解析失败或没有 ``task`` 字段时返回 None。
+        """
+        from openly.share.file_io import read_json
+
+        settings_file = Path(project_path) / "SETTINGS.json"
+        if not settings_file.is_file():
+            return None
+
+        try:
+            data = read_json(str(settings_file))
+        except Exception:
+            LOGGER.exception(f"读取项目任务失败 path={settings_file}")
+            return None
+
+        task = data.get("task") if isinstance(data, dict) else None
+        return canonical_task(str(task)) if task else None
 
     # ── 项目验证 ──────────────────────────────────────
 
@@ -315,11 +358,12 @@ class SettingsModel:
             file_path: JSON 文件路径。默认 ROOT / "SETTINGS.json"。
         """
         from dataclasses import asdict
-        from openly.share import ROOT
+        from openly.share import ROOT, __version__
         from openly.share.file_io import write_json
 
         file_path = Path(file_path) if file_path else ROOT / "SETTINGS.json"
         self.app_settings.dedupe_projects()
+        self.app_settings.version = __version__  # 记录最后写入时的软件版本
         write_json(str(file_path), asdict(self.app_settings))
 
     def load_app_settings(self, file_path: str | Path | None = None) -> AppSettings:
@@ -331,9 +375,9 @@ class SettingsModel:
         Returns:
             加载的 AppSettings 实例。
         """
-        from openly.share import ROOT
+        from openly.share import ROOT, __version__
         from openly.share.file_io import read_json
-        from dataclasses import asdict, fields
+        from dataclasses import fields
 
         file_path = Path(file_path) if file_path else ROOT / "SETTINGS.json"
 
@@ -350,6 +394,10 @@ class SettingsModel:
         for k, v in data.items():
             if k in field_names:
                 setattr(settings, k, v)
+
+        # 旧文件可能记录历史值（如已废弃的 "OpenLY 3.0.0"、"洛业LY"），
+        # 统一刷新为当前版本；数据兼容判断应使用独立的 schema 版本。
+        settings.version = __version__
 
         self.app_settings = settings
         return self.app_settings

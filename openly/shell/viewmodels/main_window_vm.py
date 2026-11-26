@@ -11,7 +11,7 @@ from pathlib import Path
 from PySide6.QtCore import Signal
 
 from openly.core.observable import Observable
-from openly.shell.contracts.project_settings import ProjectSettings
+from openly.shell.contracts.project_settings import ProjectEntry, ProjectSettings
 from openly.shell.models.project_model import SettingsModel
 from openly.share.Pathes import PATHES
 
@@ -65,6 +65,11 @@ class MainWindowViewModel(Observable):
     def valid_project_paths(self) -> list[str]:
         """所有磁盘上仍存在的项目路径。"""
         return self._model.valid_project_paths
+
+    @property
+    def project_entries(self) -> list[ProjectEntry]:
+        """项目列表展示条目（路径、存在性、任务类型）。"""
+        return self._model.list_project_entries()
 
     # ═══════════════════════════════════════════════════════
     # 项目生命周期
