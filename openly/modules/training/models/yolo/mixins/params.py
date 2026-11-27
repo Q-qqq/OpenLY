@@ -225,6 +225,9 @@ class YoloParamMixin:
         configs = self._clean_params(self._params.get_values())
         op_keys = self._get_operation_param_keys(param_group)
         configs = {k: v for k, v in configs.items() if k in op_keys}
+        # 界面不再暴露 workers。不传时 ultralytics 用 default.yaml 的 8，
+        # Windows 上会 spawn 子进程并重新执行入口。训练、验证、预测、导出都固定为 0。
+        configs["workers"] = 0
         configs["project"] = str(PATHES.get_experiments_root())
         configs["name"] = PATHES.experiment_dir.name
         configs["exist_ok"] = True

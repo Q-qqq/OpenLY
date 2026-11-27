@@ -391,14 +391,6 @@ class YOLOParamSchema(ParamSchema):
         min_level=Level.BEGINNER, operations="All", section="基础参数",
     )
 
-    workers = ParamDef(
-        key="workers", name="加载线程数",
-        description="数据加载线程数，线程越多加载越快但占用内存. win系统建议0",
-        widget_type="QSpinBox", param_type="int", default=0,
-        min=0, max=10000, task="All", browsable=False,
-        min_level=Level.INTERMEDIATE, operations="train", section="基础参数",
-    )
-
     cfg = ParamDef(
         key="cfg", name="自定义配置",
         description="自定义 YAML 配置文件路径，用于覆盖默认参数值",

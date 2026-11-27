@@ -45,6 +45,8 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
     toggle_pred_requested = Signal()             # 空格切换预测显示 → Panel → VM
 
     EDGE_THRESHOLD: int = 5  # 边缘触发阈值（像素）
+    WHEEL_ZOOM_BASE: float = 1.1  # 标准滚轮一格（angleDelta=120）的缩放倍率
+    MIN_PIX_HALF: float = 24.0    # 缩小下限（半宽/半高），避免缩到不可见
 
     def __init__(self, parent=None):
         super().__init__(parent); self._init_label_common()
@@ -129,15 +131,26 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
         self.translate_x = self.translate_y = 0; self.update()
 
     def scalePix(self, hw, hh, cx, cy):
+        """以屏幕锚点 (cx, cy) 缩放，锚点下的图像像素保持不动。
+
+        中心在本次调用内立刻更新。滚轮在一次绘制前会连续进入多次，
+        若把中心修正留到 paintEvent，下一次缩放仍沿用旧中心，画面会跳开。
+        """
+        if self.pix is None or self.pix_half_width <= 0 or self.pix_half_height <= 0:
+            return
         ow, oh = self.pix_half_width, self.pix_half_height
-        self.pix_half_width = hw if hw else self.pix_half_width
-        self.pix_half_height = hh if hh else self.pix_half_height
-        sx = self.pix_half_width / ow if ow > 0 else 1
-        sy = self.pix_half_height / oh if oh > 0 else 1
-        x1, y1 = self.center[0] - cx, self.center[1] - cy
-        x2, y2 = (ow - x1) * sx, (oh - y1) * sy
-        self.scale_left_w = int(x1 + x2); self.scale_right_w = self.pix_half_width*2 - self.scale_left_w
-        self.scale_up_h = int(y1 + y2); self.scale_down_h = self.pix_half_height*2 - self.scale_up_h
+        if hw:
+            self.pix_half_width = float(hw)
+        if hh:
+            self.pix_half_height = float(hh)
+        sx = self.pix_half_width / ow
+        sy = self.pix_half_height / oh
+        self.center = (
+            cx + (self.center[0] - cx) * sx,
+            cy + (self.center[1] - cy) * sy,
+        )
+        self.scale_left_w = self.scale_right_w = self.pix_half_width
+        self.scale_up_h = self.scale_down_h = self.pix_half_height
         self.update()
 
     def finishZoom(self):
@@ -181,8 +194,12 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
         self.center = (self.center[0]+self.translate_x, self.center[1]+self.translate_y)
         pu = QPointF(self.center[0]-self.scale_left_w, self.center[1]-self.scale_up_h)
         pr = QPointF(self.center[0]+self.scale_right_w, self.center[1]+self.scale_down_h)
-        self.viewport = QRect(pu.toPoint(), pr.toPoint())
         w, h = pr.x()-pu.x(), pr.y()-pu.y()
+        # QRect(topLeft, bottomRight) 会把右下角算进矩形，宽高多 1px，锚点会偏
+        self.viewport = QRect(
+            int(round(pu.x())), int(round(pu.y())),
+            max(1, int(round(w))), max(1, int(round(h))),
+        )
         self.center = (pu.x()+w/2, pu.y()+h/2)
         self.scale_left_w = self.scale_right_w = w/2
         self.scale_down_h = self.scale_up_h = h/2
@@ -246,17 +263,31 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
             self.old_size = min(self.width(), self.height()); self.fit()
 
     def wheelEvent(self, event):
-        if not self.pix: return
+        if not self.pix or self.pix_half_width <= 0 or self.pix_half_height <= 0:
+            return
         delta = event.angleDelta().y()
-        if (self.pix_half_height > 24 and self.pix_half_width > 24) or delta > 0:
-            # 指数缩放：每次滚轮乘以固定因子，放大/缩小幅度始终与当前尺寸成正比
-            factor = 1.1 if delta > 0 else 1 / 1.1
-            hw = self.pix_half_width * factor
-            hh = self.pix_half_height * factor
-            # 放大时以鼠标位置为中心，缩小时以控件中心为基准
-            x = event.position().x() if delta > 0 else self.width() / 2
-            y = event.position().y() if delta > 0 else self.height() / 2
-            self.scalePix(hw, hh, x, y)
+        if delta == 0:
+            return
+        zoom_in = delta > 0
+        if not zoom_in and (
+            self.pix_half_width <= self.MIN_PIX_HALF
+            or self.pix_half_height <= self.MIN_PIX_HALF
+        ):
+            return
+        # 按滚轮格数缩放：一格 120，不足一格按比例，避免高精度滚轮每次都跳 10%
+        factor = self.WHEEL_ZOOM_BASE ** (delta / 120.0)
+        if not zoom_in:
+            factor = max(
+                factor,
+                self.MIN_PIX_HALF / self.pix_half_width,
+                self.MIN_PIX_HALF / self.pix_half_height,
+            )
+        pos = event.position()
+        self.scalePix(
+            self.pix_half_width * factor,
+            self.pix_half_height * factor,
+            pos.x(), pos.y(),
+        )
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:

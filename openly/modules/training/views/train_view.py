@@ -706,4 +706,9 @@ class TrainView(QWidget):
 
     def _on_log_message(self, level: str, message: str) -> None:
         """日志消息 → 终端日志控件。"""
+        if level in ("PROGRESS", "PROGRESS_DONE"):
+            self.ui.train_log_f.update_progress(
+                message, done=level == "PROGRESS_DONE",
+            )
+            return
         self.ui.train_log_f.append(level, message)

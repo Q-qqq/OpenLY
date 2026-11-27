@@ -18,7 +18,6 @@
     "cos_lr": true,
     "amp": true,
     "cache": true,
-    "workers": 0,
     "slice": false,
     "close_mosaic": 20,
     "multi_scale": 0.15,

@@ -20,7 +20,6 @@
     "warmup_epochs": 3,
     "amp": true,
     "cache": true,
-    "workers": 0,
     "close_mosaic": 20,
     "multi_scale": 0.0,
     "cls_pw": 0.5,

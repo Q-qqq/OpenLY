@@ -18,7 +18,6 @@
     "cos_lr": false,
     "amp": true,
     "cache": true,
-    "workers": 0,
     "val": true,
     "plots": true,
     "slice": false,

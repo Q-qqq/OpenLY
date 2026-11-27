@@ -207,6 +207,7 @@ class YoloModel(
                 configs["data"] = self._hook_ensure_semantic_masks(configs["data"])
 
             slice_args = self._take_non_yolo_args(configs)
+            enable_tqdm_capture()
             with slice_args_scope(slice_args):
                 model.val(**configs, **self._hook_engine_overrides("val"))
 
@@ -222,6 +223,7 @@ class YoloModel(
             LOGGER.exception("验证异常")
             self.val_interrupted.emit("验证异常")
         finally:
+            disable_tqdm_capture()
             self._stop_requested = False
             self._active_op = None
             LOGGER.valing = False

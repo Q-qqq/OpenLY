@@ -22,7 +22,6 @@
     "cos_lr": false,
     "amp": true,
     "cache": true,
-    "workers": 0,
     "pose": 12.0,
     "kobj": 1.0,
     "rle": 1.0,

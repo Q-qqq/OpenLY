@@ -23,7 +23,6 @@
     "cos_lr": false,
     "amp": true,
     "cache": true,
-    "workers": 0,
     "dropout": 0.2,
     "close_mosaic": 5,
     "auto_augment": "randaugment",

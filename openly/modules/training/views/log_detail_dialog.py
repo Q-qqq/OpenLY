@@ -38,6 +38,7 @@ class LogDetailDialog(FramelessDialog):
         "ERROR": "#ff355e",
         "CRITICAL": "#ff355e",
         "METRIC": "#00ff9d",
+        "PROGRESS": "#00ff9d",
         "DEBUG": "#888888",
     }
 
@@ -68,6 +69,7 @@ class LogDetailDialog(FramelessDialog):
 
         # ── 连接实时日志信号 ──
         log_widget.log_appended.connect(self._on_log_appended)
+        log_widget.log_replaced.connect(self._on_log_replaced)
 
         # ── 初始加载全部历史日志 ──
         self._populate(list(log_widget._lines))
@@ -107,6 +109,13 @@ class LogDetailDialog(FramelessDialog):
         cursor.movePosition(QTextCursor.MoveOperation.End)
         cursor.insertHtml(html)
         # 自动滚动到底部
+        scrollbar = te.verticalScrollBar()
+        scrollbar.setValue(scrollbar.maximum())
+
+    def _on_log_replaced(self, _ts: str, _level: str, _msg: str) -> None:
+        """进度行就地更新 → 按控件里的全文重绘，避免末行对不齐。"""
+        self._populate(list(self._log_widget._lines))
+        te = self.ui.log_text_edit
         scrollbar = te.verticalScrollBar()
         scrollbar.setValue(scrollbar.maximum())
 

@@ -199,32 +199,90 @@ class _TQDMLogStream:
 
     def __init__(self, original_stream) -> None:
         self._orig = original_stream
+        self._last = ""
+        self._live = False
 
     def write(self, s: str) -> None:
-        """写入原始流并提取 tqdm 100% 进度行发射为 METRIC 日志信号。"""
-        self._orig.write(s)
-        clean = _ANSI_RE.sub('', s).strip('\r\n')
-        if clean and "100%" in clean:
-            ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            signal_log_handler.log_emitted.emit("METRIC", clean, ts, None)
+        """写入原始流，并把进度行同步到界面日志。
+
+        进行中的帧就地刷新同一行；进度条换行结束时把该行定格，
+        并写入文件日志。有无控制台都走这条路径。
+        """
+        if self._orig is not None:
+            try:
+                self._orig.write(s)
+            except Exception:
+                pass
+        text = _ANSI_RE.sub('', s)
+        body = text.strip('\r\n')
+        if body and body != self._last:
+            self._last = body
+            self._live = True
+            _publish_tqdm_progress(body, done=False)
+        elif body:
+            self._live = True
+        if text.endswith('\n'):
+            self._finish()
+
+    def _finish(self) -> None:
+        """进度条换行结束：定格当前行并写入文件。"""
+        if not self._live or not self._last:
+            return
+        _publish_tqdm_progress(self._last, done=True)
+        self._live = False
 
     def flush(self) -> None:
         """透传 flush。"""
-        self._orig.flush()
+        if self._orig is None:
+            return
+        try:
+            self._orig.flush()
+        except Exception:
+            pass
+
+    def isatty(self) -> bool:
+        """无控制台或原始流不可用时视为非终端。"""
+        if self._orig is None:
+            return False
+        try:
+            return bool(self._orig.isatty())
+        except Exception:
+            return False
 
     def __getattr__(self, name: str):
         """其他属性委托给原始流。"""
         return getattr(self._orig, name)
 
 
+def _publish_tqdm_progress(clean: str, *, done: bool) -> None:
+    """把 tqdm 进度送进界面日志。
+
+    ``done=False`` 时界面就地刷新当前进度行；``done=True`` 时定格该行，
+    并写入文件。文件不记录中间帧，避免训练日志被进度刷屏。
+
+    Args:
+        clean: 已去掉 ANSI 和控制符的进度文本。
+        done: 进度条是否已经换行结束。
+    """
+    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    level = "PROGRESS_DONE" if done else "PROGRESS"
+    signal_log_handler.log_emitted.emit(level, clean, ts, False)
+    if not done or _file_handler is None:
+        return
+    record = logging.LogRecord(
+        "openly.share", logging.INFO, "", 0, clean, (), None,
+    )
+    _file_handler.handle(record)
+
+
 def enable_tqdm_capture() -> None:
     """启用 tqdm 进度条日志捕获。
 
     Monkey-patch ``TQDM.__init__``，将 ``_TQDMLogStream`` 注入为
-    tqdm 的输出流（原 ``sys.stdout``）。每次 ``_display()`` 渲染进度条时，
-    完整进度行（含百分比、进度条、速率、耗时）作为 METRIC 级别日志信号发射。
+    tqdm 的输出流（原 ``sys.stdout``）。进度行在界面日志中就地刷新，
+    有无控制台都一样；结束时的那一行再写入文件。
 
-    幂等调用。训练结束后应调用 ``disable_tqdm_capture()`` 恢复。
+    幂等调用。训练或验证结束后应调用 ``disable_tqdm_capture()`` 恢复。
     """
     global _tqdm_patched, _tqdm_orig_init
 

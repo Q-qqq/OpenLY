@@ -23,7 +23,6 @@
     "cos_lr": false,
     "amp": true,
     "cache": true,
-    "workers": 0,
     "mask_ratio": 2,
     "cls_remap": true,
     "box": 7.5,

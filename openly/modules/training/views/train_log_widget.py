@@ -48,6 +48,7 @@ class TrainLogWidget(QWidget):
 
     # ── 信号 ──
     log_appended = Signal(str, str, str)  # (timestamp, level, message)
+    log_replaced = Signal(str, str, str)  # 就地替换最后一条进度行
 
     # ── 日志级别默认配色 ──
     DEFAULT_LEVEL_COLORS: dict[str, QColor] = {
@@ -55,6 +56,7 @@ class TrainLogWidget(QWidget):
         "WARNING": QColor(255, 165, 0),
         "ERROR": QColor(255, 53, 94),
         "METRIC": QColor(0, 255, 157),
+        "PROGRESS": QColor(0, 255, 157),
         "DEBUG": QColor(136, 136, 136),
         "CRITICAL": QColor(255, 53, 94),
     }
@@ -193,6 +195,7 @@ class TrainLogWidget(QWidget):
             "ERROR": self._error_color,
             "CRITICAL": self._error_color,
             "METRIC": self._metric_color,
+            "PROGRESS": self._metric_color,
             "DEBUG": self._debug_color,
         }
         self.update()
@@ -215,6 +218,29 @@ class TrainLogWidget(QWidget):
             self._lines = self._lines[-self.MAX_LINES:]
         self._scroll_offset = 0  # 新日志到来自动滚到底部
         self.log_appended.emit(ts, level_upper, message)  # 通知弹窗实时更新
+        self.update()
+
+    def update_progress(self, message: str, *, done: bool = False) -> None:
+        """就地更新最后一条进度；结束后定格为普通指标行。
+
+        最后一行不是进行中的进度时新开一行，避免盖掉穿插进来的其他日志。
+
+        Args:
+            message: 当前进度文本。
+            done: 为 True 时把该行定格，下一条进度会另起一行。
+        """
+        level = "METRIC" if done else "PROGRESS"
+        if self._lines and self._lines[-1][1] == "PROGRESS":
+            ts = self._lines[-1][0]
+            self._lines[-1] = (ts, level, message)
+            self.log_replaced.emit(ts, level, message)
+        else:
+            ts = datetime.now().strftime("%H:%M:%S")
+            self._lines.append((ts, level, message))
+            if len(self._lines) > self.MAX_LINES:
+                self._lines = self._lines[-self.MAX_LINES:]
+            self.log_appended.emit(ts, level, message)
+        self._scroll_offset = 0
         self.update()
 
     def clear(self) -> None:

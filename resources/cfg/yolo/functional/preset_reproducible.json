@@ -10,7 +10,6 @@
     "seed": 0,
     "deterministic": true,
     "amp": false,
-    "cache": "disk",
-    "workers": 0
+    "cache": "disk"
   }
 }

@@ -10,7 +10,6 @@
     "device": "CPU",
     "amp": false,
     "cache": false,
-    "workers": 0,
     "batch": 2,
     "rect": true
   }

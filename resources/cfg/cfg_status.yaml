@@ -71,7 +71,6 @@
   - mixup
   - save
   - cache
-  - workers
   - project
   - name
   - verbose
@@ -122,7 +121,6 @@
   - save_period
   - cache
   - device
-  - workers
   - project
   - name
   - pretrained
@@ -243,7 +241,6 @@
     - save_period
     - cache
     - device
-    - workers
     - pretrained
     - optimizer
     - verbose
@@ -678,17 +675,6 @@ device:
   items: 
     - CUDA:0
     - CPU
-  task: All
-  browsable: false
-
-workers: 
-  name: 加载线程数
-  description: 数据加载线程数，线程越多加载越快但占用内存. win系统建议0
-  widgetType: QSpinBox
-  type: int
-  default: 0
-  min: 0
-  max: 10000
   task: All
   browsable: false
 

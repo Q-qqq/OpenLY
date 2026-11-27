@@ -22,7 +22,6 @@
     "cos_lr": false,
     "amp": true,
     "cache": true,
-    "workers": 0,
     "overlap_mask": true,
     "mask_ratio": 4,
     "box": 7.5,

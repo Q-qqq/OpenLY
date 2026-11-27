@@ -63,12 +63,15 @@ class ResizableWindowMixin:
 
     cursor_direction: CursorDirection
     left_btn_pressed: bool
+    moving_window: bool
     drag_point: QPoint
 
     def _init_resize_mixin(self) -> None:
         """初始化混入属性。在宿主 ``__init__`` 中调用。"""
         self.cursor_direction = CursorDirection.Default
         self.left_btn_pressed = False
+        # 按住标题栏拖动窗口；与边缘缩放分开，避免拖到边界后改成调整尺寸
+        self.moving_window = False
         self.drag_point = QPoint(0, 0)
         # 子控件 Enter / 窗口 Leave 时同步临时光标，快速划出边缘也能卸掉
         self_widget: QWidget = self  # type: ignore[assignment]
@@ -102,10 +105,29 @@ class ResizableWindowMixin:
                 self._clear_edge_override()
             return False
 
-        # 进入子控件后父窗口不再收到 mouseMove，按实时坐标决定是否还停在边缘上
-        if event.type() == QEvent.Type.Enter and not self.left_btn_pressed:
+        # 进入子控件后父窗口不再收到 mouseMove，按实时坐标决定是否还停在边缘上。
+        # 按住拖动时不在这里改成调整尺寸光标。
+        if (
+            event.type() == QEvent.Type.Enter
+            and not self.left_btn_pressed
+            and not self._is_plain_drag()
+        ):
             self.get_cursor_direction(QCursor.pos())
         return False
+
+    def _is_plain_drag(self) -> bool:
+        """左键按住拖动、且不是从边缘开始的缩放。
+
+        拖动窗口或界面内容时，指针碰到窗口边界也不应改成调整尺寸的光标。
+
+        Returns:
+            正在普通拖动时为 ``True``。
+        """
+        if self.left_btn_pressed and self.cursor_direction != CursorDirection.Default:
+            return False
+        if self.moving_window or self.left_btn_pressed:
+            return True
+        return bool(QApplication.mouseButtons() & Qt.LeftButton)
 
     # ── 光标方向检测 ──
 
@@ -202,6 +224,9 @@ class ResizableWindowMixin:
             msg = wintypes.MSG.from_address(int(message))
             if msg.message != _WM_NCHITTEST:
                 return None
+            # 按住拖动窗口或内容时，碰到边界不切换成调整尺寸光标
+            if self._is_plain_drag():
+                return None
             # 正在拖边缘时鼠标会离开那几像素，保持按下时的拖拉形状
             if self.left_btn_pressed and self.cursor_direction != CursorDirection.Default:
                 self._show_edge_override(self.cursor_direction)
@@ -292,11 +317,13 @@ class ResizableWindowMixin:
         if event.button() == Qt.LeftButton:
             if self.cursor_direction != CursorDirection.Default:
                 self.left_btn_pressed = True
+                self.moving_window = False
                 self.mouseGrabber()  # type: ignore[attr-defined]
             else:
                 header = getattr(self.ui, header_widget_name, None)
                 if header is not None and header.geometry().contains(event.pos()):
                     self.left_btn_pressed = True
+                    self.moving_window = True
                     self.drag_point = event.globalPos() - self.frameGeometry().topLeft()  # type: ignore[attr-defined]
 
     def _handle_mouse_move(
@@ -313,22 +340,29 @@ class ResizableWindowMixin:
             on_restore_callback: 从最大化恢复时调用的回调（仅 MainWindow 需要）。
         """
         global_point = event.globalPos()
+
+        # 拖动窗口时即使指针落到边缘，也继续移动，不改成缩放
+        if self.moving_window:
+            if on_restore_callback is not None:
+                on_restore_callback()
+            self_widget: QWidget = self  # type: ignore[assignment]
+            self_widget.move(event.globalPos() - self.drag_point)
+            event.accept()
+            return
+
+        if not self.left_btn_pressed:
+            # 按住拖动内容时不根据边缘改光标；松开后再按实时坐标同步
+            if not self._is_plain_drag():
+                self.get_cursor_direction(QCursor.pos())
+            return
+
+        if self.cursor_direction == CursorDirection.Default:
+            return
+
         rect: QRect = self.rect()  # type: ignore[attr-defined]
         top_left = self.mapToGlobal(rect.topLeft())  # type: ignore[attr-defined]
         bottom_right = self.mapToGlobal(rect.bottomRight())  # type: ignore[attr-defined]
-
-        if not self.left_btn_pressed:
-            # 用实时坐标，避免队列里过期的边缘坐标把拖拉光标又写回去
-            self.get_cursor_direction(QCursor.pos())
-        else:
-            if self.cursor_direction != CursorDirection.Default:
-                self._apply_resize_geometry(global_point, top_left, bottom_right)
-            else:
-                if on_restore_callback is not None:
-                    on_restore_callback()
-                self_widget: QWidget = self  # type: ignore[assignment]
-                self_widget.move(event.globalPos() - self.drag_point)
-                event.accept()
+        self._apply_resize_geometry(global_point, top_left, bottom_right)
 
     def _handle_mouse_release(self, event: QMouseEvent) -> None:
         """处理鼠标释放事件。
@@ -337,8 +371,13 @@ class ResizableWindowMixin:
             event: 鼠标事件。
         """
         if event.button() == Qt.LeftButton:
-            resizing = self.cursor_direction != CursorDirection.Default
+            resizing = (
+                self.left_btn_pressed
+                and not self.moving_window
+                and self.cursor_direction != CursorDirection.Default
+            )
             self.left_btn_pressed = False
+            self.moving_window = False
             if resizing:
                 self.releaseMouse()  # type: ignore[attr-defined]
             # 仍停在边缘上就继续显示拖拉光标，否则卸掉临时光标
