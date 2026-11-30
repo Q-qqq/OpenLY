@@ -1581,6 +1581,7 @@ class YOLOParamSchema(ParamSchema):
         self._check_imgsz_mismatch(result)
         self._check_tile(result)
         self._check_resume(result, param_group)
+        self._check_yaml_freeze(result, param_group)
         self._check_export_copy_path(result, param_group)
         return result
 
@@ -1657,6 +1658,52 @@ class YOLOParamSchema(ParamSchema):
             result.add_error(msg, param_key="model")
         for msg in warnings:
             result.add_warning(msg)
+
+    def _check_yaml_freeze(
+        self, result: ParamValidationResult, param_group: str,
+    ) -> None:
+        """YAML 结构模型与层冻结冲突时写入 error。
+
+        从 .yaml 构建的是未训练结构，层冻结只适用于已有权重的微调。
+        两者同时设置时阻止提交，让用户清空冻结或改用 .pt。
+
+        Args:
+            result: 校验结果，错误写入其中。
+            param_group: 当前参数分组。冻结仅训练使用。
+        """
+        if param_group != "train":
+            return
+        model_name = str(self._values.get("model", "") or "")
+        if Path(model_name).suffix.lower() not in {".yaml", ".yml", ".yam"}:
+            return
+        if not self._freeze_is_set(self._values.get("freeze")):
+            return
+        result.add_error(
+            "模型选择了 YAML 结构文件，同时设置了「冻结」，两者冲突。"
+            "请清空「冻结」，或改用 .pt 权重文件后再提交。",
+            param_key="freeze",
+        )
+
+    @staticmethod
+    def _freeze_is_set(value: Any) -> bool:
+        """冻结是否会实际冻住网络层。
+
+        None、空字符串、字面 ``None`` / ``null``，以及 ``0``（``range(0)``，
+        不冻结任何层）视为未冻结。空列表和正整数、层索引列表仍算已设置。
+
+        Args:
+            value: 当前冻结值。
+
+        Returns:
+            会冻结层时返回 True。
+        """
+        if value is None:
+            return False
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and value == 0:
+            return False
+        if isinstance(value, str):
+            return value.strip().lower() not in {"", "none", "null", "0", "0.0"}
+        return True
 
     def _uses_slice_size(self) -> bool:
         """切片开启时，模型实际输入是切片尺寸。
@@ -1986,6 +2033,30 @@ if __name__ == "__main__":
     s_fz.reset_values()
     assert s_fz._values["freeze"] is None
     print("✓ freeze 重置为 None")
+
+    # ── yaml 模型与 freeze 互斥 ──
+    s_yaml_fz = YOLOParamSchema()
+    s_yaml_fz.set_value("model", "yolo26.yaml")
+    s_yaml_fz.set_value("freeze", 10)
+    bad_fz = s_yaml_fz.validate("train", "detect")
+    assert bad_fz.errors and "冻结" in bad_fz.errors[0]
+    assert bad_fz.error_params.get("freeze")
+    s_yaml_fz.set_value("freeze", None)
+    assert not any("冻结" in e for e in s_yaml_fz.validate("train", "detect").errors)
+    s_yaml_fz.set_value("freeze", "")
+    assert not any("冻结" in e for e in s_yaml_fz.validate("train", "detect").errors)
+    s_yaml_fz.set_value("model", "yolo26n.pt")
+    s_yaml_fz.set_value("freeze", [0, 1])
+    assert not any("冻结" in e for e in s_yaml_fz.validate("train", "detect").errors)
+    s_yaml_fz.set_value("model", "custom.yml")
+    s_yaml_fz.set_value("freeze", 0)
+    assert not any("冻结" in e for e in s_yaml_fz.validate("train", "detect").errors)
+    s_yaml_fz.set_value("freeze", "0")
+    assert not any("冻结" in e for e in s_yaml_fz.validate("train", "detect").errors)
+    s_yaml_fz.set_value("freeze", 1)
+    assert any("冻结" in e for e in s_yaml_fz.validate("train", "detect").errors)
+    assert not any("冻结" in e for e in s_yaml_fz.validate("val", "detect").errors)
+    print("✓ yaml 模型与 freeze 互斥")
 
     # ── 实验 .pt 写入 model / pretrained 选项 ──
     assert _unique_extend(["a.pt", "b.pt"], ["b.pt", "c.pt"]) == ["a.pt", "b.pt", "c.pt"]
