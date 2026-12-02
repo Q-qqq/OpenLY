@@ -5,13 +5,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Callable
 
 import numpy as np
-from PySide6.QtCore import Qt, QRectF
-from PySide6.QtGui import QBrush, QMouseEvent, QPainter, QPen, QColor
+from PySide6.QtCore import Qt, QPointF
+from PySide6.QtGui import QBrush, QMouseEvent, QPainter, QPen, QColor, QPolygonF
 
-from openly.modules.annotation.services.pencil_service import PencilService
-from openly.modules.annotation.tools.plugins.base import AnnotationPlugin
+from openly.share import LOGGER
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.ui.widgets.canvas.transform import CoordinateTransform
+from openly.modules.annotation.services.pencil_service import PencilService
+from openly.modules.annotation.tools.plugins.base import AnnotationPlugin
 
 if TYPE_CHECKING:
     from openly.modules.annotation.tools.annotation_tool import AnnotationTool
@@ -30,7 +31,8 @@ class PencilPlugin(AnnotationPlugin):
         self.use_pen: bool = True
         self.pencil_mode: str = "add"
         self.mask: np.ndarray | None = None
-        self.mask_pixmap = None
+        self._mask_bgra: np.ndarray | None = None
+        self.mask_image = None
         self.line_sp: np.ndarray | None = None
         self.line_ep: np.ndarray | None = None
         self.line_width: int = 5
@@ -38,6 +40,7 @@ class PencilPlugin(AnnotationPlugin):
         self._active_cls: int = 0
         self._brush_mode: str = "add"
         self._brush_size: int = 30
+        self._brush_shape: str = "circle"
 
         self.on_mask_init: Callable | None = None
         self.on_mask_sync: Callable | None = None
@@ -57,6 +60,11 @@ class PencilPlugin(AnnotationPlugin):
         """笔刷线宽（像素）。"""
         return self._brush_size
 
+    @property
+    def brush_shape(self) -> str:
+        """笔刷形状：``circle`` / ``square`` / ``triangle``。"""
+        return self._brush_shape
+
     def set_brush_mode(self, mode: str) -> None:
         """设置笔刷模式。"""
         self._brush_mode = mode
@@ -66,6 +74,21 @@ class PencilPlugin(AnnotationPlugin):
         """设置笔刷线宽。"""
         self._brush_size = size
         self.line_width = size
+        self.refresh_requested.emit()
+
+    def set_brush_shape(self, shape: str) -> None:
+        """设置笔刷形状。
+
+        Args:
+            shape: ``circle`` / ``square`` / ``triangle``。
+        """
+        if shape not in PencilService.BRUSH_SHAPES:
+            LOGGER.warning(f"未知笔刷形状 shape={shape}")
+            return
+        if shape == self._brush_shape:
+            return
+        self._brush_shape = shape
+        self.refresh_requested.emit()
 
     def open_pencil(self, mode: str = "add") -> None:
         """进入铅笔模式。"""
@@ -80,7 +103,9 @@ class PencilPlugin(AnnotationPlugin):
         self.use_pen = True
         self.use_pencil = False
         self.mask = None
-        self.mask_pixmap = None
+        self._mask_bgra = None
+        self.mask_image = None
+        self._last_pencil_pos = None
 
     def draw_overlay(
         self,
@@ -92,8 +117,12 @@ class PencilPlugin(AnnotationPlugin):
         """绘制掩膜与笔刷光标。"""
         if not self.use_pencil:
             return
-        if self.mask_pixmap is not None and transform.viewport:
-            painter.drawPixmap(transform.viewport, self.mask_pixmap)
+        if (
+            self.mask_image is not None
+            and not self.mask_image.isNull()
+            and transform.viewport
+        ):
+            painter.drawImage(transform.viewport, self.mask_image)
         if self._last_pencil_pos is not None:
             painter.setPen(QPen(Qt.GlobalColor.yellow, 2, Qt.PenStyle.SolidLine))
             cls = self._active_cls
@@ -109,9 +138,10 @@ class PencilPlugin(AnnotationPlugin):
                 if transform.pix_width > 0
                 else 1
             )
-            r = self.line_width * scale / 2
+            # 外接边长对应笔刷线宽，中心对齐鼠标
+            extent = self.line_width * scale
             x, y = self._last_pencil_pos
-            painter.drawEllipse(QRectF(x, y, r, r))
+            self._draw_brush_cursor(painter, x, y, extent)
 
     def on_mouse_press(self, event: QMouseEvent, transform: CoordinateTransform) -> bool:
         if not self.use_pencil:
@@ -156,7 +186,8 @@ class PencilPlugin(AnnotationPlugin):
             return
         instances, colors, img_shape = result
         self.mask = PencilService.polygons_to_mask(instances, colors, img_shape)
-        _, self.mask_pixmap = PencilService.mask_to_pixmap(self.mask)
+        self._mask_bgra = PencilService.mask_to_bgra(self.mask)
+        self.mask_image = PencilService.bgra_qimage(self._mask_bgra)
 
     def _sync_mask_to_instances(self) -> None:
         if self.mask is None or self.on_mask_sync is None:
@@ -180,7 +211,7 @@ class PencilPlugin(AnnotationPlugin):
         if self.line_sp is None:
             self.line_sp = self.line_ep.copy()
         mode = "add" if self.pencil_mode == "add" else "erase"
-        self.mask_pixmap = PencilService.paint_line(
+        PencilService.paint_line(
             self.mask,
             self.line_sp,
             self.line_ep,
@@ -188,5 +219,17 @@ class PencilPlugin(AnnotationPlugin):
             colors,
             mode,
             self.line_width,
+            self._brush_shape,
+            self._mask_bgra,
         )
         self.line_sp = self.line_ep.copy()
+
+    def _draw_brush_cursor(
+        self, painter: QPainter, x: float, y: float, extent: float,
+    ) -> None:
+        """按当前形状画笔刷光标，``extent`` 为屏幕上的外接边长。"""
+        if self._brush_shape == "circle":
+            painter.drawEllipse(QPointF(x, y), extent / 2, extent / 2)
+            return
+        pts = PencilService.brush_polygon(x, y, extent, self._brush_shape)
+        painter.drawPolygon(QPolygonF([QPointF(float(p[0]), float(p[1])) for p in pts]))

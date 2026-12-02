@@ -466,7 +466,7 @@ class YOLOParamSchema(ParamSchema):
     rect = ParamDef(
         key="rect", name="长边适应",
         description="训练时是否对图像缩放使用长边适应缩放算法，保持图像长宽比例，长边适应img_size和stride，短边适应stride并少量填充",
-        widget_type="ToggleSwitch", param_type="bool", default=False,
+        widget_type="ToggleSwitch", param_type="bool", default=True,
         task="All", browsable=False,
         min_level=Level.ADVANCED, operations="train", section="基础参数",
     )
@@ -554,8 +554,8 @@ class YOLOParamSchema(ParamSchema):
     channels_last = ParamDef(
         key="channels_last", name="channels_last",
         description=(
-            "可选 channels_last 内存格式。留空则在非 Windows 的 NVIDIA CUDA（PyTorch 1.11+）"
-            "训练及支持的 x86 CPU 推理上自动启用"
+            "NHWC 内存布局更贴合 GPU Tensor Core 的访存特性，卷积计算时缓存命中率更高，"
+            "**在支持的 NVIDIA 显卡上训练速度会变快**，一般能拿到 5%~15% 提速，默认None，自动最优"
         ),
         widget_type="QComboBox", param_type="bool | optional", default=None,
         edit=False, task="All", browsable=False,

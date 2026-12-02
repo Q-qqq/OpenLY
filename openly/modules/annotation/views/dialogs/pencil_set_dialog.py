@@ -54,6 +54,13 @@ class PencilSetDialog(FramelessDialog):
         else:
             self.ui.Pencil_sub_pb.setChecked(True)
 
+        shape_buttons = {
+            "circle": self.ui.Pencil_circle_rb,
+            "square": self.ui.Pencil_square_rb,
+            "triangle": self.ui.Pencil_triangle_rb,
+        }
+        shape_buttons.get(self._plugin.brush_shape, self.ui.Pencil_circle_rb).setChecked(True)
+
         super().showEvent(event)
 
     def _connect(self) -> None:
@@ -65,3 +72,12 @@ class PencilSetDialog(FramelessDialog):
             lambda: self._plugin.set_brush_mode("sub")
         )
         self.ui.Pencil_size_hs.valueChanged.connect(self._plugin.set_brush_size)
+        self.ui.Pencil_circle_rb.clicked.connect(
+            lambda: self._plugin.set_brush_shape("circle")
+        )
+        self.ui.Pencil_square_rb.clicked.connect(
+            lambda: self._plugin.set_brush_shape("square")
+        )
+        self.ui.Pencil_triangle_rb.clicked.connect(
+            lambda: self._plugin.set_brush_shape("triangle")
+        )

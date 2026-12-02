@@ -24,7 +24,7 @@ class Ui_Dialog(object):
     def setupUi(self, Dialog):
         if not Dialog.objectName():
             Dialog.setObjectName(u"Dialog")
-        Dialog.resize(378, 127)
+        Dialog.resize(378, 160)
         self.gridLayout_3 = QGridLayout(Dialog)
         self.gridLayout_3.setSpacing(0)
         self.gridLayout_3.setObjectName(u"gridLayout_3")
@@ -77,6 +77,36 @@ class Ui_Dialog(object):
         self.frame.setFrameShadow(QFrame.Shadow.Raised)
         self.gridLayout_2 = QGridLayout(self.frame)
         self.gridLayout_2.setObjectName(u"gridLayout_2")
+        self.Pencil_shape_w = QWidget(self.frame)
+        self.Pencil_shape_w.setObjectName(u"Pencil_shape_w")
+        self.Pencil_shape_layout = QHBoxLayout(self.Pencil_shape_w)
+        self.Pencil_shape_layout.setObjectName(u"Pencil_shape_layout")
+        self.Pencil_shape_layout.setContentsMargins(6, 0, 6, 4)
+        self.Pencil_circle_rb = QRadioButton(self.Pencil_shape_w)
+        self.Pencil_circle_rb.setObjectName(u"Pencil_circle_rb")
+        font = QFont()
+        font.setFamilies([u"Arial"])
+        font.setPointSize(10)
+        self.Pencil_circle_rb.setFont(font)
+        self.Pencil_circle_rb.setChecked(True)
+
+        self.Pencil_shape_layout.addWidget(self.Pencil_circle_rb)
+
+        self.Pencil_square_rb = QRadioButton(self.Pencil_shape_w)
+        self.Pencil_square_rb.setObjectName(u"Pencil_square_rb")
+        self.Pencil_square_rb.setFont(font)
+
+        self.Pencil_shape_layout.addWidget(self.Pencil_square_rb)
+
+        self.Pencil_triangle_rb = QRadioButton(self.Pencil_shape_w)
+        self.Pencil_triangle_rb.setObjectName(u"Pencil_triangle_rb")
+        self.Pencil_triangle_rb.setFont(font)
+
+        self.Pencil_shape_layout.addWidget(self.Pencil_triangle_rb)
+
+
+        self.gridLayout_2.addWidget(self.Pencil_shape_w, 1, 0, 1, 2)
+
         self.Pencil_size_hs = QSlider(self.frame)
         self.Pencil_size_hs.setObjectName(u"Pencil_size_hs")
         self.Pencil_size_hs.setStyleSheet(u"")
@@ -84,7 +114,7 @@ class Ui_Dialog(object):
         self.Pencil_size_hs.setMaximum(10000)
         self.Pencil_size_hs.setOrientation(Qt.Orientation.Horizontal)
 
-        self.gridLayout_2.addWidget(self.Pencil_size_hs, 1, 0, 1, 1)
+        self.gridLayout_2.addWidget(self.Pencil_size_hs, 2, 0, 1, 1)
 
         self.widget = QWidget(self.frame)
         self.widget.setObjectName(u"widget")
@@ -92,9 +122,6 @@ class Ui_Dialog(object):
         self.gridLayout.setObjectName(u"gridLayout")
         self.Pencil_add_rb = QRadioButton(self.widget)
         self.Pencil_add_rb.setObjectName(u"Pencil_add_rb")
-        font = QFont()
-        font.setFamilies([u"Arial"])
-        font.setPointSize(10)
         self.Pencil_add_rb.setFont(font)
 
         self.gridLayout.addWidget(self.Pencil_add_rb, 0, 0, 1, 1)
@@ -109,10 +136,6 @@ class Ui_Dialog(object):
 
         self.gridLayout.addWidget(self.Pencil_sub_pb, 0, 2, 1, 1)
 
-        self.verticalSpacer = QSpacerItem(20, 40, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
-
-        self.gridLayout.addItem(self.verticalSpacer, 1, 0, 1, 3)
-
 
         self.gridLayout_2.addWidget(self.widget, 0, 0, 1, 2)
 
@@ -122,7 +145,7 @@ class Ui_Dialog(object):
         self.Pencil_size_sb.setMinimum(1)
         self.Pencil_size_sb.setMaximum(10000)
 
-        self.gridLayout_2.addWidget(self.Pencil_size_sb, 1, 1, 1, 1)
+        self.gridLayout_2.addWidget(self.Pencil_size_sb, 2, 1, 1, 1)
 
 
         self.gridLayout_4.addWidget(self.frame, 1, 0, 1, 1)
@@ -142,6 +165,9 @@ class Ui_Dialog(object):
         self.Dialog_logo_l.setText("")
         self.Dialog_title_l.setText(QCoreApplication.translate("Dialog", u"\u94c5\u7b14", None))
         self.Close_pb.setText("")
+        self.Pencil_circle_rb.setText(QCoreApplication.translate("Dialog", u"\u5706\u5f62", None))
+        self.Pencil_square_rb.setText(QCoreApplication.translate("Dialog", u"\u6b63\u65b9\u5f62", None))
+        self.Pencil_triangle_rb.setText(QCoreApplication.translate("Dialog", u"\u4e09\u89d2\u5f62", None))
         self.Pencil_add_rb.setText(QCoreApplication.translate("Dialog", u"\u7ed8\u5236", None))
         self.Pencil_sub_pb.setText(QCoreApplication.translate("Dialog", u"\u64e6\u9664", None))
     # retranslateUi

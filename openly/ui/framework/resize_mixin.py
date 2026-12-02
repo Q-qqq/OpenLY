@@ -7,8 +7,9 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 
-from PySide6.QtCore import Qt, QEvent, QObject, QRect, QPoint
+from PySide6.QtCore import Qt, QEvent, QObject, QRect, QPoint, QTimer
 from PySide6.QtGui import QCursor, QMouseEvent
 from PySide6.QtWidgets import QApplication, QWidget
 
@@ -22,6 +23,13 @@ _WM_NCHITTEST = 0x0084
 _native_edge_logged = False
 # 当前盖上临时光标的窗口。覆盖光标是应用级的，同一时刻只能有一个
 _edge_override_owner: ResizableWindowMixin | None = None
+# 覆盖已经卸掉，还要把光标下控件自己的形状写回系统光标
+_cursor_reapply_pending = False
+_cursor_reapply_scheduled = False
+# 上次把系统光标写成了哪扇顶层窗口。换窗口时再写一次，避免十字留在对话框上
+_last_applied_window: QWidget | None = None
+# widgetAt 会同步再发 WM_NCHITTEST，避免重入时把刚卸掉的覆盖又盖回去
+_in_edge_cursor_sync = False
 
 # 非 Windows 与 Windows 共用：临时覆盖光标，离开边缘后 restore，不改窗口默认形状
 _QT_CURSOR = {
@@ -44,6 +52,123 @@ def _is_windows_msg(eventType: object) -> bool:
         return bytes(eventType) == b"windows_generic_MSG"  # type: ignore[arg-type]
     except TypeError:
         return False
+
+
+def _widget_at_cursor() -> QWidget | None:
+    """返回当前鼠标下的控件。"""
+    return QApplication.widgetAt(QCursor.pos())
+
+
+def _window_contains_cursor(window: QWidget) -> bool:
+    """鼠标是否落在这扇顶层窗口里。"""
+    widget = _widget_at_cursor()
+    return widget is not None and widget.window() is window
+
+
+def _run_cursor_sync(body: Callable[[], None]) -> None:
+    """执行光标同步，挡住 widgetAt 引起的重入。"""
+    global _in_edge_cursor_sync
+    if _in_edge_cursor_sync:
+        return
+    _in_edge_cursor_sync = True
+    try:
+        body()
+    finally:
+        _in_edge_cursor_sync = False
+
+
+def _force_widget_cursor(widget: QWidget) -> None:
+    """把控件自己的光标写回系统光标。
+
+    Windows 卸掉覆盖光标时，恢复的是盖上去之前的形状，不是当前控件的形状。
+    画布的十字如果和顶层窗口记下的形状相同，再 ``setCursor`` 不会调用
+    ``SetCursor``，划出对话框边缘后屏幕上就停在拖拉形状。
+    先写成另一种形状再写回，形状变化才会真正落到系统光标上。
+    """
+    global _last_applied_window
+    handle = widget.window().windowHandle()
+    if handle is None:
+        return
+    target = QCursor(widget.cursor())
+    decoy = (
+        Qt.CursorShape.ArrowCursor
+        if target.shape() != Qt.CursorShape.ArrowCursor
+        else Qt.CursorShape.UpArrowCursor
+    )
+    handle.setCursor(QCursor(decoy))
+    handle.setCursor(target)
+    _last_applied_window = widget.window()
+
+
+def _force_cursor_under_mouse() -> None:
+    """按鼠标下的控件重写系统光标。"""
+    widget = _widget_at_cursor()
+    if widget is None:
+        return
+    _force_widget_cursor(widget)
+
+
+def _schedule_cursor_reapply() -> None:
+    """下一拍再写一次，避开 Leave 时鼠标还停在刚离开的窗口上。"""
+    global _cursor_reapply_scheduled
+    if _cursor_reapply_scheduled:
+        return
+    app = QApplication.instance()
+    if app is None or app.closingDown():
+        return
+    _cursor_reapply_scheduled = True
+    QTimer.singleShot(0, _deferred_cursor_reapply)
+
+
+def _deferred_cursor_reapply() -> None:
+    """事件返回后再把鼠标下控件的光标写回去。"""
+    global _cursor_reapply_scheduled
+    _cursor_reapply_scheduled = False
+    if _in_edge_cursor_sync:
+        _schedule_cursor_reapply()
+        return
+    if not _cursor_reapply_pending or _edge_override_owner is not None:
+        return
+    _force_cursor_under_mouse()
+
+
+def _refresh_cursor_on_window_change(window: QWidget) -> None:
+    """鼠标换到另一扇顶层窗口时，写回那扇窗口里控件的光标。
+
+    画布上把系统光标改成十字后，再移回对话框时，对话框自己的箭头形状
+    并没有变，Qt 不会再调用 ``SetCursor``，十字会留在对话框上。
+    """
+    if _edge_override_owner is not None or _last_applied_window is None:
+        return
+    if _last_applied_window is window.window():
+        return
+    under = _widget_at_cursor()
+    if under is None or under.window() is not window.window():
+        return
+    _force_widget_cursor(under)
+
+
+def _reapply_pending_cursor(window: QWidget | None) -> None:
+    """覆盖刚卸掉、且鼠标已经在这扇窗口上时，写回控件光标。"""
+    global _cursor_reapply_pending
+    if window is None or not _cursor_reapply_pending or _edge_override_owner is not None:
+        return
+    if not _window_contains_cursor(window.window()):
+        return
+    _force_cursor_under_mouse()
+    _cursor_reapply_pending = False
+
+
+def _release_stale_edge_override() -> None:
+    """鼠标已经离开盖过临时光标的窗口时，卸掉残留覆盖。"""
+    owner = _edge_override_owner
+    if owner is None:
+        return
+    owner_window: QWidget = owner  # type: ignore[assignment]
+    if _window_contains_cursor(owner_window):
+        return
+    owner.cursor_direction = CursorDirection.Default
+    owner._clear_edge_override()
 
 
 class ResizableWindowMixin:
@@ -94,15 +219,18 @@ class ResizableWindowMixin:
             ``False``，不消费事件，正常传递。
         """
         if watched is self:
-            # 子控件添加时，递归安装事件过滤器
+            # 子控件添加时安装事件过滤器，离开边缘时卸掉临时光标
             if event.type() == QEvent.Type.ChildAdded:
                 child = event.child()
                 if isinstance(child, QWidget):
                     child.installEventFilter(self)
             elif event.type() == QEvent.Type.Leave and not self.left_btn_pressed:
                 # 快速划出窗口时不会再有内侧的 mouseMove，在 Leave 上卸掉临时光标
-                self.cursor_direction = CursorDirection.Default
-                self._clear_edge_override()
+                def _leave() -> None:
+                    self.cursor_direction = CursorDirection.Default
+                    self._clear_edge_override()
+
+                _run_cursor_sync(_leave)
             return False
 
         # 进入子控件后父窗口不再收到 mouseMove，按实时坐标决定是否还停在边缘上。
@@ -182,22 +310,36 @@ class ResizableWindowMixin:
             QApplication.changeOverrideCursor(cursor)
             return
         if _edge_override_owner is not None:
+            _edge_override_owner.cursor_direction = CursorDirection.Default
             QApplication.restoreOverrideCursor()
             _edge_override_owner = None
         QApplication.setOverrideCursor(cursor)
         _edge_override_owner = self
 
     def _clear_edge_override(self, *_args: object) -> None:
-        """卸掉本窗口盖上的临时光标，回到控件原来的形状。"""
-        global _edge_override_owner
+        """卸掉本窗口盖上的临时光标。
+
+        真正写回鼠标下控件的形状由随后的命中测试或定时器完成。
+        ``Leave`` 当时 ``widgetAt`` 可能还停在本窗口上，不能在这里写。
+        """
+        global _edge_override_owner, _cursor_reapply_pending
         if _edge_override_owner is not self:
             return
-        QApplication.restoreOverrideCursor()
         _edge_override_owner = None
+        QApplication.restoreOverrideCursor()
+        _cursor_reapply_pending = True
+        _schedule_cursor_reapply()
 
     def _apply_edge_cursor(self, direction: CursorDirection) -> None:
         """按方向显示或卸掉临时拖拉光标。"""
         if direction == CursorDirection.Default:
+            self._clear_edge_override()
+            return
+        self_window: QWidget = self  # type: ignore[assignment]
+        # 命中测试用的是窗口矩形。对话框盖在画布上时，画布那一侧的
+        # 命中测试仍可能落在矩形边上，但鼠标实际在另一扇窗口里。
+        if not _window_contains_cursor(self_window):
+            self.cursor_direction = CursorDirection.Default
             self._clear_edge_override()
             return
         self._show_edge_override(direction)
@@ -224,16 +366,31 @@ class ResizableWindowMixin:
             msg = wintypes.MSG.from_address(int(message))
             if msg.message != _WM_NCHITTEST:
                 return None
-            # 按住拖动窗口或内容时，碰到边界不切换成调整尺寸光标
+            # widgetAt 会同步再进一次命中测试，不能在卸覆盖的过程里又盖回去
+            if _in_edge_cursor_sync:
+                return None
+            # 按住拖动窗口或内容时，碰到边界不切换成调整尺寸光标。
+            # 另一扇窗口留下的覆盖（对话框边缘划到画布）仍然要卸掉。
             if self._is_plain_drag():
+                self_window: QWidget = self  # type: ignore[assignment]
+
+                def _release() -> None:
+                    _release_stale_edge_override()
+                    if _edge_override_owner is None:
+                        _reapply_pending_cursor(self_window)
+                        _refresh_cursor_on_window_change(self_window)
+
+                _run_cursor_sync(_release)
                 return None
             # 正在拖边缘时鼠标会离开那几像素，保持按下时的拖拉形状
             if self.left_btn_pressed and self.cursor_direction != CursorDirection.Default:
                 self._show_edge_override(self.cursor_direction)
                 return None
-            direction = self._hit_test(QCursor.pos())
-            self.cursor_direction = direction
-            self._apply_edge_cursor(direction)
+
+            def _sync() -> None:
+                self.get_cursor_direction(QCursor.pos())
+
+            _run_cursor_sync(_sync)
             return None
         except Exception:
             global _native_edge_logged
@@ -245,13 +402,33 @@ class ResizableWindowMixin:
             return None
 
     def get_cursor_direction(self, global_point: QPoint) -> None:
-        """根据全局鼠标位置确定光标方向，并在非 Windows 上盖上临时拖拉光标。
+        """根据全局鼠标位置确定光标方向，并盖上或卸掉临时拖拉光标。
+
+        鼠标从本窗口边缘划到另一扇窗口（例如画布）时，本窗口可能收不到
+        后续命中测试。光标实际所在的窗口会把残留覆盖卸掉，并写回那个控件
+        自己的形状。
 
         Args:
             global_point: 鼠标的全局坐标。
         """
+        if _in_edge_cursor_sync:
+            self._update_edge_cursor(global_point)
+            return
+
+        def _sync() -> None:
+            self._update_edge_cursor(global_point)
+
+        _run_cursor_sync(_sync)
+
+    def _update_edge_cursor(self, global_point: QPoint) -> None:
+        """按实时坐标更新临时光标，并在覆盖已经卸掉时写回控件形状。"""
+        self_window: QWidget = self  # type: ignore[assignment]
+        _release_stale_edge_override()
         self.cursor_direction = self._hit_test(global_point)
         self._apply_edge_cursor(self.cursor_direction)
+        if _edge_override_owner is None:
+            _reapply_pending_cursor(self_window)
+            _refresh_cursor_on_window_change(self_window)
 
     # ── 调整大小几何计算 ──
 

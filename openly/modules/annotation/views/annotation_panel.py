@@ -286,6 +286,10 @@ class AnnotationPanel(QWidget):
             self.ui.Tool_pen_pb.setChecked(value)
         elif name == "pencil_active":
             self.ui.Tool_pencil_pb.setChecked(value)
+            if not value:
+                self._close_pencil_dialog()
+                if self._canvas:
+                    self._canvas.update()
         elif name == "class_names":
             self._class_widget.set_items(
                 value, self._class_list_colors(value), self.vm.get_disabled_class_indices(),
@@ -362,24 +366,32 @@ class AnnotationPanel(QWidget):
         self.ui.Mode_edit_rb.blockSignals(False)
         self.ui.Mode_create_rb.blockSignals(False)
 
-    def _on_pen_clicked(self) -> None:
-        """钢笔模式：委托给 VM 并关闭铅笔对话框。"""
-        self.vm.activate_pen()
+    def _close_pencil_dialog(self) -> None:
+        """关闭铅笔设置对话框。"""
         dlg = self._plugin_dialogs.get("pencil")
         if dlg is not None and dlg.isVisible():
             dlg.close()
+
+    def _on_pen_clicked(self) -> None:
+        """钢笔模式：委托给 VM 并关闭铅笔对话框。"""
+        self.vm.activate_pen()
+        self._close_pencil_dialog()
 
     def _on_pencil_clicked(self) -> None:
         """铅笔模式：委托给 VM 并显示铅笔设置对话框。"""
         if self.vm.tool is None:
             from openly.ui.framework.dialogs import MessageDialog
             MessageDialog.warning(self, "操作失败", "请先打开项目或数据集")
+            self.ui.Tool_pencil_pb.setChecked(False)
             return
         if not self.vm.is_pencil_tool:
             from openly.ui.framework.dialogs import MessageDialog
             MessageDialog.warning(self, "操作失败", "当前任务类型不支持铅笔模式")
+            self.ui.Tool_pencil_pb.setChecked(False)
             return
-        self.vm.activate_pencil()
+        if not self.vm.activate_pencil():
+            self.ui.Tool_pencil_pb.setChecked(False)
+            return
         self._show_pencilset_dialog()
 
     def _on_show_pred_toggled(self) -> None:

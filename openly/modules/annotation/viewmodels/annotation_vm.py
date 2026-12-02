@@ -247,7 +247,22 @@ class AnnotationViewModel(Observable):
             self._tool.apply_mode(mode)
             self.notify_prop("annotation_mode", mode)
             LOGGER.info(f"切换标注模式 mode={mode.name} task={self._session.task}")
+        if mode == AnnotationMode.DISABLED:
+            self._exit_pencil_for_disable()
         return True
+
+    def _exit_pencil_for_disable(self) -> None:
+        """禁止模式下关闭铅笔，并将掩膜写回多边形。"""
+        if self._tool is None:
+            return
+        pencil = self._tool.get_plugin("pencil")
+        if pencil is None or not pencil.use_pencil:
+            return
+        pencil.open_pen()
+        self.set_prop("pen_active", True)
+        self.set_prop("pencil_active", False)
+        self.canvas_update_requested.emit()
+        LOGGER.info(f"禁止模式已关闭铅笔 task={self._session.task}")
 
     def toggle_show_pred(self) -> None:
         """切换预测显示。"""
@@ -283,21 +298,34 @@ class AnnotationViewModel(Observable):
         self.set_prop("pencil_active", False)
         LOGGER.info(f"激活钢笔模式 task={self._session.task}")
 
-    def activate_pencil(self) -> None:
-        """激活铅笔模式。"""
+    def activate_pencil(self) -> bool:
+        """激活铅笔模式。
+
+        Returns:
+            激活成功返回 True，失败返回 False。
+        """
         if self._tool is None:
             LOGGER.warning("activate_pencil 调用时 tool 未创建")
             MessageDialog.warning(self.parent(), "操作失败", "请先打开项目或数据集")
-            return
+            return False
         pencil = self._tool.get_plugin("pencil")
         if pencil is None:
             LOGGER.warning(f"activate_pencil 调用失败，当前任务类型不支持铅笔模式 task={self._session.task}")
             MessageDialog.warning(self.parent(), "操作失败", "当前任务类型不支持铅笔模式")
-            return
+            return False
+        if self._session.mode == AnnotationMode.DISABLED:
+            LOGGER.warning("禁止模式下无法激活铅笔模式")
+            MessageDialog.warning(
+                self.parent(), "操作失败",
+                "禁止模式下无法使用铅笔，请先切换到编辑或新增模式",
+            )
+            self.notify_prop("pencil_active", False)
+            return False
         pencil.open_pencil()
         self.set_prop("pen_active", False)
         self.set_prop("pencil_active", True)
         LOGGER.info(f"激活铅笔模式 task={self._session.task}")
+        return True
 
     # ── 种类选择 ──────────────────────────────────────────
 
