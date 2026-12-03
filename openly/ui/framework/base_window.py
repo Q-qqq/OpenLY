@@ -14,10 +14,11 @@ from PySide6.QtWidgets import QApplication, QMainWindow
 from openly.ui.framework.cursor import CursorDirection
 from openly.ui.framework.logo import LOGO_PATH, LOGO_SIDE_WINDOW, apply_logo
 from openly.ui.framework.resize_mixin import ResizableWindowMixin
+from openly.ui.framework.retranslate_mixin import RetranslateMixin
 from openly.ui.framework.window_border import WindowBorder
 
 
-class MainWindow(QMainWindow, ResizableWindowMixin):
+class MainWindow(RetranslateMixin, QMainWindow, ResizableWindowMixin):
     """无边框主窗口，带自定义标题栏和边缘调整大小功能。
 
     子类应设置 ``self.ui`` 为 Qt Designer UI 对象，
@@ -27,6 +28,7 @@ class MainWindow(QMainWindow, ResizableWindowMixin):
     def __init__(self, logo_path: str | Path | None = None) -> None:
         # 主题可能在构造期间写入 qproperty，先备好字段
         self._frame_color = QColor("#1f2d4e")
+        self._caption_title = ""
         self._border: WindowBorder | None = None
         super().__init__()
         self._init_resize_mixin()
@@ -90,11 +92,7 @@ class MainWindow(QMainWindow, ResizableWindowMixin):
             btn.setAutoDefault(False)  # 禁止回车键触发
             btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # 禁止获取焦点
 
-        self.ui.More_pb.setText("☰")  # ☰
-        self.ui.Min_pb.setText("_")
-        self.ui.Close_pb.setText("X")
-        self.ui.Max_pb.setText("口")  # 口
-        self.ui.Restore_pb.setText("⛶")  # ⛶
+        self._apply_caption_buttons()
 
         # 信号连接
         self.ui.Min_pb.clicked.connect(self.on_min)
@@ -102,8 +100,25 @@ class MainWindow(QMainWindow, ResizableWindowMixin):
         self.ui.Max_pb.clicked.connect(self.on_max)
         self.ui.Restore_pb.clicked.connect(self.on_restore)
 
+    def _apply_caption_buttons(self) -> None:
+        """写回标题栏文字图标。``retranslateUi`` 会把它们清成空字符串。"""
+        if self.ui is None:
+            return
+        self.ui.More_pb.setText("☰")
+        self.ui.Min_pb.setText("_")
+        self.ui.Close_pb.setText("X")
+        self.ui.Max_pb.setText("口")
+        self.ui.Restore_pb.setText("⛶")
+
+    def retranslate(self) -> None:
+        """语言切换后恢复标题栏文字图标和当前标题。"""
+        self._apply_caption_buttons()
+        if self._caption_title and self.ui is not None:
+            self.ui.Title_l.setText(self._caption_title)
+
     def set_title(self, title: str) -> None:
         """设置标题栏文本。"""
+        self._caption_title = title
         if self.ui:
             self.ui.Title_l.setText(title)
 

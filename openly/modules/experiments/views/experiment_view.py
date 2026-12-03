@@ -57,6 +57,8 @@ class ExperimentView(QObject):
         lv.setDragDropOverwriteMode(False)
         lv.setDefaultDropAction(Qt.DropAction.MoveAction)
         lv.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        # 默认按整项滚动，滚轮一格会跳过多项；按像素滚动才能连续移动
+        lv.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
 
         # ── 描述编辑状态 ──
         self._desc_editing = False
@@ -368,14 +370,14 @@ class ExperimentView(QObject):
         name = self.vm.experiment_names[index.row()]
         menu = QMenu(self.ui.experiments_lv)
 
-        copy_action = menu.addAction("复制")
+        copy_action = menu.addAction(self.tr("复制"))
         # triggered(bool) 的第一个参数是 checked，用 lambda 拦截后传入实验名
         copy_action.triggered.connect(lambda checked, n=name: self.vm.copy_experiment(n))
 
-        del_action = menu.addAction("删除")
+        del_action = menu.addAction(self.tr("删除"))
         del_action.triggered.connect(lambda checked, n=name: self._confirm_remove_experiment(n))
 
-        show_action = menu.addAction("在文件资源管理器中显示")
+        show_action = menu.addAction(self.tr("在文件资源管理器中显示"))
         show_action.triggered.connect(lambda: self._show_in_explorer(name))
 
         menu.exec(self.ui.experiments_lv.mapToGlobal(pos))
@@ -384,8 +386,9 @@ class ExperimentView(QObject):
         """删除实验前二次确认。"""
         ans = MessageDialog.question(
             self._widget,
-            "确认删除实验",
-            f"确定要删除实验「{name}」吗？\n此操作将从磁盘移除实验目录，不可恢复。",
+            self.tr("确认删除实验"),
+            self.tr("确定要删除实验「%1」吗？\n此操作将从磁盘移除实验目录，不可恢复。")
+            .replace("%1", name),
         )
         if ans == QDialogButtonBox.StandardButton.Yes:
             self.vm.remove_experiment(name)
@@ -432,4 +435,14 @@ class ExperimentView(QObject):
         if exp_path.exists():
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(exp_path)))
         else:
-            self.status_message.emit(f"实验路径不存在: {exp_path}")
+            self.status_message.emit(
+                self.tr("实验路径不存在: %1").replace("%1", str(exp_path)),
+            )
+
+    # ═══════════════════════════════════════════════════════
+    # 语言切换
+    # ═══════════════════════════════════════════════════════
+
+    def retranslate(self) -> None:
+        """按当前语言刷新 Designer 静态文案。"""
+        self.ui.retranslateUi(self._widget)

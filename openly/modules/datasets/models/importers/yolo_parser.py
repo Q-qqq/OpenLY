@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from openly.data.formats.labels import get_im_files
 from openly.modules.datasets.models.importers.base import BaseDatasetParser
 from openly.modules.datasets.models.importers.types import (
     ParsedDataset,
@@ -13,7 +12,7 @@ from openly.modules.datasets.models.importers.types import (
 )
 from openly.share import IMG_FORMATS, LOGGER
 from openly.share.file_io import read_yaml
-from openly.share.ops.labels import img2label_paths, read_label_file
+from openly.share.ops.labels import get_im_files, img2label_paths, read_label_file
 
 
 class YoloParser(BaseDatasetParser):

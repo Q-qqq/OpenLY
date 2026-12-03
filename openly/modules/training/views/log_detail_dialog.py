@@ -62,7 +62,7 @@ class LogDetailDialog(FramelessDialog):
         # ── 构建纯代码 UI 对象（FramelessDialog 要求 self.ui 存在） ──
         self.ui = _LogDetailUI(self)
         self.init_ui()
-        self.set_title("训练日志详情")
+        self.set_title(self.tr("训练日志详情"))
 
         self.resize(800, 550)
         self.setMinimumSize(500, 300)
@@ -73,6 +73,10 @@ class LogDetailDialog(FramelessDialog):
 
         # ── 初始加载全部历史日志 ──
         self._populate(list(log_widget._lines))
+
+    def retranslate(self) -> None:
+        """语言切换后刷新标题。"""
+        self.set_title(self.tr("训练日志详情"))
 
     def _populate(self, lines: list[tuple[str, str, str]]) -> None:
         """将日志条目渲染为 HTML 并写入 QTextEdit。

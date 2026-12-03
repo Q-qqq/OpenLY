@@ -33,12 +33,22 @@ class LevelsDialog(FramelessDialog):
         self.ui.setupUi(self)
         self.init_ui()
         self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
-        self.ui.Hide_augment_cb.setToolTip("隐藏色阶增强，标注窗口恢复显示原图")
+        self._apply_dynamic_text()
         self._hist: HistFigure | None = None
         self._setup_hist()
         self._connect()
         self._plugin.image_reloaded.connect(self._on_image_reloaded)
         self._load_levels_to_ui()
+
+    def retranslate(self) -> None:
+        """语言切换后刷新代码里设置的提示。"""
+        self._apply_dynamic_text()
+
+    def _apply_dynamic_text(self) -> None:
+        """刷新不随 Designer 文案一起切换的提示。"""
+        self.ui.Hide_augment_cb.setToolTip(
+            self.tr("隐藏色阶增强，标注窗口恢复显示原图")
+        )
 
     def showEvent(self, event) -> None:
         """显示前刷新直方图、同步参数并渲染预览。"""

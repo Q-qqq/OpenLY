@@ -5,12 +5,24 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QCoreApplication, QObject, Signal
 
 from openly.core.observable import Observable
 from openly.share import LOGGER
 from openly.share.ops.paths import increment_path
 from openly.ui.framework.dialogs import MessageDialog
+
+
+def _tr_action(action: str) -> str:
+    """实验操作名显示文案（日志仍用中文业务键）。"""
+    return {
+        "切换实验": QCoreApplication.translate("Dialog", "切换实验"),
+        "添加实验": QCoreApplication.translate("Dialog", "添加实验"),
+        "删除实验": QCoreApplication.translate("Dialog", "删除实验"),
+        "重命名实验": QCoreApplication.translate("Dialog", "重命名实验"),
+        "复制实验": QCoreApplication.translate("Dialog", "复制实验"),
+        "重排实验": QCoreApplication.translate("Dialog", "重排实验"),
+    }.get(action, action)
 from openly.modules.experiments.models.experiment_model import ExperimentModel
 from openly.modules.experiments.contracts.experiment_settings import ExperimentSettings
 from openly.share.Pathes import PATHES
@@ -81,16 +93,18 @@ class ExperimentViewModel(Observable):
             LOGGER.warning(f"实验切换进行中，禁止{action}")
             MessageDialog.warning(
                 self.parent(),
-                "操作进行中",
-                f"正在切换实验，无法{action}。请稍候完成后再试。",
+                QCoreApplication.translate("Dialog", "操作进行中"),
+                QCoreApplication.translate("Dialog", "正在切换实验，无法%1。请稍候完成后再试。")
+                .replace("%1", _tr_action(action)),
             )
             return False
         if self._ops_locked:
             LOGGER.warning(f"训练相关操作进行中，禁止{action}")
             MessageDialog.warning(
                 self.parent(),
-                "操作进行中",
-                f"当前正在训练/验证/预测/导出，无法{action}。请等待完成或先停止后再试。",
+                QCoreApplication.translate("Dialog", "操作进行中"),
+                QCoreApplication.translate("Dialog", "当前正在训练/验证/预测/导出，无法%1。请等待完成或先停止后再试。")
+                .replace("%1", _tr_action(action)),
             )
             return False
         return True
@@ -149,8 +163,9 @@ class ExperimentViewModel(Observable):
         if not result:
             LOGGER.warning(f"添加实验失败 name={name}")
             MessageDialog.warning(
-                self.parent(), "添加实验失败",
-                f"无法创建实验 {name}，可能已存在同名实验",
+                self.parent(),
+                QCoreApplication.translate("Dialog", "添加实验失败"),
+                QCoreApplication.translate("Dialog", "无法创建实验 %1，可能已存在同名实验").replace("%1", name),
             )
             return ""
         # 必须 force：先更新 PATHES / 发射 experiment_selected，再刷新列表选中
@@ -169,12 +184,20 @@ class ExperimentViewModel(Observable):
         names = self._model.experiment_names
         if name not in names:
             LOGGER.warning(f"删除实验失败，实验不存在 name={name}")
-            MessageDialog.warning(self.parent(), "删除实验失败", f"实验 {name} 不存在")
+            MessageDialog.warning(
+                self.parent(),
+                QCoreApplication.translate("Dialog", "删除实验失败"),
+                QCoreApplication.translate("Dialog", "实验 %1 不存在").replace("%1", name),
+            )
             return False
 
         if len(names) <= 1:
             LOGGER.warning(f"不能删除唯一实验 name={name}")
-            MessageDialog.warning(self.parent(), "删除实验失败", "无法删除唯一的实验")
+            MessageDialog.warning(
+                self.parent(),
+                QCoreApplication.translate("Dialog", "删除实验失败"),
+                QCoreApplication.translate("Dialog", "无法删除唯一的实验"),
+            )
             return False
 
         # 删除当前实验前先切走，避免 Model 拒绝删除，并让 shell 加载新实验
@@ -189,7 +212,11 @@ class ExperimentViewModel(Observable):
             self.experiment_removed.emit(name)
         else:
             LOGGER.warning(f"删除实验失败 name={name}")
-            MessageDialog.warning(self.parent(), "删除实验失败", f"无法删除实验 {name}")
+            MessageDialog.warning(
+                self.parent(),
+                QCoreApplication.translate("Dialog", "删除实验失败"),
+                QCoreApplication.translate("Dialog", "无法删除实验 %1").replace("%1", name),
+            )
         return result
 
     def rename_experiment(self, old_name: str, new_name: str) -> bool:
@@ -211,7 +238,13 @@ class ExperimentViewModel(Observable):
             self.experiment_renamed.emit(old_name, new_name)
         else:
             LOGGER.warning(f"重命名实验失败 old={old_name} new={new_name}")
-            MessageDialog.warning(self.parent(), "重命名实验失败", f"无法将 {old_name} 重命名为 {new_name}")
+            MessageDialog.warning(
+                self.parent(),
+                QCoreApplication.translate("Dialog", "重命名实验失败"),
+                QCoreApplication.translate("Dialog", "无法将 %1 重命名为 %2")
+                .replace("%1", old_name)
+                .replace("%2", new_name),
+            )
         return result
 
     def switch_experiment(self, name: str, *, force: bool = False) -> bool:
@@ -245,8 +278,8 @@ class ExperimentViewModel(Observable):
             LOGGER.exception(f"切换实验失败 name={name}")
         MessageDialog.warning(
             self.parent(),
-            "切换实验失败",
-            f"无法切换到实验 {name}，目录不存在",
+            QCoreApplication.translate("Dialog", "切换实验失败"),
+            QCoreApplication.translate("Dialog", "无法切换到实验 %1，目录不存在").replace("%1", name),
         )
         return False
 
@@ -272,7 +305,11 @@ class ExperimentViewModel(Observable):
             self.experiment_copied.emit(new_name)
             return new_name
         LOGGER.warning(f"复制实验失败 src={source_name}")
-        MessageDialog.warning(self.parent(), "复制实验失败", f"无法复制实验 {source_name}")
+        MessageDialog.warning(
+            self.parent(),
+            QCoreApplication.translate("Dialog", "复制实验失败"),
+            QCoreApplication.translate("Dialog", "无法复制实验 %1").replace("%1", source_name),
+        )
         return ""
 
     def reorder_experiments(self, names: list[str]) -> bool:
@@ -289,7 +326,11 @@ class ExperimentViewModel(Observable):
         if self._model.reorder_experiments(names):
             return True
         LOGGER.warning(f"重排实验失败 count={len(names)}")
-        MessageDialog.warning(self.parent(), "重排实验失败", "无法保存实验列表顺序")
+        MessageDialog.warning(
+            self.parent(),
+            QCoreApplication.translate("Dialog", "重排实验失败"),
+            QCoreApplication.translate("Dialog", "无法保存实验列表顺序"),
+        )
         return False
 
     # ═══════════════════════════════════════════════════════

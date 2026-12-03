@@ -23,6 +23,10 @@ from openly.ui.framework.dialogs import InputDialog, MessageDialog, WaitDialog
 # 等待窗延迟显示阈值（毫秒）。短于此时长的操作不弹窗，避免闪烁。
 WAIT_DIALOG_DELAY_MS = 200
 
+# 数据集 / 标注状态下拉的业务键（中文），与 UI 显示文案分离。
+_DATASET_KEYS = ("总样本集", "训练集", "验证集", "非训练集")
+_ANNOTATED_KEYS = ("all", "已标注", "未标注")
+
 
 class DatasetView(QObject):
     """数据集图像筛选主视图。
@@ -44,6 +48,7 @@ class DatasetView(QObject):
         self._pending_timer.setSingleShot(True)
         self._pending_timer.setInterval(WAIT_DIALOG_DELAY_MS)
         self._pending_timer.timeout.connect(self._show_wait_dialog)
+        self._metric_totals = (0, 0, 0)
 
         # ── 创建根 widget 并加载 Designer UI ──
         self._widget = QWidget()
@@ -255,7 +260,7 @@ class DatasetView(QObject):
         self.ui.class_cbb.currentTextChanged.connect(self.vm.set_class_filter)
         self.ui.metric_cbb.currentTextChanged.connect(self.vm.set_metric_filter)
         self.ui.pred_cls_cbb.currentTextChanged.connect(self.vm.set_pred_cls_filter)
-        self.ui.annotated_cbb.currentTextChanged.connect(self.vm.set_annotated_filter)
+        self.ui.annotated_cbb.currentTextChanged.connect(self._on_annotated_changed)
         self.ui.tags_cbb.currentTextChanged.connect(self.vm.set_tag_filter)
         self.ui.search_le.textChanged.connect(self.vm.set_search)
         self.ui.toggle_filter_pb.toggled.connect(self._on_toggle_filter)
@@ -400,30 +405,62 @@ class DatasetView(QObject):
         self.ui.filter_body_f.setVisible(checked)
         self.ui.toggle_filter_pb.setText("▾" if checked else "▸")
 
+    def _dataset_key(self) -> str:
+        """当前数据集下拉对应的中文业务键。"""
+        idx = self.ui.dataset_cbb.currentIndex()
+        if 0 <= idx < len(_DATASET_KEYS):
+            return _DATASET_KEYS[idx]
+        return "总样本集"
+
+    def _annotated_key(self) -> str:
+        """当前标注状态下拉对应的业务键。"""
+        idx = self.ui.annotated_cbb.currentIndex()
+        if 0 <= idx < len(_ANNOTATED_KEYS):
+            return _ANNOTATED_KEYS[idx]
+        return "all"
+
+    def _tr_ops(self, ops: str) -> str:
+        """批量操作名用于弹窗显示（业务键仍为中文）。"""
+        return {
+            "删除": self.tr("删除"),
+            "转训练集": self.tr("转训练集"),
+            "转验证集": self.tr("转验证集"),
+            "转非训练集": self.tr("转非训练集"),
+            "设置标签": self.tr("设置标签"),
+        }.get(ops, ops)
+
     def _on_reset(self) -> None:
         """重置所有筛选条件并清空控件。"""
         self.ui.date_cbb.setCurrentText("all")
-        self.ui.dataset_cbb.setCurrentText("总样本集")
+        self.ui.dataset_cbb.setCurrentIndex(0)  # 总样本集
         self.ui.class_cbb.setCurrentText("all")
         self.ui.metric_cbb.setCurrentText("all")
         self.ui.pred_cls_cbb.setCurrentText("all")
-        self.ui.annotated_cbb.setCurrentText("all")
+        self.ui.annotated_cbb.setCurrentIndex(0)  # all
         self.ui.tags_cbb.setCurrentText("")
         self.ui.search_le.setText("")
         self.vm.reset_filters()
 
-    def _on_dataset_changed(self, ds: str) -> None:
-        """数据集下拉切换 → 通知 VM。"""
-        self.vm.set_dataset_filter(ds)
+    def _on_dataset_changed(self, _ds: str) -> None:
+        """数据集下拉切换 → 通知 VM（传中文业务键）。"""
+        self.vm.set_dataset_filter(self._dataset_key())
+
+    def _on_annotated_changed(self, _text: str) -> None:
+        """标注状态下拉切换 → 通知 VM（传中文业务键）。"""
+        self.vm.set_annotated_filter(self._annotated_key())
 
     def _on_all_ops(self, ops: str) -> None:
         """对当前筛选的**全部**图像执行批量操作（需确认）。"""
         total = self._lv_model.total_count
         if total <= 0:
             return
+        ops_label = self._tr_ops(ops)
         result = MessageDialog.question(
-            self._widget, f"确认{ops}",
-            f"确定要对当前筛选的全部 {total} 张图像执行【{ops}】吗？",
+            self._widget,
+            self.tr("确认%1").replace("%1", ops_label),
+            self.tr("确定要对当前筛选的全部 %1 张图像执行【%2】吗？")
+            .replace("%1", str(total))
+            .replace("%2", ops_label),
         )
         if result == QDialogButtonBox.StandardButton.Yes:
             self.vm.batch_operation_all(ops)
@@ -434,33 +471,33 @@ class DatasetView(QObject):
         if not img_infos:
             return
 
-        dataset = self.ui.dataset_cbb.currentText()
+        dataset = self._dataset_key()
 
         menu = QMenu(self._widget)
         menu.setObjectName("right_menu")
 
-        delete_a = QAction(text="删除", parent=menu)
-        delete_a.setToolTip("删除样本")
+        delete_a = QAction(text=self.tr("删除"), parent=menu)
+        delete_a.setToolTip(self.tr("删除样本"))
         delete_a.triggered.connect(lambda: self.vm.batch_operation("删除", img_infos))
 
-        to_train_a = QAction(text="转训练集", parent=menu)
-        to_train_a.setToolTip("数据转移至训练集")
+        to_train_a = QAction(text=self.tr("转训练集"), parent=menu)
+        to_train_a.setToolTip(self.tr("数据转移至训练集"))
         to_train_a.triggered.connect(lambda: self._modify_and_reselect("转训练集", img_infos))
 
-        to_val_a = QAction(text="转验证集", parent=menu)
-        to_val_a.setToolTip("数据转移至验证集")
+        to_val_a = QAction(text=self.tr("转验证集"), parent=menu)
+        to_val_a.setToolTip(self.tr("数据转移至验证集"))
         to_val_a.triggered.connect(lambda: self._modify_and_reselect("转验证集", img_infos))
 
-        to_not_train_a = QAction(text="转非训练", parent=menu)
-        to_not_train_a.setToolTip("转非训练")
+        to_not_train_a = QAction(text=self.tr("转非训练"), parent=menu)
+        to_not_train_a.setToolTip(self.tr("转非训练"))
         to_not_train_a.triggered.connect(lambda: self._modify_and_reselect("转非训练集", img_infos))
 
-        set_tag_a = QAction(text="设置标签", parent=menu)
-        set_tag_a.setToolTip("给图像贴上标签")
+        set_tag_a = QAction(text=self.tr("设置标签"), parent=menu)
+        set_tag_a.setToolTip(self.tr("给图像贴上标签"))
         set_tag_a.triggered.connect(lambda: self._on_set_tags(img_infos))
 
-        export_a = QAction(text="导出原图", parent=menu)
-        export_a.setToolTip("导出所选图像的原图")
+        export_a = QAction(text=self.tr("导出原图"), parent=menu)
+        export_a.setToolTip(self.tr("导出所选图像的原图"))
         export_a.triggered.connect(lambda: self._on_export_images(img_infos))
 
         menu.addAction(delete_a)
@@ -491,7 +528,9 @@ class DatasetView(QObject):
     def _on_set_tags(self, img_infos: list[ImageInfo]) -> None:
         """弹出标签输入框，设置标签后执行批量操作。"""
         tag, ok = InputDialog.get_text(
-            self._widget, "设置标签", "请输入标签名称（留空表示清除标签）：",
+            self._widget,
+            self.tr("设置标签"),
+            self.tr("请输入标签名称（留空表示清除标签）："),
         )
         if not ok:
             return
@@ -503,7 +542,9 @@ class DatasetView(QObject):
 
     def _on_export_images(self, img_infos: list[ImageInfo]) -> None:
         """选择导出目录后委托 VM 拷贝原图。"""
-        export_dir = QFileDialog.getExistingDirectory(self._widget, "选择导出目录")
+        export_dir = QFileDialog.getExistingDirectory(
+            self._widget, self.tr("选择导出目录"),
+        )
         if export_dir:
             self.vm.export_images(img_infos, export_dir)
 
@@ -531,14 +572,24 @@ class DatasetView(QObject):
         try:
             target = int(text) - 1  # 1-based → 0-based
         except ValueError:
-            MessageDialog.warning(self._widget, "序号无效",
-                                  f"「{text}」不是有效的数字，请输入 1 到 {self._lv_model.total_count} 之间的序号。")
+            MessageDialog.warning(
+                self._widget,
+                self.tr("序号无效"),
+                self.tr("「%1」不是有效的数字，请输入 1 到 %2 之间的序号。")
+                .replace("%1", text)
+                .replace("%2", str(self._lv_model.total_count)),
+            )
             self.ui.Current_index_le.selectAll()
             self.ui.Current_index_le.setFocus()
             return
         if target < 0 or target >= self._lv_model.total_count:
-            MessageDialog.warning(self._widget, "序号越界",
-                                  f"序号 {text} 超出范围，当前共 {self._lv_model.total_count} 张图像。")
+            MessageDialog.warning(
+                self._widget,
+                self.tr("序号越界"),
+                self.tr("序号 %1 超出范围，当前共 %2 张图像。")
+                .replace("%1", text)
+                .replace("%2", str(self._lv_model.total_count)),
+            )
             self.ui.Current_index_le.selectAll()
             self.ui.Current_index_le.setFocus()
             return
@@ -566,6 +617,7 @@ class DatasetView(QObject):
 
     def _on_metric_totals_changed(self, tp: int, fp: int, fn: int) -> None:
         """TP/FP/FN 总数变更 → 更新筛选栏标签。"""
+        self._metric_totals = (tp, fp, fn)
         self.ui.tp_total_l.setText(f"TP:{tp}")
         self.ui.fp_total_l.setText(f"FP:{fp}")
         self.ui.fn_total_l.setText(f"FN:{fn}")
@@ -596,7 +648,7 @@ class DatasetView(QObject):
         parent = QApplication.activeWindow()
         if parent is None:
             parent = self._widget.window()
-        self._wait_dialog = WaitDialog.start(parent, "请稍候", message)
+        self._wait_dialog = WaitDialog.start(parent, self.tr("请稍候"), message)
         self._wait_dialog.cancel_requested.connect(self._on_wait_cancel)
         self._wait_dialog.abort_requested.connect(self._on_wait_abort)
 
@@ -651,8 +703,8 @@ class DatasetView(QObject):
         parent = dialog if dialog is not None else self._widget
         result = MessageDialog.question(
             parent,
-            "确认撤销",
-            "确定要撤销吗？本次已完成的所有修改都会被恢复。",
+            self.tr("确认撤销"),
+            self.tr("确定要撤销吗？本次已完成的所有修改都会被恢复。"),
             buttons=QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
         )
         if result == QDialogButtonBox.StandardButton.Yes:
@@ -669,8 +721,8 @@ class DatasetView(QObject):
         parent = dialog if dialog is not None else self._widget
         result = MessageDialog.question(
             parent,
-            "确认中止",
-            "确定要中止吗？已处理的部分会保留，不再继续后续图像。",
+            self.tr("确认中止"),
+            self.tr("确定要中止吗？已处理的部分会保留，不再继续后续图像。"),
             buttons=QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
         )
         if result == QDialogButtonBox.StandardButton.Yes:
@@ -679,5 +731,35 @@ class DatasetView(QObject):
         self.vm.revoke_cancel()
         if dialog is not None:
             dialog.set_buttons_enabled(True)
+
+    # ═══════════════════════════════════════════════════════
+    # 语言切换
+    # ═══════════════════════════════════════════════════════
+
+    def retranslate(self) -> None:
+        """按当前语言刷新 Designer 静态文案。"""
+        # 避免 retranslateUi 改 combo 文案时触发筛选查询
+        combos = (
+            getattr(self.ui, "dataset_cbb", None),
+            getattr(self.ui, "annotated_cbb", None),
+        )
+        for combo in combos:
+            if combo is not None:
+                combo.blockSignals(True)
+        try:
+            self.ui.retranslateUi(self._widget)
+        finally:
+            for combo in combos:
+                if combo is not None:
+                    combo.blockSignals(False)
+        # retranslateUi 会把计数和筛选箭头写回设计器初值
+        if self.ui.toggle_filter_pb.isChecked():
+            self.ui.toggle_filter_pb.setText("▾")
+        self.ui.total_count_l.setText(str(self._lv_model.total_count))
+        tp, fp, fn = self._metric_totals
+        self.ui.tp_total_l.setText(f"TP:{tp}")
+        self.ui.fp_total_l.setText(f"FP:{fp}")
+        self.ui.fn_total_l.setText(f"FN:{fn}")
+        self.ui.images_lv.viewport().update()
 
 

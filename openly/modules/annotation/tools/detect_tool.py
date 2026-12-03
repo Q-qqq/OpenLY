@@ -446,7 +446,7 @@ class DetectTool(AnnotationTool):
         inst = self.true_instances
         if self.active_index < 0 or inst.bboxes is None:
             return
-        delete_a = QAction(text="删除", parent=menu)
+        delete_a = QAction(text=self.tr("删除"), parent=menu)
         menu.addAction(delete_a)
 
         def _on_delete() -> None:

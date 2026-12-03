@@ -9,6 +9,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Any, Callable
 
+from PySide6.QtCore import QCoreApplication
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -339,7 +340,7 @@ class ParamWidgetFactory:
         # 固定宽高：垂直方向若用 Expanding，描述换行时按钮会被拉高
         browse_btn.setFixedSize(28, 26)
         browse_btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        browse_btn.setToolTip("浏览本地文件")
+        browse_btn.setToolTip(QCoreApplication.translate("Param", "浏览本地文件"))
         browse_btn.clicked.connect(
             lambda k=param.key, w=line_edit, t=param.param_type: self._on_browse(k, w, t, on_change)
         )

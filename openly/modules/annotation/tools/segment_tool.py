@@ -501,7 +501,7 @@ class SegmentTool(AnnotationTool):
             return
         # 命中顶点 —— 删除该顶点
         if self._seg_a1 == self._seg_a2 >= 0:
-            del_pt = QAction(text="删除点", parent=menu)
+            del_pt = QAction(text=self.tr("删除点"), parent=menu)
 
             def _del_pt() -> None:
                 """删除当前命中的顶点。"""
@@ -519,7 +519,7 @@ class SegmentTool(AnnotationTool):
             del_pt.triggered.connect(_del_pt)
             menu.addAction(del_pt)
         # 删除整个标签
-        del_seg = QAction(text="删除标签", parent=menu)
+        del_seg = QAction(text=self.tr("删除标签"), parent=menu)
 
         def _del_seg() -> None:
             self._delete_instance(self.active_index)

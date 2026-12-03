@@ -168,6 +168,10 @@ class MainWindowView(MainWindow):
         # ── 菜单 → 主题切换 ──
         mnu.style_changed.connect(mvm.on_style_changed)
 
+        # ── 菜单 → 语言切换 ──
+        mnu.language_changed.connect(mvm.on_language_changed)
+        mvm.language_changed.connect(self._on_language_changed)
+
         # ── 菜单 → 视图面板显隐 ──
         mnu.view_panel_toggled.connect(self._on_view_panel_toggled)
 
@@ -280,6 +284,26 @@ class MainWindowView(MainWindow):
         head_layout = self.ui.Head_layout
         self._menu_vm.build_menubar(head_layout)
 
+    def _on_language_changed(self, _language: str) -> None:
+        """语言切换后刷新菜单与各模块面板动态文案。"""
+        self.retranslate()
+
+    def retranslate(self) -> None:
+        """刷新主窗口上由代码维护的文案。"""
+        super().retranslate()
+        self._menu_vm.retranslate()
+        ui = self.ui
+        ui.Panel_experiments_close_pb.setToolTip(self.tr("关闭实验面板"))
+        ui.Train_close_pb.setToolTip(self.tr("关闭训练面板"))
+        for panel in (
+            getattr(self, "_annotation_panel", None),
+            getattr(self, "_dataset_view", None),
+            getattr(self, "_experiment_view", None),
+            getattr(self, "_training_view", None),
+        ):
+            if panel is not None and hasattr(panel, "retranslate"):
+                panel.retranslate()
+
     # ═══════════════════════════════════════════════════════
     # 视图面板显隐
     # ═══════════════════════════════════════════════════════
@@ -301,8 +325,8 @@ class MainWindowView(MainWindow):
             self._panel_sizes[key] = saved if saved > 40 else 240
 
         for btn, tip in (
-            (ui.Panel_experiments_close_pb, "关闭实验面板"),
-            (ui.Train_close_pb, "关闭训练面板"),
+            (ui.Panel_experiments_close_pb, self.tr("关闭实验面板")),
+            (ui.Train_close_pb, self.tr("关闭训练面板")),
         ):
             btn.setFlat(True)
             btn.setAutoDefault(False)
@@ -474,5 +498,5 @@ class MainWindowView(MainWindow):
     # ═══════════════════════════════════════════════════════
 
     def setTitle(self, title: str) -> None:
-        """设置标题栏文本。"""
-        self.ui.Title_l.setText(title)
+        """设置标题栏文本，并记住它，避免语言事件把它写回设计器占位符。"""
+        self.set_title(title)

@@ -1,7 +1,7 @@
 """标签文件操作工具模块。
 
-提供 YOLO 格式标签的路径映射（``/images/`` → ``/{label_dir}/``）与
-标签文件读取，供各模块（datasets / training / data）共享，避免跨模块调用。
+提供 YOLO 格式标签的路径映射（``/images/`` → ``/{label_dir}/``）、
+标签文件读取，以及图像清单 txt 的路径解析。供数据集和训练模块共享。
 """
 
 from __future__ import annotations
@@ -81,3 +81,22 @@ def format_yolo_lines(rows: list[list | tuple]) -> list[str]:
         text = ("%g " * len(parts)).rstrip() % tuple(parts)
         lines.append(text)
     return lines
+
+
+def get_im_files(img_paths: str | Path) -> list[str]:
+    """从图像清单 TXT 中读取路径，并把 ``./`` 相对路径解析到清单所在目录。
+
+    Args:
+        img_paths: TXT 文件路径，常见于 data.yaml 的 train / val。
+
+    Returns:
+        图像文件路径列表。
+    """
+    with open(img_paths) as handle:
+        lines = handle.read().strip().splitlines()
+    parent = str(Path(img_paths).parent) + os.sep
+    resolved = [
+        line.replace("./", parent) if line.startswith("./") else line
+        for line in lines
+    ]
+    return [str(Path(file)) for file in resolved]

@@ -27,6 +27,7 @@ class AppSettings:
         default_dir: 默认目录。
         default_file: 默认文件路径。
         style: UI 样式名（"technology" 或 "cute"）。
+        language: 界面语言码（"zh_CN" 或 "en"）。
     """
 
     version: str = __version__
@@ -35,6 +36,7 @@ class AppSettings:
     default_dir: str = "C://"
     default_file: str = "C://"
     style: str = "technology"
+    language: str = "zh_CN"
 
     # ── 字典式访问（过渡期兼容） ──
 

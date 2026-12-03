@@ -45,7 +45,7 @@ class ExportDatasetView(FramelessDialog):
         self.ui.format_cbb.clear()
         labels = self.vm.available_format_labels()
         if not labels:
-            self.ui.format_cbb.addItem("（当前任务无可用格式）")
+            self.ui.format_cbb.addItem(self.tr("（当前任务无可用格式）"))
             self.ui.ok_pb.setEnabled(False)
             return
         self.ui.format_cbb.addItems(labels)
@@ -61,7 +61,9 @@ class ExportDatasetView(FramelessDialog):
 
     def _on_browse(self) -> None:
         """选择导出文件夹。"""
-        path = QFileDialog.getExistingDirectory(self, "选择导出文件夹")
+        path = QFileDialog.getExistingDirectory(
+            self, self.tr("选择导出文件夹"),
+        )
         if path:
             self.ui.path_le.setText(path)
             self.vm.export_path = path
@@ -80,9 +82,24 @@ class ExportDatasetView(FramelessDialog):
         )
         err = self.vm.validate_for_export()
         if err:
-            MessageDialog.warning(self, "无法导出", err)
+            MessageDialog.warning(self, self.tr("无法导出"), err)
             return
         export_dir = self.vm.export_path
         fmt = self.vm.format
         self.accept()
         self._dataset_vm.export_dataset(export_dir, fmt)
+
+    # ═══════════════════════════════════════════════════════
+    # 语言切换
+    # ═══════════════════════════════════════════════════════
+
+    def retranslate(self) -> None:
+        """按当前语言刷新 Designer 静态文案与格式占位项。"""
+        current = self.ui.format_cbb.currentText()
+        enabled = self.ui.ok_pb.isEnabled()
+        self.ui.retranslateUi(self)
+        self._populate_formats()
+        if enabled and current:
+            idx = self.ui.format_cbb.findText(current)
+            if idx >= 0:
+                self.ui.format_cbb.setCurrentIndex(idx)

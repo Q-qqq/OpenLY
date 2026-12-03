@@ -7,7 +7,6 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from openly.data.formats.converters import mask2segments
 from openly.modules.datasets.models.importers.base import BaseDatasetParser
 from openly.modules.datasets.models.importers.types import (
     ParsedDataset,
@@ -17,10 +16,20 @@ from openly.modules.datasets.models.importers.types import (
 from openly.share import LOGGER
 
 
+def _mask2segments(mask: np.ndarray) -> list[np.ndarray]:
+    """将二值掩码转换为多边形线段列表。"""
+    segments: list[np.ndarray] = []
+    contours = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]
+    for contour in contours:
+        if len(contour) > 3:
+            segments.append(contour.reshape(-1).astype("float32"))
+    return segments
+
+
 class PngParser(BaseDatasetParser):
     """解析按种类分子目录的 PNG 分割掩码数据集。
 
-    期望结构（与现有 PNG2YOLO 类似）::
+    期望结构::
 
         root/
           train/          # 或直接是种类目录
@@ -128,7 +137,7 @@ class PngParser(BaseDatasetParser):
         if h == 0 or w == 0:
             return []
         binary = (mask > 0).astype(np.uint8) * 255
-        segments = mask2segments(binary)
+        segments = _mask2segments(binary)
         labels: list[ParsedLabel] = []
         for seg in segments:
             coords = seg.astype(np.float32).tolist()

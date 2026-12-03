@@ -20,7 +20,7 @@ import numpy as np
 
 from openly.share import IMG_FORMATS, LOGGER, NUM_THREADS, check_det_dataset
 from openly.share.file_io import move_file, move_file_to, fast_copy
-from openly.share.ops.labels import img2label_paths, read_label_file
+from openly.share.ops.labels import get_im_files, img2label_paths, read_label_file
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.modules.datasets.contracts import ImageInfo
 from openly.modules.datasets.models.task_models.yolo_task_model import YoloTaskModel
@@ -364,7 +364,6 @@ class YoloDetectTaskModel(YoloTaskModel):
                 "加载数据集种类名称需与现有数据集种类名称一一对应"
             )
 
-            from openly.data.formats.labels import get_im_files
             train_files = get_im_files(data["train"])
             val_files = get_im_files(data["val"])
             return train_files, val_files

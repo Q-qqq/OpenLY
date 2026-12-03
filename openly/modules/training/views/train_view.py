@@ -67,6 +67,8 @@ class TrainView(QWidget):
         self._val_active: bool = False
         self._predict_active: bool = False
         self._stopping: bool = False
+        # 最近一次验证卡片数据（语言切换时重刷文案）
+        self._last_val_card: dict | None = None
         # 指标全量初始化拆帧令牌（新请求作废未完成的旧泵）
         self._metrics_init_token: int = 0
 
@@ -178,7 +180,7 @@ class TrainView(QWidget):
         """
         self._training_active = active
         self._stopping = False
-        self.ui.Train_pb.setText("停止" if active else "训练")
+        self.ui.Train_pb.setText(self.tr("停止") if active else self.tr("训练"))
         self.ui.Train_pb.setEnabled(True)
 
     def _on_val_active_changed(self, active: bool) -> None:
@@ -189,7 +191,7 @@ class TrainView(QWidget):
         """
         self._val_active = active
         self._stopping = False
-        self.ui.Val_pb.setText("停止" if active else "验证")
+        self.ui.Val_pb.setText(self.tr("停止") if active else self.tr("验证"))
         self.ui.Val_pb.setEnabled(True)
 
     def _on_predict_active_changed(self, active: bool) -> None:
@@ -200,7 +202,7 @@ class TrainView(QWidget):
         """
         self._predict_active = active
         self._stopping = False
-        self.ui.Predict_pb.setText("停止" if active else "预测")
+        self.ui.Predict_pb.setText(self.tr("停止") if active else self.tr("预测"))
         self.ui.Predict_pb.setEnabled(True)
 
     def _on_train_clicked(self) -> None:
@@ -272,14 +274,16 @@ class TrainView(QWidget):
         """
         if self.vm.task != "yoloe":
             return True
-        action = "导出" if param_group == "export" else "预测"
         picker = YoloePromptView(self.vm.task, parent=self)
         if not picker.exec():
             return False
         mode = picker.selected_mode()
         paths = picker.selected_paths() if mode == "visual" else []
         if mode == "visual" and not paths:
-            MessageDialog.warning(self, f"无法{action}", "请至少选择一张带标注的图像")
+            title = self.tr("无法导出") if param_group == "export" else self.tr("无法预测")
+            MessageDialog.warning(
+                self, title, self.tr("请至少选择一张带标注的图像"),
+            )
             return False
         self.vm.set_yoloe_prompt(mode, paths)
         return True
@@ -322,6 +326,7 @@ class TrainView(QWidget):
             task: 任务类型。
         """
         ui = self.ui
+        self._last_val_card = None
         if task == "classify":
             ui.val_map_l.setText("Top1: -")
             ui.val_precision_l.setText("Top5: -")
@@ -339,8 +344,8 @@ class TrainView(QWidget):
             ui.val_recall_l.setText("Recall: -")
             ui.val_f1_l.setVisible(True)
             ui.val_f1_l.setText("F1: -")
-        ui.val_overkill_l.setText("过杀率: -")
-        ui.val_miss_l.setText("漏检率: -")
+        ui.val_overkill_l.setText(self.tr("过杀率: %1").replace("%1", "-"))
+        ui.val_miss_l.setText(self.tr("漏检率: %1").replace("%1", "-"))
 
     def _update_val_card(self, data: dict) -> None:
         """用指标字典刷新验证结果卡片（文案随任务变化）。
@@ -350,6 +355,7 @@ class TrainView(QWidget):
         """
         ui = self.ui
         task = self.vm.task
+        self._last_val_card = data
         if task == "classify":
             ui.val_map_l.setText(f"Top1: {data.get('accuracy_top1', 0):.4f}")
             ui.val_precision_l.setText(f"Top5: {data.get('accuracy_top5', 0):.4f}")
@@ -371,8 +377,16 @@ class TrainView(QWidget):
             ui.val_recall_l.setText(f"Recall: {data.get('recall_scalar', 0):.4f}")
             ui.val_f1_l.setVisible(True)
             ui.val_f1_l.setText(f"F1: {data.get('f1', 0):.4f}")
-        ui.val_overkill_l.setText(f"过杀率: {data.get('overkill_rate', 0):.1%}")
-        ui.val_miss_l.setText(f"漏检率: {data.get('miss_rate', 0):.1%}")
+        ui.val_overkill_l.setText(
+            self.tr("过杀率: %1").replace(
+                "%1", f"{data.get('overkill_rate', 0):.1%}",
+            )
+        )
+        ui.val_miss_l.setText(
+            self.tr("漏检率: %1").replace(
+                "%1", f"{data.get('miss_rate', 0):.1%}",
+            )
+        )
 
     # ═══════════════════════════════════════════════════════
     # VM Signal 槽：指标初始化
@@ -712,3 +726,24 @@ class TrainView(QWidget):
             )
             return
         self.ui.train_log_f.append(level, message)
+
+    # ═══════════════════════════════════════════════════════
+    # 语言切换
+    # ═══════════════════════════════════════════════════════
+
+    def retranslate(self) -> None:
+        """按当前语言刷新静态 UI 与动态按钮/指标文案。"""
+        self.ui.retranslateUi(self)
+        self.ui.Train_pb.setText(
+            self.tr("停止") if self._training_active else self.tr("训练")
+        )
+        self.ui.Val_pb.setText(
+            self.tr("停止") if self._val_active else self.tr("验证")
+        )
+        self.ui.Predict_pb.setText(
+            self.tr("停止") if self._predict_active else self.tr("预测")
+        )
+        if self._last_val_card is not None:
+            self._update_val_card(self._last_val_card)
+        else:
+            self._apply_val_card_labels(self.vm.task)

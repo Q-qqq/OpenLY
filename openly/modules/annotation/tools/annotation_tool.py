@@ -1351,12 +1351,12 @@ class AnnotationTool(BaseTool, QObject):
         menu.setObjectName("right_menu")
 
         # 通用菜单项
-        a_br = QAction(text="矩形框", parent=menu, checkable=True, checked=self.bounding_rect)
-        a_clr = QAction(text="清空", parent=menu)
+        a_br = QAction(text=self.tr("矩形框"), parent=menu, checkable=True, checked=self.bounding_rect)
+        a_clr = QAction(text=self.tr("清空"), parent=menu)
         menu.addActions([a_br, a_clr])
 
         if self.task != "classify":
-            a_sc = QAction(text="显示种类", parent=menu, checkable=True, checked=self.show_cls)
+            a_sc = QAction(text=self.tr("显示种类"), parent=menu, checkable=True, checked=self.show_cls)
             menu.addAction(a_sc)
 
         # 任务专属菜单项（非绘制状态）

@@ -789,7 +789,6 @@ class DatasetModel(CancellableOperationMixin):
             OperationCancelled: 用户确认撤销。
             OperationAborted: 用户确认中止（已完成部分保留）。
         """
-        from openly.data.formats.labels import write_label_file
         from openly.modules.datasets.models.importers.types import ParsedItem
         import numpy as np
 
@@ -866,7 +865,7 @@ class DatasetModel(CancellableOperationMixin):
                 new_path = str(target_dir / src.name)
                 fast_copy(src, new_path)
                 label_path = img2label_paths([new_path])[0]
-                write_label_file(label_path, remapped, ensure_dir=False)
+                self._task_model.write_label_file(label_path, remapped)
                 unique_ids = sorted({int(r[0]) for r in remapped})
                 classes_field = (
                     ",".join(str(c) for c in unique_ids) + "," if unique_ids else ""

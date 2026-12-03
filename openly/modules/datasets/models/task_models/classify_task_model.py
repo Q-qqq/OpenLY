@@ -15,6 +15,7 @@ from pathlib import Path
 
 from openly.share import LOGGER, check_class_names, check_cls_dataset
 from openly.share.file_io import read_yaml, move_file, fast_copy
+from openly.share.ops.labels import get_im_files
 from openly.share.Pathes import PATHES
 from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 from openly.modules.datasets.contracts import ImageInfo
@@ -351,7 +352,6 @@ class ClassifyTaskModel(YoloTaskModel):
                 "加载数据集种类名称需与现有数据集种类名称一一对应"
             )
 
-            from openly.data.formats.labels import get_im_files
             train_files = get_im_files(data["train"])
             val_files = get_im_files(data["val"])
             return train_files, val_files

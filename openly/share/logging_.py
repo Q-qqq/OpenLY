@@ -396,17 +396,18 @@ def enable_error_popups() -> None:
                 del _last[m]
 
         # 延迟导入，避免循环依赖
+        from PySide6.QtCore import QCoreApplication
         from openly.ui.framework.dialogs import MessageDialog
         from PySide6.QtWidgets import QApplication
 
         parent = QApplication.activeWindow()
         if level == "CRITICAL":
-            MessageDialog.critical(parent, "严重错误", message)
+            MessageDialog.critical(parent, QCoreApplication.translate("Dialog", "严重错误"), message)
         elif level == "ERROR":
-            MessageDialog.critical(parent, "错误", message)
+            MessageDialog.critical(parent, QCoreApplication.translate("Dialog", "错误"), message)
         elif level == "WARNING":
-            MessageDialog.warning(parent, "警告", message)
+            MessageDialog.warning(parent, QCoreApplication.translate("Dialog", "警告"), message)
         else:
-            MessageDialog.information(parent, "提示", message)
+            MessageDialog.information(parent, QCoreApplication.translate("Dialog", "提示"), message)
 
     signal_log_handler.log_emitted.connect(_on_log)

@@ -85,14 +85,18 @@ class ClassManagerView(FramelessDialog):
             self.ui.down_pb.setVisible(False)
             self.ui.class_lw.setDragDropMode(QAbstractItemView.DragDropMode.NoDragDrop)
             self.ui.class_lw.setDragEnabled(False)
-            self.ui.hint_l.setText("分类任务按名称字母序排列；双击可重命名。")
+            self.ui.hint_l.setText(
+                self.tr("分类任务按名称字母序排列；双击可重命名。"),
+            )
         elif self._is_semantic():
             self.ui.hint_l.setText(
-                "background 固定首位、ignore 固定末位，不可删除 / 重命名 / 移动；"
-                "其余种类可拖拽排序，双击可重命名。"
+                self.tr(
+                    "background 固定首位、ignore 固定末位，不可删除 / 重命名 / 移动；"
+                    "其余种类可拖拽排序，双击可重命名。"
+                ),
             )
         else:
-            self.ui.hint_l.setText("拖拽列表项可调整顺序；双击可重命名。")
+            self.ui.hint_l.setText(self.tr("拖拽列表项可调整顺序；双击可重命名。"))
 
     # ═══════════════════════════════════════════════════════
     # 数据加载
@@ -116,7 +120,9 @@ class ClassManagerView(FramelessDialog):
 
     def _update_count(self) -> None:
         """更新底部种类数量标签。"""
-        self.ui.count_l.setText(f"共 {self.ui.class_lw.count()} 个种类")
+        self.ui.count_l.setText(
+            self.tr("共 %1 个种类").replace("%1", str(self.ui.class_lw.count())),
+        )
 
     def _update_action_buttons(self) -> None:
         """根据选中项启用/禁用依赖选择的操作按钮。"""
@@ -165,20 +171,30 @@ class ClassManagerView(FramelessDialog):
 
     def _on_add(self) -> None:
         """添加新种类。"""
-        name, ok = InputDialog.get_text(self, "添加种类", "请输入种类名称：")
+        name, ok = InputDialog.get_text(
+            self, self.tr("添加种类"), self.tr("请输入种类名称："),
+        )
         if not ok:
             return
         if not name.strip():
-            MessageDialog.warning(self, "添加失败", "种类名称不能为空。")
+            MessageDialog.warning(
+                self, self.tr("添加失败"), self.tr("种类名称不能为空。"),
+            )
             return
         name = name.strip()
         if name in self._current_names():
-            MessageDialog.warning(self, "添加失败", f"种类 \"{name}\" 已存在。")
+            MessageDialog.warning(
+                self,
+                self.tr("添加失败"),
+                self.tr("种类 \"%1\" 已存在。").replace("%1", name),
+            )
             return
         if self._is_semantic() and name in ("background", "ignore"):
             MessageDialog.warning(
-                self, "添加失败",
-                f"\"{name}\" 为语义分割保留种类，请使用其他名称。",
+                self,
+                self.tr("添加失败"),
+                self.tr("\"%1\" 为语义分割保留种类，请使用其他名称。")
+                .replace("%1", name),
             )
             return
         self.vm.add_class(name)
@@ -192,16 +208,25 @@ class ClassManagerView(FramelessDialog):
         """删除选中种类。"""
         idx = self._selected_index()
         if idx < 0:
-            MessageDialog.warning(self, "操作失败", "请先选中要删除的种类。")
+            MessageDialog.warning(
+                self, self.tr("操作失败"), self.tr("请先选中要删除的种类。"),
+            )
             return
         name = self.vm.class_names[idx]
         if self._is_locked(idx):
-            MessageDialog.warning(self, "操作失败", f"默认种类 \"{name}\" 禁止删除。")
+            MessageDialog.warning(
+                self,
+                self.tr("操作失败"),
+                self.tr("默认种类 \"%1\" 禁止删除。").replace("%1", name),
+            )
             return
         result = MessageDialog.question(
-            self, "确认删除",
-            f"确定要删除种类 \"{name}\" 吗？\n\n"
-            f"这将同时清理所有标签文件中对该种类的引用。",
+            self,
+            self.tr("确认删除"),
+            self.tr(
+                "确定要删除种类 \"%1\" 吗？\n\n"
+                "这将同时清理所有标签文件中对该种类的引用。"
+            ).replace("%1", name),
             buttons=QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
         )
         if result != QDialogButtonBox.StandardButton.Yes:
@@ -210,13 +235,19 @@ class ClassManagerView(FramelessDialog):
             self.vm.delete_class(idx, on_completed=self._load_classes)
         except Exception:
             LOGGER.exception(f"删除种类失败 idx={idx} name={name}")
-            MessageDialog.critical(self, "删除失败", f"无法删除种类 \"{name}\"。")
+            MessageDialog.critical(
+                self,
+                self.tr("删除失败"),
+                self.tr("无法删除种类 \"%1\"。").replace("%1", name),
+            )
 
     def _on_rename(self) -> None:
         """重命名选中种类。"""
         idx = self._selected_index()
         if idx < 0:
-            MessageDialog.warning(self, "操作失败", "请先选中要重命名的种类。")
+            MessageDialog.warning(
+                self, self.tr("操作失败"), self.tr("请先选中要重命名的种类。"),
+            )
             return
         self._rename_at(idx)
 
@@ -231,26 +262,41 @@ class ClassManagerView(FramelessDialog):
         """对指定索引执行重命名流程。"""
         old_name = self.vm.class_names[idx]
         if self._is_locked(idx):
-            MessageDialog.warning(self, "操作失败", f"默认种类 \"{old_name}\" 禁止重命名。")
+            MessageDialog.warning(
+                self,
+                self.tr("操作失败"),
+                self.tr("默认种类 \"%1\" 禁止重命名。").replace("%1", old_name),
+            )
             return
         new_name, ok = InputDialog.get_text(
-            self, "重命名种类", "请输入新名称：", default_text=old_name,
+            self,
+            self.tr("重命名种类"),
+            self.tr("请输入新名称："),
+            default_text=old_name,
         )
         if not ok:
             return
         if not new_name.strip():
-            MessageDialog.warning(self, "重命名失败", "种类名称不能为空。")
+            MessageDialog.warning(
+                self, self.tr("重命名失败"), self.tr("种类名称不能为空。"),
+            )
             return
         new_name = new_name.strip()
         if new_name == old_name:
             return
         if new_name in self._current_names():
-            MessageDialog.warning(self, "重命名失败", f"种类 \"{new_name}\" 已存在。")
+            MessageDialog.warning(
+                self,
+                self.tr("重命名失败"),
+                self.tr("种类 \"%1\" 已存在。").replace("%1", new_name),
+            )
             return
         if self._is_semantic() and new_name in ("background", "ignore"):
             MessageDialog.warning(
-                self, "重命名失败",
-                f"\"{new_name}\" 为语义分割保留种类，请使用其他名称。",
+                self,
+                self.tr("重命名失败"),
+                self.tr("\"%1\" 为语义分割保留种类，请使用其他名称。")
+                .replace("%1", new_name),
             )
             return
         self.vm.rename_class(idx, new_name)
@@ -264,15 +310,25 @@ class ClassManagerView(FramelessDialog):
         """上移选中种类。"""
         idx = self._selected_index()
         if idx < 0:
-            MessageDialog.warning(self, "操作失败", "请先选中要上移的种类。")
+            MessageDialog.warning(
+                self, self.tr("操作失败"), self.tr("请先选中要上移的种类。"),
+            )
             return
         if self._is_locked(idx):
             name = self.vm.class_names[idx]
-            MessageDialog.warning(self, "操作失败", f"默认种类 \"{name}\" 禁止移动。")
+            MessageDialog.warning(
+                self,
+                self.tr("操作失败"),
+                self.tr("默认种类 \"%1\" 禁止移动。").replace("%1", name),
+            )
             return
         min_idx = 1 if self._is_semantic() else 0
         if idx <= min_idx:
-            MessageDialog.warning(self, "操作失败", "已到达可移动范围顶部，无法继续上移。")
+            MessageDialog.warning(
+                self,
+                self.tr("操作失败"),
+                self.tr("已到达可移动范围顶部，无法继续上移。"),
+            )
             return
         self.vm.reorder_class(idx, idx - 1)
         self._load_classes()
@@ -282,16 +338,26 @@ class ClassManagerView(FramelessDialog):
         """下移选中种类。"""
         idx = self._selected_index()
         if idx < 0:
-            MessageDialog.warning(self, "操作失败", "请先选中要下移的种类。")
+            MessageDialog.warning(
+                self, self.tr("操作失败"), self.tr("请先选中要下移的种类。"),
+            )
             return
         if self._is_locked(idx):
             name = self.vm.class_names[idx]
-            MessageDialog.warning(self, "操作失败", f"默认种类 \"{name}\" 禁止移动。")
+            MessageDialog.warning(
+                self,
+                self.tr("操作失败"),
+                self.tr("默认种类 \"%1\" 禁止移动。").replace("%1", name),
+            )
             return
         count = self.ui.class_lw.count()
         max_idx = count - 2 if self._is_semantic() else count - 1
         if idx >= max_idx:
-            MessageDialog.warning(self, "操作失败", "已到达可移动范围底部，无法继续下移。")
+            MessageDialog.warning(
+                self,
+                self.tr("操作失败"),
+                self.tr("已到达可移动范围底部，无法继续下移。"),
+            )
             return
         self.vm.reorder_class(idx, idx + 1)
         self._load_classes()
@@ -321,8 +387,9 @@ class ClassManagerView(FramelessDialog):
         # 语义：禁止拖动锁定项，也禁止落入 background / ignore 位置
         if self._is_locked(start) or self._is_locked(new_idx):
             MessageDialog.warning(
-                self, "操作失败",
-                "background / ignore 位置固定，无法拖拽到锁定位置。",
+                self,
+                self.tr("操作失败"),
+                self.tr("background / ignore 位置固定，无法拖拽到锁定位置。"),
             )
             self._load_classes()
             return
@@ -334,8 +401,22 @@ class ClassManagerView(FramelessDialog):
             LOGGER.exception(
                 f"拖拽排序同步失败 start={start} end={end} dest_row={dest_row} new_idx={new_idx}"
             )
-            MessageDialog.critical(self, "排序失败", "拖拽调整种类顺序失败，已尝试恢复列表。")
+            MessageDialog.critical(
+                self,
+                self.tr("排序失败"),
+                self.tr("拖拽调整种类顺序失败，已尝试恢复列表。"),
+            )
             self._load_classes()
+
+    # ═══════════════════════════════════════════════════════
+    # 语言切换
+    # ═══════════════════════════════════════════════════════
+
+    def retranslate(self) -> None:
+        """按当前语言刷新 Designer 静态文案与动态提示。"""
+        self.ui.retranslateUi(self)
+        self._apply_task_constraints()
+        self._update_count()
 
     # ═══════════════════════════════════════════════════════
     # 辅助方法

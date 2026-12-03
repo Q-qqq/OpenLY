@@ -6,7 +6,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QAbstractListModel, QModelIndex, QPersistentModelIndex, Qt
+from PySide6.QtCore import (
+    QAbstractListModel,
+    QCoreApplication,
+    QModelIndex,
+    QPersistentModelIndex,
+    Qt,
+)
 
 from openly.core.observable import Observable
 from openly.share import LOGGER
@@ -156,12 +162,12 @@ class YoloePromptViewModel(Observable):
         """
         title = name.strip()
         if not title:
-            return "请输入提示名称"
+            return QCoreApplication.translate("YoloePrompt", "请输入提示名称")
         if any(prompt.name == title for prompt in self._prompts):
-            return "已有同名提示"
+            return QCoreApplication.translate("YoloePrompt", "已有同名提示")
         cleaned = self._known_paths(paths)
         if not cleaned:
-            return "请至少选择一张带标注的图像"
+            return QCoreApplication.translate("YoloePrompt", "请至少选择一张带标注的图像")
         previous_active = self._active
         previous_last = list(self._last_paths)
         self._prompts.append(SavedPrompt(name=title, paths=cleaned))
@@ -171,7 +177,7 @@ class YoloePromptViewModel(Observable):
             self._prompts.pop()
             self._active = previous_active
             self._last_paths = previous_last
-            return "保存提示失败"
+            return QCoreApplication.translate("YoloePrompt", "保存提示失败")
         LOGGER.info(f"新建视觉示例提示 name={title} count={len(cleaned)}")
         return ""
 
@@ -185,10 +191,10 @@ class YoloePromptViewModel(Observable):
             失败原因。成功返回空字符串。
         """
         if not name:
-            return "请先选择要删除的提示"
+            return QCoreApplication.translate("YoloePrompt", "请先选择要删除的提示")
         kept = [prompt for prompt in self._prompts if prompt.name != name]
         if len(kept) == len(self._prompts):
-            return "提示不存在"
+            return QCoreApplication.translate("YoloePrompt", "提示不存在")
         previous = self._prompts
         previous_active = self._active
         self._prompts = kept
@@ -197,7 +203,7 @@ class YoloePromptViewModel(Observable):
         if not self._save():
             self._prompts = previous
             self._active = previous_active
-            return "保存提示失败"
+            return QCoreApplication.translate("YoloePrompt", "保存提示失败")
         LOGGER.info(f"删除视觉示例提示 name={name}")
         return ""
 
@@ -221,7 +227,7 @@ class YoloePromptViewModel(Observable):
         self.set_mode(mode)
         cleaned = self._known_paths(paths)
         if self._mode == "visual" and not cleaned:
-            return "请至少选择一张带标注的图像"
+            return QCoreApplication.translate("YoloePrompt", "请至少选择一张带标注的图像")
         if cleaned:
             self._last_paths = cleaned
             self._active = ""
@@ -236,7 +242,7 @@ class YoloePromptViewModel(Observable):
             self._mode = previous_mode
             for prompt in self._prompts:
                 prompt.paths = previous_paths.get(prompt.name, prompt.paths)
-            return "保存提示失败"
+            return QCoreApplication.translate("YoloePrompt", "保存提示失败")
         LOGGER.info(
             f"YOLOE 示例已记住 mode={self._mode} active={self._active or '-'} "
             f"count={len(cleaned)}"

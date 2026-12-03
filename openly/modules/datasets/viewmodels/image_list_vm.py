@@ -115,6 +115,34 @@ class ImageListModel(QAbstractListModel):
                 names.append(c)  # 旧数据中的名称（如 "not_train"）
         return ",".join(names) if names else "-"
 
+    def _split_label(self, key: str) -> str:
+        """数据划分显示名。字面量放在 ``tr`` 里，方便抽取英文。"""
+        if key == "train":
+            return self.tr("训练集")
+        if key == "val":
+            return self.tr("验证集")
+        if key == "not_train":
+            return self.tr("非训练集")
+        return key
+
+    def _image_tooltip(self, item: ImageInfo) -> str:
+        """图像缩略图悬停说明。"""
+        added = datetime.datetime.fromtimestamp(item.added_date)
+        size = f"{item.width}x{item.height}"
+        lines = (
+            f"id: {item.id}",
+            self.tr("时间：%1").replace("%1", added.strftime("%Y-%m-%d")),
+            self.tr("图像: %1").replace("%1", item.filename),
+            self.tr("路径: %1").replace("%1", item.full_path),
+            self.tr("数据集：%1").replace("%1", self._split_label(item.train_val)),
+            self.tr("种类：%1").replace("%1", self._format_classes(item.classes)),
+            self.tr("预测种类：%1").replace("%1", self._format_classes(item.pred_cls)),
+            self.tr("尺寸：%1").replace("%1", size),
+            f"tags: {item.tags}",
+            f"TP: {item.tp}  FP: {item.fp}  FN: {item.fn}",
+        )
+        return "\n".join(lines)
+
     # ═══════════════════════════════════════════════════════
     # Qt Model-View 核心
     # ═══════════════════════════════════════════════════════
@@ -254,19 +282,7 @@ class ImageListModel(QAbstractListModel):
         elif role == ImageListModel.FilePathRole:
             return item.full_path
         elif role == Qt.ItemDataRole.ToolTipRole:
-            added = datetime.datetime.fromtimestamp(item.added_date)
-            return (
-                f"id: {item.id}\n"
-                f"时间：{added.strftime('%Y-%m-%d')}\n"
-                f"图像: {item.filename}\n"
-                f"路径: {item.full_path}\n"
-                f"数据集：{item.train_val}\n"
-                f"种类：{self._format_classes(item.classes)}\n"
-                f"预测种类：{self._format_classes(item.pred_cls)}\n"
-                f"尺寸：{item.width}x{item.height}\n"
-                f"tags: {item.tags}\n"
-                f"TP: {item.tp}  FP: {item.fp}  FN: {item.fn}"
-            )
+            return self._image_tooltip(item)
         return None
 
     # ═══════════════════════════════════════════════════════

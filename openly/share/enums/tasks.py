@@ -3,7 +3,11 @@
 提供 YOLOv8 系列模型支持的任务类型。
 """
 
+from __future__ import annotations
+
 from enum import Enum
+
+from PySide6.QtCore import QT_TRANSLATE_NOOP
 
 
 class TaskType(Enum):
@@ -45,16 +49,19 @@ def canonical_task(task: str) -> str:
     return TASK_ALIASES.get(task, task)
 
 
-# 任务规范名 → 界面显示名
+# 任务规范名 → 界面显示名（源中文，经 Task 上下文翻译）。
+# 英文不直译成长句，翻译表对应 classify / detect / segment / yoloe / semantic / pose / obb。
 TASK_DISPLAY_NAMES: dict[str, str] = {
-    "detect": "目标检测",
-    "segment": "实例分割",
-    "yoloe": "YOLOE 开放词汇分割",
-    "semantic": "语义分割",
-    "obb": "旋转框检测",
-    "pose": "关键点检测",
-    "classify": "图像分类",
+    "detect": QT_TRANSLATE_NOOP("Task", "目标检测"),
+    "segment": QT_TRANSLATE_NOOP("Task", "实例分割"),
+    "yoloe": QT_TRANSLATE_NOOP("Task", "YOLOE 开放词汇分割"),
+    "semantic": QT_TRANSLATE_NOOP("Task", "语义分割"),
+    "obb": QT_TRANSLATE_NOOP("Task", "旋转框检测"),
+    "pose": QT_TRANSLATE_NOOP("Task", "关键点检测"),
+    "classify": QT_TRANSLATE_NOOP("Task", "图像分类"),
 }
+
+_UNKNOWN_TASK = QT_TRANSLATE_NOOP("Task", "未知任务")
 
 
 def task_display_name(task: str) -> str:
@@ -64,12 +71,17 @@ def task_display_name(task: str) -> str:
         task: 任务类型字符串（支持历史别名）。
 
     Returns:
-        中文显示名；未知任务原样返回。
+        当前语言下的显示名；未知任务原样返回。
     """
+    from openly.share.i18n import tr
+
     if not task:
-        return "未知任务"
+        return tr("Task", _UNKNOWN_TASK)
     name = canonical_task(task)
-    return TASK_DISPLAY_NAMES.get(name, task)
+    source = TASK_DISPLAY_NAMES.get(name)
+    if source is None:
+        return task
+    return tr("Task", source)
 
 
 def parse_task_type(task: str) -> TaskType:

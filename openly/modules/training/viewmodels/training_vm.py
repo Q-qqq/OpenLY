@@ -12,7 +12,7 @@ import math
 import re
 import time
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QCoreApplication, QObject, Qt, Signal
 
 from openly.core.observable import Observable
 from openly.share import LOGGER, signal_log_handler
@@ -189,7 +189,7 @@ class TrainingViewModel(Observable):
         """
         if self._model is None:
             LOGGER.warning(f"prepare_param_dialog 调用时 model 为空 group={param_group}")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "操作失败"), QCoreApplication.translate("Dialog", "请先打开项目"))
             return False
         self._model.load_params(param_group)
         return True
@@ -211,7 +211,7 @@ class TrainingViewModel(Observable):
             LOGGER.warning(
                 f"on_params_confirmed 调用时 model 为空 group={param_group}"
             )
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "操作失败"), QCoreApplication.translate("Dialog", "请先打开项目"))
             return
         if not save_only and level != self._run.level:
             self._run.level = level
@@ -236,7 +236,7 @@ class TrainingViewModel(Observable):
         """保存参数后执行训练（不再弹对话框）。"""
         if self._model is None:
             LOGGER.warning("train 调用时 model 为空")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "操作失败"), QCoreApplication.translate("Dialog", "请先打开项目"))
             return
         if self._run.is_training:
             LOGGER.warning("train 调用时训练已在进行")
@@ -257,7 +257,7 @@ class TrainingViewModel(Observable):
         """停止当前训练，由 View 层「停止」按钮触发。"""
         if self._model is None:
             LOGGER.warning("stop_training 调用时 model 为空")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "操作失败"), QCoreApplication.translate("Dialog", "请先打开项目"))
             return
         LOGGER.info("用户请求停止训练")
         self._model.interrupt()
@@ -266,7 +266,7 @@ class TrainingViewModel(Observable):
         """停止当前独立验证，由 View 层 Val「停止」按钮触发。"""
         if self._model is None:
             LOGGER.warning("stop_validation 调用时 model 为空")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "操作失败"), QCoreApplication.translate("Dialog", "请先打开项目"))
             return
         LOGGER.info("用户请求停止验证")
         self._model.interrupt()
@@ -275,7 +275,7 @@ class TrainingViewModel(Observable):
         """保存参数后执行验证（不再弹对话框）。"""
         if self._model is None:
             LOGGER.warning("val 调用时 model 为空")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "操作失败"), QCoreApplication.translate("Dialog", "请先打开项目"))
             return
         self.busy_changed.emit(True)
         self.val_active.emit(True)
@@ -287,7 +287,7 @@ class TrainingViewModel(Observable):
         """停止当前预测，由 View 层 Predict「停止」按钮触发。"""
         if self._model is None:
             LOGGER.warning("stop_prediction 调用时 model 为空")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "操作失败"), QCoreApplication.translate("Dialog", "请先打开项目"))
             return
         LOGGER.info("用户请求停止预测")
         self._model.interrupt()
@@ -301,7 +301,7 @@ class TrainingViewModel(Observable):
         """
         if self._model is None:
             LOGGER.warning("set_yoloe_prompt 调用时 model 为空")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "操作失败"), QCoreApplication.translate("Dialog", "请先打开项目"))
             return
         self._model.yoloe_prompt_mode = (
             "visual" if str(mode or "").strip().lower() == "visual" else "text"
@@ -320,7 +320,7 @@ class TrainingViewModel(Observable):
         """保存参数后执行预测（不再弹对话框）。"""
         if self._model is None:
             LOGGER.warning("predict 调用时 model 为空")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "操作失败"), QCoreApplication.translate("Dialog", "请先打开项目"))
             return
         self._predict_aborted = False
         self.busy_changed.emit(True)
@@ -333,7 +333,7 @@ class TrainingViewModel(Observable):
         """保存参数后执行导出（不再弹对话框）。"""
         if self._model is None:
             LOGGER.warning("export 调用时 model 为空")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目")
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "操作失败"), QCoreApplication.translate("Dialog", "请先打开项目"))
             return
         self.busy_changed.emit(True)
         LOGGER.info(f"开始导出 task={self._run.task}")
@@ -537,7 +537,7 @@ class TrainingViewModel(Observable):
             f"训练完成 task={run.task} epochs={run.current_epoch}"
         )
         self.training_finished.emit()
-        MessageDialog.information(self.parent(), "训练完成", "训练已成功完成。")
+        MessageDialog.information(self.parent(), QCoreApplication.translate("Dialog", "训练完成"), QCoreApplication.translate("Dialog", "训练已成功完成。"))
 
     def _on_val_started(self, batch_num: int) -> None:
         """验证开始 → 记录总 batch 数并归零验证进度条。"""
@@ -578,7 +578,7 @@ class TrainingViewModel(Observable):
         # 训练过程中的 epoch 验证不弹窗，只提示用户主动发起的独立验证
         if not run.is_training:
             LOGGER.info(f"验证完成 task={run.task}")
-            MessageDialog.information(self.parent(), "验证完成", "验证已成功完成。")
+            MessageDialog.information(self.parent(), QCoreApplication.translate("Dialog", "验证完成"), QCoreApplication.translate("Dialog", "验证已成功完成。"))
 
     def _on_image_metrics_updated(self, metrics: dict[str, dict[str, int]]) -> None:
         """per-image TP/FP/FN → 转发给外部 VM（DB 存储）。
@@ -629,23 +629,23 @@ class TrainingViewModel(Observable):
         self.busy_changed.emit(False)
         if "用户中断" in msg:
             LOGGER.info(f"训练已停止: {msg}")
-            MessageDialog.information(self.parent(), "训练已停止", msg)
+            MessageDialog.information(self.parent(), QCoreApplication.translate("Dialog", "训练已停止"), msg)
         else:
             LOGGER.critical(f"训练中断: {msg}", show_popups=False)
-            MessageDialog.critical(self.parent(), "训练失败", msg)
+            MessageDialog.critical(self.parent(), QCoreApplication.translate("Dialog", "训练失败"), msg)
 
     def _on_val_interrupted(self, msg: str) -> None:
         self.val_active.emit(False)
         self.busy_changed.emit(False)
         if "用户中断" in msg:
             LOGGER.info(f"验证已停止: {msg}")
-            MessageDialog.information(self.parent(), "验证已停止", msg)
+            MessageDialog.information(self.parent(), QCoreApplication.translate("Dialog", "验证已停止"), msg)
         elif self._is_empty_dataset_msg(msg):
             LOGGER.warning(msg)
-            MessageDialog.warning(self.parent(), "无法验证", msg)
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "无法验证"), msg)
         else:
             LOGGER.critical(f"验证中断: {msg}", show_popups=False)
-            MessageDialog.critical(self.parent(), "验证失败", msg)
+            MessageDialog.critical(self.parent(), QCoreApplication.translate("Dialog", "验证失败"), msg)
 
     def _on_predict_interrupted(self, msg: str) -> None:
         # 须在弹窗之前置位：模态框会泵事件，predict_finished 可能嵌套进来
@@ -654,13 +654,13 @@ class TrainingViewModel(Observable):
         self.busy_changed.emit(False)
         if "用户中断" in msg:
             LOGGER.info(f"预测已停止: {msg}")
-            MessageDialog.information(self.parent(), "预测已停止", msg)
+            MessageDialog.information(self.parent(), QCoreApplication.translate("Dialog", "预测已停止"), msg)
         elif self._is_empty_dataset_msg(msg):
             LOGGER.warning(msg)
-            MessageDialog.warning(self.parent(), "无法预测", msg)
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "无法预测"), msg)
         else:
             LOGGER.critical(f"预测中断: {msg}", show_popups=False)
-            MessageDialog.critical(self.parent(), "预测失败", msg)
+            MessageDialog.critical(self.parent(), QCoreApplication.translate("Dialog", "预测失败"), msg)
 
     @staticmethod
     def _is_empty_dataset_msg(msg: str) -> bool:
@@ -672,10 +672,10 @@ class TrainingViewModel(Observable):
         self.busy_changed.emit(False)
         if self._is_empty_dataset_msg(msg):
             LOGGER.warning(msg)
-            MessageDialog.warning(self.parent(), "无法导出", msg)
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "无法导出"), msg)
             return
         LOGGER.critical(f"导出中断: {msg}", show_popups=False)
-        MessageDialog.critical(self.parent(), "导出失败", msg)
+        MessageDialog.critical(self.parent(), QCoreApplication.translate("Dialog", "导出失败"), msg)
 
     def _on_predict_started(self, total_num: int) -> None:
         """预测开始 → 记录总图像数，并重置验证进度条。"""
@@ -710,8 +710,9 @@ class TrainingViewModel(Observable):
             )
             MessageDialog.information(
                 self.parent(),
-                "预测完成",
-                f"预测已成功完成，共 {len(pred_labels)} 张图像。",
+                QCoreApplication.translate("Dialog", "预测完成"),
+                QCoreApplication.translate("Dialog", "预测已成功完成，共 %1 张图像。")
+                .replace("%1", str(len(pred_labels))),
             )
         if pred_labels:
             self.predicted_images_updated.emit(pred_labels)
@@ -730,7 +731,10 @@ class TrainingViewModel(Observable):
             LOGGER.info(f"导出完成 task={self._run.task} path={path} copy_path={copy_path}")
         else:
             LOGGER.info(f"导出完成 task={self._run.task} path={path}")
-        detail = f"模型已导出到：\n{path}" if path else "模型已导出。"
+        detail = (
+            QCoreApplication.translate("Dialog", "模型已导出到：\n%1").replace("%1", path)
+            if path else QCoreApplication.translate("Dialog", "模型已导出。")
+        )
         if copy_path:
-            detail += f"\n\n已替换模型：\n{copy_path}"
-        MessageDialog.information(self.parent(), "导出完成", detail)
+            detail += QCoreApplication.translate("Dialog", "\n\n已替换模型：\n%1").replace("%1", copy_path)
+        MessageDialog.information(self.parent(), QCoreApplication.translate("Dialog", "导出完成"), detail)

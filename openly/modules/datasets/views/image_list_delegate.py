@@ -230,12 +230,15 @@ class ImageListDelegate(QStyledItemDelegate):
     # 绘制
     # ═══════════════════════════════════════════════════════
 
-    # ── 数据集名称映射 ──────────────────────────────────
-    _DATASET_LABELS: dict[str, str] = {
-        "train": "训练集",
-        "val": "验证集",
-        "not_train": "非训练集",
-    }
+    def _dataset_label(self, key: str) -> str:
+        """分片角标。字面量放在 ``tr`` 里，方便抽取英文。"""
+        if key == "train":
+            return self.tr("训练集")
+        if key == "val":
+            return self.tr("验证集")
+        if key == "not_train":
+            return self.tr("非训练集")
+        return key
 
     def paint(self, painter: QPainter, option, index: QModelIndex | QPersistentModelIndex) -> None:
         """绘制单个列表项。
@@ -302,21 +305,22 @@ class ImageListDelegate(QStyledItemDelegate):
             indicator_y = option.rect.y() + 4
             if is_annotated:
                 bg_color = QColor(0, 160, 80, 180)
-                text = "已标注"
+                text = self.tr("已标注")
             else:
                 bg_color = QColor(200, 120, 40, 180)
-                text = "未标注"
-            # 半透明圆角背景
-            painter.setBrush(bg_color)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.drawRoundedRect(indicator_x, indicator_y, 44, 16, 6, 6)
-            # 白色文字
+                text = self.tr("未标注")
             font = painter.font()
             font.setPointSize(8)
             painter.setFont(font)
+            badge_w = max(44, painter.fontMetrics().horizontalAdvance(text) + 12)
+            # 半透明圆角背景
+            painter.setBrush(bg_color)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawRoundedRect(indicator_x, indicator_y, badge_w, 16, 6, 6)
+            # 白色文字
             painter.setPen(QColor(255, 255, 255))
             painter.drawText(
-                indicator_x, indicator_y, 44, 16,
+                indicator_x, indicator_y, badge_w, 16,
                 Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter,
                 text,
             )
@@ -324,7 +328,7 @@ class ImageListDelegate(QStyledItemDelegate):
             # 3. 数据集名称（绘制区右上角，半透明背景）
             if image_info is not None:
                 train_val = getattr(image_info, "train_val", "")
-                dataset_label = self._DATASET_LABELS.get(train_val, train_val)
+                dataset_label = self._dataset_label(train_val) if train_val else ""
                 if dataset_label:
                     font = painter.font()
                     font.setPointSize(8)

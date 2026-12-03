@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QCoreApplication, QObject, Signal
 
 from openly.core.observable import Observable
 from openly.share import LOGGER
@@ -230,17 +230,29 @@ class AnnotationViewModel(Observable):
         """
         if self._tool is None:
             LOGGER.warning("set_annotation_mode 调用时 tool 未创建")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目或数据集")
+            MessageDialog.warning(
+                self.parent(),
+                QCoreApplication.translate("Dialog", "操作失败"),
+                QCoreApplication.translate("Dialog", "请先打开项目或数据集"),
+            )
             return False
         # 切换到禁止模式无需校验（只是关闭标注操作）
         if mode != AnnotationMode.DISABLED:
             if not self._session.class_names:
                 LOGGER.warning(f"set_annotation_mode 调用时 class_names 为空 mode={mode}")
-                MessageDialog.warning(self.parent(), "操作失败", "当前项目没有类别，无法进入标注模式")
+                MessageDialog.warning(
+                    self.parent(),
+                    QCoreApplication.translate("Dialog", "操作失败"),
+                    QCoreApplication.translate("Dialog", "当前项目没有类别，无法进入标注模式"),
+                )
                 return False
             if not self._session.has_image:
                 LOGGER.warning(f"set_annotation_mode 调用时未加载图像 mode={mode}")
-                MessageDialog.warning(self.parent(), "操作失败", "请先选择图像，再进入标注模式")
+                MessageDialog.warning(
+                    self.parent(),
+                    QCoreApplication.translate("Dialog", "操作失败"),
+                    QCoreApplication.translate("Dialog", "请先选择图像，再进入标注模式"),
+                )
                 return False
         if self._session.mode != mode:
             self._session.mode = mode
@@ -268,7 +280,11 @@ class AnnotationViewModel(Observable):
         """切换预测显示。"""
         if self._tool is None:
             LOGGER.warning("toggle_show_pred 调用时 tool 未创建")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目或数据集")
+            MessageDialog.warning(
+                self.parent(),
+                QCoreApplication.translate("Dialog", "操作失败"),
+                QCoreApplication.translate("Dialog", "请先打开项目或数据集"),
+            )
             return
         self._session.show_pred = not self._session.show_pred
         self.notify_prop("show_pred", self._session.show_pred)
@@ -277,7 +293,11 @@ class AnnotationViewModel(Observable):
         """切换真实标签显示。"""
         if self._tool is None:
             LOGGER.warning("toggle_show_true 调用时 tool 未创建")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目或数据集")
+            MessageDialog.warning(
+                self.parent(),
+                QCoreApplication.translate("Dialog", "操作失败"),
+                QCoreApplication.translate("Dialog", "请先打开项目或数据集"),
+            )
             return
         self._session.show_true = not self._session.show_true
         self.notify_prop("show_true", self._session.show_true)
@@ -286,12 +306,20 @@ class AnnotationViewModel(Observable):
         """激活钢笔模式。"""
         if self._tool is None:
             LOGGER.warning("activate_pen 调用时 tool 未创建")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目或数据集")
+            MessageDialog.warning(
+                self.parent(),
+                QCoreApplication.translate("Dialog", "操作失败"),
+                QCoreApplication.translate("Dialog", "请先打开项目或数据集"),
+            )
             return
         pencil = self._tool.get_plugin("pencil")
         if pencil is None:
             LOGGER.warning(f"activate_pen 调用失败，当前任务类型不支持钢笔模式 task={self._session.task}")
-            MessageDialog.warning(self.parent(), "操作失败", "当前任务类型不支持钢笔模式")
+            MessageDialog.warning(
+                self.parent(),
+                QCoreApplication.translate("Dialog", "操作失败"),
+                QCoreApplication.translate("Dialog", "当前任务类型不支持钢笔模式"),
+            )
             return
         pencil.open_pen()
         self.set_prop("pen_active", True)
@@ -306,18 +334,27 @@ class AnnotationViewModel(Observable):
         """
         if self._tool is None:
             LOGGER.warning("activate_pencil 调用时 tool 未创建")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目或数据集")
+            MessageDialog.warning(
+                self.parent(),
+                QCoreApplication.translate("Dialog", "操作失败"),
+                QCoreApplication.translate("Dialog", "请先打开项目或数据集"),
+            )
             return False
         pencil = self._tool.get_plugin("pencil")
         if pencil is None:
             LOGGER.warning(f"activate_pencil 调用失败，当前任务类型不支持铅笔模式 task={self._session.task}")
-            MessageDialog.warning(self.parent(), "操作失败", "当前任务类型不支持铅笔模式")
+            MessageDialog.warning(
+                self.parent(),
+                QCoreApplication.translate("Dialog", "操作失败"),
+                QCoreApplication.translate("Dialog", "当前任务类型不支持铅笔模式"),
+            )
             return False
         if self._session.mode == AnnotationMode.DISABLED:
             LOGGER.warning("禁止模式下无法激活铅笔模式")
             MessageDialog.warning(
-                self.parent(), "操作失败",
-                "禁止模式下无法使用铅笔，请先切换到编辑或新增模式",
+                self.parent(),
+                QCoreApplication.translate("Dialog", "操作失败"),
+                QCoreApplication.translate("Dialog", "禁止模式下无法使用铅笔，请先切换到编辑或新增模式"),
             )
             self.notify_prop("pencil_active", False)
             return False
@@ -343,8 +380,8 @@ class AnnotationViewModel(Observable):
             self._revert_class_selection()
             MessageDialog.warning(
                 self.parent(),
-                "无法选中",
-                "语义分割的 background 表示未覆盖区域，不可标注，请选择其他类别。",
+                QCoreApplication.translate("Dialog", "无法选中"),
+                QCoreApplication.translate("Dialog", "语义分割的 background 表示未覆盖区域，不可标注，请选择其他类别。"),
             )
             return
         # 分类任务在禁止模式下点选会写标签，需拦截；检测等任务仅更新当前画笔类别
@@ -355,7 +392,9 @@ class AnnotationViewModel(Observable):
             LOGGER.warning("禁止模式下无法修改分类标签")
             self._revert_class_selection()
             MessageDialog.warning(
-                self.parent(), "操作失败", "禁止模式下无法修改分类标签，请先切换到编辑模式",
+                self.parent(),
+                QCoreApplication.translate("Dialog", "操作失败"),
+                QCoreApplication.translate("Dialog", "禁止模式下无法修改分类标签，请先切换到编辑模式"),
             )
             return
         self._session.current_cls = cls
@@ -365,7 +404,11 @@ class AnnotationViewModel(Observable):
             self.canvas_update_requested.emit()
         else:
             LOGGER.warning(f"on_class_selected 调用时 tool 未创建 cls={cls}，种类未设置")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目或数据集")
+            MessageDialog.warning(
+                self.parent(),
+                QCoreApplication.translate("Dialog", "操作失败"),
+                QCoreApplication.translate("Dialog", "请先打开项目或数据集"),
+            )
 
     def _revert_class_selection(self) -> None:
         """将类别列表高亮恢复为当前有效类别（拦截非法点选后用）。"""
@@ -402,12 +445,20 @@ class AnnotationViewModel(Observable):
         """
         if self._tool is None:
             LOGGER.warning("pred_to_true 调用时 tool 未创建")
-            MessageDialog.warning(self.parent(), "操作失败", "请先打开项目或数据集")
+            MessageDialog.warning(
+                self.parent(),
+                QCoreApplication.translate("Dialog", "操作失败"),
+                QCoreApplication.translate("Dialog", "请先打开项目或数据集"),
+            )
             return
         pred_instances = self._tool.pred_instances
         if pred_instances is None:
             LOGGER.warning("pred_to_true 调用时 pred_instances 为空，无需转换")
-            MessageDialog.warning(self.parent(), "操作失败", "没有预测标签可转换为真实标签")
+            MessageDialog.warning(
+                self.parent(),
+                QCoreApplication.translate("Dialog", "操作失败"),
+                QCoreApplication.translate("Dialog", "没有预测标签可转换为真实标签"),
+            )
             return
         if img_shape and img_shape[0] > 0:
             pred_instances.ori_shape = img_shape

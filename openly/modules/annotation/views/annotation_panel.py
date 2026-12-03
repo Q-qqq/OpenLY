@@ -141,15 +141,7 @@ class AnnotationPanel(QWidget):
         # Classify：无 CREATE；点选类别即写标签，需在 UI 上说清楚
         is_classify = tool.task == "classify"
         self.ui.Mode_create_rb.setVisible(not is_classify)
-        if is_classify:
-            self._class_widget.setToolTip("点击类别即可写入当前图像的分类标签")
-            self.ui.Mode_edit_rb.setToolTip("编辑模式：在右侧类别列表中点选即可完成分类标注")
-            self.ui.Mode_disable_rb.setToolTip("禁止模式：不修改分类标签")
-        else:
-            self._class_widget.setToolTip("")
-            self.ui.Mode_edit_rb.setToolTip("编辑模式")
-            self.ui.Mode_disable_rb.setToolTip("禁止模式")
-            self.ui.Mode_create_rb.setToolTip("新增模式")
+        self._apply_mode_tooltips(is_classify)
 
     def _on_overlay_changed(self) -> None:
         """插件叠加层变更 → 刷新画布（如快速选区计算完成）。"""
@@ -381,12 +373,16 @@ class AnnotationPanel(QWidget):
         """铅笔模式：委托给 VM 并显示铅笔设置对话框。"""
         if self.vm.tool is None:
             from openly.ui.framework.dialogs import MessageDialog
-            MessageDialog.warning(self, "操作失败", "请先打开项目或数据集")
+            MessageDialog.warning(
+                self, self.tr("操作失败"), self.tr("请先打开项目或数据集"),
+            )
             self.ui.Tool_pencil_pb.setChecked(False)
             return
         if not self.vm.is_pencil_tool:
             from openly.ui.framework.dialogs import MessageDialog
-            MessageDialog.warning(self, "操作失败", "当前任务类型不支持铅笔模式")
+            MessageDialog.warning(
+                self, self.tr("操作失败"), self.tr("当前任务类型不支持铅笔模式"),
+            )
             self.ui.Tool_pencil_pb.setChecked(False)
             return
         if not self.vm.activate_pencil():
@@ -411,12 +407,35 @@ class AnnotationPanel(QWidget):
             # 当前展开 → 收起
             self._class_widget.toggle_panel(False)
             self.ui.Classes_toggle_pb.setText("◀")
-            self.ui.Classes_toggle_pb.setToolTip("显示类别面板")
+            self.ui.Classes_toggle_pb.setToolTip(self.tr("显示类别面板"))
         else:
             # 当前收起 → 展开
             self._class_widget.toggle_panel(True)
             self.ui.Classes_toggle_pb.setText("▶")
-            self.ui.Classes_toggle_pb.setToolTip("隐藏类别面板")
+            self.ui.Classes_toggle_pb.setToolTip(self.tr("隐藏类别面板"))
+
+    def _apply_mode_tooltips(self, is_classify: bool) -> None:
+        """按任务刷新模式与类别列表 tooltip。"""
+        if is_classify:
+            self._class_widget.setToolTip(
+                self.tr("点击类别即可写入当前图像的分类标签"),
+            )
+            self.ui.Mode_edit_rb.setToolTip(
+                self.tr("编辑模式：在右侧类别列表中点选即可完成分类标注"),
+            )
+            self.ui.Mode_disable_rb.setToolTip(self.tr("禁止模式：不修改分类标签"))
+        else:
+            self._class_widget.setToolTip("")
+            self.ui.Mode_edit_rb.setToolTip(self.tr("编辑模式"))
+            self.ui.Mode_disable_rb.setToolTip(self.tr("禁止模式"))
+            self.ui.Mode_create_rb.setToolTip(self.tr("新增模式"))
+
+    def _apply_classes_toggle_tooltip(self) -> None:
+        """按面板展开状态刷新类别切换按钮 tooltip。"""
+        if self._class_widget.fixed:
+            self.ui.Classes_toggle_pb.setToolTip(self.tr("隐藏类别面板"))
+        else:
+            self.ui.Classes_toggle_pb.setToolTip(self.tr("显示类别面板"))
 
     def _update_pred_to_true_enabled(self, mode: AnnotationMode) -> None:
         """P→T 仅在编辑模式下可用（禁止 / 新增时禁用）。"""
@@ -427,7 +446,9 @@ class AnnotationPanel(QWidget):
         if self.vm.annotation_mode != AnnotationMode.EDIT:
             from openly.ui.framework.dialogs import MessageDialog
             MessageDialog.warning(
-                self, "操作失败", "请先切换到编辑模式再将预测转为真实标签",
+                self,
+                self.tr("操作失败"),
+                self.tr("请先切换到编辑模式再将预测转为真实标签"),
             )
             return
         img_shape = (
@@ -526,16 +547,24 @@ class AnnotationPanel(QWidget):
         tool = self.vm.tool
         if tool is None:
             from openly.ui.framework.dialogs import MessageDialog
-            MessageDialog.warning(self, "操作失败", "请先打开项目或数据集")
+            MessageDialog.warning(
+                self, self.tr("操作失败"), self.tr("请先打开项目或数据集"),
+            )
             return
         plugin = tool.get_plugin("fast_select")
         if plugin is None:
             from openly.ui.framework.dialogs import MessageDialog
-            MessageDialog.warning(self, "提示", "当前工具不支持快速选择功能")
+            MessageDialog.warning(
+                self, self.tr("提示"), self.tr("当前工具不支持快速选择功能"),
+            )
             return
         if tool.mode != AnnotationMode.CREATE:
             from openly.ui.framework.dialogs import MessageDialog
-            MessageDialog.warning(self, "操作失败", "快速选择功能只能在新增模式下使用，请先切换到新增模式")
+            MessageDialog.warning(
+                self,
+                self.tr("操作失败"),
+                self.tr("快速选择功能只能在新增模式下使用，请先切换到新增模式"),
+            )
             return
         if tool.is_drawing:
             tool.cancel_drawing()
@@ -549,7 +578,9 @@ class AnnotationPanel(QWidget):
         tool = self.vm.tool
         if tool is None:
             from openly.ui.framework.dialogs import MessageDialog
-            MessageDialog.warning(self, "提示", "请先加载图像和标注工具")
+            MessageDialog.warning(
+                self, self.tr("提示"), self.tr("请先加载图像和标注工具"),
+            )
             return
         plugin = tool.get_plugin("levels")
         if plugin is not None:
@@ -565,12 +596,16 @@ class AnnotationPanel(QWidget):
         tool = self.vm.tool
         if tool is None:
             from openly.ui.framework.dialogs import MessageDialog
-            MessageDialog.warning(self, "操作失败", "请先打开项目或数据集")
+            MessageDialog.warning(
+                self, self.tr("操作失败"), self.tr("请先打开项目或数据集"),
+            )
             return
         plugin = tool.get_plugin("pencil")
         if plugin is None:
             from openly.ui.framework.dialogs import MessageDialog
-            MessageDialog.warning(self, "提示", "当前工具不支持铅笔设置功能")
+            MessageDialog.warning(
+                self, self.tr("提示"), self.tr("当前工具不支持铅笔设置功能"),
+            )
             return
         dlg = self._dialog_for("pencil", PencilSetDialog, plugin)
         dlg.show()
@@ -672,6 +707,18 @@ class AnnotationPanel(QWidget):
     def _on_shortcut_last_image(self) -> None:
         """上一张图像。"""
         self.last_image_requested.emit()
+
+    # ═══════════════════════════════════════════════════════
+    # 语言切换
+    # ═══════════════════════════════════════════════════════
+
+    def retranslate(self) -> None:
+        """按当前语言刷新 Designer 静态文案与动态 tooltip。"""
+        self.ui.retranslateUi(self)
+        tool = self.vm.tool
+        is_classify = tool is not None and tool.task == "classify"
+        self._apply_mode_tooltips(is_classify)
+        self._apply_classes_toggle_tooltip()
 
     # ═══════════════════════════════════════════════════════
     # 生命周期

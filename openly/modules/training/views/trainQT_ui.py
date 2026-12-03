@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize
+from PySide6.QtCore import QCoreApplication, QSize
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QProgressBar,
     QPushButton, QScrollArea, QSizePolicy, QSpacerItem, QStackedWidget,
@@ -35,7 +35,7 @@ class Ui_TrainPanel:
         """
         TrainPanel.setObjectName("TrainPanel")
         TrainPanel.resize(380, 620)
-        TrainPanel.setWindowTitle("训练面板")
+        TrainPanel.setWindowTitle("")
 
         # ── 主布局 ──
         self.main_layout = QVBoxLayout(TrainPanel)
@@ -132,7 +132,7 @@ class Ui_TrainPanel:
 
         self.Train_progress_l = QLabel(self.train_progress_f)
         self.Train_progress_l.setObjectName("Train_progress_l")
-        self.Train_progress_l.setFixedWidth(32)
+        self.Train_progress_l.setMinimumWidth(40)
         self.train_progress_layout.addWidget(self.Train_progress_l)
 
         self.Train_progressbar = QProgressBar(self.train_progress_f)
@@ -157,7 +157,7 @@ class Ui_TrainPanel:
 
         self.Val_progress_l = QLabel(self.val_progress_f)
         self.Val_progress_l.setObjectName("Val_progress_l")
-        self.Val_progress_l.setFixedWidth(32)
+        self.Val_progress_l.setMinimumWidth(40)
         self.val_progress_layout.addWidget(self.Val_progress_l)
 
         self.Val_progressbar = QProgressBar(self.val_progress_f)
@@ -183,14 +183,14 @@ class Ui_TrainPanel:
         val_layout.setContentsMargins(8, 2, 8, 2)
         val_layout.setObjectName("val_layout")
 
-        # 第一行：mAP / Precision / Recall
+        # 第一行：mAP / Precision / Recall（文案由 retranslateUi 填充）
         row1 = QHBoxLayout()
         row1.setSpacing(10)
-        self.val_map_l = QLabel("mAP@0.5: -")
+        self.val_map_l = QLabel("")
         self.val_map_l.setObjectName("val_map_l")
-        self.val_precision_l = QLabel("Precision: -")
+        self.val_precision_l = QLabel("")
         self.val_precision_l.setObjectName("val_precision_l")
-        self.val_recall_l = QLabel("Recall: -")
+        self.val_recall_l = QLabel("")
         self.val_recall_l.setObjectName("val_recall_l")
         row1.addWidget(self.val_map_l)
         row1.addWidget(self.val_precision_l)
@@ -198,14 +198,14 @@ class Ui_TrainPanel:
         row1.addStretch()
         val_layout.addLayout(row1)
 
-        # 第二行：F1 / 过杀率 / 漏检率
+        # 第二行：F1 / 过杀率 / 漏检率（文案由 retranslateUi 填充）
         row2 = QHBoxLayout()
         row2.setSpacing(10)
-        self.val_f1_l = QLabel("F1: -")
+        self.val_f1_l = QLabel("")
         self.val_f1_l.setObjectName("val_f1_l")
-        self.val_overkill_l = QLabel("过杀率: -")
+        self.val_overkill_l = QLabel("")
         self.val_overkill_l.setObjectName("val_overkill_l")
-        self.val_miss_l = QLabel("漏检率: -")
+        self.val_miss_l = QLabel("")
         self.val_miss_l.setObjectName("val_miss_l")
         row2.addWidget(self.val_f1_l)
         row2.addWidget(self.val_overkill_l)
@@ -236,8 +236,8 @@ class Ui_TrainPanel:
         content_layout.setSpacing(0)
         content_layout.setContentsMargins(0, 0, 0, 0)
 
-        # ── 曲线区：QStackedWidget + 右侧切换按钮 ──
-        self.metrics_box = CollapsibleBox(title="训练曲线", parent=self.content_f)
+        # ── 曲线区：QStackedWidget + 右侧切换按钮（标题文案由 retranslateUi 填充）──
+        self.metrics_box = CollapsibleBox(title="", parent=self.content_f)
         self.metrics_box.setObjectName("metrics_box")
 
         metrics_row = QHBoxLayout()
@@ -251,42 +251,34 @@ class Ui_TrainPanel:
 
         self.metrics_loss_plot = PgPlotWidget()
         self.metrics_loss_plot.setObjectName("metrics_loss_plot")
-        self.metrics_loss_plot.getPlotItem().setTitle("训练损失")
         self.metrics_stacked.addWidget(self.metrics_loss_plot)   # index 0
 
         self.metrics_val_loss_plot = PgPlotWidget()
         self.metrics_val_loss_plot.setObjectName("metrics_val_loss_plot")
-        self.metrics_val_loss_plot.getPlotItem().setTitle("验证损失")
         self.metrics_stacked.addWidget(self.metrics_val_loss_plot)  # index 1
 
         self.metrics_precision_plot = PgPlotWidget()
         self.metrics_precision_plot.setObjectName("metrics_precision_plot")
-        self.metrics_precision_plot.getPlotItem().setTitle("precision")
         self.metrics_stacked.addWidget(self.metrics_precision_plot)  # index 2
 
         self.metrics_recall_plot = PgPlotWidget()
         self.metrics_recall_plot.setObjectName("metrics_recall_plot")
-        self.metrics_recall_plot.getPlotItem().setTitle("recall")
         self.metrics_stacked.addWidget(self.metrics_recall_plot)  # index 3
 
         self.metrics_map_plot = PgPlotWidget()
         self.metrics_map_plot.setObjectName("metrics_map_plot")
-        self.metrics_map_plot.getPlotItem().setTitle("mAP")
         self.metrics_stacked.addWidget(self.metrics_map_plot)  # index 4
 
         self.metrics_rates_plot = PgPlotWidget()
         self.metrics_rates_plot.setObjectName("metrics_rates_plot")
-        self.metrics_rates_plot.getPlotItem().setTitle("过杀率/漏检率 (%)")
         self.metrics_stacked.addWidget(self.metrics_rates_plot)  # index 5
 
         self.metrics_accuracy_plot = PgPlotWidget()
         self.metrics_accuracy_plot.setObjectName("metrics_accuracy_plot")
-        self.metrics_accuracy_plot.getPlotItem().setTitle("accuracy")
         self.metrics_stacked.addWidget(self.metrics_accuracy_plot)  # index 6
 
         self.metrics_miou_plot = PgPlotWidget()
         self.metrics_miou_plot.setObjectName("metrics_miou_plot")
-        self.metrics_miou_plot.getPlotItem().setTitle("mIoU")
         self.metrics_stacked.addWidget(self.metrics_miou_plot)  # index 7
 
         metrics_row.addWidget(self.metrics_stacked, 1)
@@ -322,7 +314,7 @@ class Ui_TrainPanel:
         content_layout.addWidget(self.metrics_box)
 
         # ── 混淆矩阵区 ──
-        self.confusion_box = CollapsibleBox(title="混淆矩阵", parent=self.content_f)
+        self.confusion_box = CollapsibleBox(title="", parent=self.content_f)
         self.confusion_box.setObjectName("confusion_box")
 
         self.confusion_box_f = QFrame()
@@ -376,7 +368,7 @@ class Ui_TrainPanel:
         content_layout.addWidget(self.confusion_box)
 
         # ── 日志区 ──
-        self.log_box = CollapsibleBox(title="训练日志", parent=self.content_f)
+        self.log_box = CollapsibleBox(title="", parent=self.content_f)
         self.log_box.setObjectName("log_box")
         self.train_log_f = TrainLogWidget()
         self.train_log_f.setObjectName("train_log_f")
@@ -475,14 +467,48 @@ class Ui_TrainPanel:
         """设置所有控件的显示文本。
 
         Args:
-            TrainPanel: 顶层容器（未使用，保留以兼容 uic 接口）。
+            TrainPanel: 顶层容器。
         """
-        self.Train_pb.setText("训练")
-        self.Val_pb.setText("验证")
-        self.Predict_pb.setText("预测")
-        self.Export_pb.setText("导出")
-        self.Train_progress_l.setText("训练")
-        self.Val_progress_l.setText("验证")
+        TrainPanel.setWindowTitle(QCoreApplication.translate("TrainPanel", "训练面板"))
+        self.Train_pb.setText(QCoreApplication.translate("TrainPanel", "训练"))
+        self.Val_pb.setText(QCoreApplication.translate("TrainPanel", "验证"))
+        self.Predict_pb.setText(QCoreApplication.translate("TrainPanel", "预测"))
+        self.Export_pb.setText(QCoreApplication.translate("TrainPanel", "导出"))
+        self.Train_progress_l.setText(QCoreApplication.translate("TrainPanel", "训练"))
+        self.Val_progress_l.setText(QCoreApplication.translate("TrainPanel", "验证"))
+        self.val_map_l.setText(QCoreApplication.translate("TrainPanel", "mAP@0.5: -"))
+        self.val_precision_l.setText(QCoreApplication.translate("TrainPanel", "Precision: -"))
+        self.val_recall_l.setText(QCoreApplication.translate("TrainPanel", "Recall: -"))
+        self.val_f1_l.setText(QCoreApplication.translate("TrainPanel", "F1: -"))
+        self.val_overkill_l.setText(QCoreApplication.translate("TrainPanel", "过杀率: -"))
+        self.val_miss_l.setText(QCoreApplication.translate("TrainPanel", "漏检率: -"))
+        self.metrics_box.setTitle(QCoreApplication.translate("TrainPanel", "训练曲线"))
+        self.confusion_box.setTitle(QCoreApplication.translate("TrainPanel", "混淆矩阵"))
+        self.log_box.setTitle(QCoreApplication.translate("TrainPanel", "训练日志"))
+        self.metrics_loss_plot.getPlotItem().setTitle(
+            QCoreApplication.translate("TrainPanel", "训练损失"),
+        )
+        self.metrics_val_loss_plot.getPlotItem().setTitle(
+            QCoreApplication.translate("TrainPanel", "验证损失"),
+        )
+        self.metrics_precision_plot.getPlotItem().setTitle(
+            QCoreApplication.translate("TrainPanel", "precision"),
+        )
+        self.metrics_recall_plot.getPlotItem().setTitle(
+            QCoreApplication.translate("TrainPanel", "recall"),
+        )
+        self.metrics_map_plot.getPlotItem().setTitle(
+            QCoreApplication.translate("TrainPanel", "mAP"),
+        )
+        self.metrics_rates_plot.getPlotItem().setTitle(
+            QCoreApplication.translate("TrainPanel", "过杀率/漏检率 (%)"),
+        )
+        self.metrics_accuracy_plot.getPlotItem().setTitle(
+            QCoreApplication.translate("TrainPanel", "accuracy"),
+        )
+        self.metrics_miou_plot.getPlotItem().setTitle(
+            QCoreApplication.translate("TrainPanel", "mIoU"),
+        )
         self.ConfTrain_pb.setText("⚒ T")
         self.ConfVal_pb.setText("✓ V")
         self.confusion_label.setText("")

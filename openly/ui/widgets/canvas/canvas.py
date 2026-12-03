@@ -27,7 +27,7 @@ class _LabelPainterMixin:
             self.draw(painter)
         except Exception as e:
             LOGGER.exception("画布渲染失败")
-            MessageDialog.warning(self, "警告", str(e))
+            MessageDialog.warning(self, self.tr("警告"), str(e))
         painter.end()
     def draw(self, painter): pass
 
@@ -372,9 +372,9 @@ class AnnotationCanvas(_LabelPainterMixin, QLabel):
         if self._tool and not self._tool.is_context_menu_enabled(): return
         menu = QMenu(self); menu.setObjectName("right_menu")
         # Canvas 自有项目
-        a_fit = QAction(text="自适应", parent=menu)
-        a_cross = QAction(text="十字线", parent=menu, checkable=True, checked=self.cross_cursor)
-        a_ct = QAction(text="清空提示", parent=menu)
+        a_fit = QAction(text=self.tr("自适应"), parent=menu)
+        a_cross = QAction(text=self.tr("十字线"), parent=menu, checkable=True, checked=self.cross_cursor)
+        a_ct = QAction(text=self.tr("清空提示"), parent=menu)
         menu.addActions([a_fit, a_cross])
         # Tool 负责 instances 相关项目
         if self._tool:

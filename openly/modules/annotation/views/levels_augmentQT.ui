@@ -54,7 +54,7 @@
          </font>
         </property>
         <property name="text">
-         <string>Channels:</string>
+         <string>通道</string>
         </property>
        </widget>
       </item>
@@ -120,7 +120,7 @@
       <item row="1" column="3">
        <widget class="QCheckBox" name="Hide_augment_cb">
         <property name="toolTip">
-         <string>隐藏增强小姑哦</string>
+         <string>隐藏色阶增强，标注窗口恢复显示原图</string>
         </property>
         <property name="text">
          <string>隐藏</string>
@@ -137,7 +137,7 @@
          </font>
         </property>
         <property name="title">
-         <string>Input Levels</string>
+         <string>输入色阶</string>
         </property>
         <layout class="QGridLayout" name="gridLayout">
          <property name="leftMargin">
@@ -367,7 +367,7 @@
          </font>
         </property>
         <property name="title">
-         <string>Output Levels</string>
+         <string>输出色阶</string>
         </property>
         <layout class="QGridLayout" name="gridLayout_2">
          <property name="leftMargin">

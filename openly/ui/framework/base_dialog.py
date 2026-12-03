@@ -16,10 +16,11 @@ from PySide6.QtWidgets import QDialog
 from openly.ui.framework.cursor import CursorDirection
 from openly.ui.framework.logo import LOGO_PATH, LOGO_SIDE_DIALOG, apply_logo
 from openly.ui.framework.resize_mixin import ResizableWindowMixin
+from openly.ui.framework.retranslate_mixin import RetranslateMixin
 from openly.ui.framework.window_border import WindowBorder
 
 
-class FramelessDialog(QDialog, ResizableWindowMixin):
+class FramelessDialog(RetranslateMixin, QDialog, ResizableWindowMixin):
     """无边框对话框，带自定义标题栏和边缘调整大小功能。
 
     子类应设置 ``self.ui`` 为 Qt Designer UI 对象，

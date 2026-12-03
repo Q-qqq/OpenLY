@@ -39,10 +39,13 @@ from openly.modules.training.contracts.param_preset import (
     make_custom_preset_spec,
     preset_output_path,
 )
+from openly.modules.training.contracts import param_i18n_strings as _param_i18n_strings  # noqa: F401
+from openly.modules.training.contracts import preset_i18n_strings as _preset_i18n_strings  # noqa: F401
 from openly.modules.training.contracts.param_schema import ParamDef
 from openly.modules.training.viewmodels.param_schema_vm import ParamSchemaViewModel
 from openly.modules.training.views.ParamSchemaQT_ui import Ui_Dialog
 from openly.modules.training.views.param_widget_factory import ParamWidgetFactory
+from openly.share.i18n import is_english, param_display_name, tr
 from openly.ui.framework.base_dialog import FramelessDialog
 from openly.ui.framework.dialogs import InputDialog, MessageDialog
 from openly.ui.widgets.collapsible_box import CollapsibleBox, WheelEventFilter
@@ -51,6 +54,9 @@ from openly.ui.widgets.toggle_switch import ToggleSwitch
 
 # 搜索输入的去抖间隔（毫秒），避免每敲一键就重排 100+ 行
 _SEARCH_DEBOUNCE_MS = 180
+
+# 预设文案上下文。用变量传入，避免 lupdate 把字面量 "Preset" 当成待翻译源文。
+_PRESET_CTX = "Preset"
 
 # 预设菜单大类：顺序即菜单展示顺序，子菜单内直接列预设、不再分子标题
 _PRESET_MENU_SPECS: tuple[tuple[str, str], ...] = (
@@ -122,13 +128,8 @@ class ParamSchemaDialog(FramelessDialog):
         self.ui.AddPreset_pb.setAutoDefault(False)
         self.ui.ToggleAll_pb.setAutoDefault(False)
 
-        # ── 初始化等级下拉框 ──
-        self.ui.Level_cbb.clear()
-        self.ui.Level_cbb.addItems(self._vm.available_levels)
-        if self._vm.level in self._vm.available_levels:
-            self.ui.Level_cbb.setCurrentText(self._vm.level)
-        else:
-            self.ui.Level_cbb.setCurrentIndex(0)
+        # ── 初始化等级下拉框（显示译文，userData 仍为中文落盘值）──
+        self._fill_level_combo()
 
         # ── 初始化预设菜单 ──
         self._setup_presets()
@@ -161,7 +162,11 @@ class ParamSchemaDialog(FramelessDialog):
         套预设后视图跳回顶部。
         """
         vm = self._vm
-        self.ui.Dialog_title_l.setText(f"{vm.task} · {vm.param_group} 参数配置")
+        self.ui.Dialog_title_l.setText(
+            self.tr("%1 · %2 参数配置")
+            .replace("%1", vm.task)
+            .replace("%2", vm.param_group)
+        )
 
         layout = self.ui.Args_f.layout()
         if layout is None:
@@ -198,10 +203,13 @@ class ParamSchemaDialog(FramelessDialog):
         container_layout.setSpacing(6)
         container_layout.setContentsMargins(4, 4, 8, 4)
 
-        # ── 按 section 分组创建 CollapsibleBox ──
+        # ── 按 section 分组创建 CollapsibleBox（键用中文，标题用译文）──
         self._section_params = vm.get_sections()
+        name_col_w = self._measure_name_column_width(self._section_params)
         for section_name, params in self._section_params.items():
-            box = self._create_collapsible_box(section_name, params)
+            box = self._create_collapsible_box(
+                section_name, params, name_col_width=name_col_w,
+            )
             if box:
                 self._section_boxes[section_name] = box
                 if section_name in collapsed:
@@ -242,11 +250,45 @@ class ParamSchemaDialog(FramelessDialog):
         nav.clear()
         for section_name, box in self._section_boxes.items():
             params = self._section_params.get(section_name, [])
-            item = QListWidgetItem(f"{section_name}  ({len(params)})")
+            title = tr("Param", section_name)
+            item = QListWidgetItem(f"{title}  ({len(params)})")
             item.setData(
                 Qt.ItemDataRole.UserRole, {"type": "section", "key": section_name},
             )
             nav.addItem(item)
+
+    def _fill_level_combo(self) -> None:
+        """填充经验等级下拉：显示译文，数据仍为中文落盘值。"""
+        cbb = self.ui.Level_cbb
+        current = self._vm.level
+        cbb.blockSignals(True)
+        cbb.clear()
+        for level in self._vm.available_levels:
+            cbb.addItem(tr("Param", level), level)
+        idx = cbb.findData(current)
+        cbb.setCurrentIndex(idx if idx >= 0 else 0)
+        cbb.blockSignals(False)
+
+    def _measure_name_column_width(
+        self, sections: dict[str, list[ParamDef]],
+    ) -> int:
+        """按当前语言测量本页最长参数名，作为名称列最小宽度。"""
+        fm = self.fontMetrics()
+        widest = 160
+        for params in sections.values():
+            for param_def in params:
+                text = param_display_name(param_def.key, param_def.name)
+                widest = max(widest, fm.horizontalAdvance(text) + 16)
+        return widest
+
+    def retranslate(self) -> None:
+        """语言切换后刷新等级、预设与参数区文案。"""
+        if hasattr(self.ui, "retranslateUi"):
+            self.ui.retranslateUi(self)
+        self._fill_level_combo()
+        self._setup_presets()
+        self._setup_ui()
+
 
     def _wire_scroll_sync(self) -> None:
         """滚动参数区时让左侧导航跟随高亮当前可见分组。"""
@@ -280,20 +322,21 @@ class ParamSchemaDialog(FramelessDialog):
             by_category.setdefault(preset.category, []).append(preset)
 
         for category, title in _PRESET_MENU_SPECS:
-            sub = QMenu(title, menu)
+            sub = QMenu(tr(_PRESET_CTX, title), menu)
             menu.addMenu(sub)
             self._category_menus[category] = sub
             for preset in by_category.get(category, []):
-                action = sub.addAction(preset.name)
+                action = sub.addAction(tr(_PRESET_CTX, preset.name))
                 if preset.description:
-                    action.setToolTip(preset.description)
-                    action.setStatusTip(preset.description)
+                    tip = tr(_PRESET_CTX, preset.description)
+                    action.setToolTip(tip)
+                    action.setStatusTip(tip)
                 action.triggered.connect(
                     lambda checked=False, p=preset: self._on_preset_triggered(p),
                 )
                 self._preset_actions.append(action)
             if not by_category.get(category):
-                empty = sub.addAction("（暂无预设）")
+                empty = sub.addAction(self.tr("（暂无预设）"))
                 empty.setEnabled(False)
 
         btn.setMenu(menu)
@@ -303,7 +346,9 @@ class ParamSchemaDialog(FramelessDialog):
         btn.setEnabled(has_presets)
         if not has_presets:
             btn.setToolTip(
-                "未找到预设：resources/cfg/yolo/{functional,hybrid,speed,augment}/"
+                self.tr(
+                    "未找到预设：resources/cfg/yolo/{functional,hybrid,speed,augment}/"
+                )
             )
 
     def _on_preset_triggered(self, preset: ParamPreset) -> None:
@@ -313,29 +358,39 @@ class ParamSchemaDialog(FramelessDialog):
         若当前值已与预设一致，提示后直接返回，不重复套用。
         """
         changes, _skipped = self._vm.preview_preset(preset)
+        preset_name = tr(_PRESET_CTX, preset.name)
         if not changes:
             MessageDialog.information(
-                self, "套用预设",
-                f"当前参数已与预设「{preset.name}」一致，无需套用。",
+                self,
+                self.tr("套用预设"),
+                self.tr("当前参数已与预设「%1」一致，无需套用。").replace(
+                    "%1", preset_name
+                ),
             )
             return
 
         lines = [
-            f"套用预设「{preset.name}」将修改以下 {len(changes)} 项参数：",
+            self.tr("套用预设「%1」将修改以下 %2 项参数：")
+            .replace("%1", preset_name)
+            .replace("%2", str(len(changes))),
             "",
         ]
         for change in changes:
             old_s = _format_preset_value(change.old_value)
             new_s = _format_preset_value(change.new_value)
-            lines.append(f"· {change.name}（{change.key}）：{old_s} → {new_s}")
+            label = param_display_name(change.key, change.name)
+            if is_english():
+                lines.append(f"· {label}: {old_s} → {new_s}")
+            else:
+                lines.append(f"· {label}（{change.key}）：{old_s} → {new_s}")
         lines.append("")
-        lines.append("是否继续？")
+        lines.append(self.tr("是否继续？"))
         if preset.description:
-            lines.insert(0, preset.description)
+            lines.insert(0, tr(_PRESET_CTX, preset.description))
             lines.insert(1, "")
 
         choice = MessageDialog.question(
-            self, "套用预设", "\n".join(lines),
+            self, self.tr("套用预设"), "\n".join(lines),
             buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
         )
         if choice != QDialogButtonBox.StandardButton.Yes:
@@ -343,7 +398,9 @@ class ParamSchemaDialog(FramelessDialog):
 
         self._vm.apply_preset(preset)
         self.ui.Status_l.setText(
-            f"已套用预设「{preset.name}」（改 {len(changes)} 项），可点「重置」撤销"
+            self.tr("已套用预设「%1」（改 %2 项），可点「重置」撤销")
+            .replace("%1", preset_name)
+            .replace("%2", str(len(changes)))
         )
 
     def _on_add_preset(self) -> None:
@@ -355,28 +412,39 @@ class ParamSchemaDialog(FramelessDialog):
         values = self._vm.collect_preset_values()
         if not values:
             MessageDialog.warning(
-                self, "无法添加预设",
-                "当前参数均为默认值，没有可写入预设的改动。\n"
-                "图像宽高不会写入预设。",
+                self,
+                self.tr("无法添加预设"),
+                self.tr(
+                    "当前参数均为默认值，没有可写入预设的改动。\n"
+                    "图像宽高不会写入预设。"
+                ),
             )
             return
 
         name, accepted = InputDialog.get_text(
-            self, "添加到预设",
-            f"将把 {len(values)} 项改动保存到「自定义」。请输入预设名称：",
+            self,
+            self.tr("添加到预设"),
+            self.tr("将把 %1 项改动保存到「自定义」。请输入预设名称：").replace(
+                "%1", str(len(values))
+            ),
         )
         if not accepted:
             return
         if not name.strip():
-            MessageDialog.warning(self, "无法添加预设", "请填写预设名称。")
+            MessageDialog.warning(
+                self, self.tr("无法添加预设"), self.tr("请填写预设名称。"),
+            )
             return
 
         spec = make_custom_preset_spec(name, self._vm.task, self._vm.param_group)
         path = Path(preset_output_path(spec.category, spec.key))
         if path.exists():
             choice = MessageDialog.question(
-                self, "覆盖预设",
-                f"自定义预设「{spec.name}」已存在。\n覆盖后原内容会被替换。是否继续？",
+                self,
+                self.tr("覆盖预设"),
+                self.tr(
+                    "自定义预设「%1」已存在。\n覆盖后原内容会被替换。是否继续？"
+                ).replace("%1", spec.name),
                 buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
             )
             if choice != QDialogButtonBox.StandardButton.Yes:
@@ -387,7 +455,9 @@ class ParamSchemaDialog(FramelessDialog):
             return
         self._setup_presets()
         self.ui.Status_l.setText(
-            f"已添加预设「{spec.name}」（{len(values)} 项参数）"
+            self.tr("已添加预设「%1」（%2 项参数）")
+            .replace("%1", spec.name)
+            .replace("%2", str(len(values)))
         )
 
     # ═══════════════════════════════════════════════════════
@@ -395,15 +465,19 @@ class ParamSchemaDialog(FramelessDialog):
     # ═══════════════════════════════════════════════════════
 
     def _create_collapsible_box(
-        self, title: str, params: list[ParamDef],
+        self,
+        title: str,
+        params: list[ParamDef],
         collapsed: bool = False,
+        name_col_width: int = 160,
     ) -> CollapsibleBox | None:
         """创建可折叠的参数分组，内含参数行。
 
         Args:
-            title: 分组标题（如 "基础参数"、"超参数"）。
+            title: 分组标题键（中文，如 "基础参数"）；显示时翻译。
             params: 该分组的参数定义列表。
             collapsed: 是否默认折叠。
+            name_col_width: 参数名列最小宽度（按当前语言最长名测量）。
 
         Returns:
             创建的 CollapsibleBox，若无参数则返回 None。
@@ -411,17 +485,19 @@ class ParamSchemaDialog(FramelessDialog):
         if not params:
             return None
 
-        box = CollapsibleBox(title=title, collapsed=collapsed)
+        box = CollapsibleBox(title=tr("Param", title), collapsed=collapsed)
         layout = box.content_layout()
 
         for param_def in params:
-            frame = self._create_param_frame(param_def)
+            frame = self._create_param_frame(param_def, name_col_width=name_col_width)
             if frame:
                 layout.addWidget(frame)
 
         return box
 
-    def _create_param_frame(self, param_def: ParamDef) -> QFrame | None:
+    def _create_param_frame(
+        self, param_def: ParamDef, name_col_width: int = 160,
+    ) -> QFrame | None:
         """创建单个参数的 QFrame 包装行。
 
         行结构恢复为原先布局::
@@ -455,11 +531,12 @@ class ParamSchemaDialog(FramelessDialog):
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
 
-        # 标签（tooltip 显示参数键名）
-        label = QLabel(param_def.name)
+        # 标签：中文用 name，英文用 key；tooltip 始终为 key
+        label = QLabel(param_display_name(param_def.key, param_def.name))
         label.setObjectName(f"name_{key}")
         label.setToolTip(param_def.key)
-        label.setMinimumWidth(160)
+        label.setMinimumWidth(name_col_width)
+        label.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
         row.addWidget(label)
 
         # 控件（注入当前值）
@@ -477,7 +554,9 @@ class ParamSchemaDialog(FramelessDialog):
                 QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed,
             )
             browse_btn.setToolTip(
-                "选择目录" if param_def.browse_directory else "浏览本地文件"
+                self.tr("选择目录")
+                if param_def.browse_directory
+                else self.tr("浏览本地文件")
             )
             browse_btn.clicked.connect(
                 lambda checked=None, k=key, w=widget: self._on_browse(k, w)
@@ -508,7 +587,7 @@ class ParamSchemaDialog(FramelessDialog):
 
         # ── 描述 ──
         if param_def.description:
-            desc_label = QLabel(param_def.description)
+            desc_label = QLabel(tr("Param", param_def.description))
             desc_label.setObjectName(f"desc_{key}")
             desc_label.setWordWrap(True)
             frame_layout.addWidget(desc_label)
@@ -524,7 +603,7 @@ class ParamSchemaDialog(FramelessDialog):
         btn = QToolButton()
         btn.setObjectName(f"Reset_{key}_pb")
         btn.setText("↺")
-        btn.setToolTip("恢复此参数的默认值")
+        btn.setToolTip(self.tr("恢复此参数的默认值"))
         btn.setFixedSize(22, 22)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.setVisible(False)
@@ -569,9 +648,11 @@ class ParamSchemaDialog(FramelessDialog):
             return
         count = len([k for k in self._row_frames if self._vm.is_modified(k)])
         if count:
-            self.ui.Status_l.setText(f"已修改 {count} 项参数")
+            self.ui.Status_l.setText(
+                self.tr("已修改 %1 项参数").replace("%1", str(count))
+            )
         else:
-            self.ui.Status_l.setText("全部参数为默认值")
+            self.ui.Status_l.setText(self.tr("全部参数为默认值"))
 
     # ═══════════════════════════════════════════════════════
     # 信号连接
@@ -584,7 +665,7 @@ class ParamSchemaDialog(FramelessDialog):
         self.ui.Cancel_pb.clicked.connect(self._on_cancel)
         self.ui.Reset_pb.clicked.connect(self._on_reset)
         self.ui.AddPreset_pb.clicked.connect(self._on_add_preset)
-        self.ui.Level_cbb.currentTextChanged.connect(self._on_level_changed)
+        self.ui.Level_cbb.currentIndexChanged.connect(self._on_level_index_changed)
         self.ui.ToggleAll_pb.clicked.connect(self._on_toggle_all)
         self.ui.Dev_cb.toggled.connect(self._apply_dev_visibility)
 
@@ -641,7 +722,9 @@ class ParamSchemaDialog(FramelessDialog):
                 1 for key in self._row_frames
                 if self._vm.match_param(key, keyword)
             )
-            self.ui.Status_l.setText(f"匹配 {total} 项参数")
+            self.ui.Status_l.setText(
+                self.tr("匹配 %1 项参数").replace("%1", str(total))
+            )
         else:
             self._refresh_status()
 
@@ -661,7 +744,9 @@ class ParamSchemaDialog(FramelessDialog):
         any_expanded = any(not box.collapsed for box in self._section_boxes.values())
         for box in self._section_boxes.values():
             box.collapsed = any_expanded
-        self.ui.ToggleAll_pb.setText("全部展开" if any_expanded else "全部折叠")
+        self.ui.ToggleAll_pb.setText(
+            self.tr("全部展开") if any_expanded else self.tr("全部折叠")
+        )
 
     # ═══════════════════════════════════════════════════════
     # 控件值更新（View → VM 信号接线）
@@ -675,7 +760,7 @@ class ParamSchemaDialog(FramelessDialog):
 
     def _on_warning_requested(self, message: str) -> None:
         """ViewModel 警告信号 → 弹窗提示用户。"""
-        MessageDialog.warning(self, "参数提醒", message)
+        MessageDialog.warning(self, self.tr("参数提醒"), message)
 
     # ═══════════════════════════════════════════════════════
     # VM 信号 → 控件更新
@@ -787,13 +872,18 @@ class ParamSchemaDialog(FramelessDialog):
         目录型参数使用目录选择框。文件型参数的过滤器从 ``ParamDef.file_filter`` 读取。
         """
         param_def = self._vm.get_param(param_key)
-        title = f"选择 {param_def.name}" if param_def else "选择文件"
+        if param_def:
+            title = self.tr("选择 %1").replace(
+                "%1", param_display_name(param_def.key, param_def.name),
+            )
+        else:
+            title = self.tr("选择文件")
         if param_def and param_def.browse_directory:
             file_path = QFileDialog.getExistingDirectory(self, title, "")
         else:
             file_filter = param_def.file_filter if param_def else ""
             if not file_filter:
-                file_filter = "所有文件 (*)"
+                file_filter = self.tr("所有文件 (*)")
             file_path, _ = QFileDialog.getOpenFileName(self, title, "", file_filter)
         if not file_path:
             return
@@ -802,7 +892,7 @@ class ParamSchemaDialog(FramelessDialog):
         if param_key == "model":
             message = self._vm.model_browse_task_message(file_path)
             if message:
-                MessageDialog.warning(self, "模型任务不匹配", message)
+                MessageDialog.warning(self, self.tr("模型任务不匹配"), message)
                 return
 
         # 更新控件文本
@@ -830,13 +920,15 @@ class ParamSchemaDialog(FramelessDialog):
         result = self._vm.validate()
         if result.errors:
             self._focus_error_params(result.error_params)
-            MessageDialog.critical(self, "参数错误", "\n".join(result.errors))
+            MessageDialog.critical(
+                self, self.tr("参数错误"), "\n".join(result.errors),
+            )
             return
         if result.warnings:
             choice = MessageDialog.question(
                 self,
-                "参数提醒",
-                "\n".join(result.warnings) + "\n\n是否继续？",
+                self.tr("参数提醒"),
+                "\n".join(result.warnings) + "\n\n" + self.tr("是否继续？"),
                 buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
             )
             if choice != QDialogButtonBox.StandardButton.Yes:
@@ -876,8 +968,10 @@ class ParamSchemaDialog(FramelessDialog):
         shown = "\n".join(Path(path).name for path in paths)
         choice = MessageDialog.question(
             self,
-            "覆盖已有模型",
-            f"当前实验的 weights 目录里已有同名导出模型：\n{shown}\n\n是否覆盖？",
+            self.tr("覆盖已有模型"),
+            self.tr(
+                "当前实验的 weights 目录里已有同名导出模型：\n%1\n\n是否覆盖？"
+            ).replace("%1", shown),
             buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
         )
         return choice == QDialogButtonBox.StandardButton.Yes
@@ -918,7 +1012,9 @@ class ParamSchemaDialog(FramelessDialog):
         选择「否」：不保存直接关闭。
         """
         result = MessageDialog.question(
-            self, "提示", "是否保存当前已编辑参数",
+            self,
+            self.tr("提示"),
+            self.tr("是否保存当前已编辑参数"),
             buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
         )
         if result is None:  # 用户关闭弹窗，不退出对话框
@@ -930,7 +1026,7 @@ class ParamSchemaDialog(FramelessDialog):
     def _on_reset(self) -> None:
         """重置按钮：将所有参数恢复默认值并重建 UI。"""
         self._vm.reset_all()
-        self.ui.Status_l.setText("已恢复全部默认值")
+        self.ui.Status_l.setText(self.tr("已恢复全部默认值"))
 
     def _on_reset_param(self, key: str) -> None:
         """行内「恢复默认」按钮：只重置单个参数。
@@ -948,16 +1044,18 @@ class ParamSchemaDialog(FramelessDialog):
         self._refresh_row_state(key)
         self._refresh_status()
 
-    def _on_level_changed(self, level: str) -> None:
+    def _on_level_index_changed(self, _index: int) -> None:
         """经验等级下拉框切换 → 直接委托给 ViewModel。
 
         等级只控制参数可见范围，不重置任何值：当前 ``_values`` 原样保留，
         切到更高等级时刚在低等级里设置的参数仍可见、值不变；切回更低等级
         只是隐藏多出来的参数，值也不丢。因此无需再弹窗询问是否保存。
+        下拉显示为译文，``currentData()`` 仍是中文落盘值。
         """
+        level = self.ui.Level_cbb.currentData()
         if not level or level == self._vm.level:
             return
-        self._vm.set_level(level)
+        self._vm.set_level(str(level))
 
     def _on_nav_select(self, item: QListWidgetItem) -> None:
         """导航列表点击 → 展开折叠分组并滚动到顶部。
@@ -1076,7 +1174,7 @@ def _format_preset_value(value: Any) -> str:
         简短字符串；``None`` 显示为「空」，布尔用 True/False，列表用逗号拼接。
     """
     if value is None:
-        return "空"
+        return tr("Param", "空")
     if isinstance(value, bool):
         return "True" if value else "False"
     if isinstance(value, list):

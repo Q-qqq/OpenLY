@@ -42,6 +42,8 @@ class FastSelectDialog(FramelessDialog):
         self.ui.Finish_pb.setVisible(False)
         self.ui.Cancel_pb.setVisible(False)
         self._segmented_control: SegmentedControl | None = None
+        self._threshold_pb = None
+        self._flood_pb = None
         self._connect()
         self._connect_plugin_signals()
         self._sync_initial_ui()
@@ -49,6 +51,13 @@ class FastSelectDialog(FramelessDialog):
     # ═══════════════════════════════════════════════════════
     # 生命周期
     # ═══════════════════════════════════════════════════════
+
+    def retranslate(self) -> None:
+        """语言切换后刷新分段按钮文案。"""
+        if self._threshold_pb is not None:
+            self._threshold_pb.setText(self.tr("阈值分割"))
+        if self._flood_pb is not None:
+            self._flood_pb.setText(self.tr("漫水填充"))
 
     def showEvent(self, event) -> None:
         """显示时激活插件选区模式。"""
@@ -205,12 +214,16 @@ class FastSelectDialog(FramelessDialog):
     def _connect(self) -> None:
         """连接 UI 控件 → 插件逻辑。"""
         sc = SegmentedControl(self.ui.segmented_placeholder)
-        threshold_pb = sc.add_segment("阈值分割")
-        threshold_pb.setFixedSize(88, 28)
-        flood_pb = sc.add_segment("漫水填充")
-        flood_pb.setFixedSize(88, 28)
+        threshold_pb = sc.add_segment(self.tr("阈值分割"))
+        threshold_pb.setMinimumWidth(96)
+        threshold_pb.setFixedHeight(28)
+        flood_pb = sc.add_segment(self.tr("漫水填充"))
+        flood_pb.setMinimumWidth(96)
+        flood_pb.setFixedHeight(28)
         sam_pb = sc.add_segment("SAM")
         sam_pb.setFixedSize(72, 28)
+        self._threshold_pb = threshold_pb
+        self._flood_pb = flood_pb
         sc.currentChanged.connect(self._on_method_clicked)
         self._segmented_control = sc
         placeholder_layout = QHBoxLayout(self.ui.segmented_placeholder)

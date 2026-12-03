@@ -24,6 +24,18 @@ from openly.ui.framework.dialogs import MessageDialog, InputDialog
 if TYPE_CHECKING:
     from openly.shell.viewmodels.main_window_vm import MainWindowViewModel
 
+# 创建项目可选任务，顺序即下拉框顺序。界面文案走 task_display_name：
+# 中文用「图像分类」等名称，英文不直译，直接显示任务标识。
+_CREATE_TASKS: tuple[str, ...] = (
+    "classify",
+    "detect",
+    "segment",
+    "yoloe",
+    "semantic",
+    "pose",
+    "obb",
+)
+
 
 class StartDialog(FramelessDialog):
     """项目管理对话框 —— 创建/打开/删除项目。"""
@@ -130,14 +142,31 @@ class StartDialog(FramelessDialog):
             item.setData(Qt.ItemDataRole.UserRole, entry.path)
 
             if entry.exists:
-                task_text = task_display_name(entry.task) if entry.task else "任务未知"
+                task_text = (
+                    task_display_name(entry.task)
+                    if entry.task
+                    else self.tr("任务未知")
+                )
                 item.setData(TASK_TEXT_ROLE, task_text)
-                raw = f" ({entry.task})" if entry.task else ""
-                item.setToolTip(f"{entry.path}\n任务类型：{task_text}{raw}")
+                # 显示名已是任务标识时不再重复括号，例如英文下的 detect
+                raw = (
+                    f" ({entry.task})"
+                    if entry.task and entry.task != task_text
+                    else ""
+                )
+                item.setToolTip(
+                    self.tr("%1\n任务类型：%2%3")
+                    .replace("%1", entry.path)
+                    .replace("%2", task_text)
+                    .replace("%3", raw)
+                )
             else:
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
                 item.setForeground(QColor("#7d8590"))  # 失效项置灰，与可用项视觉区分
-                item.setToolTip(f"项目路径不存在：{entry.path}\n可在右键菜单中移除该记录")
+                item.setToolTip(
+                    self.tr("项目路径不存在：%1\n可在右键菜单中移除该记录")
+                    .replace("%1", entry.path)
+                )
 
             self.ui.Projs_lw.addItem(item)
 
@@ -150,7 +179,7 @@ class StartDialog(FramelessDialog):
         self.ui.Browse_proj_dir_pb.clicked.connect(self._on_browse)
 
     def _on_browse(self) -> None:
-        d = QFileDialog.getExistingDirectory(self, "选择项目文件夹")
+        d = QFileDialog.getExistingDirectory(self, self.tr("选择项目文件夹"))
         if d:
             self.ui.Proj_dir_le.setText(d)
             self.ui.Proj_name_le.setText(Path(d).name)
@@ -158,27 +187,42 @@ class StartDialog(FramelessDialog):
     def _on_create(self) -> None:
         project = self.ui.Proj_dir_le.text()
         if not project:
-            MessageDialog.warning(self, "警告", "项目路径为空，请选择项目文件夹")
+            MessageDialog.warning(
+                self, self.tr("警告"), self.tr("项目路径为空，请选择项目文件夹"),
+            )
             return
 
         # 运行根目录下有应用级 SETTINGS.json，不能作为项目目录
         if self._vm.is_app_root(project):
             MessageDialog.warning(
-                self, "警告",
-                f"{project} 是软件运行目录，不能作为项目目录，请选择其他文件夹",
+                self, self.tr("警告"),
+                self.tr("%1 是软件运行目录，不能作为项目目录，请选择其他文件夹")
+                .replace("%1", project),
             )
             return
 
         sub = glob.glob(f"{project}\\*")
         if sub:
-            MessageDialog.warning(self, "警告", f"{project} 路径下存在其他文件，请重新选择空白文件夹")
+            MessageDialog.warning(
+                self, self.tr("警告"),
+                self.tr("%1 路径下存在其他文件，请重新选择空白文件夹")
+                .replace("%1", project),
+            )
             return
 
-        task, ok = InputDialog.get_item(
-            self, "检测任务", "选择项目任务",
-            ["classify", "detect", "segment", "yoloe", "semantic", "pose", "obb"], 0, False,
+        labels = [task_display_name(name) for name in _CREATE_TASKS]
+        chosen, ok = InputDialog.get_item(
+            self, self.tr("检测任务"), self.tr("选择项目任务"),
+            labels, 0, False,
         )
         if not ok:
+            return
+        try:
+            task = _CREATE_TASKS[labels.index(chosen)]
+        except ValueError:
+            MessageDialog.warning(
+                self, self.tr("警告"), self.tr("无法识别所选任务"),
+            )
             return
 
         if self._new_project(project, task):
@@ -195,13 +239,16 @@ class StartDialog(FramelessDialog):
         # 失效项已被禁用，正常不会走到这里；兜底再拦一次
         if not Path(proj).exists():
             MessageDialog.warning(
-                self, "无法打开", f"项目路径不存在：\n{proj}\n\n可在右键菜单中移除该记录",
+                self, self.tr("无法打开"),
+                self.tr("项目路径不存在：\n%1\n\n可在右键菜单中移除该记录")
+                .replace("%1", proj),
             )
             return
 
         if not self._validate_project(proj):
             ans = MessageDialog.information(
-                self, "提示", f"{proj} 不是一个完整的项目，是否将其删除？",
+                self, self.tr("提示"),
+                self.tr("%1 不是一个完整的项目，是否将其删除？").replace("%1", proj),
                 QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
             )
             if ans == QDialogButtonBox.StandardButton.Yes:
@@ -215,22 +262,32 @@ class StartDialog(FramelessDialog):
     def _on_load_proj(self) -> None:
         project = self.ui.Proj_dir_le.text()
         if not Path(project).exists():
-            MessageDialog.warning(self, "警告", f"{project} 路径不存在")
+            MessageDialog.warning(
+                self, self.tr("警告"),
+                self.tr("%1 路径不存在").replace("%1", project),
+            )
             return
         if self._vm.is_app_root(project):
             MessageDialog.warning(
-                self, "警告", f"{project} 是软件运行目录，不是项目目录",
+                self, self.tr("警告"),
+                self.tr("%1 是软件运行目录，不是项目目录").replace("%1", project),
             )
             return
         if not self._validate_project(project):
-            MessageDialog.warning(self, "警告", f"{project} 不是完整的项目")
+            MessageDialog.warning(
+                self, self.tr("警告"),
+                self.tr("%1 不是完整的项目").replace("%1", project),
+            )
             return
 
         # 打开成功后直接以「选中项目」退出，与双击行为一致
         if self._open_project(project):
             self.done(1)
             return
-        MessageDialog.warning(self, "打开失败", f"无法打开项目：\n{project}")
+        MessageDialog.warning(
+            self, self.tr("打开失败"),
+            self.tr("无法打开项目：\n%1").replace("%1", project),
+        )
 
     def _on_context_menu(self, pos) -> None:
         item = self.ui.Projs_lw.itemAt(pos)
@@ -242,31 +299,47 @@ class StartDialog(FramelessDialog):
         exists = Path(proj).exists()
 
         menu = QMenu(self)
-        del_action = menu.addAction("删除" if exists else "移除记录")
+        del_action = menu.addAction(
+            self.tr("删除") if exists else self.tr("移除记录"),
+        )
         action = menu.exec(self.ui.Projs_lw.mapToGlobal(pos))
         if action != del_action:
             return
 
         if exists:
             ans = MessageDialog.information(
-                self, "提示", f"是否删除项目 {proj}？\n此操作不可恢复",
+                self, self.tr("提示"),
+                self.tr("是否删除项目 %1？\n此操作不可恢复").replace("%1", proj),
                 QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
             )
             if ans != QDialogButtonBox.StandardButton.Yes:
                 return
             if not self._remove_project(proj):
-                MessageDialog.warning(self, "删除失败", f"无法删除项目：\n{proj}\n\n该项目可能正在使用中")
+                MessageDialog.warning(
+                    self, self.tr("删除失败"),
+                    self.tr("无法删除项目：\n%1\n\n该项目可能正在使用中")
+                    .replace("%1", proj),
+                )
                 return
         else:
             # 路径已失效，仅从应用设置中移除记录，不动磁盘
             ans = MessageDialog.information(
-                self, "提示", f"项目路径不存在：\n{proj}\n\n是否仅移除该记录？",
+                self, self.tr("提示"),
+                self.tr("项目路径不存在：\n%1\n\n是否仅移除该记录？")
+                .replace("%1", proj),
                 QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
             )
             if ans != QDialogButtonBox.StandardButton.Yes:
                 return
             if not self._remove_project(proj, from_disk=False):
-                MessageDialog.warning(self, "移除失败", f"无法移除记录：\n{proj}")
+                MessageDialog.warning(
+                    self, self.tr("移除失败"),
+                    self.tr("无法移除记录：\n%1").replace("%1", proj),
+                )
                 return
 
+        self._populate_projects()
+
+    def retranslate(self) -> None:
+        """按当前语言刷新项目列表徽章与 tooltip。"""
         self._populate_projects()

@@ -13,6 +13,7 @@ from PySide6.QtCore import Signal
 from openly.core.observable import Observable
 from openly.shell.contracts.project_settings import ProjectEntry, ProjectSettings
 from openly.shell.models.project_model import SettingsModel
+from openly.share.i18n import install_language
 from openly.share.Pathes import PATHES
 
 
@@ -26,11 +27,13 @@ class MainWindowViewModel(Observable):
         project_opened: 项目已加载，携带 ProjectSettings。
         project_closed: 项目已关闭。
         start_dialog_requested: 请求显示启动对话框。
+        language_changed: 界面语言已切换 (language_code)。
     """
 
     project_opened = Signal(ProjectSettings)
     project_closed = Signal()
     start_dialog_requested = Signal()
+    language_changed = Signal(str)
 
     def __init__(self, parent=None) -> None:
         """初始化 ViewModel。
@@ -50,6 +53,11 @@ class MainWindowViewModel(Observable):
     def style(self) -> str:
         """当前主题样式名。"""
         return self._model.app_settings.style
+
+    @property
+    def language(self) -> str:
+        """当前界面语言码。"""
+        return self._model.app_settings.language
 
     @property
     def current_project(self) -> str:
@@ -141,6 +149,13 @@ class MainWindowViewModel(Observable):
         """主题切换时更新设置并持久化。"""
         self._model.app_settings.style = style
         self._model.save_app_settings()
+
+    def on_language_changed(self, language: str) -> None:
+        """界面语言切换：安装翻译器、写设置并发信号。"""
+        code = install_language(language)
+        self._model.app_settings.language = code
+        self._model.save_app_settings()
+        self.language_changed.emit(code)
 
     def close(self) -> None:
         """关闭项目并通知所有订阅者清理。"""

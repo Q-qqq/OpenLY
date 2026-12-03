@@ -1133,9 +1133,9 @@ class YOLOParamSchema(ParamSchema):
     cls_pw = ParamDef(
         key="cls_pw", name="类别权重幂次",
         description=(
-            "类别不平衡时的类别权重幂次：0.0=关闭，1.0=完整逆频率加权"
-            "标准逆频率，权重与样本数成反比"
-            "0 < cls_pw < 1  ：平方根级别的温和加权，通常比 1.0 更稳，不容易因极稀有类产生爆炸性梯度"
+            "类别不平衡时的类别权重幂次：0.0=关闭；1.0=完整逆频率加权"
+            "（标准逆频率，权重与样本数成反比）；"
+            "0 < cls_pw < 1 为平方根级别的温和加权，通常比 1.0 更稳，不容易因极稀有类产生爆炸性梯度"
         ),
         widget_type="QDoubleSpinBox", param_type="float", default=0.0,
         min=0.0, max=1.0, decimal=3, step=0.1, task="All", browsable=False,

@@ -44,7 +44,6 @@ _DEFAULT_WIDTH = 180
 _CAPTION_HEIGHT = 28
 _CACHE_LIMIT = 120
 _PREFETCH_BATCH = 4
-_SPLIT_LABELS = {"train": "训练集", "val": "验证集", "not_train": "非训练集"}
 
 
 class YoloePromptDelegate(QStyledItemDelegate):
@@ -59,6 +58,16 @@ class YoloePromptDelegate(QStyledItemDelegate):
     def item_size(self) -> QSize:
         """当前列表项尺寸。"""
         return self._item_size
+
+    def _split_label(self, split: str) -> str:
+        """分片角标。字面量放在 ``tr`` 里，方便抽取英文。"""
+        if split == "train":
+            return self.tr("训练集")
+        if split == "val":
+            return self.tr("验证集")
+        if split == "not_train":
+            return self.tr("非训练集")
+        return split
 
     def set_item_size(self, size: QSize) -> None:
         """更新缩略图项尺寸，并清掉按旧尺寸缓存的图。
@@ -95,17 +104,21 @@ class YoloePromptDelegate(QStyledItemDelegate):
         if option.state & QStyle.StateFlag.State_Selected:
             painter.fillRect(option.rect, QColor(0, 160, 120, 70))
 
-        split = _SPLIT_LABELS.get(item.split, item.split)
+        split = self._split_label(item.split)
         painter.setPen(QColor(180, 210, 230))
+        split_width = min(
+            option.rect.width() - 12,
+            painter.fontMetrics().horizontalAdvance(split) + 8,
+        )
         painter.drawText(
-            QRect(option.rect.x() + 6, option.rect.y() + 6, 72, 18),
+            QRect(option.rect.x() + 6, option.rect.y() + 6, max(split_width, 8), 18),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
             split,
         )
         bar = QRect(option.rect.x(), option.rect.bottom() - 22, option.rect.width(), 22)
         painter.fillRect(bar, QColor(0, 90, 50, 160) if item.has_boxes else QColor(26, 72, 95, 170))
         painter.setPen(QColor(220, 255, 230) if item.has_boxes else QColor(180, 200, 210))
-        name = item.filename if item.has_boxes else f"{item.filename}  无标注"
+        name = item.filename if item.has_boxes else item.filename + self.tr("  无标注")
         painter.drawText(bar, Qt.AlignmentFlag.AlignCenter, name)
         painter.restore()
 
@@ -193,7 +206,7 @@ class YoloePromptView(FramelessDialog):
         self.ui = yoloe_promptQT_ui.Ui_YoloePrompt()
         self.ui.setupUi(self)
         self.init_ui()
-        self.set_title("YOLOE 示例设置")
+        self.set_title(self.tr("YOLOE 示例设置"))
 
         self._list_model = YoloePromptListModel(self.vm.images, parent=self)
         self._delegate = YoloePromptDelegate(self.ui.Images_lv)
@@ -211,8 +224,7 @@ class YoloePromptView(FramelessDialog):
         self._scroll_anim.setDuration(180)
         self._editing_name = self.vm.active_name
         self._filling_prompts = False
-        idx = self.ui.Prompt_mode_cb.findText(self.vm.mode)
-        self.ui.Prompt_mode_cb.setCurrentIndex(idx if idx >= 0 else 0)
+        self._apply_mode_labels(self.vm.mode)
         self._connect()
         self._reload_prompt_list()
         self._select_paths(self.vm.initial_paths())
@@ -220,8 +232,31 @@ class YoloePromptView(FramelessDialog):
         self._prefetch_timer.start(0)
 
     def selected_mode(self) -> str:
-        """当前选择的示例方式。"""
-        return self.ui.Prompt_mode_cb.currentText().strip() or "text"
+        """当前选择的示例方式。返回 ``text`` 或 ``visual``，与界面译文无关。"""
+        data = self.ui.Prompt_mode_cb.currentData()
+        if isinstance(data, str) and data:
+            return data
+        return "text"
+
+    def _apply_mode_labels(self, mode: str | None = None) -> None:
+        """示例方式下拉：显示译文，数据仍为 ``text`` / ``visual``。"""
+        cb = self.ui.Prompt_mode_cb
+        current = mode if mode else self.selected_mode()
+        cb.blockSignals(True)
+        cb.setItemData(0, "text")
+        cb.setItemData(1, "visual")
+        cb.setItemText(0, self.tr("文本"))
+        cb.setItemText(1, self.tr("视觉"))
+        idx = cb.findData(current)
+        cb.setCurrentIndex(idx if isinstance(idx, int) and idx >= 0 else 0)
+        cb.blockSignals(False)
+
+    def retranslate(self) -> None:
+        """语言切换后刷新标题、提示和缩略图角标。"""
+        self.set_title(self.tr("YOLOE 示例设置"))
+        self._apply_mode_labels()
+        self._refresh_hint()
+        self.ui.Images_lv.viewport().update()
 
     def showEvent(self, event) -> None:  # noqa: N802
         """显示后再预画视口附近的缩略图，此时才有真实的列表尺寸。"""
@@ -385,7 +420,9 @@ class YoloePromptView(FramelessDialog):
         if selection is None:
             return
         if self.vm.annotated_count == 0:
-            MessageDialog.warning(self, "无法全选", "当前没有带标注的图像")
+            MessageDialog.warning(
+                self, self.tr("无法全选"), self.tr("当前没有带标注的图像"),
+            )
             return
         if len(self.selected_paths()) == self.vm.annotated_count:
             selection.clearSelection()
@@ -439,14 +476,16 @@ class YoloePromptView(FramelessDialog):
     def _on_new_prompt(self) -> None:
         """用当前勾选新建一条提示。"""
         if not self.selected_paths():
-            MessageDialog.warning(self, "无法新建提示", "请至少选择一张带标注的图像")
+            MessageDialog.warning(
+                self, self.tr("无法新建提示"), self.tr("请至少选择一张带标注的图像"),
+            )
             return
-        text, ok = InputDialog.get_text(self, "新建提示", "提示名称")
+        text, ok = InputDialog.get_text(self, self.tr("新建提示"), self.tr("提示名称"))
         if not ok:
             return
         reason = self.vm.create_prompt(text, self.selected_paths())
         if reason:
-            MessageDialog.warning(self, "无法新建提示", reason)
+            MessageDialog.warning(self, self.tr("无法新建提示"), reason)
             return
         self._editing_name = text.strip()
         self._reload_prompt_list()
@@ -455,11 +494,13 @@ class YoloePromptView(FramelessDialog):
         """删除左侧选中的提示。图像勾选保持不动。"""
         name = self._current_prompt_name()
         if not name:
-            MessageDialog.warning(self, "无法删除提示", "请先选择要删除的提示")
+            MessageDialog.warning(
+                self, self.tr("无法删除提示"), self.tr("请先选择要删除的提示"),
+            )
             return
         reason = self.vm.delete_prompt(name)
         if reason:
-            MessageDialog.warning(self, "无法删除提示", reason)
+            MessageDialog.warning(self, self.tr("无法删除提示"), reason)
             return
         if self._editing_name == name:
             self._editing_name = ""
@@ -471,25 +512,33 @@ class YoloePromptView(FramelessDialog):
         mode = self.selected_mode()
         if mode == "text":
             self.ui.Hint_l.setText(
-                "文本示例：用数据集类别名生成文本嵌入。切换为 visual 后可勾选带标注的图像。"
+                self.tr("文本示例：用数据集类别名生成文本嵌入。切换为「视觉」后可勾选带标注的图像。")
             )
         else:
             self.ui.Hint_l.setText(
-                f"共 {len(self.vm.images)} 张，其中 {self.vm.annotated_count} 张有标注，已选 {selected} 张。"
-                "点击图像选择视觉示例，没有标注的图像不能选。"
+                self.tr(
+                    "共 %1 张，其中 %2 张有标注，已选 %3 张。点击图像选择视觉示例，没有标注的图像不能选。"
+                )
+                .replace("%1", str(len(self.vm.images)))
+                .replace("%2", str(self.vm.annotated_count))
+                .replace("%3", str(selected))
             )
         all_selected = self.vm.annotated_count > 0 and selected == self.vm.annotated_count
-        self.ui.Select_all_pb.setText("取消全选" if all_selected else "全选")
+        self.ui.Select_all_pb.setText(
+            self.tr("取消全选") if all_selected else self.tr("全选")
+        )
 
     def _on_ok(self) -> None:
         """记住示例方式与勾选；visual 至少一张带标注的图。"""
         mode = self.selected_mode()
         paths = self.selected_paths()
         if mode == "visual" and not paths:
-            MessageDialog.warning(self, "无法生成示例", "请至少选择一张带标注的图像")
+            MessageDialog.warning(
+                self, self.tr("无法生成示例"), self.tr("请至少选择一张带标注的图像"),
+            )
             return
         reason = self.vm.commit_selection(self._editing_name, paths, mode=mode)
         if reason:
-            MessageDialog.warning(self, "无法生成示例", reason)
+            MessageDialog.warning(self, self.tr("无法生成示例"), reason)
             return
         self.accept()

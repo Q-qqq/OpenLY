@@ -12,11 +12,10 @@ from pathlib import Path
 import shutil
 
 import qasync
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QCoreApplication, QObject, QTimer, Signal
 from PySide6.QtWidgets import QDialogButtonBox
 
 from openly.core.observable import Observable
-from openly.data.validation import format_im_files
 from openly.modules.datasets.contracts.DataMutation import DataMutation
 from openly.modules.datasets.contracts.ImageInfo import ImageInfo
 from openly.modules.datasets.models.dataset_filter import DatasetFilterSession
@@ -41,6 +40,18 @@ from openly.share.datamodel.AnnotationInstances import AnnotationInstances
 # 筛选刷新被模态框阻塞时的重试间隔（毫秒）。模态框 exec() 打开嵌套 Qt
 # 事件循环期间，asyncio 的 current-task 槽被占，此时不能 create_task。
 _FILTER_SPAWN_RETRY_MS = 20
+
+
+def _tr_ops(ops: str) -> str:
+    """批量操作名显示文案（业务键仍为中文）。"""
+    return {
+        "删除": QCoreApplication.translate("Dialog", "删除"),
+        "转训练集": QCoreApplication.translate("Dialog", "转训练集"),
+        "转验证集": QCoreApplication.translate("Dialog", "转验证集"),
+        "转非训练集": QCoreApplication.translate("Dialog", "转非训练集"),
+        "转未标注集": QCoreApplication.translate("Dialog", "转未标注集"),
+        "设置标签": QCoreApplication.translate("Dialog", "设置标签"),
+    }.get(ops, ops)
 
 
 class DatasetViewModel(Observable):
@@ -245,14 +256,14 @@ class DatasetViewModel(Observable):
                 LOGGER.exception(f"回滚失败 op={op}")
                 self._end_busy()
                 MessageDialog.critical(
-                    self.parent(), "撤销失败",
-                    "操作已中止，但部分修改可能未能完全撤回，请检查数据集。",
+                    self.parent(), QCoreApplication.translate("Dialog", "撤销失败"),
+                    QCoreApplication.translate("Dialog", "操作已中止，但部分修改可能未能完全撤回，请检查数据集。"),
                 )
                 return False
             self._end_busy()
             MessageDialog.information(
-                self.parent(), "已撤销",
-                "操作已撤销，本次已完成的修改已全部恢复。",
+                self.parent(), QCoreApplication.translate("Dialog", "已撤销"),
+                QCoreApplication.translate("Dialog", "操作已撤销，本次已完成的修改已全部恢复。"),
             )
             return False
         except OperationAborted:
@@ -264,8 +275,8 @@ class DatasetViewModel(Observable):
                 LOGGER.exception(f"中止后清理失败 op={op}")
             self._end_busy()
             MessageDialog.information(
-                self.parent(), "已中止",
-                "操作已中止，此前已完成的修改保持不变。",
+                self.parent(), QCoreApplication.translate("Dialog", "已中止"),
+                QCoreApplication.translate("Dialog", "操作已中止，此前已完成的修改保持不变。"),
             )
             return False
         except Exception:
@@ -422,7 +433,7 @@ class DatasetViewModel(Observable):
             LOGGER.info(f"添加种类成功 name={name}")
         except Exception:
             LOGGER.exception(f"添加种类失败 name={name}")
-            MessageDialog.critical(self.parent(), "添加种类失败", f"无法添加种类 {name}")
+            MessageDialog.critical(self.parent(), QCoreApplication.translate("Dialog", "添加种类失败"), QCoreApplication.translate("Dialog", "无法添加种类 %1").replace("%1", name))
 
     @qasync.asyncSlot()
     async def delete_class(self, idx: int, on_completed=None) -> None:
@@ -444,10 +455,10 @@ class DatasetViewModel(Observable):
         except ValueError as e:
             # 业务校验失败（如锁定种类禁止删除）：warning 弹窗，无需 traceback
             LOGGER.warning(f"删除种类被拒绝 idx={idx} name={name}: {e}")
-            MessageDialog.warning(self.parent(), "删除种类失败", str(e))
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "删除种类失败"), str(e))
         except Exception as e:
             LOGGER.exception(f"删除种类失败 idx={idx} name={name}")
-            MessageDialog.critical(self.parent(), "删除种类失败", f"无法删除种类 {name}\n{e}")
+            MessageDialog.critical(self.parent(), QCoreApplication.translate("Dialog", "删除种类失败"), QCoreApplication.translate("Dialog", "无法删除种类 %1\n%2").replace("%1", name).replace("%2", str(e)))
         finally:
             self._end_busy()
             self.classes_changed.emit(list(self._model.class_names))
@@ -465,10 +476,10 @@ class DatasetViewModel(Observable):
         except ValueError as e:
             # 业务校验失败（如锁定种类禁止重命名）：warning 弹窗，无需 traceback
             LOGGER.warning(f"重命名种类被拒绝 idx={idx} new_name={new_name}: {e}")
-            MessageDialog.warning(self.parent(), "重命名种类失败", str(e))
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "重命名种类失败"), str(e))
         except Exception:
             LOGGER.exception(f"重命名种类失败 idx={idx} new_name={new_name}")
-            MessageDialog.critical(self.parent(), "重命名种类失败", f"无法重命名种类到 {new_name}")
+            MessageDialog.critical(self.parent(), QCoreApplication.translate("Dialog", "重命名种类失败"), QCoreApplication.translate("Dialog", "无法重命名种类到 %1").replace("%1", new_name))
 
     def reorder_class(self, from_idx: int, to_idx: int) -> None:
         """调整种类排序。"""
@@ -479,10 +490,10 @@ class DatasetViewModel(Observable):
         except ValueError as e:
             # 业务校验失败（如锁定种类禁止移动）：warning 弹窗，无需 traceback
             LOGGER.warning(f"调整种类排序被拒绝 from={from_idx} to={to_idx}: {e}")
-            MessageDialog.warning(self.parent(), "调整种类排序失败", str(e))
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "调整种类排序失败"), str(e))
         except Exception:
             LOGGER.exception(f"调整种类排序失败 from={from_idx} to={to_idx}")
-            MessageDialog.critical(self.parent(), "调整种类排序失败", "无法调整种类排序")
+            MessageDialog.critical(self.parent(), QCoreApplication.translate("Dialog", "调整种类排序失败"), QCoreApplication.translate("Dialog", "无法调整种类排序"))
 
     def img_infos(self) -> list[ImageInfo]:
         return self._model.img_infos()
@@ -611,7 +622,7 @@ class DatasetViewModel(Observable):
             await _run_in_thread(self._do_save_label, instances)
         except Exception as e:
             LOGGER.exception(f"保存标签失败 file={Path(instances.im_file).name}")
-            MessageDialog.critical(self.parent(), "保存标签失败", f"无法保存 {Path(instances.im_file).name} 的标签\n{e}")
+            MessageDialog.critical(self.parent(), QCoreApplication.translate("Dialog", "保存标签失败"), QCoreApplication.translate("Dialog", "无法保存 %1 的标签\n%2").replace("%1", Path(instances.im_file).name).replace("%2", str(e)))
 
     def _do_save_label(self, instances: AnnotationInstances) -> None:
         """后台线程：保存标签 + 读回 + 发射 data_mutated。
@@ -959,12 +970,13 @@ class DatasetViewModel(Observable):
 
         if ops == "删除":
             # 删除前确认；文件进入回收区，取消可完整恢复
-            detail = (
-                f"共 {len(img_infos)} 张图像及其标签将被删除，"
-                "操作中可取消并恢复。"
-            )
+            detail = tr(
+                "Dialog",
+                "共 %1 张图像及其标签将被删除，操作中可取消并恢复。",
+            ).replace("%1", str(len(img_infos)))
             result = MessageDialog.question(
-                self.parent(), "确认删除", f"确定要删除这些图像吗？\n\n{detail}",
+                self.parent(), QCoreApplication.translate("Dialog", "确认删除"),
+                QCoreApplication.translate("Dialog", "确定要删除这些图像吗？\n\n%1").replace("%1", detail),
                 buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
             )
             if result != QDialogButtonBox.Yes:
@@ -995,7 +1007,7 @@ class DatasetViewModel(Observable):
                 mutation = DataMutation(action="deleted", filenames=filenames)
             except Exception as e:
                 LOGGER.exception(f"批量删除失败 count={len(img_infos)}")
-                MessageDialog.critical(self.parent(), "批量操作失败", f"删除失败（{len(img_infos)} 张图像）\n{e}")
+                MessageDialog.critical(self.parent(), QCoreApplication.translate("Dialog", "批量操作失败"), QCoreApplication.translate("Dialog", "删除失败（%1 张图像）\n%2").replace("%1", str(len(img_infos))).replace("%2", str(e)))
                 return
             finally:
                 self._end_busy()
@@ -1018,17 +1030,24 @@ class DatasetViewModel(Observable):
             skipped = len(img_infos) - len(to_convert)
             if not to_convert:
                 MessageDialog.information(
-                    self.parent(), "无需转换",
-                    f"所选 {len(img_infos)} 张图像已全部为 {ops}，无需转换。",
+                    self.parent(), QCoreApplication.translate("Dialog", "无需转换"),
+                    QCoreApplication.translate("Dialog", "所选 %1 张图像已全部为 %2，无需转换。")
+                    .replace("%1", str(len(img_infos)))
+                    .replace("%2", _tr_ops(ops)),
                 )
                 return
 
             # 转换前确认
-            detail = f"共 {len(to_convert)} 张图像将转为 {ops}"
+            detail = QCoreApplication.translate("Dialog", "共 %1 张图像将转为 %2").replace(
+                "%1", str(len(to_convert)),
+            ).replace("%2", _tr_ops(ops))
             if skipped > 0:
-                detail += f"（已跳过 {skipped} 张已为 {ops} 的图像）"
+                detail += QCoreApplication.translate("Dialog", "（已跳过 %1 张已为 %2 的图像）").replace(
+                    "%1", str(skipped),
+                ).replace("%2", _tr_ops(ops))
             result = MessageDialog.question(
-                self.parent(), "确认转换", f"确定要转换这些图像吗？\n\n{detail}",
+                self.parent(), QCoreApplication.translate("Dialog", "确认转换"),
+                QCoreApplication.translate("Dialog", "确定要转换这些图像吗？\n\n%1").replace("%1", detail),
                 buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
             )
             if result != QDialogButtonBox.Yes:
@@ -1062,7 +1081,7 @@ class DatasetViewModel(Observable):
                     infos = self._apply_converted(to_convert, target)
             except Exception as e:
                 LOGGER.exception(f"批量转换失败 ops={ops} count={len(to_convert)}")
-                MessageDialog.critical(self.parent(), "批量操作失败", f"{ops} 失败（{len(to_convert)} 张图像）\n{e}")
+                MessageDialog.critical(self.parent(), QCoreApplication.translate("Dialog", "批量操作失败"), QCoreApplication.translate("Dialog", "%1 失败（%2 张图像）\n%3").replace("%1", _tr_ops(ops)).replace("%2", str(len(to_convert))).replace("%3", str(e)))
                 return
             finally:
                 self._end_busy()
@@ -1073,8 +1092,10 @@ class DatasetViewModel(Observable):
                 self._publish_filtered_modifications(infos)
                 self._refresh_total_count()
             MessageDialog.information(
-                self.parent(), "转换完成",
-                f"已成功将 {len(to_convert)} 张图像转为 {ops}。",
+                self.parent(), QCoreApplication.translate("Dialog", "转换完成"),
+                QCoreApplication.translate("Dialog", "已成功将 %1 张图像转为 %2。")
+                .replace("%1", str(len(to_convert)))
+                .replace("%2", _tr_ops(ops)),
             )
             if on_completed:
                 on_completed()
@@ -1083,7 +1104,7 @@ class DatasetViewModel(Observable):
         if ops == "设置标签":
             # 从 img_infos 中提取统一的标签值（View 层已设置）
             tag = img_infos[0].tags
-            tag_display = tag if tag else "（无标签）"
+            tag_display = tag if tag else QCoreApplication.translate("Dialog", "（无标签）")
 
             # 从 DB 获取原始 tags，过滤掉已为该标签的图像
             filenames_all = [info.filename for info in img_infos]
@@ -1095,19 +1116,26 @@ class DatasetViewModel(Observable):
             skipped = len(img_infos) - len(to_set)
             if not to_set:
                 MessageDialog.information(
-                    self.parent(), "无需设置",
-                    f"所选 {len(img_infos)} 张图像已全部为标签「{tag_display}」，无需重复设置。",
+                    self.parent(), QCoreApplication.translate("Dialog", "无需设置"),
+                    QCoreApplication.translate("Dialog", "所选 %1 张图像已全部为标签「%2」，无需重复设置。")
+                    .replace("%1", str(len(img_infos)))
+                    .replace("%2", tag_display),
                 )
                 if on_completed:
                     on_completed()
                 return
 
             # 设置前确认
-            detail = f"共 {len(to_set)} 张图像将设置标签为「{tag_display}」。"
+            detail = QCoreApplication.translate("Dialog", "共 %1 张图像将设置标签为「%2」。").replace(
+                "%1", str(len(to_set)),
+            ).replace("%2", tag_display)
             if skipped > 0:
-                detail += f"（已跳过 {skipped} 张已为该标签的图像）"
+                detail += QCoreApplication.translate("Dialog", "（已跳过 %1 张已为该标签的图像）").replace(
+                    "%1", str(skipped),
+                )
             result = MessageDialog.question(
-                self.parent(), "确认设置标签", f"确定要设置标签吗？\n\n{detail}",
+                self.parent(), QCoreApplication.translate("Dialog", "确认设置标签"),
+                QCoreApplication.translate("Dialog", "确定要设置标签吗？\n\n%1").replace("%1", detail),
                 buttons=QDialogButtonBox.Yes | QDialogButtonBox.No,
             )
             if result != QDialogButtonBox.Yes:
@@ -1134,16 +1162,20 @@ class DatasetViewModel(Observable):
             except Exception:
                 LOGGER.exception(f"设置标签失败 tag={tag_display} count={len(to_set)}")
                 MessageDialog.critical(
-                    self.parent(), "批量操作失败",
-                    f"设置标签失败（{len(to_set)} 张图像，标签「{tag_display}」）",
+                    self.parent(), QCoreApplication.translate("Dialog", "批量操作失败"),
+                    QCoreApplication.translate("Dialog", "设置标签失败（%1 张图像，标签「%2」）")
+                    .replace("%1", str(len(to_set)))
+                    .replace("%2", tag_display),
                 )
                 return
             finally:
                 self._end_busy()
             self.data_mutated.emit(mutation)
             MessageDialog.information(
-                self.parent(), "设置标签",
-                f"已成功将 {len(to_set)} 张图像设置标签为「{tag_display}」。",
+                self.parent(), QCoreApplication.translate("Dialog", "设置标签"),
+                QCoreApplication.translate("Dialog", "已成功将 %1 张图像设置标签为「%2」。")
+                .replace("%1", str(len(to_set)))
+                .replace("%2", tag_display),
             )
             if on_completed:
                 on_completed()
@@ -1170,7 +1202,7 @@ class DatasetViewModel(Observable):
             )
             if not rows:
                 self._end_busy()
-                MessageDialog.information(self.parent(), "提示", "当前筛选条件下没有图像。")
+                MessageDialog.information(self.parent(), QCoreApplication.translate("Dialog", "提示"), QCoreApplication.translate("Dialog", "当前筛选条件下没有图像。"))
                 return
             infos = [ImageInfo.from_dict(row) for row in rows]
             # 批量操作只用 filename / train_val / tags，不需要标注数据。
@@ -1179,7 +1211,7 @@ class DatasetViewModel(Observable):
         except Exception:
             LOGGER.exception(f"查询待{ops}图像失败")
             self._end_busy()
-            MessageDialog.critical(self.parent(), "批量操作失败", f"查询待{ops}的图像失败")
+            MessageDialog.critical(self.parent(), QCoreApplication.translate("Dialog", "批量操作失败"), QCoreApplication.translate("Dialog", "查询待%1的图像失败").replace("%1", _tr_ops(ops)))
             return
         finally:
             self._end_busy()
@@ -1312,7 +1344,8 @@ class DatasetViewModel(Observable):
             return
 
         # ── 校验（同步，第一个 await 之前执行） ──
-        im_files = format_im_files(im_files)
+        im_files = im_files if isinstance(im_files, list) else [im_files]
+        im_files = [str(Path(f)) for f in im_files]
         if not im_files:
             LOGGER.warning("add_images 调用时文件列表为空")
             return
@@ -1336,8 +1369,9 @@ class DatasetViewModel(Observable):
         if not new_files:
             LOGGER.warning(f"add_images 无新文件可添加 total={len(im_files)} dup={dup_count}")
             MessageDialog.information(
-                self.parent(), "无需添加",
-                f"所选 {len(im_files)} 张图像全部已存在，无需添加。",
+                self.parent(), QCoreApplication.translate("Dialog", "无需添加"),
+                QCoreApplication.translate("Dialog", "所选 %1 张图像全部已存在，无需添加。")
+                .replace("%1", str(len(im_files))),
             )
             return
 
@@ -1347,13 +1381,13 @@ class DatasetViewModel(Observable):
             if not names:
                 LOGGER.warning("classify 任务无可用种类，无法添加图像")
                 MessageDialog.warning(
-                    self.parent(), "无法添加图像",
-                    "当前没有可用种类，请先在类别管理中创建种类后再添加图像。",
+                    self.parent(), QCoreApplication.translate("Dialog", "无法添加图像"),
+                    QCoreApplication.translate("Dialog", "当前没有可用种类，请先在类别管理中创建种类后再添加图像。"),
                 )
                 return
             if not category:
                 category, ok = InputDialog.get_item(
-                    self.parent(), "选择种类", "请选择图像所属种类:",
+                    self.parent(), QCoreApplication.translate("Dialog", "选择种类"), QCoreApplication.translate("Dialog", "请选择图像所属种类:"),
                     items=names, current=0,
                 )
                 if not ok or not category:
@@ -1362,18 +1396,20 @@ class DatasetViewModel(Observable):
         shape_notice = await self._classify_shape_notice_for(new_files)
 
         # ── 用户确认 ──
-        msg_parts = [f"待添加: {len(new_files)} 张"]
+        msg_parts = [QCoreApplication.translate("Dialog", "待添加: %1 张").replace("%1", str(len(new_files)))]
         if category:
-            msg_parts.append(f"种类: {category}")
+            msg_parts.append(QCoreApplication.translate("Dialog", "种类: %1").replace("%1", category))
         if invalid_count:
-            msg_parts.append(f"文件不存在: {invalid_count}")
+            msg_parts.append(QCoreApplication.translate("Dialog", "文件不存在: %1").replace("%1", str(invalid_count)))
         if dup_count:
-            msg_parts.append(f"已存在(跳过): {dup_count}")
+            msg_parts.append(QCoreApplication.translate("Dialog", "已存在(跳过): %1").replace("%1", str(dup_count)))
         if shape_notice:
             msg_parts.append(shape_notice)
-        confirm_tail = "\n\n仍要添加？" if shape_notice else "\n\n确认添加？"
+        confirm_tail = (
+            QCoreApplication.translate("Dialog", "\n\n仍要添加？") if shape_notice else QCoreApplication.translate("Dialog", "\n\n确认添加？")
+        )
         reply = MessageDialog.question(
-            self.parent(), "确认添加图像",
+            self.parent(), QCoreApplication.translate("Dialog", "确认添加图像"),
             "\n".join(msg_parts) + confirm_tail,
             buttons=QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
         )
@@ -1414,7 +1450,7 @@ class DatasetViewModel(Observable):
             await self._apply_filters_async()
         except Exception as e:
             LOGGER.exception(f"添加图像失败 count={len(new_files)} train_val={train_val}")
-            MessageDialog.critical(self.parent(), "添加图像失败", f"无法添加 {len(new_files)} 张图像\n{e}")
+            MessageDialog.critical(self.parent(), QCoreApplication.translate("Dialog", "添加图像失败"), QCoreApplication.translate("Dialog", "无法添加 %1 张图像\n%2").replace("%1", str(len(new_files))).replace("%2", str(e)))
         finally:
             self._end_busy()
 
@@ -1438,7 +1474,7 @@ class DatasetViewModel(Observable):
             LOGGER.warning("import_external_dataset 调用时操作正忙，跳过")
             return
         if not parsed.items:
-            MessageDialog.information(self.parent(), "提示", "外部数据集中没有可导入的图像。")
+            MessageDialog.information(self.parent(), QCoreApplication.translate("Dialog", "提示"), QCoreApplication.translate("Dialog", "外部数据集中没有可导入的图像。"))
             return
 
         # ── 任务一致性兜底校验（解析阶段已拦截，此处防止绕过弹窗直调）──
@@ -1448,7 +1484,7 @@ class DatasetViewModel(Observable):
                 f"导入外部数据集任务不匹配 project_task={self._model.task} "
                 f"dataset_task={parsed.task} path={parsed.path}"
             )
-            MessageDialog.warning(self.parent(), "数据集任务不匹配", err)
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "数据集任务不匹配"), err)
             return
 
         # ── 重复文件名过滤 ──
@@ -1468,8 +1504,9 @@ class DatasetViewModel(Observable):
             self._end_busy()
         if not to_import:
             MessageDialog.information(
-                self.parent(), "无需导入",
-                f"所选 {len(parsed.items)} 张图像全部已存在，无需导入。",
+                self.parent(), QCoreApplication.translate("Dialog", "无需导入"),
+                QCoreApplication.translate("Dialog", "所选 %1 张图像全部已存在，无需导入。")
+                .replace("%1", str(len(parsed.items))),
             )
             return
 
@@ -1499,21 +1536,23 @@ class DatasetViewModel(Observable):
             m.src_name for m in mappings.values() if m.action == ClassAction.SKIP
         ]
         msg_parts = [
-            f"待导入: {len(to_import)} 张",
-            f"新增种类: {len(add_names)}",
-            f"合并种类: {len(merge_names)}",
-            f"跳过种类: {len(skip_names)}",
+            QCoreApplication.translate("Dialog", "待导入: %1 张").replace("%1", str(len(to_import))),
+            QCoreApplication.translate("Dialog", "新增种类: %1").replace("%1", str(len(add_names))),
+            QCoreApplication.translate("Dialog", "合并种类: %1").replace("%1", str(len(merge_names))),
+            QCoreApplication.translate("Dialog", "跳过种类: %1").replace("%1", str(len(skip_names))),
         ]
         if dup_count:
-            msg_parts.append(f"已存在(跳过): {dup_count}")
+            msg_parts.append(QCoreApplication.translate("Dialog", "已存在(跳过): %1").replace("%1", str(dup_count)))
         shape_notice = await self._classify_shape_notice_for(
             [it.path for it in to_import],
         )
         if shape_notice:
             msg_parts.append(shape_notice)
-        confirm_tail = "\n\n仍要导入？" if shape_notice else "\n\n确认导入？"
+        confirm_tail = (
+            QCoreApplication.translate("Dialog", "\n\n仍要导入？") if shape_notice else QCoreApplication.translate("Dialog", "\n\n确认导入？")
+        )
         reply = MessageDialog.question(
-            self.parent(), "确认加载数据集",
+            self.parent(), QCoreApplication.translate("Dialog", "确认加载数据集"),
             "\n".join(msg_parts) + confirm_tail,
             buttons=QDialogButtonBox.StandardButton.Yes | QDialogButtonBox.StandardButton.No,
         )
@@ -1597,16 +1636,16 @@ class DatasetViewModel(Observable):
                 f"加载数据集失败 path={parsed.path} format={parsed.format}"
             )
             MessageDialog.critical(
-                self.parent(), "加载数据集失败",
-                f"导入外部数据集失败\n{e}",
+                self.parent(), QCoreApplication.translate("Dialog", "加载数据集失败"),
+                QCoreApplication.translate("Dialog", "导入外部数据集失败\n%1").replace("%1", str(e)),
             )
             return
         finally:
             self._end_busy()
 
         MessageDialog.information(
-            self.parent(), "加载完成",
-            f"已成功导入 {len(imported)} 张图像。",
+            self.parent(), QCoreApplication.translate("Dialog", "加载完成"),
+            QCoreApplication.translate("Dialog", "已成功导入 %1 张图像。").replace("%1", str(len(imported))),
         )
 
     def select_all(self) -> list:
@@ -1628,7 +1667,7 @@ class DatasetViewModel(Observable):
             return
         if not export_dir:
             LOGGER.warning("export_images 调用时未指定导出目录")
-            MessageDialog.warning(self.parent(), "操作失败", "请选择导出目录")
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "操作失败"), QCoreApplication.translate("Dialog", "请选择导出目录"))
             return
         if self._busy:
             LOGGER.warning("export_images 调用时操作正忙，跳过")
@@ -1661,13 +1700,15 @@ class DatasetViewModel(Observable):
             LOGGER.info(f"导出图像完成 count={len(img_infos)} dir={export_dir}")
         except Exception as e:
             LOGGER.exception(f"导出图像失败 count={len(img_infos)} dir={export_dir}")
-            MessageDialog.critical(self.parent(), "导出图像失败", f"导出 {len(img_infos)} 张图像到 {export_dir} 失败\n{e}")
+            MessageDialog.critical(self.parent(), QCoreApplication.translate("Dialog", "导出图像失败"), QCoreApplication.translate("Dialog", "导出 %1 张图像到 %2 失败\n%3").replace("%1", str(len(img_infos))).replace("%2", export_dir).replace("%3", str(e)))
             return
         finally:
             self._end_busy()
         MessageDialog.information(
-            self.parent(), "导出图像",
-            f"已导出 {len(img_infos)} 张图像到 {export_dir}",
+            self.parent(), QCoreApplication.translate("Dialog", "导出图像"),
+            QCoreApplication.translate("Dialog", "已导出 %1 张图像到 %2")
+            .replace("%1", str(len(img_infos)))
+            .replace("%2", export_dir),
         )
 
     @qasync.asyncSlot()
@@ -1680,11 +1721,11 @@ class DatasetViewModel(Observable):
         """
         if not export_dir:
             LOGGER.warning("export_dataset 调用时未指定导出目录")
-            MessageDialog.warning(self.parent(), "操作失败", "请选择导出目录")
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "操作失败"), QCoreApplication.translate("Dialog", "请选择导出目录"))
             return
         if not fmt:
             LOGGER.warning("export_dataset 调用时未指定格式")
-            MessageDialog.warning(self.parent(), "操作失败", "请选择导出格式")
+            MessageDialog.warning(self.parent(), QCoreApplication.translate("Dialog", "操作失败"), QCoreApplication.translate("Dialog", "请选择导出格式"))
             return
         if self._busy:
             LOGGER.warning("export_dataset 调用时操作正忙，跳过")
@@ -1697,8 +1738,8 @@ class DatasetViewModel(Observable):
         if not img_infos:
             LOGGER.warning("export_dataset 无 train/val 图像可导出")
             MessageDialog.warning(
-                self.parent(), "无法导出",
-                "当前数据集没有训练集或验证集图像。",
+                self.parent(), QCoreApplication.translate("Dialog", "无法导出"),
+                QCoreApplication.translate("Dialog", "当前数据集没有训练集或验证集图像。"),
             )
             return
 
@@ -1725,16 +1766,21 @@ class DatasetViewModel(Observable):
                 f"导出数据集失败 format={fmt} dir={export_dir}"
             )
             MessageDialog.critical(
-                self.parent(), "导出数据集失败",
-                f"导出到 {export_dir} 失败\n{e}",
+                self.parent(), QCoreApplication.translate("Dialog", "导出数据集失败"),
+                QCoreApplication.translate("Dialog", "导出到 %1 失败\n%2")
+                .replace("%1", export_dir)
+                .replace("%2", str(e)),
             )
             return
         finally:
             self._end_busy()
 
         MessageDialog.information(
-            self.parent(), "导出完成",
-            f"已导出 {exported} 张图像（格式 {fmt}）到\n{export_dir}",
+            self.parent(), QCoreApplication.translate("Dialog", "导出完成"),
+            QCoreApplication.translate("Dialog", "已导出 %1 张图像（格式 %2）到\n%3")
+            .replace("%1", str(exported))
+            .replace("%2", fmt)
+            .replace("%3", export_dir),
         )
 
     def on_image_metrics_updated(self, metrics: dict[str, dict[str, int]]) -> None:

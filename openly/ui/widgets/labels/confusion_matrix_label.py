@@ -78,8 +78,10 @@ class ConfusionMatrixLabel(LabelPainterMixin, QLabel):
                 if pred_name not in cls_names or gt_name not in cls_names:
                     MessageDialog.warning(
                         self.parent(),
-                        "警告",
-                        "混淆矩阵文件种类与当前种类不匹配",
+                        QCoreApplication.translate("Dialog", "警告"),
+                        QCoreApplication.translate(
+                            "Dialog", "混淆矩阵文件种类与当前种类不匹配",
+                        ),
                     )
                     return
                 pi = cls_names.index(pred_name)
@@ -174,7 +176,7 @@ class ConfusionMatrixLabel(LabelPainterMixin, QLabel):
         if i < len(self.cls_names) and self.cls_names[i]:
             name = self.cls_names[i]
             if str(name).lower() in {"background", "null"}:
-                return "背景"
+                return self.tr("背景")
             return name
         return str(i)
 

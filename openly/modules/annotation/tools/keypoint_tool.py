@@ -304,7 +304,7 @@ class KeypointTool(AnnotationTool):
             if idx < len(inst.keypoints):
                 kp = inst.keypoints[idx]
                 if self._kp_point_idx < len(kp):
-                    va = QAction(text="可见", parent=menu)
+                    va = QAction(text=self.tr("可见"), parent=menu)
                     va.setCheckable(True)
                     va.setChecked(bool(kp.points[self._kp_point_idx, 2]))
 
@@ -316,7 +316,7 @@ class KeypointTool(AnnotationTool):
                     va.triggered.connect(_tv)
                     menu.addAction(va)
         # 删除标签
-        da = QAction(text="删除标签", parent=menu)
+        da = QAction(text=self.tr("删除标签"), parent=menu)
 
         def _del() -> None:
             self._delete_instance(self.active_index)

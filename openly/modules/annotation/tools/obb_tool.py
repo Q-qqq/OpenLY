@@ -444,7 +444,7 @@ class ObbTool(AnnotationTool):
         inst = self.true_instances
         if inst.obbs is None or self.active_index < 0:
             return
-        da = QAction(text="删除标签", parent=menu)
+        da = QAction(text=self.tr("删除标签"), parent=menu)
 
         def _del() -> None:
             self._delete_instance(self.active_index)

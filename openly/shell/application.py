@@ -19,6 +19,7 @@ if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
 from openly.share import LOGGER, ROOT, __version__, enable_error_popups
+from openly.share.i18n import install_language
 from openly.shell.viewmodels.main_window_vm import MainWindowViewModel
 from openly.shell.views.main_window_view import MainWindowView
 from openly.ui.commons.qss_loader import load_qss_style_sheet
@@ -51,6 +52,9 @@ class OpenLYApplication:
         # ── 主 VM（项目生命周期编排，内部创建 SettingsModel） ──
         self._main_vm = MainWindowViewModel()
 
+        # 在创建任何界面之前安装翻译器，避免先中文后跳英文
+        install_language(self._main_vm.language)
+
         # ── 模块 VM ──
         from openly.modules.annotation.viewmodels.annotation_vm import AnnotationViewModel
         from openly.modules.datasets.viewmodels.dataset_vm import DatasetViewModel
@@ -65,7 +69,9 @@ class OpenLYApplication:
         # ── 菜单 VM ──
         from openly.shell.viewmodels.menu_vm import MenuToolViewModel
         self._menu_vm = MenuToolViewModel(
-            self._main_vm.style, None,
+            style=self._main_vm.style,
+            language=self._main_vm.language,
+            parent=None,
         )
 
         # ═══════════════════════════════════════════════════════

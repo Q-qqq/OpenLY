@@ -1,7 +1,6 @@
 """在线切片几何与标签裁剪工具。
 
-从 ``openly.data.slicing`` 迁入训练模块所需的纯内存 API，
-不再写盘、不依赖 ``openly.data``。
+纯内存计算，不写盘。
 """
 
 from __future__ import annotations

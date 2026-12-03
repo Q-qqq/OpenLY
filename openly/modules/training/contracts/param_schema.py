@@ -135,7 +135,7 @@ class ParamDef:
     """参数键名，对应 Ultralytics 训练参数名。"""
 
     name: str
-    """中文显示名。"""
+    """中文显示名；英文界面改用 ``key``（见 ``param_display_name``）。"""
 
     description: str = ""
     """提示文本（tooltip）。"""
