@@ -23,6 +23,7 @@ from openly.share.i18n import install_language
 from openly.shell.viewmodels.main_window_vm import MainWindowViewModel
 from openly.shell.views.main_window_view import MainWindowView
 from openly.ui.commons.qss_loader import load_qss_style_sheet
+from openly.ui.commons.smooth_scroll import install_smooth_scroll
 
 
 class OpenLYApplication:
@@ -130,6 +131,7 @@ class OpenLYApplication:
         """标准入口点（供 ``python -m openly`` 调用）。"""
         app = QApplication(sys.argv)
         OpenLYApplication._apply_window_icon(app)
+        install_smooth_scroll(app)
         loop = qasync.QEventLoop(app)
         asyncio.set_event_loop(loop)
 

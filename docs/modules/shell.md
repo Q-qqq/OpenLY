@@ -27,7 +27,7 @@ shell/
 
 `OpenLYApplication.run()`（`python OpenLY.py` 和 `python -m openly` 都进这里）：
 
-1. `QApplication`，图标 `resources/images/logo.png`。
+1. `QApplication`，图标 `resources/images/logo.png`，然后 `install_smooth_scroll`（见 [UI 框架](ui.md)）。
 2. `qasync.QEventLoop` 设成当前 asyncio 循环。
 3. `initialize()`：创建 `MainWindowViewModel` 后立刻 `install_language`，再创建其余 VM 和 `MainWindowView`。VM 的 parent 是 `None`。
 4. `enable_error_popups()`，ERROR 及以上可以弹窗。

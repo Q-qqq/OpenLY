@@ -123,11 +123,11 @@ class DatasetView(QObject):
         lv.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         lv.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         lv.customContextMenuRequested.connect(self._on_context_menu)
-        lv.viewport().installEventFilter(self)  # 拦截滚轮事件，优先水平滚动
-        lv.installEventFilter(self)             # 监听自身尺寸变化 → 同步 item 高度
+        lv.viewport().installEventFilter(self)
+        lv.installEventFilter(self)  # 监听自身尺寸变化 → 同步 item 高度
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        """拦截滚轮事件 → 水平滚动；拦截 resize 事件 → 自适应缩略图高度。
+        """拦截 resize 事件 → 自适应缩略图高度。
 
         空白区域左键点击 → 就近选中图像，避免清空选区导致 annotation 变空白。
         """
@@ -142,12 +142,6 @@ class DatasetView(QObject):
         if event.type() == QEvent.Type.Resize and watched is self.ui.images_lv.viewport():
             self._sync_item_height()
             return False  # 不吞 resize 事件，让 Qt 布局继续处理
-        if event.type() == QEvent.Type.Wheel and watched is self.ui.images_lv.viewport():
-            hbar = self.ui.images_lv.horizontalScrollBar()
-            if hbar:
-                delta = event.angleDelta().y()
-                hbar.setValue(hbar.value() - delta)
-            return True  # 吞掉原始事件，防止垂直滚动
         # ── 空白区域左键 → 就近选中，阻止 Qt 清空选区 ──
         if (
             event.type() == QEvent.Type.MouseButtonPress
@@ -233,6 +227,9 @@ class DatasetView(QObject):
             bar_h = lv.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent)
             h -= bar_h
         self._delegate.set_item_height(h)
+        # 缩略图比文本行宽，一格滚轮约为一项宽度的三分之一
+        stride = self._delegate.sizeHint(None, QModelIndex()).width() + lv.spacing()
+        lv.setProperty("smooth_scroll_step", max(40, stride // 3))
 
     def _on_project_loaded(self) -> None:
         """VM 项目初始化完成 → 加载图像列表。"""

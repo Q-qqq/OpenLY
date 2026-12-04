@@ -8,7 +8,7 @@ from openly.ui.commons.file_dialogs import (
 from openly.ui.commons.qss_loader import load_qss_style_sheet
 from openly.ui.commons.progress_effect import init_progress_effect
 from openly.ui.commons.debounce_qt import debounce
-from openly.ui.commons.smooth_list_view import SmoothListView
+from openly.ui.commons.smooth_scroll import install_smooth_scroll
 from openly.ui.commons.widget_utils import get_widget, getcat
 from openly.ui.commons.binding import BindingGroup
 
@@ -20,7 +20,7 @@ __all__ = [
     "init_progress_effect",
     "debounce",
     "BindingGroup",
-    "SmoothListView",
+    "install_smooth_scroll",
     "get_widget",
     "getcat",
 ]

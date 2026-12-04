@@ -42,7 +42,7 @@ ui/
 | 类 | 文件 | 用途 |
 |---|---|---|
 | `EditableListWidget` | `editable_list.py` | 可编辑字符串列表（标注类别） |
-| `SmoothListView` | `commons/smooth_list_view.py` | 图像列表、实验列表的平滑滚动 |
+| `install_smooth_scroll` | `commons/smooth_scroll.py` | 应用级像素滚动，启动时装一次 |
 | `SegmentedControl` | `segmented_control.py` | 分段切换 |
 | `ToggleSwitch` | `toggle_switch.py` | 开关 |
 | `SliderInput` | `slider_input.py` | 滑条加数值 |
@@ -51,6 +51,8 @@ ui/
 | `BindingGroup` | `commons/binding.py` | 控件和属性的双向绑定 |
 
 业务模块里的列表 delegate（图像、实验、项目）留在各自的 `views/`，不放进 `ui/widgets/`。
+
+`install_smooth_scroll(app)` 在创建 `QApplication` 之后调用一次。之后出现的列表、文本框和 `QScrollArea`，滚轮都按像素缓动，不再按整项跳。一格默认 40 像素；控件的 `smooth_scroll_step` 可改这一格的像素数，`smooth_scroll` 设为 False 则不接管。纵向没有可滚动范围时（图像列表这种单行），滚轮改走横向。曲线图是 `QGraphicsView`，滚轮仍用于缩放，不经过这里。
 
 ## 图表
 

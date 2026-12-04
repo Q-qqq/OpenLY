@@ -8,20 +8,17 @@ from __future__ import annotations
 from collections import OrderedDict
 
 from PySide6.QtCore import (
-    QEasingCurve,
-    QEvent,
     QItemSelection,
     QItemSelectionModel,
     QModelIndex,
     QPersistentModelIndex,
     QPoint,
-    QPropertyAnimation,
     QRect,
     QSize,
     Qt,
     QTimer,
 )
-from PySide6.QtGui import QColor, QImage, QImageReader, QPainter, QPixmap, QWheelEvent
+from PySide6.QtGui import QColor, QImage, QImageReader, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QListView,
@@ -218,10 +215,6 @@ class YoloePromptView(FramelessDialog):
         self._size_timer.setInterval(40)
         self._prefetch_timer = QTimer(self)
         self._prefetch_timer.setSingleShot(True)
-        bar = self.ui.Images_lv.verticalScrollBar()
-        self._scroll_anim = QPropertyAnimation(bar, b"value", self)
-        self._scroll_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-        self._scroll_anim.setDuration(180)
         self._editing_name = self.vm.active_name
         self._filling_prompts = False
         self._apply_mode_labels(self.vm.mode)
@@ -289,10 +282,8 @@ class YoloePromptView(FramelessDialog):
         view.setMovement(QListView.Movement.Static)
         view.setSelectionMode(QAbstractItemView.SelectionMode.MultiSelection)
         view.setSelectionRectVisible(True)
-        view.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
-        view.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
-        view.installEventFilter(self)
-        view.viewport().installEventFilter(self)
+        # 缩略图较大，一格滚轮比文本列表（40 像素）更远
+        view.setProperty("smooth_scroll_step", 144)
 
     def _connect(self) -> None:
         """确定校验选择，取消关闭，滑块改尺寸，全选切换选中。"""
@@ -335,49 +326,6 @@ class YoloePromptView(FramelessDialog):
         view.setUniformItemSizes(True)
         view.doItemsLayout()
         self._schedule_prefetch()
-
-    def eventFilter(self, watched: object, event: QEvent) -> bool:  # noqa: N802
-        """把图像列表的滚轮转成按像素的缓动滚动。
-
-        无边框基类在 ``setupUi`` 之前就会收到子控件事件，此时 ``ui`` 仍为空。
-        """
-        ui = getattr(self, "ui", None)
-        view = getattr(ui, "Images_lv", None) if ui is not None else None
-        if (
-            view is not None
-            and watched in (view, view.viewport())
-            and event.type() == QEvent.Type.Wheel
-            and isinstance(event, QWheelEvent)
-        ):
-            self._smooth_wheel(event)
-            return True
-        return super().eventFilter(watched, event)
-
-    def _smooth_wheel(self, event: QWheelEvent) -> None:
-        """滚轮一格缓动一段距离；触控板按系统给出的像素滚动。"""
-        bar = self.ui.Images_lv.verticalScrollBar()
-        pixel = event.pixelDelta()
-        running = self._scroll_anim.state() == QPropertyAnimation.State.Running
-        if not pixel.isNull():
-            if running:
-                self._scroll_anim.stop()
-            delta = pixel.y() or pixel.x()
-            bar.setValue(int(max(bar.minimum(), min(bar.maximum(), bar.value() - delta))))
-            event.accept()
-            return
-        angle = event.angleDelta().y() or event.angleDelta().x()
-        if angle == 0:
-            event.accept()
-            return
-        current = int(self._scroll_anim.endValue()) if running else bar.value()
-        if running:
-            self._scroll_anim.stop()
-        target = current - angle * 1.2
-        target = int(max(bar.minimum(), min(bar.maximum(), target)))
-        self._scroll_anim.setStartValue(bar.value())
-        self._scroll_anim.setEndValue(target)
-        self._scroll_anim.start()
-        event.accept()
 
     def _schedule_prefetch(self, *_args: object) -> None:
         """滚动或改尺寸后，空闲时预画即将进入视口的缩略图。"""

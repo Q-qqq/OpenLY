@@ -8,7 +8,7 @@ MVVM 原则：View 拥有自己的控件树，不接收外部传入的裸控件�
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QItemSelectionModel, Signal, Qt, QTimer, QUrl
+from PySide6.QtCore import QEvent, QItemSelectionModel, QObject, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QAbstractItemView, QDialogButtonBox, QWidget, QMenu, QTextEdit
 
@@ -57,8 +57,6 @@ class ExperimentView(QObject):
         lv.setDragDropOverwriteMode(False)
         lv.setDefaultDropAction(Qt.DropAction.MoveAction)
         lv.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
-        # 默认按整项滚动，滚轮一格会跳过多项；按像素滚动才能连续移动
-        lv.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
 
         # ── 描述编辑状态 ──
         self._desc_editing = False

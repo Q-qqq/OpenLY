@@ -17,7 +17,7 @@ OpenLY 是基于 PySide6 和 Ultralytics 的 YOLO 标注、数据集管理与训
 
 1. `ensure_stdio()`：无控制台打包时把 stdout/stderr 接到空设备，避免 ultralytics 进度条收尾崩溃。
 2. `multiprocessing.freeze_support()`：必须在创建界面之前。打包后的 DataLoader 子进程会重入入口文件，没有这行会再开一个窗口。
-3. 创建 `QApplication`，事件循环用 `qasync.QEventLoop`。
+3. 创建 `QApplication` 后立刻 `install_smooth_scroll`（列表和滚动区域按像素滚轮），事件循环用 `qasync.QEventLoop`。
 4. `OpenLYApplication.initialize()`：先创建 `MainWindowViewModel` 并按 `AppSettings.language` 安装翻译器（`openly.share.i18n.install_language`），再创建其余 ViewModel 和 `MainWindowView`。翻译器必须在任何界面控件创建之前装好。
 5. 按 `MainWindowViewModel.style` 加载 `resources/styles/*.qss`。
 6. 显示主窗口，并弹出启动对话框（选已有项目或新建）。取消则直接退出。
